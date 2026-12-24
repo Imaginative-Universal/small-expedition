@@ -27,6 +27,7 @@ framework:
 # precedence order.
 
 project:
+  stage: Concept
   # a contest entry
   goal: jam
 

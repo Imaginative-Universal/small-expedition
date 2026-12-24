@@ -1,0 +1,18 @@
+12-24 03:46:14.779  3497  3497 I SmallExpedition: panels: 0.800 mm per dp
+12-24 03:46:14.988  3497  3497 I SmallExpedition: launch head: eye (0.00, 1.65, -0.26) yaw -0 deg
+12-24 03:46:15.067  3497  3497 I SmallExpedition: walls: plane detection PAUSED
+12-24 03:46:15.080  3497  3497 I SmallExpedition: head: eyes SUCCESS (SUPPORTED)
+12-24 03:46:15.315  3497  3497 I SmallExpedition: built in 236 ms (autoplay=true)
+12-24 03:46:15.366  3497  3497 I SmallExpedition: head: gaze now from the eyes
+12-24 03:46:15.370  3497  3497 I SmallExpedition: hands: SUCCESS (SUPPORTED)
+12-24 03:46:15.759  3497  3497 I SmallExpedition: title: ready
+12-24 03:46:15.759  3497  3497 I SmallExpedition: chapter 0 TitleChapter built in 26 ms
+12-24 03:46:17.020  3497  3497 I SmallExpedition: floor: 0.40
+12-24 03:46:18.755  3497  3497 I SmallExpedition: autoplay: step 0 (begin)
+12-24 03:46:19.258  3497  3497 I SmallExpedition: chapter 1: live
+12-24 03:46:19.258  3497  3497 I SmallExpedition: chapter 1 FirstChapter built in 29 ms
+12-24 03:46:21.235  3497  3497 I SmallExpedition: autoplay: step 1 (chapter 1)
+12-24 03:46:21.251  3497  3497 I SmallExpedition: autoplay: step 1 (chapter 1)
+12-24 03:46:25.341  3497  3497 I SmallExpedition: frames: worst gap 60 ms, 1 over 50 ms in 10 s; update 8.9 ms, worst 58.6, 711 times
+12-24 03:46:35.638  3497  3497 I SmallExpedition: frames: worst gap 274 ms, 3 over 50 ms in 10 s; update 12.4 ms, worst 272.6, 637 times
+12-24 03:46:45.655  3497  3497 I SmallExpedition: frames: worst gap 37 ms, 0 over 50 ms in 10 s; update 11.6 ms, worst 35.6, 680 times
