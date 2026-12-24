@@ -9,7 +9,7 @@ class WindTest {
 
     /** A level rope of exactly [length] from flag 2, always walked by all six: whoever arrives starts again. */
     private inner class Conveyor(length: Float) {
-        val w = World(tu, P3(1f, 0f, 0f)); val party = Party(w, EYE) { _, _ -> }; var ended = 0
+        val w = World(tu, P3(1f, 0f, 0f)); val party = Party(w, { EYE }) { _, _ -> }; var ended = 0
         val weather = Weather(w, party) { ended++ }
         val rope: Cord; val from: Ledge; var steady = false; var most = 0
         init {

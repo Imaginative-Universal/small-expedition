@@ -56,12 +56,14 @@ internal class Walker(override val id: Int) : Climber {
  * The party (rules 8, 11, 12): who stands where, who goes where. Moves in slices of [Expedition]; the wind is read from
  * [weather], and [planted] is called when somebody plants a flag, before anybody plans the next step.
  */
-internal class Party(private val w: World, private val eye: P3, private val planted: (Ledge, Walker) -> Unit) {
+internal class Party(private val w: World, private val eyeNow: () -> P3, private val planted: (Ledge, Walker) -> Unit) {
     /** An array, so that the many loops over it make no iterators; [climbers] is the same as a list. */
     val all = Array(6) { Walker(it) }
     val climbers: List<Walker> = all.asList()
     lateinit var weather: Weather
     private val tu = w.tu
+    /** Where the player's head is now: who hangs must be in sight from here, not from where the climb began. */
+    private val eye get() = eyeNow()
     private val f = FloatArray(3); private val f2 = FloatArray(2); private val f3 = FloatArray(3)
     val anyOut get() = all.any { it.occupies }
 
@@ -202,17 +204,24 @@ internal class Party(private val w: World, private val eye: P3, private val plan
     /**
      * A slip behind a stone would leave a ring with nobody in it: they skid along the rope to the nearest place in the open,
      * clear of anyone who hangs already.
-     * Where a rope has no such place, to the one that shows most of them once the wind is over.
+     * Where a rope has no such place, to the one that shows most of them once the wind is over. A rope nearly all behind a
+     * stone is searched again with less room to spare, so that the few open centimetres are found.
      */
     private fun skid(c: Walker) {
-        val r = c.on!!; val was = c.ropeT; c.slipT = was; var most = seen(r, was, c); var to = was
+        c.slipT = c.ropeT; spare = 1f; if (search(c) < WAIST) { spare = SPARE; search(c); spare = 1f }
+    }
+    /** Slides [c] to the best place on their rope and returns what [seen] says of it. */
+    private fun search(c: Walker): Int {
+        val r = c.on!!; val was = c.ropeT; var most = seen(r, was, c); var to = was
         for (i in 1..SKIDS) for (way in intArrayOf(c.dir, -c.dir)) {
             if (most == ALL) break
             val t = was + way * i / SKIDS.toFloat(); if (t !in 0f..1f) continue
             val n = seen(r, t, c); if (n > most) { most = n; to = t }
         }
-        if (to != was) slide(c, to)
+        if (to != was) slide(c, to); return most
     }
+    /** Share of a stone's outline that [hides] counts: 1 is half a body more than is drawn, all round and below; less is about as drawn. */
+    private var spare = 1f
     /** Moves [c] along their rope to [t]; the way there is shown as a quick slide. */
     private fun slide(c: Walker, t: Float) {
         val r = c.on!!; r.point(t, f); c.ox = c.at.x - f[0]; c.oy = c.at.y - f[1]; c.oz = c.at.z - f[2]
@@ -227,14 +236,14 @@ internal class Party(private val w: World, private val eye: P3, private val plan
         r.still(t, f); val calm = if (c != null && crowded(c, true)) min(1, parts()) else parts()
         r.point(t, f); return calm * 10 + if (c != null && crowded(c, false)) min(1, parts()) else parts()
     }
-    /** Whether [f] is within [APART] of another hanging climber, across the line of sight. */
+    /** Whether [f] is within `hangApart` of another hanging climber, across the line of sight. */
     private fun crowded(c: Walker, calm: Boolean): Boolean {
-        val dx = f[0] - eye.x; val dy = f[1] - eye.y; val dz = f[2] - eye.z; val d2 = max(1e-6f, dx * dx + dy * dy + dz * dz)
+        val eye = eye; val dx = f[0] - eye.x; val dy = f[1] - eye.y; val dz = f[2] - eye.z; val d2 = max(1e-6f, dx * dx + dy * dy + dz * dz)
         for (o in all) if (o !== c && (o.state == ClimberState.Dangle || o.state == ClimberState.Held)) {
             val r = o.on ?: continue; if (calm) r.still(o.ropeT, f3) else r.point(o.ropeT, f3)
             val x = f3[0] - eye.x; val y = f3[1] - eye.y; val z = f3[2] - eye.z; val along = (x * dx + y * dy + z * dz) / d2
             val ax = x - dx * along; val ay = y - dy * along; val az = z - dz * along
-            if (ax * ax + ay * ay + az * az < APART * APART) return true
+            if (ax * ax + ay * ay + az * az < tu.hangApart * tu.hangApart) return true
         }
         return false
     }
@@ -249,7 +258,7 @@ internal class Party(private val w: World, private val eye: P3, private val plan
      * against its outline as view/Props.kt draws it (widest at the snow's rim, then narrower down the rock) and half a body more.
      */
     private fun hides(a: Ledge, x: Float, y: Float, z: Float): Boolean {
-        val k = if (a.kind == AnchorKind.Camp) CAMP_K else 1f; val wall = along(a); val rx = f2[0]; val rz = f2[1]
+        val eye = eye; val k = (if (a.kind == AnchorKind.Camp) CAMP_K else 1f) * spare; val wall = along(a); val rx = f2[0]; val rz = f2[1]
         val ex = eye.x - a.at.x; val ez = eye.z - a.at.z; val dx = x - eye.x; val dy = y - eye.y; val dz = z - eye.z
         val eu = (ex * rx + ez * rz) / (ROCK_W * k); val ev = (ez * rx - ex * rz) / (ROCK_D * k)
         val du = (dx * rx + dz * rz) / (ROCK_W * k); val dv = (dz * rx - dx * rz) / (ROCK_D * k); val q = du * du + dv * dv
@@ -260,7 +269,7 @@ internal class Party(private val w: World, private val eye: P3, private val plan
         for (i in 0..STEPS) {
             val s = from + (to - from) * i / STEPS; val u = eu + du * s; val v = ev + dv * s
             // The rock under a ledge on a wall leans back to the wall.
-            val down = a.at.y - (eye.y + dy * s); val out = outline(down); val b = if (wall) v + LEAN * down.coerceIn(0f, 0.044f) / (ROCK_D * k) else v
+            val down = a.at.y - (eye.y + dy * s); val out = outline(if (spare < 1f) down * SHALLOW else down); val b = if (wall) v + LEAN * down.coerceIn(0f, 0.044f) / (ROCK_D * k) else v
             if (u * u + b * b < out * out) return true
         }
         return false
@@ -315,7 +324,7 @@ internal class Party(private val w: World, private val eye: P3, private val plan
     /** The level direction a ledge's long side runs, to [f2]: along its wall (then true), else across the player's view. */
     private fun along(l: Ledge): Boolean {
         val n = l.normal; val k = sqrt(n.x * n.x + n.z * n.z); val wall = l.real && n.y < tu.upFacing && k > 0.1f
-        f2[0] = if (wall) n.z / k else w.right.x; f2[1] = if (wall) -n.x / k else w.right.z; return wall
+        f2[0] = if (wall) n.z / k else w.across.x; f2[1] = if (wall) -n.x / k else w.across.z; return wall
     }
     /** Two rows of three, the back one half a place aside so that nobody hides behind another; along the wall where the ledge stands out from one, else across the player's view. */
     private fun slot(l: Ledge, i: Int) {
@@ -328,7 +337,7 @@ internal class Party(private val w: World, private val eye: P3, private val plan
         /** Looks only: how fast a step from ledge to rope settles; the fall's shares of `respawn`, depth and curl in metres. */
         const val GLIDE = 9f; const val LANDED = 0.35f; const val DUSTED = 0.65f; const val DROP = 0.30f; const val CURL = 0.04f
         /** Half sizes of a stone's rim as view/Props.kt draws it, with half a body more; the camp's against the others'. */
-        const val ROCK_W = 0.085f; const val ROCK_D = 0.060f; const val CAMP_K = 1.6f; const val SKIDS = 50; const val STEPS = 24; const val LEAN = 0.86f; const val ALL = 33; const val APART = 0.055f
+        const val ROCK_W = 0.085f; const val ROCK_D = 0.060f; const val CAMP_K = 1.6f; const val SKIDS = 50; const val STEPS = 24; const val LEAN = 0.86f; const val ALL = 33; const val WAIST = 20; const val SPARE = 0.9f; const val SHALLOW = 1.25f
         /** Head, waist and boots of a hanging body, metres below the rope. */
         val HANGS = floatArrayOf(0f, 0.022f, 0.045f)
     }

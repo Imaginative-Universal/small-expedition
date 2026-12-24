@@ -94,7 +94,7 @@ Flag 1 is the wordless lesson: one rope by hand, inside 30 s for a newcomer. It 
 
 **11. Gusts** (only once flag 2 is planted). The first starts when `gustFirst` has passed since then and a climber is on a rope with `e >= firstE`. If none has started `gustForce` after flag 2 is planted, the longest occupied rope counts as having e = `firstE` for that first gust (a furnished room can make every rope short). Later ones start `gustGap` after the last one started, or as soon after that as anyone is on a rope. A gust is a warning (`gustWarn`), then a blow (`gustBlow`); sides alternate, left first.
 - In a blow, ropes with `e >= swayMin` sway. Climbers on them crouch, creep at `crouch` speed and lose grip. At grip 0 they slip and dangle under the rope.
-- At most `maxDangle` dangle or are held at once; while that many do, everyone else's grip stops at `gripFloor`. If several reach 0 together, the rearmost slips first. Whoever would hang out of the player's sight behind a stone skids along the rope to the nearest place in the open (head and waist always in sight once the wind drops, boots where the rope allows) and clear of anyone else who hangs; the rescue puts them back where they slipped, so a slip gains no ground.
+- At most `maxDangle` dangle or are held at once; while that many do, everyone else's grip stops at `gripFloor`. If several reach 0 together, the rearmost slips first. Whoever would hang out of the player's sight behind a stone skids along the rope to the nearest place in the open as seen from where the head is then (head and waist in sight once the wind drops, boots where the rope allows; if a stone covers all but 5 cm of the rope, the place that shows most of them) and clear of anyone else who hangs; the rescue puts them back where they slipped, so a slip gains no ground.
 - *Holding*: a rope held by a pinch does not sway; climbers on it walk normally and regain grip. The hold lasts until the pinch opens, however far the hand drifts. One pinch steadies one gust: when a blow ends, that pinch is spent, and the next gust needs a new one.
 - *First gust lesson*: the middle of the exposed rope pulses from the warning on. If it is not held, exactly one slips: the rearmost climber on it when the blow starts, who crouches on the spot. Everyone else's grip stops at `gripFloor`. That dangle lasts `dangleFirst`.
 
@@ -273,6 +273,7 @@ All live in one Kotlin object, `Tuning`. Lengths in metres, times in seconds, an
 | `gripBack` | 0.5 | 0.2-1 | recovery between gusts |
 | `gripFloor` | 0.1 | 0.05-0.3 | grip of those spared |
 | `maxDangle` | 2 | 1-3 | rescues at once |
+| `hangApart` | 0.055 | 0.045-0.08 | two who hang never cover each other, seen from the player |
 | `dangleTime`, `dangleFirst` | 8, 15 | 6-12, 10-20 | time to rescue |
 | `lift` | 0.03 | 0.02-0.06 | effort of a rescue |
 | `respawn` | 4 | 2-6 | cost of a fall |

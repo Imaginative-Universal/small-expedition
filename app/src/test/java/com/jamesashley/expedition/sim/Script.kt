@@ -73,7 +73,7 @@ fun P3.raised(deg: Float): P3 {
 }
 
 /** Plays at [dt] a frame, in the call order of Api.kt. Keeps every event with its time. */
-class Player(val run: Expedition, var dt: Float = 1f / 72, val eye: P3 = EYE, yaw: Float = 0f) {
+class Player(val run: Expedition, var dt: Float = 1f / 72, var eye: P3 = EYE, yaw: Float = 0f) {
     private val deg = Math.toDegrees(yaw.toDouble()).toFloat()
     /** Up and behind: nothing of the game is there. */
     val away = AWAY.turned(deg)

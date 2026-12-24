@@ -176,7 +176,8 @@ internal class Cord(override val id: Int, override val a: Ledge, override val b:
 }
 
 /** What the rules share: anchors, ropes, flags, the coil, waiting events. */
-internal class World(val tu: Tuning, val right: P3) {
+internal class World(val tu: Tuning, /** Across the layout, which the solver may have turned. */ val right: P3,
+                     /** Across the launch heading: how ledges in the air or on a table are drawn. */ val across: P3 = right) {
     val anchors = ArrayList<Ledge>(); val ropes = ArrayList<Cord>(); val events = ArrayList<Event>()
     var phase = Phase.Camp
     /** 0 is the camp; 1 to 3 the flags shown so far, and the solver's way to each. */

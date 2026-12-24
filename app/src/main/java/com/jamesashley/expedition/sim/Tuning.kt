@@ -136,6 +136,8 @@ data class Tuning(
     val gripFloor: Float = 0.1f,
     /** Rescues at once. Safe: 1-3. */
     val maxDangle: Int = 2,
+    /** How far apart two who hang are, seen from the player. Safe: 0.045-0.08. */
+    val hangApart: Float = 0.055f,
     /** Time to rescue. Safe: 6-12, 10-20. */
     val dangleTime: Float = 8f,
     val dangleFirst: Float = 15f,

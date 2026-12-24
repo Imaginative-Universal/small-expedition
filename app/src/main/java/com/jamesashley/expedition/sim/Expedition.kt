@@ -17,8 +17,8 @@ class Expedition(private val surfaces: Surfaces, eye: P3, yaw: Float, seed: Int,
     private var eye = eye
     private var look: P3? = null
     private val mountain = Mountain(surfaces, eye, yaw, tu)
-    private val w = World(tu, Mountain.turned(P3(1f, 0f, 0f), mountain.yaw))
-    internal val party = Party(w, eye) { flag, _ -> planted(flag) }
+    private val w = World(tu, Mountain.turned(P3(1f, 0f, 0f), mountain.yaw), Mountain.turned(P3(1f, 0f, 0f), yaw))
+    internal val party = Party(w, { this.eye }) { flag, _ -> planted(flag) }
     private val weather = Weather(w, party) { for (h in hands) if (h.cord != null) h.spent = true }.also { party.weather = it }
     private val hands = Array(2) { Hand(it) }
 

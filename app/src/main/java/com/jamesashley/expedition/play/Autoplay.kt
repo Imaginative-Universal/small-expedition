@@ -733,6 +733,7 @@ class Autoplay(private val game: TheGame) {
 
     /** 31's proof and 32: a new run at the camp without the title; then the bar's Quit, answered with Quit. The app ending is Android's to log. */
     private suspend fun quitStep() {
+        leaving = false
         val what = "the bar's Restart, answered with Restart: a new run at the camp without the title"
         if (now != null && await(12f) { run.phase == Phase.Camp || run.phase == Phase.First } && titles == 0) pass(31, what) else stuck(31, "$what: titles seen $titles")
         pause(2f)
