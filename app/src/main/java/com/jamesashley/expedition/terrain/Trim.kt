@@ -22,6 +22,9 @@ internal class Trim(private val level: Level, private val m: Body, private val s
     private var pos = FloatArray(9 * 14000); private var nor = FloatArray(3 * 14000); private var paint = ByteArray(14000); private var band = ByteArray(14000); private var shade = FloatArray(3 * 14000); private var n = 0
     var solid = 0; private set
     private var bare = 0
+    /** Where in the mesh each pine and stone lies, and where it stands. */
+    internal val things = ArrayList<Thing>()
+    internal class Thing(val first: Int, val last: Int, val at: P3)
     private val top = max(level.peaks.maxOf { it.tip.y }, level.ledges.maxOf { it.at.y })
 
     /** A facet a, b, c, counter-clockwise from outside. [tone] -1: by the light. */
@@ -242,7 +245,7 @@ internal class Trim(private val level: Level, private val m: Body, private val s
                 val s = m.along(P3(x, 0.22f, z), P3(0f, -1f, 0f), 0.3f) ?: continue
                 if (s.at.y < 0.002f || s.at.y > 0.25f * top || s.normal.y < 0.45f || !free(s.at, h, h * 0.23f) || all.any { it.to(s.at) < 0.017f } || n == 0 && all.any { it.to(s.at) < 0.09f }) continue
                 if (m.depth(s.at + P3(0f, h * 0.55f, 0f)) < h * 0.2f) continue
-                pine(s.at, h); all += s.at; n++; left--
+                val was = this.n; pine(s.at, h); things += Thing(was, this.n, s.at); all += s.at; n++; left--
             }
         }
     }
@@ -258,8 +261,9 @@ internal class Trim(private val level: Level, private val m: Body, private val s
             if (dirs.any { m.depth(at.at + it + P3(0f, -0.0005f, 0f)) > 0f }) continue
             val low = at.at.y - max(0.0005f, min(0.002f, at.at.y)); val p = P3(at.at.x, low, at.at.z); val h = at.at.y - low + s * r(0.8f, 1.3f); val lid = P3(r(-0.2f, 0.2f) * s, h, r(-0.2f, 0.2f) * s)
             val ring = Array(k) { p + dirs[it] }; val up = Array(k) { p + dirs[it] * 0.6f + lid + P3(0f, -h * r(0f, 0.35f), 0f) }
+            val was = n
             for (i in 0 until k) { val j = (i + 1) % k; quad(ring[i], ring[j], up[j], up[i], RockMesh.STONE); face(p + lid, up[i], up[j], RockMesh.STONE); face(p, ring[j], ring[i], RockMesh.STONE, Tones.DEEP) }
-            left--
+            things += Thing(was, n, at.at); left--
         }
     }
 

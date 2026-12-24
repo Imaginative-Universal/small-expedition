@@ -63,7 +63,7 @@ class StrayTest {
                 if (gaze) p.lookAt(a.at) else { p.look = p.away; p.at[1] = a.at }
                 p.frame(); assertEquals(name, Grab.Pull, p.grab(1)); assertEquals(name, a, p.run.pull!!.from); assertFalse(name, p.run.basket!!.held)
             }
-            q.look = q.away; val h = q.run.basket!!.handle; if (gaze) q.lookAt(h) else q.at[1] = h; q.frame(); val g = q.grab(1)
+            q.look = q.away; val h = q.run.basket!!.handle; if (gaze) q.lookAt(h) else q.at[1] = h; q.frame(); val lit = q.run.hover?.target; val g = q.grab(1); assertEquals("what lights is what is taken", g == Grab.Hold && q.run.basket!!.held, lit == Target.Basket)
             val rival = q.trek.w.anchors.any { if (gaze) angle(q.eye, q.look, it.at) < 1f else it.at.to(h) < .01f }; if (!rival) { assertEquals("level $level leg ${leg + 1} gaze $gaze", Grab.Hold, g); assertTrue(q.run.basket!!.held) }
         }
         println("handle: $close pinches at a ledge with the handle in reach too"); assertTrue(close > 0)

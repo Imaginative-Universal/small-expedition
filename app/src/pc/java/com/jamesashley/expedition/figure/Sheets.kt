@@ -64,7 +64,7 @@ class Sheets {
     }
     /** What they do while they wait, a strip each, large and as small as in the game; then the pieces for two. */
     @Test fun waiting() {
-        val solo = Deed.entries.filter { it.who >= 0 } + Deed.Stretch + Deed.Trip; val two = listOf(Deed.Throw, Deed.Lean, Deed.Map); val cols = 9; val big = Shot(cols, solo.size + two.size * 1, 150); val small = Shot(cols, solo.size + two.size, 54); val b = Batch(3000)
+        val solo = Deed.entries.filter { it.who >= 0 && !it.rite } + Deed.Stretch + Deed.Trip; val two = listOf(Deed.Throw, Deed.Lean, Deed.Map); val cols = 9; val big = Shot(cols, solo.size + two.size * 1, 150); val small = Shot(cols, solo.size + two.size, 54); val b = Batch(3000)
         for ((row, d) in solo.withIndex()) { val id = if (d.who >= 0) d.who else if (d == Deed.Stretch) 1 else 0; val f = Figure(Kit.rigs[id]); f.state = ClimberState.Wait; f.faceX = 0.25f * (id % 3 - 1); f.faceZ = 1f; for (i in 0..30) f.step(dt, 0f, 0.16f, 0.6f); var t = 0f
             for (c in 0 until cols) { val until = d.long * (c + 0.6f) / cols; while (t < until) { t += dt; f.deed = d; f.deedT = t; f.step(dt, 0f, 0.16f, 0.6f) }
                 for (p in listOf(big, small)) { val e = p.open(0f, 0.019f, 0f, 0.058f, 0f); p.floor(0f, 0f, 0f, 0.022f); b.begin(); b.eye(e[0], e[1], e[2]); f.write(b); p.draw(b); p.close(row * cols + c, if (c == 0) "${Rig.NAMES[id]} $d" else "%.1f".format(t)) } } }

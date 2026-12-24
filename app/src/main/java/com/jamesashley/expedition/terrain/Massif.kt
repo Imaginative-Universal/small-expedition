@@ -102,6 +102,9 @@ class Massif(val level: Level) {
     val mesh: RockMesh
     /** Facets of [mesh] before this are solid rock and ledges; the rest is trimming that [depth] does not know. */
     val solid: Int
+    /** What the last [standing] took, for the tests. */
+    internal var spilled = ""
+    internal val trims: List<Trim.Thing>
     /** The same mountain with its foot in a bank of cloud, for Base.Cloud: drawn instead of [mesh]. Made when first asked for (some 0.1 s). */
     val cloud: RockMesh by lazy { synchronized(shape) { Trim(level, body, shape).cloud() } }
     /** The rock that grows out of a wall [Shape.BACK] behind the foot: its outline carried straight back to the wall, flush and closed. */
@@ -124,8 +127,14 @@ class Massif(val level: Level) {
         val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}")
         val thin = thin(fine); lap("thin ${thin.tris}")
         body = Body(thin, shape.shelves); lap("near")
-        val t = Trim(level, body, shape); mesh = t.mesh(); solid = t.solid; lap("trim ${mesh.count}")
+        val t = Trim(level, body, shape); mesh = t.mesh(); solid = t.solid; trims = t.things; lap("trim ${mesh.count}")
     }
+
+    /**
+     * The mountain put down on [top], for Base.Top: where that surface ends under the foot, the snow spills over its edge. Only the
+     * foot is new, the rock is [mesh]'s; under 0.15 s, off the main thread. Null: nothing is known of the surface, all as built.
+     */
+    fun standing(top: Tabletop?): Standing = if (top == null) Standing(mesh, this, null) else Spill(this, top).let { s -> s.make().also { spilled = s.log.toString() } }
 
     private fun thin(s: Skin) = Thin(s) { x, y, z -> z < -Shape.BACK + 0.0005f || shape.shelves.any { abs(y - it.c.y - Shape.TOP) < 0.002f && it.c.to(P3(x, y, z)) < 0.12f } }.to(ROCK)
 

@@ -165,7 +165,8 @@ interface Pull : Line {
     val zip: Boolean get() = false
 }
 
-enum class Target { Anchor, Rope, Climber }
+/** [Basket]: the handle of the haul; its id is 0. */
+enum class Target { Anchor, Rope, Climber, Basket }
 /** What a pinch now would grab: it swells (rule 2). [id] is the anchor's, rope's or climber's. */
 class Hover(val hand: Int, val target: Target, val id: Int, val at: P3)
 

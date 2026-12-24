@@ -26,7 +26,7 @@ class FirstRopeTest {
             fun of(what: String, f: (Person) -> Boolean): String { val a = all.filter { f(it.who) }; return "$what ${Sum("", a).within.let { "%.1f%%".format(it) }} of ${a.size}" }
             return listOf(of("tips never nearer than 21 mm", { it.shut > .021f }), of("noise over 5 mm", { it.noise > .005f }), of("both", { it.shut > .021f && it.noise > .005f }), of("tips over 21 mm and noise under 3 mm", { it.shut > .021f && it.noise < .003f }), of("slow to open (over 0.45 s)", { it.opens > .45f }), of("eyes not known to the app", { !it.eyes }), of("reaches for the coil", { it.coil }), of("left-handed", { !it.right })).joinToString("; ")
         }
-        fun causes(): String { val w = all.flatMap { it.why }; val first = all.mapNotNull { it.why.firstOrNull() }; return first.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.joinToString("; ") { it.key + " %.1f%%".format(it.value * 100f / all.size) } + " (attempts lost in all ${w.size}; a resting hand pulled in ${all.count { it.strange > 0 }})" }
+        fun causes(): String { val w = all.flatMap { it.why }; val first = all.mapNotNull { it.why.firstOrNull() }; return first.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.joinToString("; ") { it.key + " %.1f%%".format(it.value * 100f / all.size) } + "; who took another ledge: " + all.withIndex().filter { it.value.why.firstOrNull() == "took another ledge" }.take(6).joinToString(" ") { "${it.index}" } + " (attempts lost in all ${w.size}; a resting hand pulled in ${all.count { it.strange > 0 }})" }
     }
 
     @Test fun clumsyHands_getTheFirstRope() {

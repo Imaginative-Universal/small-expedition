@@ -35,8 +35,26 @@ enum class Deed(val who: Int, val long: Float) {
     Map(-1, 4.0f), Advise(-1, 4.0f),
 
     /** Out of the tent: arms up and a long stretch; over the guy rope and flat on the face. */
-    Stretch(-1, 2.3f), Trip(-1, 1.9f);
+    Stretch(-1, 2.3f), Trip(-1, 1.9f),
 
+    // On the summit, after the cheer: parts in the scenes of [Finale]; the poses are in [Rites].
+    /** 1: takes the mitten up and shows it; the others see it. */
+    Fetch(-1, 4.1f), Marvel(-1, 3.9f),
+    /** 2: a hand into the cold ashes; the shiver goes round. */
+    Touch(-1, 4.3f), Round(-1, 4.3f),
+    /** 3: the two mittens put together; applause. */
+    Pair(-1, 4.9f), Clap(-1, 4.6f),
+    /** 4: the cut rope from hand to hand. 5: the lantern lifted; the others look for him. 6: heads down. */
+    Pass(-1, 5.0f), Heave(-1, 4.7f), Lookout(-1, 4.5f), Bow(-1, 4.8f),
+    /** 7: round the warm fire, and Bram with the kettle. */
+    Warm(-1, 4.8f), Kettle(-1, 4.8f),
+    /** 8: he is held, and they sit down to tea, for as long as the player looks. */
+    Seven(-1, 3600f),
+    /** A free climb: round the flag hand in hand; one is thrown up in the air, and one cannot look; three times down and hooray. */
+    Ring(-1, 4.2f), Toss(-1, 4.6f), Tossed(-1, 4.6f), Cover(-1, 4.6f), Huddle(-1, 4.2f);
+
+    /** Belongs to the summit, not to the waiting. */
+    val rite get() = this >= Fetch
     companion object { val all = entries.toTypedArray() }
 }
 
@@ -44,27 +62,17 @@ enum class Deed(val who: Int, val long: Float) {
  * The poses of the [Deed]s, over a [Pose] at rest, and what is in their hands. Millimetres for Ada's size, as everywhere. Every one
  * works with the whole body: at 0.7 m a mitten is seven pixels, an arm thrown up is a shape. No allocation. Main thread only.
  */
-internal class Deeds(private val rig: Rig, private val p: Pose, private val box: Toybox) {
+internal class Deeds(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
     /** A turn of the whole figure, radians, on top of where it faces. */
     var whirl = 0f; private set
     /** Broken off in the middle of a turn: how far round they are, once. */
     fun unwind(): Float { val w = whirl; whirl = 0f; return w }
-    private val toys = rig.toys
+    private val rites = Rites(rig, p, box)
     private val pack = rig.part("pack"); private val axe = rig.part("pack.axe"); private val goggles = rig.part("head.goggles"); private val skis = rig.part("pack.ski")
 
-    private fun hip(h: Float, z: Float = 0f, x: Float = 0f) { p[Pose.HIP] = h; p[Pose.HIP_Z] = z; p[Pose.HIP_X] = x }
-    private fun trunk(lean: Float, roll: Float = 0f, twist: Float = 0f) { p[Pose.LEAN] = lean; p[Pose.ROLL] = roll; p[Pose.TWIST] = twist }
-    private fun head(nod: Float, turn: Float = 0f, tilt: Float = 0f) { p[Pose.NOD] = nod; p[Pose.TURN] = turn; p[Pose.TILT] = tilt }
-    private fun feet(x: Float, z: Float = 0f, out: Float = 0.2f) { p.foot(false, x, 0f, z, 0f, out); p.foot(true, -x, 0f, z, 0f, out) }
-    /** 0 before [a], 1 after [b], soft between. */
-    private fun ramp(t: Float, a: Float, b: Float) = soft((t - a) / (b - a))
-    /** 1 between [a] and [b], coming and going within [e]. */
-    private fun span(t: Float, a: Float, b: Float, e: Float = 0.25f) = soft((t - a) / e) * soft((b - t) / e)
-    private fun sit() { p[Pose.HIP] = -4.4f; p[Pose.HIP_Z] = -1f; p.foot(false, 3.0f, 0f, 6.2f, -0.5f, 0.3f); p.foot(true, -3.0f, 0f, 6.2f, -0.5f, 0.3f) }
-
-    /** At [t] seconds into [d]. The other one's feet, in this one's own frame, are at ([mx], [mz]). */
-    fun pose(d: Deed, t: Float, mx: Float, mz: Float) {
-        whirl = 0f; val k = span(t, 0f, d.long, 0.22f)
+    /** At [t] seconds into [d]. The other one's feet, in this one's own frame, are at ([mx], [mz]); [n]: which of several in the same part of a scene. */
+    fun pose(d: Deed, t: Float, mx: Float, mz: Float, n: Int = 0) {
+        whirl = 0f; if (d.rite) { rites.pose(d, t, n, mx, mz); return }; val k = span(t, 0f, d.long, 0.22f)
         when (d) {
             Deed.Axe -> {
                 // Two blows, then she leans on it.
@@ -211,10 +219,11 @@ internal class Deeds(private val rig: Rig, private val p: Pose, private val box:
                 p.hands(8.4f, 8f, 2f); p.hands(9.0f, 24f, 4.5f, down); p.foot(false, 2.8f, 0f, -2.6f * max(0f, kick), 0.5f * down); p.foot(true, -2.8f, 0f, -2.6f * max(0f, -kick), 0.5f * down)
                 head(0.55f * down, 0.6f * sin(t * 26f) * shake)
             }
+            else -> {}
         }
     }
 
-    fun face(d: Deed, t: Float): Face = when (d) {
+    fun face(d: Deed, t: Float, n: Int = 0): Face = if (d.rite) rites.face(d, t, n) else when (d) {
         Deed.Axe -> if (t < 2.2f) Face.Effort else Face.Open
         Deed.Sit -> if (t < 1.8f) Face.Effort else Face.Open
         Deed.Pancake, Deed.Twirl, Deed.Snowball, Deed.Handstand, Deed.Stretch -> if (d == Deed.Stretch && t < 1.6f) Face.Effort else Face.Joy

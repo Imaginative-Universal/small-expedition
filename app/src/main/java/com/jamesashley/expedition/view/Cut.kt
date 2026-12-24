@@ -77,7 +77,7 @@ internal object Cutter {
         // The rest is rock: what is low is the foot, the main peak's own is the main piece, the rest goes left and right of it.
         val rock = Array(4) { ArrayList<Int>() }
         for (f in 0 until m.count) if (of[f] < 0) rock[part(x(f), y(f)).ordinal] += f
-        val foot = P3(0f, 0f, 0f); val over = P3(0f, FOOT, 0f)
+        val foot = P3(0f, 0f, 0f); val over = foot
         // In layers from the top down, so that the line between two skies ([Front]) crosses few of them at a time.
         for (k in 0..3) for ((n, c) in rock[k].sortedByDescending { y(it) }.chunked(MOST).withIndex()) out += Piece(Part.entries[k], if (k == 0) foot else over, c.toIntArray(), order = n)
         return out
@@ -168,6 +168,8 @@ internal object Rise {
         val wide = rock(Part.Foot, t); val y = p.pivot.y; val own = of(p, t)
         to[0] = p.pivot.x * wide; to[2] = p.pivot.z * wide
         to[1] = if (y <= Cutter.FOOT) y * wide else Cutter.FOOT * wide + (y - Cutter.FOOT) * rock(p.host, t)
+        // All rock grows from one pivot, or the corners that two pieces share would round apart and show pinholes; the summits still from the foot's top.
+        if (p.part <= Part.Main) to[1] = if (p.part == Part.Foot) 0f else Cutter.FOOT * (wide - own)
         to[3] = if (p.part <= Part.Main) wide else own; to[4] = own
     }
     /** Everything that stands on a ledge, and the first pennant. */

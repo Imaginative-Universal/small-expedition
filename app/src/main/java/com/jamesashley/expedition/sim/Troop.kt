@@ -5,6 +5,13 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     lateinit var trek: Trek
 
     override val pace get() = if (trek.through || trek.byHand) trek.hurry else if (trek.groans) tu.iceRun else tu.trekPace
+    /** Whoever is still behind while others stand waiting already hurries after them. */
+    override fun paceOf(c: Walker): Float {
+        val p = pace; if (p >= tu.trekBehind || trek.through || c.on == null || c.state == ClimberState.Tug) return p
+        if (trek.held) return tu.trekBehind
+        val l = trek.gather; if (c.on!!.other(c.last!!) === l && c.on!!.span - c.gone < tu.spacing) return p
+        for (o in all) if (o !== c && o.ledge === l && o.onLedge) return tu.trekBehind; return p
+    }
     override val uphill get() = tu.trekSlow
     override val home get() = trek.main
     /** Along the ropes where a way is whole; else as the crow flies, behind everyone who has a way. */
@@ -35,6 +42,8 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         if (c.step > 0f) return true
         c.step = 0f; return false
     }
+    override fun follows(c: Walker, at: Ledge) = c.ledge !== at && w.connected(c.ledge!!, at)
+    override fun stands(l: Ledge, i: Int) = if (l === w.camp) CAMP[i] else null
     override fun small(l: Ledge) = l.kind == AnchorKind.Peg
     /** A peg holds `pegRoom`; the others wait on the rope before it, and turn round when the climb goes on elsewhere. */
     override fun queues(c: Walker): Boolean {
@@ -190,7 +199,14 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         val s = trek.surfaces.along(eye, v * (1f / d), d) ?: return false; return !s.room && s.at.to(eye) < d - BEHIND
     }
 
-    private companion object { const val NO_WAY = 100f; const val BEHIND = 0.01f; const val EVAN = 4; const val HOB = 6; /** Metres over the basket's floor. */ const val ON_LOAD = 0.012f
+    private companion object {
+        /**
+         * The camp, metres to the right of its middle and out from it: in front of the tent and beside it, seen from the player's
+         * seat (a little from the right and above). The tent has the left at the back (view/PeakView.kt, TENT_U, TENT_V), the coil
+         * the right at the back; between the ring in the middle and the eye nobody stands, nor where a basket waits.
+         */
+        val CAMP = arrayOf(floatArrayOf(0.052f, 0.024f), floatArrayOf(-0.050f, 0.034f), floatArrayOf(0.024f, -0.036f), floatArrayOf(0.068f, 0.020f), floatArrayOf(-0.031f, 0.036f), floatArrayOf(0.034f, 0.026f), floatArrayOf(-0.072f, 0.020f))
+        const val NO_WAY = 100f; const val BEHIND = 0.01f; const val EVAN = 4; const val HOB = 6; /** Metres over the basket's floor. */ const val ON_LOAD = 0.012f
         /** The longest walk from a rim to a place on the ledge, metres; how near those who set out come to each other, of `spacing`. */
         const val HOP = 0.2f; const val CROWD = 0.6f
         /** How softly a rider comes to a halt in the row, 1 / seconds. */

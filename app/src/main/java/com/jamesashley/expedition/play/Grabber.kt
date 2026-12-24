@@ -82,7 +82,8 @@ class Grabber(private val ctx: SceneContext) {
                 // Still closed from pressing Begin, Restart or Resume: not meant for the mountain.
                 if (back && !down[k]) spent[k] = true
                 if (!down[k] && !spent[k]) {
-                    val near = atSomething(to, k, at)
+                    // While the other hand pulls nothing lights, so then the distance says it.
+                    val near = atSomething(to, k, at) || down[1 - k] && afar[1 - k] && (to as? Run)?.anchors?.any { it.at.to(at) <= REACH } == true
                     if (!near && onPanel(to, p.point)) { spent[k] = true; Log.i(Kit.TAG, "grab: hand $k pinched on a panel, ignored") }
                     else if (!near && resting(to, k, at)) { spent[k] = true; Log.i(Kit.TAG, "grab: hand $k closed at rest while the other reaches, ignored") }
                     else {
@@ -123,10 +124,12 @@ class Grabber(private val ctx: SceneContext) {
         if (!s.down || s.count == seen) return
         seen = s.count
         if (back) return
-        val key = s.key as? Mark ?: return
+        var key = s.key as? Mark ?: return
         // The fingers have told of this pinch already, or it is another's.
         if (down[0] || down[1] || now.any { it != null && it.closed }) return
         val run = to as? Run ?: return
+        // On the mountain, but on nothing of it: before the first rope, or while only the head tells where they look, the rope on the coil is meant.
+        if (key.what == AROUND && run.hover == null && (!ctx.lookFromEyes || run.ropes.none { !it.fixed })) key = marks(ANCHOR, run.coilOn.id, 0)
         val at = (if (key.what == AROUND) aside(eye) else place(run, key)) ?: return
         // The hand that is not seen; with both in view, the main one gives way.
         val m = main; stand = if (now[m] != null && now[1 - m] == null) 1 - m else m; from = at; resting = false
@@ -267,13 +270,17 @@ internal object Boards {
         val half = atan2(com.jamesashley.expedition.ui.PanelSize.RESULT_W * ctx.mPerDp / 2, CARD)
         fun middle(s: Float) = at + s * (party.maxOf { off(angle(it), at) * s }.coerceIn(0f, 0.3f) + 0.07f + half)
         fun behind(s: Float) = outline.filter { abs(off(angle(it), middle(s))) < half + 0.12f }
-        val s = if (behind(-side).size < behind(side).size) -side else side
+        // Never so far from the mountain's middle that the head must turn for it: then rather over rock.
+        val mid = angle(mountain!!); fun far(s: Float) = abs(off(middle(s), mid)) > ASIDE
+        val s = if (far(side) != far(-side)) (if (far(side)) -side else side) else if (behind(-side).size < behind(side).size) -side else side
         val d = ((behind(s).minOfOrNull { sqrt((it.x - e.x) * (it.x - e.x) + (it.z - e.z) * (it.z - e.z)) } ?: 1f) - 0.14f).coerceIn(0.42f, CARD)
         resultScale = d / CARD; val a = middle(s)
         card = Vector3(e.x - sin(a) * d, ctx.eyeHeight - 0.08f * resultScale, e.z - cos(a) * d)
     }
     /** Metres to the card where it stands free. */
     private const val CARD = 0.68f
+    /** The most the card may stand to the side of the mountain, radians. */
+    private const val ASIDE = 0.85f
     /** Where the player's head was when the result came up. */
     var home = P3.ZERO
     /** Where the menu opens while a mountain stands: beside it, on the result panel's side; null when none does. For FuiScene.menuSpot. */

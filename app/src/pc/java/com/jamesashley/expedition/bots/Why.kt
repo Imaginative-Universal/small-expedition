@@ -11,8 +11,7 @@ import com.jamesashley.expedition.terrain.Massif
  */
 fun main(a: Array<String>) {
     val rooms = a[0].toInt(); val ids = a.drop(1).mapNotNull { it.toIntOrNull() }.ifEmpty { (1..8).toList() }
-    val t = Tuning(); val given = a.filter { "=" in it }.associate { it.substringBefore("=") to it.substringAfter("=").toFloat() }
-    val tu = t.copy(trekHurry = given["hurry"] ?: t.trekHurry, trekSoon = given["soon"] ?: t.trekSoon, cheer = given["cheer"] ?: t.cheer)
+    val tu = tuned(a.toList())
     for (id in ids) { val page = Pages.all[id - 1]; val rock = Massif(page.level)
         val jobs = Skill.values().flatMap { s -> listOf(false, true).flatMap { g -> (0 until rooms).map { Triple(s, g, it) } } }; val all = jobs.zip(jobs.onTwo { (s, g, i) -> climb(page, rock, s, g, i, tu = tu) })
         println("== $id ${page.level.name}: ${all.count { it.second.done }} of ${all.size}")

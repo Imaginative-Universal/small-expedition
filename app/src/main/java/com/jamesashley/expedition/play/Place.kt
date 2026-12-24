@@ -4,8 +4,10 @@ import android.util.Log
 import com.jamesashley.expedition.TheGame
 import com.jamesashley.expedition.kit.Chapter
 import com.jamesashley.expedition.kit.Kit
+import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.Stand
 import com.jamesashley.expedition.view.CampView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** The folded tent in front of the player: carried to a real surface and let go, it says where the mountain stands. */
@@ -14,6 +16,7 @@ class Place(private val the: TheGame) : Chapter() {
     private lateinit var placer: CampPlacer
     private lateinit var view: CampView
     private var went = false
+    private var walled = false
 
     override suspend fun build() {
         TheGame.begun = true
@@ -32,6 +35,10 @@ class Place(private val the: TheGame) : Chapter() {
         placer.update(dt)
         view.draw(placer.tent, placer.held, placer.hot, placer.offer, dt, game.fade, placed = placer.placed, camp = the.trip.level.camp)
         the.sounds.title(dt)
+        if (!walled && placer.offer?.on == Base.Wall) {
+            // A wall wants a rock of its own, up to a second's work: begun as soon as one is aimed at.
+            walled = true; val rock = the.trip.rock(ctx.scope); ctx.scope.launch(Dispatchers.Default) { rock.await().mesh(Base.Wall) }
+        }
         val s = placer.placed ?: return
         if (!went) {
             went = true; the.trip.stand = s; Log.i(Kit.TAG, "place: put down, ${said(s)}")

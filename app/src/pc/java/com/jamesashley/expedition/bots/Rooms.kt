@@ -56,3 +56,9 @@ private fun holds(run: Trek, tu: Tuning, at: String) {
 
 /** The PC is shared: many climbs on two threads, whatever the machine has. */
 internal fun <T, R> List<T>.onTwo(f: (T) -> R): List<R> { val pool = java.util.concurrent.Executors.newFixedThreadPool(2); try { return map { x -> pool.submit(java.util.concurrent.Callable { f(x) }) }.map { it.get() } } finally { pool.shutdownNow() } }
+
+/** The game's numbers, but for those named: "hurry=5", "soon=6" and "cheer=1" are [Tuning.trekHurry], [Tuning.trekSoon] and [Tuning.cheer]. */
+internal fun tuned(words: List<String>): Tuning {
+    val t = Tuning(); val given = words.filter { "=" in it }.associate { it.substringBefore("=") to it.substringAfter("=").toFloat() }
+    return t.copy(trekHurry = given["hurry"] ?: t.trekHurry, trekSoon = given["soon"] ?: t.trekSoon, cheer = given["cheer"] ?: t.cheer)
+}

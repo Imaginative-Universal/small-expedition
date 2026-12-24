@@ -98,6 +98,8 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
     protected open fun leftFrom(l: Ledge) = w.ledgeLeft(l)
     /** Pace against `speed`. */
     open val pace get() = if (w.flags[1]?.planted == true) 1f else tu.firstBoost
+    /** The same for [c] alone. */
+    protected open fun paceOf(c: Walker) = pace
     /** How much steepness slows them. */
     protected open val uphill get() = tu.slopeSlow
     /** Where they come out again after a fall. */
@@ -184,7 +186,7 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
     /** Moves along the rope, [way] 1 on or -1 back, at the rules' pace times [pace]; true at the end of it. */
     private fun creep(c: Walker, dt: Float, way: Int, pace: Float): Boolean {
         val r = c.on!!; val s = r.lean(c.ropeT)
-        val v = tu.speed * max(0.1f, 1 - uphill * abs(r.slope(c.ropeT)) / tu.climbLimit) * pace * this.pace
+        val v = tu.speed * max(0.1f, 1 - uphill * abs(r.slope(c.ropeT)) / tu.climbLimit) * pace * paceOf(c)
         val m = v * dt; c.gone = max(0f, c.gone + way * m); c.walked += m
         c.ropeT += c.dir * way * m / (r.run * sqrt(1 + s * s))
         val end = if (c.dir * way > 0) c.ropeT >= 1f else c.ropeT <= 0f
@@ -216,8 +218,12 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
         l.planted = true; w.age++; w.events.add(Event.FlagPlanted(l.at, l.flag, c.id)); planted(l, c); cheerAll()
     }
 
-    fun cheerAll() {
-        for (o in all) if (o.onLedge) { o.state = ClimberState.Cheer; o.cheer = tu.cheer }
+    /** Whether [c] goes on at once, cheering as they walk, when somebody else has reached [at]. */
+    protected open fun follows(c: Walker, at: Ledge) = false
+    /** [at]: where the flag is, if somebody has just come there. */
+    fun cheerAll(at: Ledge? = null) {
+        for (o in all) if (o.onLedge && at != null && follows(o, at)) { o.cheer = tu.cheer; if (o.state == ClimberState.Cheer) o.state = ClimberState.Wait }
+        else if (o.onLedge) { o.state = ClimberState.Cheer; o.cheer = tu.cheer }
         else if (o.state == ClimberState.Walk || o.state == ClimberState.Crouch || o.state == ClimberState.Tug) o.cheer = tu.cheer
     }
 
@@ -411,11 +417,14 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
         val n = l.normal; val k = sqrt(n.x * n.x + n.z * n.z); val wall = (l.real || l.rock) && n.y < tu.upFacing && k > 0.1f
         f2[0] = if (wall) n.z / k else w.across.x; f2[1] = if (wall) -n.x / k else w.across.z; return wall
     }
+    /** Where climber [i] stands on [l] if not in the rows: metres along its long side and out from it. */
+    protected open fun stands(l: Ledge, i: Int): FloatArray? = null
     /** A peg's small ledge, with room for `pegRoom`. */
     protected open fun small(l: Ledge) = false
     /** Two rows of three, the back one half a place aside so that nobody hides behind another; along the wall where the ledge stands out from one, else across the player's view. */
     private fun slot(l: Ledge, i: Int) {
         along(l); val rx = f2[0]; val rz = f2[1]
+        val own = stands(l, i); if (own != null) { f[0] = l.at.x + rx * own[0] - rz * own[1]; f[1] = l.at.y; f[2] = l.at.z + rz * own[0] + rx * own[1]; return }
         if (small(l)) {
             // In a row, the next one up where somebody has left.
             var n = 0; for (o in all) if (o.ledge === l && o.id < i) n++

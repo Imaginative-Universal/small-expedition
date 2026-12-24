@@ -35,7 +35,7 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
     /** A pinch on the handle or the rope over it. */
     fun take(h: Int, p: P3, eye: P3, look: P3): Boolean {
         if (!meant(p, eye, look)) return false
-        holds[h] = true; hand = h; was = p; w.events.add(Event.Grabbed(handle, Target.Rope)); known = true; return true
+        holds[h] = true; hand = h; was = p; w.events.add(Event.Grabbed(handle, Target.Basket)); known = true; return true
     }
     /** Whether a pinch now takes it: by hand and by gaze, where the handle is nearer than anything else. */
     fun meant(p: P3, eye: P3, look: P3): Boolean {

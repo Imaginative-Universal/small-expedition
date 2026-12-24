@@ -81,6 +81,9 @@ class Trip(context: Context) {
         return true
     }
 
+    /** A climb begins: on the mountain of this stage, also when its summit was just reached and the player wants it once more. */
+    fun begin() { up = false }
+
     /** On to the next expedition, or the next mountain of a Free Climb. */
     fun onward() { if (id == 0) { stage++; up = false } else if (id == LAST) choose(0) else choose(id + 1) }
 

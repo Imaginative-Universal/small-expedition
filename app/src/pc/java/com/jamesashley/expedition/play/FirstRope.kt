@@ -12,6 +12,7 @@ import com.jamesashley.expedition.sim.*
 import com.jamesashley.expedition.sim.Target
 import com.jamesashley.expedition.terrain.Massif
 import com.pico.spatial.core.math.Vector3
+import android.util.Log
 import java.util.Random
 import kotlin.math.*
 
@@ -35,14 +36,14 @@ class Person(seed: Int) {
     /** Of each joint, all three ways together, m; and how long an error lasts, s. */
     val noise = f(0.002f, 0.006f); val lasts = f(0.02f, 0.08f)
     /** The closest the tips come as the tracker sees them, and open, m. */
-    val shut = f(0.008f, 0.025f); val open = f(0.045f, 0.075f)
+    val shut = (System.getenv("SHUT") ?: "8 25").split(' ').let { f(it[0].toFloat() / 1000, it[1].toFloat() / 1000) }; val open = f(0.045f, 0.075f)
     /** Seconds to close and to open the fingers, and to carry the rope over. */
     val closes = f(0.15f, 0.70f); val opens = f(0.15f, 0.60f); val carries = f(0.6f, 1.8f)
     /** Metres the hand sinks as it lets go; and how much of the way is still to go when the fingers begin to open. */
     val drops = f(0.03f, 0.10f); val early = f(0f, 0.15f)
     /** Whether the eyes are known, their error in radians, and how far the head stays behind the eyes when they are not. */
     val eyes = !chance(0.2f); val offX = g(0.022f); val offY = g(0.022f); val lag = f(0.10f, 0.35f)
-    val breaks = 3f / 14f
+    val breaks = (System.getenv("BREAKS")?.toFloatOrNull() ?: (3f / 14f))
     /** Reaches for the coil of rope and not for the ring beside it; how many do is a guess. */
     val coil = chance(0.4f)
     fun g(s: Float) = (r.nextGaussian() * s).toFloat().coerceIn(-2.5f * s, 2.5f * s)
@@ -78,6 +79,21 @@ private class Balls(root: com.pico.spatial.core.ecs.Entity) : PickTargets(root) 
     fun hit(eye: P3, look: P3): Any? = said.mapNotNull { b -> val d = b.at - eye; val t = d dot look; val h = b.r * b.r - (d dot d) + t * t; if (h < 0f || t < 0f) null else (t - sqrt(h)) to b.key }.minByOrNull { it.first }?.second
 }
 
+/**
+ * [Trek] as it is; with KINDER=1 in the environment with a rule it does not have (rope-and-party.md: "A lost hand never ties a rope"),
+ * to see what that would be worth: a hand that comes back open, right at a ledge, has let go there. Before the first rope only.
+ */
+private class Kinder(val t: Trek, val tu: Tuning) : Run by t, com.jamesashley.expedition.sim.Hands by t {
+    private val on = System.getenv("KINDER") != null; private val gone = BooleanArray(2); private var hand = -1; private var wait = 0f
+    override fun move(hand: Int, at: P3?, eye: P3, look: P3) { if (at == null) gone[hand] = true; t.move(hand, at, eye, look); if (at != null && this.hand != hand) back = if (gone[hand]) hand else if (back == hand) -1 else back; if (at != null) { gone[hand] = false; here = at } }
+    private var back = -1; private var here = P3.ZERO
+    override fun release(hand: Int) {
+        val p = t.pull
+        if (on && p != null && p.hand == hand && (gone[hand] || back == hand) && t.ropes.none { !it.fixed } && t.anchors.any { it !== p.from && it.at.to(here) <= tu.catchFirst }) { this.hand = hand; wait = tu.releaseBack + 0.03f } else t.release(hand)
+    }
+    fun late(dt: Float) { if (hand < 0) return; wait -= dt; if (wait <= 0f) { val h = hand; hand = -1; t.release(h) } }
+}
+
 /** How one first rope went. [why]: for each attempt that tied nothing, the cause. */
 class Tried(val who: Person, val took: Boolean, val ties: Int, val seconds: Float, val why: List<String>, val strange: Int, val story: List<String>)
 
@@ -97,6 +113,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     val third = level.id == 3; val leg = if (third) 1 else 0
     val run = Trek(level, room, eye0, tu, startLeg = leg)
 
+    val ruled = Kinder(run, tu)
     val root = blank(com.pico.spatial.core.ecs.Entity::class.java)
     val ctx = SceneContext(blank(android.content.ContextWrapper::class.java), root, blank(com.jamesashley.expedition.kit.audio.Sfx::class.java), blank(com.jamesashley.expedition.kit.platform.Walls::class.java)) { null }
     val balls = Balls(root)
@@ -124,6 +141,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     var clock = 0f; var t0 = -1f; val events = ArrayList<Event>(); var dryAt = -9f; var strange = 0
     var took: String? = null; var tiedTo: Anchor? = null; var tied = false; var closedSeen = false; var openedAt = -1f; var lastPull: Pull? = null; var sys = false; var met = true; var broke = false
     val last = arrayOfNulls<Hands.Pinch>(2); var handsAt = -9f; var eyeN = 0f; var headAt = gaze; var sees = P3(0f, 0f, -1f)
+    Log.lines.set(if (story) ArrayList() else null)
     fun say(s: String) { if (story) told.add("%6.2f %s".format(clock, s)) }
 
     fun frame(risen: Boolean = true) {
@@ -144,7 +162,8 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         ctx.pinches[0] = last[0]; ctx.pinches[1] = last[1]
         ctx.pinch.frame(dt); for (k in 0..1) grabber.pinch(k, last[k])
         balls.said.clear()
-        if (risen) { grabber.feed(run); run.step(dt) } else grabber.wait(run)
+        if (risen) { grabber.feed(ruled); ruled.late(dt); run.step(dt) } else grabber.wait(run)
+        if (story) Log.lines.get()?.let { l -> l.filter { it.startsWith("grab: ") && !it.contains(" at ") }.forEach { say("   log $it") }; l.clear() }
         events.clear(); run.drain(events)
         for (e in events) when (e) {
             is Event.Grabbed -> { say("took ${e.target}"); took = e.target.name }
@@ -193,9 +212,10 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         val brk = way != Way.Fingers && p.chance(p.breaks)
         if (brk) { val e = clock + p.f(0.02f, 0.10f); while (clock < e) { frame(); put(hand, gap) }; if (sys) { say("the system's pinch breaks off"); broke = true }; lift() }
         // They look whether something hangs from their fingers.
-        s = clock; while (clock < s + told0 && run.pull == null) { frame(); put(hand, gap) }
+        s = clock; fun own(): Pull? = run.pull?.takeIf { sys || way == Way.System || it.hand == main }
+        while (clock < s + told0 && own() == null) { frame(); put(hand, gap) }
         var cause: String? = null
-        val mine = run.pull?.let { it.from === from } == true
+        val mine = own()?.let { it.from === from } == true
         if (why.isEmpty()) first = mine
         if (!mine) cause = if (way == Way.System && !met) "the look met nothing: the game was not told" else if (way == Way.System && broke) "the system's pinch broke off" else if (took == Target.Anchor.name && run.pull == null) "the pinch broke off at once" else if (run.pull != null) "took another ledge" else if (took != null) "took a ${took!!.lowercase()}" else if (!closedSeen) "the fingers never read as closed" else if (dryAt > a0) "closed on nothing" else "closed, but not told on"
         if (cause == null) {

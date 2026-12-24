@@ -72,6 +72,9 @@ class Toys(private val paints: Paints) {
     val stump = Shape("stump").box(WOOD, -1.7f, -1f, -0.6f, 1.7f, 15f, 0.6f).box(WOOD, -1.7f, 15f, -0.6f, -0.1f, 18.4f, 0.6f).box(INK, -2f, 9f, -0.9f, 2f, 12.4f, 1.5f).done()
     val wax = Shape("wax").box(YELLOW, -2f, -1.4f, -1f, 2f, 1.4f, 1f).done()
 
+    /** Hob's first mitten, upright on its cuff; the one that is found later is the view's. */
+    val mitten = Shape("mitten").box(SNOW, -3.2f, -1.6f, -2.2f, 3.2f, 0.8f, 2.2f).box(RED, -2.8f, 0.8f, -1.8f, 2.8f, 7.4f, 1.8f).box(RED, -2.0f, 7.4f, -1.5f, 2.0f, 8.8f, 1.5f).box(RED, 2.8f, 2.2f, -1.4f, 5.0f, 5.6f, 1.4f).done()
+
     private companion object { // view/Paint.kt's order
         const val RED = 0; const val BLUE = 1; const val YELLOW = 2; const val PINE = 4; const val ROPE = 6; const val SNOW = 8; const val CANVAS = 9; const val BRASS = 10; const val INK = 11; const val WOOD = 14
     }

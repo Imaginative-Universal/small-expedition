@@ -16,6 +16,14 @@ internal class Draw(private val eye: P3, look: P3, private val w: Int = 1200, pr
     /** The table: a plain at y = 0. */
     /** The room's wall behind the camp, for what is not covered. */
     fun wall() { for (y in 0 until H) for (x in 0 until W) { val d = fx * ((x - W / 2f) / k) + fy * ((H / 2f - y) / k) + fz; if (d.z < -1e-4f) { val t = (-0.2502f - eye.z) / d.z; if (t < zb[y * W + x]) { val o = (y * W + x) * 3; val g = 0.52f - 0.05f * (eye + d * t).y; c[o] = g; c[o + 1] = g * 0.99f; c[o + 2] = g * 0.94f; zb[y * W + x] = t } } } }
+    /** A real board of this outline, 2.5 cm thick, over a floor. */
+    fun board(t: Tabletop, floor: Float = -0.72f) {
+        for (y in 0 until H) for (x in 0 until W) { val d = fx * ((x - W / 2f) / k) + fy * ((H / 2f - y) / k) + fz; if (d.y > -1e-4f) continue; val o = (y * W + x) * 3
+            val a = -eye.y / d.y; val p = eye + d * a; if (t.beyond(p.x, p.z) <= 0f) { c[o] = 0.36f; c[o + 1] = 0.27f; c[o + 2] = 0.19f; zb[y * W + x] = a - 0.0003f; continue }
+            val b = (floor - eye.y) / d.y; if (b < zb[y * W + x]) { val q = eye + d * b; val g = if (((q.x + 9) / 0.2f).toInt() % 2 == 0) 0.20f else 0.18f; c[o] = g * 1.1f; c[o + 1] = g; c[o + 2] = g * 0.85f; zb[y * W + x] = b } }
+        val r = t.rim; val n = r.size / 2
+        for (i in 0 until n) { val j = (i + 1) % n; val a = P3(r[i * 2], 0f, r[i * 2 + 1]); val b = P3(r[j * 2], 0f, r[j * 2 + 1]); val e = P3(0f, 0.025f, 0f); tri(a, a - e, b - e, 0.24f, 0.17f, 0.12f); tri(a, b - e, b, 0.24f, 0.17f, 0.12f); tri(a, b - e, a - e, 0.24f, 0.17f, 0.12f); tri(a, b, b - e, 0.24f, 0.17f, 0.12f) }
+    }
     fun table() { for (y in 0 until H) for (x in 0 until W) { val d = fx * ((x - W / 2f) / k) + fy * ((H / 2f - y) / k) + fz; if (d.y < -1e-4f) { val t = -eye.y / d.y; val p = eye + d * t; if (abs(p.x) < 0.75f && p.z > -0.5f && p.z < 0.55f) { val o = (y * W + x) * 3; c[o] = 0.36f; c[o + 1] = 0.27f; c[o + 2] = 0.19f; zb[y * W + x] = t - 0.0005f } } } }
 
     fun tri(a: P3, b: P3, d: P3, r: Float, g: Float, l: Float, s0: Float = 1f, s1: Float = 1f, s2: Float = 1f) {
@@ -64,6 +72,9 @@ internal class Draw(private val eye: P3, look: P3, private val w: Int = 1200, pr
             if (ropes) { var a = m.level.camp; for (l in m.level.legs) for (k in l.way) { val b = m.level.ledge(k); d.rope(m.level.rope(a.key, b.key)); a = b } }
             d.save(name)
         }
+        /** The mountain on the board [t], seen from [eye]. */
+        fun on(m: Massif, t: Tabletop, name: String, eye: P3, at: P3, fov: Float) { val d = Draw(eye, at, fov = fov); d.board(t); d.mesh(m.standing(t).mesh, m.level.sky)
+            var a = m.level.camp; for (l in m.level.legs) for (k in l.way) { val b = m.level.ledge(k); d.rope(m.level.rope(a.key, b.key)); a = b }; d.party(Shape(m.level).shelves[0]); d.save(name) }
         fun front(m: Massif, name: String, cloud: Boolean = false, ropes: Boolean = false, extras: Boolean = true) = view(m, name, P3(0f, 0.45f, 0.80f), P3(0f, 0.29f, 0f), cloud, ropes, fov = 82f, extras = extras)
         fun left(m: Massif, name: String) = view(m, name, P3(-0.85f, 0.62f, 0.80f), P3(0f, 0.27f, 0f))
         fun side(m: Massif, name: String) = view(m, name, P3(1.15f, 0.40f, 0.15f), P3(0f, 0.30f, 0f))

@@ -70,14 +70,28 @@ internal class Shelf(val spec: LedgeSpec, val halfW: Float, val front: Float, va
     }
 }
 
+/** Something solid as a function of space, for [Skinner]: below nought inside. [at] leaves the slope in [gx], [gy], [gz]. */
+internal interface Field {
+    val x0: Float; val x1: Float; val y0: Float; val y1: Float; val z0: Float; val z1: Float
+    /** Heights the grid must have a layer at. */
+    val layers: List<Float> get() = emptyList()
+    var rough: Boolean
+    val gx: Float; val gy: Float; val gz: Float; val stuff: Int; val cellA: Int; val cellB: Int
+    /** Tells where the next points are; not nought: all of them are that far from the surface. */
+    fun focus(x: Float, y: Float, z: Float, rad: Float): Float
+    fun at(x: Float, y: Float, z: Float): Float
+    fun across(a0: Int, b0: Int, a1: Int, b1: Int): P3
+    /** The same once more: [at] and [focus] remember things, so each thread needs its own. */
+    fun twin(): Field
+}
+
 /**
  * The mountain as a function of space: below zero in the rock. Peaks and ridges are blocks cut by planes, chiselled by two
  * sizes of tilted cells, under snow where snow would lie; then the air over and before every ledge is taken away and the
  * ledges put back. [at] leaves the slope and the stuff of the surface nearest by in [gx], [gy], [gz], [stuff].
  */
-internal class Shape(val level: Level, private val ban: Set<String> = emptySet(), /** For a camp on a wall: no snow round the foot; the rock goes on below it, back and down into the wall. */ val hung: Boolean = false) {
-    /** The same once more: [at] and [focus] remember things, so each thread needs its own. */
-    fun twin() = Shape(level, ban, hung)
+internal class Shape(val level: Level, private val ban: Set<String> = emptySet(), /** For a camp on a wall: no snow round the foot; the rock goes on below it, back and down into the wall. */ val hung: Boolean = false) : Field {
+    override fun twin() = Shape(level, ban, hung)
     /** How each ledge is carried, by its key: to [ban] when it turns out not to hold. */
     val picks = HashMap<String, String>()
     private var rnd = Random(level.seed * 7919L + 17)
@@ -104,12 +118,14 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     private val bores = ArrayList<Block>()
     private val big = Cells(level.seed * 31 + 1, 0.100f, 0.170f, 0.100f, 0.024f, 0.24f, 0f)
     private val small = Cells(level.seed * 31 + 2, 0.045f, 0.075f, 0.045f, 0.0050f, 0.14f, 0.6f)
-    val x0: Float; val x1: Float; val y1: Float; val z0: Float; val z1: Float
+    override val x0: Float; override val x1: Float; override val y1: Float; override val z0: Float; override val z1: Float
+    override val y0 get() = -0.008f - (if (hung) 27 * Skinner.STEP else 0f)
+    override val layers get() = shelves.map { it.c.y + TOP - 0.004f }
 
-    var gx = 0f; var gy = 0f; var gz = 0f
-    var stuff = ROCK
+    override var gx = 0f; override var gy = 0f; override var gz = 0f
+    override var stuff = ROCK
     /** The chisel cells of the last point: where they change there is a step in the rock. */
-    var cellA = 0; var cellB = 0
+    override var cellA = 0; override var cellB = 0
 
     init {
         shelves = level.ledges.mapIndexed { i, l ->
@@ -385,7 +401,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     private var nt = 0; private val lt = arrayOfNulls<Block>(256)
     private val scratch = FloatArray(512)
     /** Returns a bound: the surface is at least this far from the point (0 when it may be within [rad]); sign as [at]. */
-    fun focus(x: Float, y: Float, z: Float, rad: Float): Float {
+    override fun focus(x: Float, y: Float, z: Float, rad: Float): Float {
         var m = 1e9f
         for (i in body.indices) { val v = body[i].at(x, y, z); scratch[i] = v; if (v < m) m = v }
         nb = 0; for (i in body.indices) if (scratch[i] <= m + 2 * rad + 0.001f) lb[nb++] = body[i]
@@ -412,9 +428,9 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     }
     private var load = 0f
     /** While only the side of a point counts, not how far. */
-    var rough = false
+    override var rough = false
 
-    fun at(x: Float, y: Float, z: Float): Float {
+    override fun at(x: Float, y: Float, z: Float): Float {
         var f = 1e9f; var b: Block? = null
         for (i in 0 until nb) { val v = lb[i]!!.at(x, y, z); if (v < f) { f = v; b = lb[i] } }
         stuff = ROCK; cellA = 0; cellB = 0; gx = 0f; gy = 1f; gz = 0f
@@ -465,7 +481,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     }
 
     /** The way across the step between two chisel cells, from the first toward the second. */
-    fun across(a0: Int, b0: Int, a1: Int, b1: Int): P3 = if (a0 != a1) big.across(a0, a1) else small.across(b0, b1)
+    override fun across(a0: Int, b0: Int, a1: Int, b1: Int): P3 = if (a0 != a1) big.across(a0, a1) else small.across(b0, b1)
 
     /** 0..1, in flat patches of [size] with straight tilted tops. */
     private fun rag(x: Float, z: Float, size: Float): Float {

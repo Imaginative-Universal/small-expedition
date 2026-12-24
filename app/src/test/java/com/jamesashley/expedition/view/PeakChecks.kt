@@ -71,7 +71,7 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
         val a = FloatArray(5); val all = Cutter.cut(rocks[0].second.mesh, rocks[0].first).filter { it.part <= Part.Main }
         for (i in 0..60) {
             val t = i / 20f; val foot = all.first { it.part == Part.Foot }; Rise.at(foot, t, a); val wide = a[3]; val top = Cutter.FOOT * a[4]
-            for (p in all) { Rise.at(p, t, a); assertEquals(0f, a[0], 0f); assertEquals(0f, a[2], 0f); assertEquals(wide, a[3], 0f); if (p.part != Part.Foot) assertEquals("${p.part} $t", top, a[1], 1e-6f) }
+            for (p in all) { Rise.at(p, t, a); assertEquals(0f, a[0], 0f); assertEquals(0f, a[2], 0f); assertEquals(wide, a[3], 0f); if (p.part != Part.Foot) assertEquals("${p.part} $t", top, a[1] + (Cutter.FOOT - p.pivot.y) * a[4], 1e-6f) }
         }
     }
 
@@ -122,7 +122,7 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
 
     @Test fun scenery_everyLevel_drawsOnlyFiniteQuads() {
         var n = 0; val pen = Pen { p, c -> n++; assertTrue(p.all { it.isFinite() } && c.all { it.isFinite() && it >= 0f }) }
-        for ((_, r) in rocks) { Scenery.card(pen, r.mesh, true); Scenery.slabs(pen, r.mesh, -200f, Tint().set(Sky.Dawn)) }
+        for ((_, r) in rocks) Scenery.card(pen, r.mesh, true)
         Scenery.peg(pen); Scenery.cloud(pen, 180f, 1); Scenery.lightning(pen); Scenery.rays(pen); assertTrue("$n", n > 100)
     }
 }

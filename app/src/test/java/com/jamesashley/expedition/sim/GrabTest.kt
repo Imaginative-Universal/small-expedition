@@ -72,6 +72,7 @@ class GrabTest {
                 Target.Anchor -> { assertEquals(Grab.Pull, g); assertEquals(v.id, p.run.pull!!.from.id); hits++ }
                 Target.Rope -> { assertEquals(Grab.Hold, g); assertTrue(p.run.ropes.first { it.id == v.id }.held); hits++ }
                 Target.Climber -> assertEquals(Grab.Lift, g)
+                Target.Basket -> fail("the slice has none")
                 null -> assertTrue(g == Grab.Nothing || g == Grab.Greet)
             }
             p.run.cancel(); p.release(1)

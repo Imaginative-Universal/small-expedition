@@ -56,6 +56,8 @@ class Figure(val rig: Rig) {
     var hauling = false; var hauled = 0f
     /** What they do to pass the time, in [ClimberState.Wait] only, how long already, s, and the other one's feet, metres. Null breaks it off at once. */
     var deed: Deed? = null; var deedT = 0f; var mateX = 0f; var mateZ = 0f
+    /** Which of several who play the same part of a summit scene ([Finale]). */
+    var deedN = 0
     /** Where they all look: a place someone points at. */
     var watch: P3? = null
     /** Ride: in the basket, not on a palm. */
@@ -78,6 +80,8 @@ class Figure(val rig: Rig) {
     var stepped = false; private set
     /** The face it wears. */
     var face = Face.Open; private set
+    /** Which way it faces now, radians about y, 0 along +z. */
+    val heading get() = yaw
     /** False: too small to draw. */
     var visible = false; private set
 
@@ -229,7 +233,7 @@ class Figure(val rig: Rig) {
         val kind = act % ACTS
         when (state) {
             ClimberState.Tent -> {}
-            ClimberState.Wait -> when (kind) { 1 -> walk(false); 2 -> cheers(); 3 -> brace(); 4 -> haul(); 5 -> teeter(); 0 -> idle(); else -> { local(mateX, y, mateZ); deeds.pose(Deed.all[kind - DEEDS], deedT, v[0], v[2]) } }
+            ClimberState.Wait -> when (kind) { 1 -> walk(false); 2 -> cheers(); 3 -> brace(); 4 -> haul(); 5 -> teeter(); 0 -> idle(); else -> { local(mateX, y, mateZ); deeds.pose(Deed.all[kind - DEEDS], deedT, v[0], v[2], deedN) } }
             ClimberState.Walk -> { walk(true); if (cheer > 0f) armsUp() }
             ClimberState.Tug -> if (moving > 0.5f) walk(true) else tug()
             ClimberState.Crouch -> crouch()
@@ -621,7 +625,7 @@ class Figure(val rig: Rig) {
             ClimberState.Freeze -> if (own % 3.2f < 1.1f) Face.Fright else Face.Worry
             ClimberState.Cheer -> Face.Joy
             ClimberState.Walk -> if (cheer > 0f || wave > 0f) Face.Joy else if (help != null || slope > 0.6f) Face.Effort else if (id == EVAN && ropeT < 0.18f) Face.Worry else Face.Open
-            else -> if (cheer > 0f || wave > 0f || gazing != null) Face.Joy else if (deed != null && act % ACTS >= DEEDS) deeds.face(deed!!, deedT) else if (crack > 0f) if (crack > 0.55f) Face.Fright else Face.Worry else if (hauling && !windy) Face.Effort else if (glad && !windy) Face.Joy else if (windy) Face.Worry else if (help != null) Face.Effort else Face.Open
+            else -> if (cheer > 0f || wave > 0f || gazing != null) Face.Joy else if (deed != null && act % ACTS >= DEEDS) deeds.face(deed!!, deedT, deedN) else if (crack > 0f) if (crack > 0.55f) Face.Fright else Face.Worry else if (hauling && !windy) Face.Effort else if (glad && !windy) Face.Joy else if (windy) Face.Worry else if (help != null) Face.Effort else Face.Open
         }
         faceFor += dt
         val every = 3.1f + (id * 0.77f) % 1.8f; val shut = own % every < 0.12f
@@ -662,7 +666,7 @@ class Figure(val rig: Rig) {
         /** The height the trunk turns about, and how far under a rope it is for one who hangs, mm. */
         private const val HIPS = 6.2f; private const val HANG = -21f
         /** Acts a state may have; how much longer than usual an arm gets in a cheer; how far from the player's eye a face turns to a friend, radians; pulls a haul. */
-        private const val ACTS = 40; private const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
+        private const val ACTS = 64; private const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
         /** How far a mitten that points is from the shoulder, mm. */
         private const val ARM = 15f
         /** A friend's eyes over their feet, m. */

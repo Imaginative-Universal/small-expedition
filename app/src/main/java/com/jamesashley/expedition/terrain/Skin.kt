@@ -14,10 +14,11 @@ internal class Skin(val v: FloatArray, val t: IntArray) { val tris get() = t.siz
  * it meet, so edges stay sharp). Before that the inside and outside samples are made so that no cell is ambiguous, hollows
  * are filled and loose pieces dropped: the skin is then one closed surface.
  */
-internal class Skinner(private val shape: Shape, private val threads: Int = THREADS) {
-    private val xs = steps(shape.x0, shape.x1, STEP, emptyList())
-    private val ys = steps(-0.008f - (if (shape.hung) 27 * STEP else 0f), shape.y1, STEP, shape.shelves.flatMap { listOf(it.c.y + Shape.TOP - 0.004f) })
-    private val zs = steps(shape.z0, shape.z1, STEP, emptyList())
+internal class Skinner(private val shape: Field, private val threads: Int = THREADS, step: Float = STEP) {
+    private val shelves = (shape as? Shape)?.shelves ?: emptyList(); private val hung = shape is Shape && shape.hung
+    private val xs = steps(shape.x0, shape.x1, step, emptyList())
+    private val ys = steps(shape.y0, shape.y1, step, shape.layers)
+    private val zs = steps(shape.z0, shape.z1, step, emptyList())
     private val nx = xs.size; private val ny = ys.size; private val nz = zs.size
     private val f = FloatArray(nx * ny * nz)
     private fun ix(i: Int, j: Int, k: Int) = (k * ny + j) * nx + i
@@ -89,11 +90,12 @@ internal class Skinner(private val shape: Shape, private val threads: Int = THRE
         }
         return n
     }
-    private fun whole() {
+    private fun whole(most: Boolean = true) {
         flood(0, 1, false)
         for (o in f.indices) if (f[o] >= 0 && seen[o] == 0.toByte()) f[o] = -1e-4f
         var best = 0; var tag = 2; val size = IntArray(120)
         for (o in f.indices) if (f[o] < 0 && seen[o] == 0.toByte() && tag < 120) { size[tag] = flood(o, tag.toByte(), true); if (size[tag] > size[best]) best = tag; tag++ }
+        if (!most) return
         dropped = tag - 3
         for (o in f.indices) if (f[o] < 0 && seen[o] != best.toByte()) f[o] = 1e-4f
     }
@@ -108,7 +110,7 @@ internal class Skinner(private val shape: Shape, private val threads: Int = THRE
             list += if (n < at.size) at.copyOf(n) else IntArray(0)
         }
         // But not what carries a ledge: over a rope's way it may well hang on by no more.
-        fun carries(o: Int): Boolean { val x = xs[o % nx]; val y = ys[o / nx % ny]; val z = zs[o / big]; return shape.shelves.any { val dx = x - it.c.x; val dz = z - it.c.z; y < it.c.y && y > it.c.y - 0.09f && dx * dx + dz * dz < 0.0064f } }
+        fun carries(o: Int): Boolean { val x = xs[o % nx]; val y = ys[o / nx % ny]; val z = zs[o / big]; return shelves.any { val dx = x - it.c.x; val dz = z - it.c.z; y < it.c.y && y > it.c.y - 0.09f && dx * dx + dz * dz < 0.0064f } }
         for (c in list) if (c.none(::carries)) for (o in c) if (ys[o / nx % ny] > 0.05f) for (k in -2..2) for (j in -2..2) for (i in -2..2) if (i * i + j * j + k * k <= 6) { val q = o + i + j * nx + k * big; if (f[q] < 0) f[q] = 1e-4f }
     }
 
@@ -117,12 +119,12 @@ internal class Skinner(private val shape: Shape, private val threads: Int = THRE
         val big = nx * ny; val core = BooleanArray(f.size); val keep = BooleanArray(f.size)
         for (o in big until f.size - big) core[o] = f[o] < 0 && f[o - 1] < 0 && f[o + 1] < 0 && f[o - nx] < 0 && f[o + nx] < 0 && f[o - big] < 0 && f[o + big] < 0
         for (k in 1 until nz - 1) for (j in 1 until ny - 1) for (i in 1 until nx - 1) { val o = ix(i, j, k); if (core[o]) for (c in -1..1) for (b in -1..1) for (a in -1..1) if (a * a + b * b + c * c <= 2) keep[o + a + b * nx + c * big] = true }
-        for (k in 1 until nz - 1) if (zs[k] < -0.05f) for (j in 1 until ny - 1) if (ys[j] > 0.05f || shape.hung) for (i in 1 until nx - 1) { val o = ix(i, j, k); if (f[o] >= 0f || keep[o]) continue
-            val x = xs[i]; val y = ys[j]; if (shape.level.peaks.any { y > it.tip.y - 0.07f && abs(x - it.tip.x) < 0.07f }) continue; f[o] = 1e-4f; mended++ }
+        for (k in 1 until nz - 1) if (zs[k] < -0.05f) for (j in 1 until ny - 1) if (ys[j] > 0.05f || hung) for (i in 1 until nx - 1) { val o = ix(i, j, k); if (f[o] >= 0f || keep[o]) continue
+            val x = xs[i]; val y = ys[j]; if ((shape as Shape).level.peaks.any { y > it.tip.y - 0.07f && abs(x - it.tip.x) < 0.07f }) continue; f[o] = 1e-4f; mended++ }
     }
 
     /** What one thread needs: a shape of its own, and the crossings it finds: place and slope of the surface on every grid edge it cuts. */
-    private class Worker(val shape: Shape) {
+    private class Worker(val shape: Field) {
         var hp = FloatArray(6 * 4000); var hn = 0
         fun cross(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, in0: Boolean): Int {
             // a inside, b outside.
@@ -155,10 +157,13 @@ internal class Skinner(private val shape: Shape, private val threads: Int = THRE
     /** All crossings, layer after layer. */
     private var hp = FloatArray(0)
 
+    /** Samples a body that may be of several pieces. */
+    fun ready(): Skinner { sample(); mend(); whole(false); mend(); return this }
+
     /** The ledges with no rock of the one great piece under them. */
     fun hanging(): List<String> {
         sample(); plane(); knobs(); mend(); whole(); mend()
-        return shape.shelves.filter { s -> var i = 0; while (xs[i + 1] < s.c.x) i++; var k = 0; while (zs[k + 1] < s.c.z) k++; var j = 0; while (ys[j + 1] < s.c.y - 0.022f) j++; (0..7).count { f[corner(ix(i, j, k), it)] < 0 } < 8 }.map { it.spec.key }
+        return shelves.filter { s -> var i = 0; while (xs[i + 1] < s.c.x) i++; var k = 0; while (zs[k + 1] < s.c.z) k++; var j = 0; while (ys[j + 1] < s.c.y - 0.022f) j++; (0..7).count { f[corner(ix(i, j, k), it)] < 0 } < 8 }.map { it.spec.key }
     }
     /** For a camp at a wall: the slice each sample was carried back from. */
     private var from: IntArray? = null

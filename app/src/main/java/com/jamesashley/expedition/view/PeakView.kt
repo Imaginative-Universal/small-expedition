@@ -115,7 +115,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         level.find?.let { f -> FINDS[f.what]?.let { shed.load(it) } }
         if (level.haul != null) shed.load("basket", "pulley")
         shed.load("hand_wood")
-        mesh = withContext(Dispatchers.Default) { if (stand.on == Base.Cloud) rock.cloud else rock.mesh }
+        mesh = withContext(Dispatchers.Default) { rock.mesh(stand.on) }
         val pieces = withContext(Dispatchers.Default) { Cutter.cut(mesh, rock.level) }
         top = rock.level.peaks.maxOf { it.tip.y }
         skies = (listOf(level.sky) + level.legs.mapNotNull { it.sky } + (if (level.day > 0f) listOf(Sky.Dusk) else emptyList())).distinct()
@@ -129,7 +129,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         figures = OneMesh(root, FIGURES, centre, half); made++; delay(PAUSE)
         if (ctx.autoplay) { hands = dyn("peak hands", HAND_CAP, centre, half); delay(PAUSE) }
 
-        val bake = BakeMesh(); val tints = skies.map { Tint().set(it) }; val bands = withContext(Dispatchers.Default) { skies.map { rock.bands(it, stand.on == Base.Cloud) } }; val rims = HashMap<String, FloatArray>()
+        val bake = BakeMesh(); val tints = skies.map { Tint().set(it) }; val bands = withContext(Dispatchers.Default) { skies.map { rock.bands(it, stand.on) } }; val rims = HashMap<String, FloatArray>()
         for ((n, p) in pieces.withIndex()) {
             val coats = tints.mapIndexed { i, t -> prop(rockMesh(bake, "rock $n", p, t, bands[i], rock.level)).also { delay(PAUSE) } }
             rocks.add(Rock(p, coats, p.facets.minOf { f -> min(mesh.pos[f * 9 + 1], min(mesh.pos[f * 9 + 4], mesh.pos[f * 9 + 7])) }, p.facets.maxOf { f -> max(mesh.pos[f * 9 + 1], max(mesh.pos[f * 9 + 4], mesh.pos[f * 9 + 7])) }, p.facets.map { f -> (mesh.pos[f * 9 + 1] + mesh.pos[f * 9 + 4] + mesh.pos[f * 9 + 7]) / 3 }.sorted()[p.facets.size / 2])); if (p.part == Part.Ledge) rims[p.key] = turned(Cutter.rim(mesh, p))
@@ -141,7 +141,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
             cap = if (skies.size > 1) FRONT else POOL; val e = Patch(cap, centre, half, "peak pool"); meshes.keep(e.mesh); made++; root.addChild(ModelEntity(e.mesh, plain).place(Vector3(0f, 0f, 0f))); patch = e; delay(PAUSE)
         }
         if (Sky.Night in skies) {
-            pool = withContext(Dispatchers.Default) { Pool(rock, mesh, stand, bands[skies.indexOf(Sky.Night)]) }
+            pool = withContext(Dispatchers.Default) { Pool(if (stand.on == Base.Wall) rock.rooted else rock.body, mesh, stand, bands[skies.indexOf(Sky.Night)]) }
         }
         props(); scenery()
         paintSky(level.sky); skyNow = level.sky
@@ -164,7 +164,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         for (c in coils) c.hide(); coilOn = null; coilSize = 0f; coilShown = -1; coilHop = 0f
         for (p in poles) p.hide(); poleSize.fill(0f); find?.hide(); foundSize = 0f; wooden.hide(); lamp.hide(); lampLit.hide(); tent.hide()
         basket?.hide(); block?.hide(); wheel?.hide(); gallows?.hide()
-        for (p in suns) p.hide(); card?.hide(); bolt?.hide(); slabs?.hide(); for ((p, _) in clouds) p.hide(); shown.fill(0f)
+        for (p in suns) p.hide(); card?.hide(); bolt?.hide(); for ((p, _) in clouds) p.hide(); shown.fill(0f)
         skyNow = level.sky; paintSky(level.sky)
         Log.i(Kit.TAG, "peak: level ${level.id} from the start again")
     }
@@ -229,7 +229,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
 
     // ---- scenery
 
-    private val suns = ArrayList<Prop>(); private var card: Prop? = null; private val clouds = ArrayList<Pair<Prop, P3>>(); private var bolt: Prop? = null; private var slabs: Prop? = null
+    private val suns = ArrayList<Prop>(); private var card: Prop? = null; private val clouds = ArrayList<Pair<Prop, P3>>(); private var bolt: Prop? = null
     private suspend fun scenery() {
         if (skies.any { it == Sky.Dawn || it == Sky.Noon || it == Sky.Dusk }) for (p in arrayOf(Paint.YELLOW, Paint.ROPE, Paint.RED)) { suns.add(prop(baked("sun $p") { it.scale(0.71f); it.shade = false; Scenery.sun(it, p) })); delay(PAUSE) }
         if (Sky.Night in skies) { card = prop(baked("night card") { Scenery.card(it, mesh, true) }); delay(PAUSE) }
@@ -243,7 +243,6 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
             for ((i, p) in at.withIndex()) { clouds.add(prop(baked("cloud $i") { Scenery.cloud(it, 200f - 18f * i, i) }) to p); delay(PAUSE) }
             bolt = prop(baked("lightning", Scenery::lightning)); delay(PAUSE)
         }
-        if (stand.on == Base.Wall) { val back = (0 until mesh.count * 3).minOf { mesh.pos[it * 3 + 2] } * 1000f; slabs = prop(baked("wall slabs") { Scenery.slabs(it, mesh, back, Tint().set(level.sky)) }); delay(PAUSE) }
     }
 
     // ---- the frame
@@ -359,7 +358,6 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         card?.let { put(it, 0f, 0f, back, Rise.pop(shown[1], 0.03f)) }
         for (i in clouds.indices) { val (p, at) = clouds[i]; put(p, at.x + 0.012f * sin(clock * 0.25f + i * 2f), at.y, at.z, Rise.pop(shown[2])) }
         bolt?.let { val t = clock % 23f; put(it, 0.36f, top * 1.08f - 0.20f, -0.23f, if (shown[2] >= 1f && t > 20f && t < 20.25f) 1f else 0f) }
-        slabs?.let { put(it, 0f, 0f, 0f, Rise.pop((rise - 0.9f) / 0.9f)) }
     }
 
     // ---- what stands on the ledges

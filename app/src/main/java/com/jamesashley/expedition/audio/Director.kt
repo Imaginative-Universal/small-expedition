@@ -134,7 +134,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
 
     private fun hear(run: Run, e: Event) {
         when (e) {
-            is Event.Grabbed -> play(Snd.GRAB, e.at, when (e.target) { Target.Anchor -> 1f; Target.Rope -> 0.8f; Target.Climber -> 1.25f })
+            is Event.Grabbed -> play(Snd.GRAB, e.at, when (e.target) { Target.Anchor -> 1f; Target.Rope, Target.Basket -> 0.8f; Target.Climber -> 1.25f })
             is Event.DryClick -> play(Snd.DRY, e.at)
             is Event.Tied -> {
                 if (e.tie == Tie.Peg) { play(Snd.KNOCK, e.at); after(0.15f, Snd.CLINK, 1.1f, 1f, e.at) }

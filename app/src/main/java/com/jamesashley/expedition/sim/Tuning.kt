@@ -184,11 +184,13 @@ data class Tuning(
     val wasteTime: Float = 8f,
     /**
      * Pace of the full game's party against `speed`: on the way; and once the way to the flag is whole as quick as it takes for the
-     * last of them to be there in `trekSoon` seconds, but no quicker than `trekHurry`. Safe: 1-2, 2.5-4, 6-9.
+     * last of them to be there in `trekSoon` seconds, but no quicker than `trekHurry`. Safe: 1-2, 2.5-6, 5-9.
      */
     val trekPace: Float = 1.5f,
-    val trekHurry: Float = 3.8f,
-    val trekSoon: Float = 7.5f,
+    val trekHurry: Float = 5f,
+    /** Pace of those still behind while others wait at the front. Safe: 1.5-3. */
+    val trekBehind: Float = 2.6f,
+    val trekSoon: Float = 6f,
     /** How much steepness slows them there, against `slopeSlow`. Safe: 0.2-0.6. */
     val trekSlow: Float = 0.3f,
     /** Seconds until a climber cut off from the others comes back to them. Safe: 4-8. */
@@ -201,11 +203,11 @@ data class Tuning(
     val zipLeast: Float = 0.20f,
     val zipMost: Float = 0.55f,
     val zipGap: Float = 0.12f,
-    /** The last rider's flight: seconds, metres out and up, and seconds until he has trotted back from the snow. Safe: 3.5-6, 0.10-0.25, 0.03-0.08, 1-3. */
-    val flyTime: Float = 4.5f,
+    /** The last rider's flight: seconds, metres out and up, and seconds until he has trotted back from the snow. Safe: 3.5-6, 0.10-0.25, 0.03-0.08, 0.3-3. */
+    val flyTime: Float = 3.8f,
     val flyFar: Float = 0.16f,
     val flyUp: Float = 0.05f,
-    val flyBack: Float = 1f,
+    val flyBack: Float = 0.5f,
     /** A palm: how near a ledge's middle it counts as beside it, and for how long; seconds between two who step on, and off. Safe: 0.10-0.14, 0.2-0.6, 0.3-0.7. */
     val palmTouch: Float = 0.12f,
     val palmDwell: Float = 0.35f,
@@ -229,8 +231,8 @@ data class Tuning(
     val woodRest: Float = 6f,
     /** Seconds it stays once the last of them has stepped off it. Safe: 0.5-1.5. */
     val woodDone: Float = 0.8f,
-    /** Seconds at the end of the way home until the carved hand comes by itself. Safe: 6-12. */
-    val woodComes: Float = 10f,
+    /** Seconds at the end of the way home until the carved hand comes by itself. Safe: 4-12. */
+    val woodComes: Float = 5f,
     /** The lantern: half its angle, degrees; metres of light round a planted flag; seconds in the dark before they stop. Safe: 5-8, 0.08-0.15, 0.2-0.6. */
     val lampWide: Float = 6f,
     val lampPool: Float = 0.11f,

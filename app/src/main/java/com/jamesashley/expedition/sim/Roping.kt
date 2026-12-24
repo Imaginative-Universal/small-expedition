@@ -43,8 +43,8 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     internal open val patience get() = tu.idleHint
     /** Another thing a pinch at a place, or along the look, may take before all else ([Trek]'s haul). */
     internal open fun special(hand: Int, at: P3, eye: P3, look: P3) = false
-    /** Whether [special] would take a pinch now: then nothing else lights. */
-    internal open fun wants(at: P3, eye: P3, look: P3) = false
+    /** What [special] would take with a pinch now, the basket's handle: then that lights and nothing else. */
+    internal open fun wants(at: P3, eye: P3, look: P3): P3? = null
     internal open fun letGoSpecial(hand: Int) {}
     /** Before the frame's slices, once a frame. */
     internal open fun before(dt: Float) {}
@@ -269,7 +269,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         val l = look ?: return null; var best: Hover? = null; var bestFar = true
         for (h in hands) {
             if (h.closed || !h.tracked || (best != null && !bestFar)) continue
-            if (wants(h.at, eye, l)) continue
+            val b = wants(h.at, eye, l); if (b != null) { val far = b.to(h.at) > tu.handZone; if (best == null || !far) { best = Hover(h.id, Target.Basket, 0, b); bestFar = far }; continue }
             val k = pick(h.at, eye, l) ?: continue; if ((k == Target.Anchor && pulling != null) || (best != null && pickFar)) continue
             val id: Int; val at: P3
             when (k) { Target.Anchor -> { id = pickLedge!!.id; at = pickLedge!!.at }; Target.Rope -> { id = pickCord!!.id; at = pickCord!!.at(pickT) }; else -> { id = pickClimber!!.id; at = pickClimber!!.at } }

@@ -126,27 +126,4 @@ internal object Scenery {
         for (i in 0 until 5) { val w0 = 9f * (1f - i / 5f); val w1 = 9f * (1f - (i + 1) / 5f); pen.quad(p[i * 2] - w0, p[i * 2 + 1], 0f, p[i * 2] + w0, p[i * 2 + 1], 0f, p[i * 2 + 2] + w1, p[i * 2 + 3], 0f, p[i * 2 + 2] - w1, p[i * 2 + 3], 0f, 0f, 0f, 1f) }
         pen.shade = true
     }
-
-    /**
-     * Base.Wall: at both sides five flat slabs climb the wall away from the rock, each smaller than the last, with snow on
-     * top. [m] tells where the rock ends; [back]: the wall's place, mm. [tint]: the sky's colours.
-     */
-    fun slabs(pen: Pen, m: RockMesh, back: Float, tint: Tint) {
-        fun tone(p: Paint, b: Int) { val o = (p.ordinal * 4 + b) * 3; pen.color(tint.rgb[o], tint.rgb[o + 1], tint.rgb[o + 2]) }
-        pen.shade = false
-        for (e in -1..1 step 2) {
-            var reach = 0f; for (i in 0 until m.count * 3) if (m.pos[i * 3 + 2] * 1000f < back + 90f && m.pos[i * 3 + 1] in 0.05f..0.30f) reach = max(reach, m.pos[i * 3] * e * 1000f)
-            var x = reach + 8f; var y = 95f
-            for (i in 0 until 5) {
-                val w = 48f - 7f * i; val h = w * (0.62f + 0.13f * (i % 2)); val d = 12f - 1.4f * i; val cx = (x + w * 0.5f) * e; val f = back + d; val lean = e * h * 0.12f
-                tone(Paint.STONE, if (i % 2 == 0) Tones.MID else Tones.SHADE); pen.quad(cx - w * 0.5f, y - h * 0.5f, f, cx + w * 0.5f, y - h * 0.42f, f, cx + w * 0.42f + lean, y + h * 0.5f, f, cx - w * 0.40f + lean, y + h * 0.44f, f, 0f, 0f, 1f)
-                tone(Paint.STONE, Tones.DEEP); pen.quad(cx - w * 0.5f, y - h * 0.5f, f, cx + w * 0.5f, y - h * 0.42f, f, cx + w * 0.5f, y - h * 0.42f, back, cx - w * 0.5f, y - h * 0.5f, back, 0f, -1f, 0f)
-                for (q in -1..1 step 2) pen.quad(cx + q * w * 0.5f, y - h * 0.46f, f, cx + q * w * 0.41f + lean, y + h * 0.47f, f, cx + q * w * 0.41f + lean, y + h * 0.47f, back, cx + q * w * 0.5f, y - h * 0.46f, back, q.toFloat(), 0f, 0f)
-                tone(Paint.SNOW, Tones.LIGHT); pen.quad(cx - w * 0.43f + lean, y + h * 0.44f, f + 2f, cx + w * 0.45f + lean, y + h * 0.5f, f + 2f, cx + w * 0.45f + lean, y + h * 0.5f + 4f, back, cx - w * 0.43f + lean, y + h * 0.44f + 4f, back, 0f, 1f, 0.3f)
-                tone(Paint.SNOW, Tones.MID); pen.quad(cx - w * 0.43f + lean, y + h * 0.44f - 4f, f + 2f, cx + w * 0.45f + lean, y + h * 0.5f - 4f, f + 2f, cx + w * 0.45f + lean, y + h * 0.5f, f + 2f, cx - w * 0.43f + lean, y + h * 0.44f, f + 2f, 0f, 0f, 1f)
-                x += w * 0.72f + 7f; y += h * 0.75f + 9f
-            }
-        }
-        pen.shade = true
-    }
 }

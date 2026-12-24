@@ -36,7 +36,7 @@ class Climb(private val the: TheGame) : Chapter() {
         TheGame.begun = true
         the.result.value = null; the.photo.value = null
         val stand: Stand = the.trip.stand ?: CampPlacer(ctx, the.surfaces, the.trip.level).suggest().also { the.trip.stand = it }
-        the.trip.think()
+        the.trip.begin(); the.trip.think()
         val which = the.trip.nameOf(the.trip.id)
         val m = the.mountains.take(the.trip.id, stand, the.trip.seen == which).also { mountain = it; the.trip.stand = it.stand }
         run = m.run; view = m.view

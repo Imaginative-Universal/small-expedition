@@ -119,7 +119,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         if (over || l !== w.goal || now.basket && hoist?.done == false) return
         if (now.flag) { l.planted = true; w.age++; w.events.add(Event.FlagPlanted(l.at, l.flag, c.id)) }
         level.find?.let { if (it.ledge == l.key) w.events.add(Event.Found(l.at, it.what)) }
-        planted(l, c); party.cheerAll()
+        planted(l, c); party.cheerAll(l)
     }
     /** Everybody on a ledge near the pulley is glad of each notch. */
     internal fun cheerHaul() { val t = hoist!!.top; for (c in party.all) if (c.ledge === t && c.onLedge) { c.state = ClimberState.Cheer; c.cheer = tu.cheer } }
@@ -128,7 +128,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     /** Ice has taken [r] away. */
     internal fun drop(r: Cord) { for (h in hands) if (h.cord === r) letGo(h); w.untie(r); w.events.add(Event.TakenBack(r.at(0.5f))); tidy(); gone(r) }
     override fun special(hand: Int, at: P3, eye: P3, look: P3) = hoist?.take(hand, at, eye, look) == true
-    override fun wants(at: P3, eye: P3, look: P3) = hoist?.meant(at, eye, look) == true
+    override fun wants(at: P3, eye: P3, look: P3) = hoist?.let { if (!it.shown.held && it.meant(at, eye, look)) it.shown.handle else null }
     override fun letGoSpecial(hand: Int) { hoist?.letGo(hand) }
     override fun planted(flag: Ledge, by: Walker) { if (leg + 1 < level.legs.size) show(leg + 1) else over = true; reckon() }
 
@@ -347,6 +347,9 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     /** Nothing but the basket is missing. */
     internal val pullNow get() = now.basket && !over && todo == null && hoist?.open == true
     override val patience get() = if (groans) tu.iceIdle else if (tied) tu.trekIdle else tu.idleHint
+
+    /** The player can do nothing more until they are over: the next rope is theirs that they still walk on. */
+    internal val held get() = !through && !byHand && todo?.let { !can(it) } == true
 
     /** It can be done now: by the palm, or both ledges are there and the coil has rope enough. */
     private fun can(n: Pair<Ledge, Ledge>) = holds(n.first) && holds(n.second) && (byHand || !w.joined(n.first, n.second) && outlook.may(n.first, n.second) && Hang.length(n.first.at, n.second.at, tu) <= w.left + Outlook.SLACK)

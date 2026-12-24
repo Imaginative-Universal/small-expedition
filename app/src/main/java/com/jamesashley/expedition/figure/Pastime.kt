@@ -6,7 +6,8 @@ import kotlin.math.sqrt
 
 /**
  * Who does what while they wait, and the little show when they come out of the tent. Decides only; [Deeds] has the poses. The rules:
- * a piece begins after [STILL] seconds of standing, no two alike at once, at most [BUSY] at it, and whoever is wanted ([free] false)
+ * a piece begins after [STILL] seconds of standing, no two alike at once, at most [BUSY] at it, then all of them just stand for
+ * [QUIET] seconds, so that the next one is seen; and whoever is wanted ([free] false)
  * drops it, and their partner too, in that very frame. The same party always does the same. By climber id. No allocation in
  * [step]. Main thread only.
  */
@@ -24,9 +25,9 @@ internal class Pastime {
     val hello = BooleanArray(N)
 
     private val stood = FloatArray(N); private val rest = FloatArray(N); private val next = IntArray(N); private val goX = FloatArray(N); private val goZ = FloatArray(N); private val way = FloatArray(N)
-    /** When each last began something: whoever has waited longest is next. */
-    private val last = FloatArray(N) { it * -3f % 7f }; private var clock = 0f
-    private var lull = 0f; private var turn = 0; private var pair = 0
+    /** When each last began something alone, and something for two: whoever has waited longest for it is next. */
+    private val last = FloatArray(N) { it * -3f % 7f }; private val both = FloatArray(N) { it * -4f % 7f }; private var clock = 0f
+    private var lull = 0f; private var hush = 0f; private var left = FEW; private var turn = 0; private var pair = 0
     private val entry = FloatArray(N) { -1f }
 
     fun busy(id: Int) = deed[id] != null || entry[id] >= 0f
@@ -44,27 +45,30 @@ internal class Pastime {
         eyeX = ex; eyeZ = ez; clock += dt
         for (i in 0 until N) if (free[i]) { stood[i] += dt; rest[i] = max(0f, rest[i] - dt) } else { if (busy(i)) drop(i); stood[i] = 0f }
         for (i in 0 until N) if (entry[i] >= 0f) come(i, dt, ex, ez) else if (deed[i] != null) go(i, dt, ex, ez)
-        lull -= dt; if (!play || lull > 0f) return
         var at = 0; for (i in 0 until N) if (busy(i)) at++
+        // One or two pieces, and when the last of them is over a while of nothing.
+        if (at > 0) hush = QUIET else { hush -= dt; if (hush <= 0f) left = FEW }
+        lull -= dt; if (!play || lull > 0f || left <= 0) return
         if (at < BUSY) begin(at)
     }
 
     private fun begin(at: Int) {
         // Every third piece is one for two, if two are near enough.
-        val a = longest(); if (a < 0) return
         if (turn % 3 == 2 && at + 2 <= BUSY) {
+            val a = longest(both); if (a < 0) return
             var b = -1; var least = NEAR; for (o in 0 until N) if (o != a && ready(o) && kotlin.math.abs(y[o] - y[a]) < 0.004f) { val d = dist(a, o); if (d < least) { least = d; b = o } }
-            if (b >= 0) { two(a, b); return } }
-        deed[a] = Deed.all[a * 2 + next[a]]; next[a] = 1 - next[a]; since[a] = 0f; mate[a] = -1; way[a] = 0f; began(a)
+            if (b >= 0) { two(a, b); left = 0; return } }
+        val a = longest(last); if (a < 0) return
+        deed[a] = Deed.all[a * 2 + next[a]]; next[a] = 1 - next[a]; since[a] = 0f; mate[a] = -1; way[a] = 0f; last[a] = clock; began()
     }
-    private fun began(i: Int) { turn++; lull = LULL; last[i] = clock }
-    private fun longest(): Int { var a = -1; for (i in 0 until N) if (ready(i) && (a < 0 || last[i] < last[a])) a = i; return a }
+    private fun began() { turn++; left--; lull = LULL }
+    private fun longest(since: FloatArray): Int { var a = -1; for (i in 0 until N) if (ready(i) && (a < 0 || since[i] < since[a])) a = i; return a }
     private fun ready(i: Int) = free[i] && !busy(i) && stood[i] > STILL && rest[i] <= 0f
     private fun dist(a: Int, b: Int): Float { val dx = x[a] - x[b]; val dz = z[a] - z[b]; return sqrt(dx * dx + dz * dz) }
 
     private fun two(a: Int, b: Int) {
         val first = Deed.Throw.ordinal + (pair % 3) * 2; for (i in 0 until N) if (deed[i]?.ordinal == first) return
-        pair++; deed[a] = Deed.all[first]; deed[b] = Deed.all[first + 1]; mate[a] = b; mate[b] = a; began(a); last[b] = clock
+        pair++; deed[a] = Deed.all[first]; deed[b] = Deed.all[first + 1]; mate[a] = b; mate[b] = a; both[a] = clock; both[b] = clock; began()
         val close = if (deed[a] == Deed.Throw) 0f else if (deed[a] == Deed.Lean) 0.0135f else 0.0185f
         goX[a] = 0f; goZ[a] = 0f; goX[b] = 0f; goZ[b] = 0f; way[a] = 0f; way[b] = 0f
         if (close > 0f) {
@@ -111,8 +115,8 @@ internal class Pastime {
         const val N = 7
         /** Seconds of standing before anything begins; between two beginnings; before the same climber begins again, after a piece and after an interruption. */
         const val STILL = 3f; const val LULL = 0.9f; const val PAUSE = 4.5f; const val SOON = 1.5f
-        /** At it at once. The others stand, or nothing would stand out. */
-        const val BUSY = 4
+        /** At it at once: the others stand, or nothing would stand out. How many pieces follow each other, and the quiet after them, s. The camp's show has [SHOW]. */
+        const val BUSY = 2; const val FEW = 2; const val QUIET = 3.0f; const val SHOW = 4
         /** How near two must stand for a piece together, m; how fast they go to each other, m/s. */
         const val NEAR = 0.055f; const val STROLL = 0.045f
     }

@@ -5,7 +5,7 @@ import com.jamesashley.expedition.kit.scene.smooth
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Sky
 import com.jamesashley.expedition.sim.Stand
-import com.jamesashley.expedition.terrain.Massif
+import com.jamesashley.expedition.terrain.Body
 import com.jamesashley.expedition.terrain.RockMesh
 import com.pico.spatial.core.math.Vector3
 import kotlin.math.cos
@@ -25,7 +25,7 @@ internal class Patch(cap: Int, centre: Vector3, half: Vector3, name: String) : D
  * a hair above it in the lamp's tones, which mix back to the night at the rim. A change of colour, not of light. Where the
  * look meets nothing the pool stays on the rock nearest to it. All in the mountain's frame inside; told and asked in the root's.
  */
-internal class Pool(private val rock: Massif, private val m: RockMesh, private val stand: Stand, private val band: ByteArray) {
+internal class Pool(private val rock: Body, private val m: RockMesh, private val stand: Stand, private val band: ByteArray) {
     private val c = cos(stand.yaw); private val s = sin(stand.yaw)
     private val night = Tint().set(Sky.Night).rgb; private val lamp = Tint().lamp().rgb
     /** The middle of each facet and how far its corners are from it. */

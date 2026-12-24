@@ -11,7 +11,9 @@ import com.jamesashley.expedition.view.PeakView
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.math.Vector3
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
 
 /**
  * One expedition's mountain made ready out of sight: its rock, its run and its view. The camp chapter makes it while the
@@ -29,6 +31,8 @@ class Mountain(private val the: TheGame, val which: String, val stand: Stand) {
         root.place(Vector3(0f, AWAY, 0f)); ctx.root.addChild(root)
         val t0 = System.nanoTime()
         val rock = the.trip.rock(ctx.scope, id).await()
+        // What is drawn on a cloud or a wall is cut when first asked for: not on the main thread.
+        withContext(Dispatchers.Default) { rock.mesh(stand.on) }
         val waited = (System.nanoTime() - t0) / 1e6
         val e = ctx.eye; val leg = (0..3).lastOrNull { ctx.flag("leg$it") } ?: 0
         val level = the.trip.levelOf(id).placed(stand.foot, stand.yaw); val placed = rock.placed(stand, the.surfaces)
