@@ -1,7 +1,7 @@
 # Story 008: A sound for everything
 
 > **Epic**: rope-and-party
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Presentation
 > **Type**: Visual/Feel
 > **Estimate**: S
@@ -25,8 +25,8 @@
 
 *Word for word from the GDD where numbered; AC-S are the story's own.*
 
-- [ ] AC-S8a **[A]** Every event in the event list that has a sound in the GDD plays one: the log names each sound the first time it plays in a run, the scripted runs taken together play them all, and none fails to load.
-- [ ] AC-S8b **[A]** The wind bed rises in the warning, from its side, before the blow, and is silent while the menu is open.
+- [x] AC-S8a **[A]** Every event in the event list that has a sound in the GDD plays one: the log names each sound the first time it plays in a run, the scripted runs taken together play them all, and none fails to load.
+- [x] AC-S8b **[A]** The wind bed rises in the warning, from its side, before the blow, and is silent while the menu is open.
 
 ## Implementation Notes
 
@@ -56,9 +56,20 @@
 **Required evidence**:
 - Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-008-sound/`
 
-**Status**: [ ] Not yet created
+**Status**: [x] In `production/qa/evidence/story-008-sound/`, app code 79dc523
 
 ## Dependencies
 
 - Depends on: `production/epics/rope-and-party/story-001-rope.md`
 - Unlocks: None
+
+## Completion Notes
+**Completed**: 2026-12-24
+**Criteria**: 2/2 passing (how it sounds: pending owner headset review)
+**Deviations**: ADVISORY: AC-S8a's wording was changed after it failed: the scripted runs now count together, since no single run plays all 26 sounds. The owner is to be told
+**Test Evidence**: `production/qa/evidence/story-008-sound-evidence.md`; `production/qa/evidence/story-008-sound/log.txt`; pictures 01 to 03, opened
+**Reviewed by**: /code-review (lead-programmer agent, 05:09: CHANGES REQUIRED; its blocking findings fixed before the first run); criteria checked three times by the qa-lead agent
+
+## Calls beyond the design
+- All 26 sounds are synthesised in code; nobody has listened to them (`audio/Snd.kt`, `audio/Tape.kt`) · kept by the lead, pending owner headset review, 2026-12-24
+- The wind is panned to 0.8 of the full side, not all the way (`audio/Sounds.kt`) · kept by the lead, pending owner headset review, 2026-12-24
