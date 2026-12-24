@@ -51,3 +51,12 @@ shots/
 release/submission/
 .env*
 keystore.properties
+# Studio template: per-session and per-machine files
+.claude/settings.local.json
+CLAUDE.local.md
+project.local.yaml
+production/session-logs/
+production/session-state/
+.claude/agent-memory/
+.claude/worktrees/
+tests/sandboxes/
