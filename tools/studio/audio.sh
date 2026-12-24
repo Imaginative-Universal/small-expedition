@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Listens with instruments: compiles the plain-Kotlin half of audio/ with Android Studio's own compiler (no Gradle, seconds), runs its
+# tests, renders every sound and the music with the app's code to shots/audio/, then measures and draws them (audio_report.py).
+#   bash tools/studio/audio.sh          all of it
+#   bash tools/studio/audio.sh test     only the tests
+set -u
+export MSYS2_ARG_CONV_EXCL='*'
+cd "$(dirname "$0")/../.."
+AS="C:/Program Files/Android/Android Studio"; J="$AS/jbr/bin/java"; K="$AS/plugins/Kotlin/kotlinc/lib"
+JU=$(cygpath -m "$(find ~/.gradle/caches/modules-2/files-2.1/junit/junit -name 'junit-4.13.2.jar' | head -1)")
+HA=$(cygpath -m "$(find ~/.gradle/caches/modules-2/files-2.1/org.hamcrest/hamcrest-core -name 'hamcrest-core-1.3.jar' | head -1)")
+OUT=build/audiotest; mkdir -p $OUT/classes shots/audio; find $OUT/classes -name '*.class' -delete
+P=com/jamesashley/expedition; A=app/src/main/java/$P/audio
+SRC="$(grep -LE '^import (android|com.pico|com.jamesashley.expedition.kit)' $A/*.kt) app/src/main/java/$P/sim/Api.kt app/src/main/java/$P/sim/Level.kt"
+TESTS=$(find app/src/test/java/$P/audio -name '*.kt' 2>/dev/null)
+"$J" -Xmx768m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
+  org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -cp "$K/kotlin-stdlib.jar;$JU;$HA" -d $OUT/classes $SRC $TESTS tools/studio/audio_render.kt || { echo "AUDIO: DOES NOT COMPILE"; exit 1; }
+if [ -n "$TESTS" ]; then
+  T=$(cd app/src/test/java && find $P/audio -name '*Test.kt' | sed 's/\.kt$//; s#/#.#g')
+  "$J" -Xmx768m -cp "$OUT/classes;$K/kotlin-stdlib.jar;$JU;$HA" org.junit.runner.JUnitCore $T > $OUT/result.txt 2>&1; RC=$?
+  grep -vE "^\s+at (org.junit|java.base|jdk.internal)" $OUT/result.txt | head -60; [ $RC -ne 0 ] && exit $RC
+fi
+[ "${1:-}" = test ] && exit 0
+"$J" -Xmx1500m -cp "$OUT/classes;$K/kotlin-stdlib.jar" com.jamesashley.expedition.audio.Audio_renderKt shots/audio && python tools/studio/audio_report.py shots/audio

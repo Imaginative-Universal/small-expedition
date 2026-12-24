@@ -38,7 +38,7 @@ One crooked horn that hooks over to the left.
 | hollow | -2 | 40 | 0 | Rock | hidden far back; the long way |
 | gleam | 8 | 38 | 20 | Rock | **short cut**, one small glint |
 | hook | 22 | 50 | 8 | Rock | flag 2 |
-| fang | 34 | 62 | 18 | Rock | wrong way, pale, looks like the summit |
+| fang | 34 | 62 | 20 | Rock | wrong way, pale, looks like the summit |
 | well | -18 | 30 | 22 | Rock | bottom of the dark zip |
 | chin | -36 | 46 | 12 | Rock | climb back up |
 | tip | -14 | 64 | 6 | Rock | flag 3 |

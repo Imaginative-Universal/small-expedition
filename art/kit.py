@@ -3,7 +3,8 @@ import math, os, random, struct
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-RED, BLUE, YELLOW, PLUM, PINE, ROSE, ROPE, STONE, SNOW, CANVAS, BRASS, INK = range(12)
+RED, BLUE, YELLOW, PLUM, PINE, ROSE, ROPE, STONE, SNOW, CANVAS, BRASS, INK, ICE, FELT, WOOD = range(15)
+DARK = 0.35  # the rope's dark strand (art bible, section 2)
 PARKA = 255
 TAU = math.tau
 V = Vector
@@ -58,11 +59,11 @@ class Part:
         paints = paint if isinstance(paint, (list, tuple)) else [paint] * (len(rings) - 1)
         tones = tone if isinstance(tone, (list, tuple)) else [tone] * (len(rings) - 1)
         mids = [sum(r, V()) / len(r) for r in rings]
-        for k in range(len(rings) - 1):
-            a, b, c = rings[k], rings[k + 1], (mids[k] + mids[k + 1]) / 2
-            for i in range(len(a)):
-                j = (i + 1) % len(a)
-                self.face([a[i], a[j], b[j], b[i]], paints[k], tones[k], inside=c)
+        # One winding for the whole skin, chosen by the volume it encloses: a hollow in the surface must not flip its own faces.
+        quads = [(k, [rings[k][i], rings[k][(i + 1) % len(rings[k])], rings[k + 1][(i + 1) % len(rings[k])], rings[k + 1][i]]) for k in range(len(rings) - 1) for i in range(len(rings[k]))]
+        o = sum(mids, V()) / len(mids); size = 0.0
+        for k, q in quads: size += (sum(q, V()) / 4 - (mids[k] + mids[k + 1]) / 2).dot((q[2] - q[0]).cross(q[3] - q[1])) + 0.5 * (sum(q, V()) / 4 - o).dot((q[2] - q[0]).cross(q[3] - q[1]))
+        for k, q in quads: self.face(q if size > 0 else [q[0], q[3], q[2], q[1]], paints[k], tones[k])
         if caps[0]: self.poly(rings[0], paints[0], tones[0], normal=mids[0] - mids[1])
         if caps[1]: self.poly(rings[-1], paints[-1], tones[-1], normal=mids[-1] - mids[-2])
 
@@ -92,7 +93,7 @@ class Part:
             rings.append(ring(c + o, k, k, m, 0.5, e, w))
         for i in range(int(n * arc)):
             p = paint[i % len(paint)] if isinstance(paint, (list, tuple)) else paint
-            self.loft([rings[i], rings[(i + 1) % n]], p, tone, (False, False))
+            self.loft([rings[i], rings[(i + 1) % n]], p, tone[i % len(tone)] if isinstance(tone, (list, tuple)) else tone, (False, False))
 
     def ball(self, c, r, n, m, paint, tone=1.0, turn=0.5):
         rx, ry, rz = r if isinstance(r, (list, tuple)) else (r, r, r)

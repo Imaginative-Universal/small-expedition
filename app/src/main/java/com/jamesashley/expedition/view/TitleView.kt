@@ -27,7 +27,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
     private var y = 0f
 
     suspend fun build() {
-        val mat = flat()
+        val mat = meshes.keep(flat())
         y = ctx.eyeHeight - DOWN
         val at = Vector3(0f, y, -AHEAD)
         mesh = Solids(CAP, at, Vector3(0.4f, 0.25f, 0.3f), "title six"); meshes.keep(mesh.mesh)

@@ -447,7 +447,7 @@ class Autoplay(game: TheGame) : Actor(game) {
     }
 
     private companion object {
-        const val SOAK = 20
+        const val SOAK = 40
         /** Restart was pressed on the bar: the next scene's script goes on from there. */
         var leaving = false
         val HANGING = listOf(ClimberState.Dangle, ClimberState.Held, ClimberState.Fall)

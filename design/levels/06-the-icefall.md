@@ -37,7 +37,7 @@ A wide flat-topped wall with stepped blue ice blocks, like a frozen staircase.
 | ice1 | -2 | 20 | 22 | Ice | the lesson |
 | r1 | 24 | 30 | 18 | Rock | flag 1 |
 | ice2 | 6 | 40 | 22 | Ice | crossing back left |
-| ice3 | -20 | 42 | 20 | Ice | crossing |
+| ice3 | -22 | 40 | 20 | Ice | crossing |
 | icicle | 0 | 60 | 4 | Ice | wrong way, high and fragile |
 | r2 | -36 | 56 | 8 | Rock | flag 2 |
 | ice4 | -12 | 58 | 20 | Ice | last run |
@@ -48,13 +48,13 @@ A wide flat-topped wall with stepped blue ice blocks, like a frozen staircase.
 | Leg | goal | coil (m) | way | rope needed in all | ropes' worth |
 |---|---|---|---|---|---|
 | 1 | r1 | 0.45 | camp, ice1, r1 | 0.59 | one and a half |
-| 2 | r2 | 0.55 | r1, ice2, ice3, r2 | 0.73 | two |
+| 2 | r2 | 0.55 | r1, ice2, ice3, r2 | 0.75 | two |
 | 3 | summit | 0.34 | r2, ice4, ice5, summit | 0.78 | one |
 
-Checks: camp-ice1 0.72. ice1-r1 0.64. r1-ice2 0.73. ice2-ice3 0.34. ice3-r2 0.90. r2-ice4 0.34. ice4-ice5 0.26. ice5-summit 0.69. Every straight rope that skips ice is longer than its coil.
+Checks: camp-ice1 0.72. ice1-r1 0.64. r1-ice2 0.73. ice2-ice3 0.28. ice3-r2 1.05. r2-ice4 0.34. ice4-ice5 0.26. ice5-summit 0.69. Every straight rope that skips ice is longer than its coil.
 
 - Wrong way: ice3 up to icicle. It looks like the high road. It costs more rope and it is one more ledge of ice.
-- Short cut: r1 straight to ice3 with one rope (0.47). One fewer ledge to crack. It uses most of the coil, so take it back fast.
+- Short cut: r1 straight to ice3 with one rope (0.48). One fewer ledge to crack. It uses most of the coil, so take it back fast.
 
 ## Beats
 | s | What happens | Hands | |

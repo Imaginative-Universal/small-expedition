@@ -42,22 +42,28 @@ internal fun bake(name: String, draw: (Pen) -> Unit): MeshResource {
     return checkNotNull(m.build(name)) { "nothing baked for $name" }
 }
 
-/** The meshes a view has made. The SDK keeps a mesh until it is closed, so a view closes them when it goes (TD-002). */
+/** The meshes and materials a view has made. The SDK keeps them until they are closed, so a view closes them when it goes (TD-002). */
 internal class Meshes {
     private val all = ArrayList<MeshResource>()
+    private val mats = ArrayList<UnlitMaterial>()
     /** Closed: nothing may be drawn or sent any more. */
     var gone = false
         private set
 
-    fun keep(m: MeshResource): MeshResource { all.add(m); return m }
-    /** Takes [root] and all that hangs on it off the scene, then closes the meshes. A second call does nothing. */
+    /** A view that has gone while it was still being built stops here, and leaves nothing behind. */
+    fun keep(m: MeshResource): MeshResource {
+        if (gone) { runCatching { m.close() }; throw kotlinx.coroutines.CancellationException("the view has gone") }
+        all.add(m); return m
+    }
+    fun keep(m: UnlitMaterial): UnlitMaterial { mats.add(m); return m }
+    /** Destroys [root] and all that hangs on it, then closes the meshes and materials. A second call does nothing. */
     fun close(root: Entity) {
         if (gone) return
         gone = true
-        runCatching { root.removeFromParent() }
-        val bad = all.count { m -> runCatching { m.close() }.isFailure }
-        Log.i(Kit.TAG, "view: ${all.size} meshes closed" + if (bad > 0) ", $bad failed" else "")
-        all.clear()
+        runCatching { root.removeFromParent(); root.destroy(true) }.onFailure { Log.w(Kit.TAG, "view: entities not destroyed ($it)") }
+        val bad = all.count { m -> runCatching { m.close() }.isFailure } + mats.count { m -> runCatching { m.close() }.isFailure }
+        Log.i(Kit.TAG, "view: ${all.size} meshes closed, ${mats.size} materials" + if (bad > 0) ", $bad failed" else "")
+        all.clear(); mats.clear()
     }
 }
 
@@ -84,14 +90,14 @@ internal class Prop(mesh: MeshResource, mat: UnlitMaterial, root: Entity) {
  */
 class ClimbView(private val ctx: SceneContext, private val root: Entity) {
     private val knobs = Tuning()
-    private val mat = flat()
+    private val meshes = Meshes()
+    private val mat = meshes.keep(flat())
     private val eye0 = ctx.eye; private val yaw0 = 0f // the climb's heading (Climb.build)
     private val live = Live(CAP, eye0, yaw0)
     private lateinit var moving: Solids
     private lateinit var still: Solids
     private var hands: Solids? = null
     private var made = 0
-    private val meshes = Meshes()
 
     /** A ledge in the room: grows when its anchor appears, shrinks when it goes. */
     private class Stand(val anchor: Anchor, val kind: Int, val ledge: Prop, val pole: Prop?, var size: Float) { var swell = 1f; var here = true }

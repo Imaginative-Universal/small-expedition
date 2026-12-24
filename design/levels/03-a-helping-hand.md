@@ -48,7 +48,7 @@ Three thin separate spires with sky between them.
 Checks: turret-knob 0.70. knob-crown is palm only. crown-bell is palm only.
 
 - Wrong way: turret to bracket. It looks like a stepping stone. The rope is red. It comes back.
-- Short cut: skip the knob. Lift them from the turret straight to the crown on the palm (48 cm). One big brave ride.
+- Short cut: skip the knob. Lift them from the turret straight to the crown on the palm (51 cm). One big brave ride.
 
 ## Beats
 | s | What happens | Hands | |

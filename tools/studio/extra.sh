@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Checks that the autoplay pictures cannot make, in one emulator session (one boot): the memory over 20 restarts, and
+# Checks that the autoplay pictures cannot make, in one emulator session (one boot): the memory over 40 restarts, and
 # leaving the app. Takes and frees the shared lock as tools/emu/check_app.sh does. Start it in the BACKGROUND.
 #   bash tools/studio/extra.sh <name> soak:<apk> [soak:<apk> ...] [leave:<apk>]
-# Writes shots/<name>/: <n>-soak.txt (memory at rounds 0, 10, 20), <n>-leave.txt, their logs and pictures.
+# Writes shots/<name>/: <n>-soak.txt (memory at rounds 0, 20, 40), <n>-leave.txt, their logs and pictures.
 set -u; export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
 OUT=$PWD/shots/$1; shift; mkdir -p "$OUT"
@@ -28,8 +28,8 @@ memory() { echo "== round $1"; $A shell dumpsys meminfo $PKG | grep -E "^ *(Nati
   $A shell "ps -A -o RSS,NAME --sort=-RSS" | head -9; }
 soak() {
   begin "$1" soak; local r
-  for r in 0 10 20; do wait_for "soak: round $r\$" 100 || break; sleep 4; memory $r; done
-  $A logcat -d > "$OUT/$N-soak.log"; echo "== log"; grep -E "FATAL EXCEPTION|signal [0-9]+ \(|soak: round (0|10|20)$|frame failed|view: [0-9]+ meshes closed|SmallExpedition: .*failed" "$OUT/$N-soak.log" | cut -c1-170 | sort | uniq -c | sort -rn | head -14; }
+  for r in 0 20 40; do wait_for "soak: round $r\$" 100 || break; sleep 4; memory $r; done
+  $A logcat -d > "$OUT/$N-soak.log"; echo "== log"; grep -E "FATAL EXCEPTION|signal [0-9]+ \(|soak: round (0|20|40)$|frame failed|view: [0-9]+ meshes closed|SmallExpedition: .*failed" "$OUT/$N-soak.log" | cut -c1-170 | sort | uniq -c | sort -rn | head -14; }
 # 1 "other": another app comes to the front and the game is called back: it must have held, and stand in its menu.
 # 2 "home": the Home button; the system asks "Back to Home", Confirm is pressed as an accessibility action.
 # Not the sleep button: the emulator does not wake again (seen 2026-12-24), and all later runs play to a dark screen.

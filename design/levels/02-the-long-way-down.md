@@ -32,8 +32,8 @@ Two peaks with a deep saddle: a tall one on the right, a low one on the left.
 |---|---|---|---|---|---|
 | camp | -32 | 8 | 16 | Rock | start |
 | perch | 0 | 30 | 14 | Rock | flag 1, top of the first zip |
-| meadow | 32 | 10 | 18 | Snow-capped Rock | flag 2 |
-| rib | 16 | 26 | 6 | Rock | step up on the right |
+| meadow | 32 | 10 | 18 | Rock | flag 2, a grassy shelf |
+| rib | 18 | 26 | 4 | Rock | step up on the right |
 | crown | 40 | 45 | 2 | Rock | launch of the long zip |
 | hollow | -36 | 22 | 22 | Rock | flag 3, end of the long zip |
 
@@ -44,7 +44,7 @@ Two peaks with a deep saddle: a tall one on the right, a low one on the left.
 | 2 | meadow | 0.55 | perch, meadow | 0.39 (zip) | 0.16 |
 | 3 | hollow | 1.60 | meadow, rib, crown, hollow | 1.39 (last is zip) | 0.21 |
 
-Checks: camp-perch 1.01. perch-meadow zip (drops 20 over 32). meadow-rib 1.00. rib-crown 1.02. crown-hollow zip (drops 23 over 73), passes in front of the face at z 2 to 22.
+Checks: camp-perch 1.01. perch-meadow zip (drops 20 over 32). meadow-rib 1.01. rib-crown 1.08. crown-hollow zip (drops 23 over 73), passes in front of the face at z 2 to 22.
 
 - Wrong way: rib to hollow. It is almost level, so they walk it. No ride. The crown is where the fun is. The coil pays for either.
 - Short cut: walk back up the first zip to the perch, then one rope to the crown (0.47) instead of two (0.57).

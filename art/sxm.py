@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__)); MODELS = os.path.join(HERE, '..', 'app', 'src', 'main', 'assets', 'models')
-SRGB = [0xD62B1F, 0x1F6FC0, 0xFFC914, 0x8A4FB0, 0x1E9E5A, 0xF0629A, 0xFF7A00, 0x5E7487, 0xF8FAFB, 0xF0E2BF, 0xB58A2C, 0x152F4A]
+SRGB = [0xD62B1F, 0x1F6FC0, 0xFFC914, 0x8A4FB0, 0x1E9E5A, 0xF0629A, 0xFF7A00, 0x5E7487, 0xF8FAFB, 0xF0E2BF, 0xB58A2C, 0x152F4A, 0x9ED9E8, 0x8C9296, 0x9A5B34]
 LIN = np.array([[(c >> s & 255) / 255 for s in (16, 8, 0)] for c in SRGB]) ** 2.2
 SIX = ['ada', 'bram', 'cora', 'dot', 'evan', 'fitz', 'hob']
 
@@ -21,11 +21,18 @@ def load(name):
         n = take(f'{take("i")[0]}s')[0].decode('ascii'); pivot = np.array(take('3f')) * 1000
         nv = take('i')[0]; v = np.array(take(f'{nv * 6}f')).reshape(nv, 6); nf = take('i')[0]
         f = np.array([take('4H4B') for _ in range(nf)])
-        assert f[:, :4].max() < nv and set(f[:, 4]) <= set(range(12)) | {255} and not f[:, 6:].any(), (name, n)
+        assert f[:, :4].max() < nv and set(f[:, 4]) <= set(range(15)) | {255} and not f[:, 6:].any(), (name, n)
         p = v[:, :3] * 1000; q = p[f[:, :4]]; c = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); c2 = np.cross(q[:, 2] - q[:, 0], q[:, 3] - q[:, 0]); c = c + c2
         assert np.allclose(np.linalg.norm(v[:, 3:], axis=1), 1, atol=1e-3), (name, n, 'normals')
         bad = (np.einsum('ij,ij->i', c, v[f[:, 0], 3:]) <= 0).sum()
         assert bad == 0, (name, n, f'{bad} faces wound the wrong way')
+        # Neighbours must run along their common edge in opposite directions, or one of them faces inward.
+        seen, same = {}, 0; key = np.round(q, 3)
+        for i in range(nf):
+            ids = [tuple(key[i, a]) for a in range(4)]; ring = [a for j, a in enumerate(ids) if a != ids[j - 1]]
+            for e in zip(ring, ring[1:] + ring[:1]): seen[e] = seen.get(e, 0) + 1
+        same = sum(1 for e, k in seen.items() if k > 1 and e[::-1] not in seen)
+        if same: print(f'  LOOK {name}.{n}: {same} edges whose two faces disagree')
         assert n not in parts, (name, n, 'twice'); parts[n] = (pivot, p, v[:, 3:], f)
     assert o == len(b), (name, 'bytes left over'); return parts
 
@@ -93,15 +100,17 @@ FEAR = dict(torso=(0.45, 0, 0), head=(-0.5, 0.25, 0), upper_arm=(-1.2, 0, 0), up
 
 
 def climbers(names, out):
-    s = Sheet(200 * len(names) + 20, 1500)
+    s = Sheet(200 * len(names) + 20, 1700)
     for i, n in enumerate(names):
-        m = load(n); x = 110 + 200 * i; k = SIX.index(n); k = 7 if k == 6 else k
+        m = load(n); x = 110 + 200 * i; k = SIX.index(n); k = 13 if k == 6 else k
         q = sum(len(p[3]) for a, p in m.items() if not a.startswith('face_') or a == 'face_open') + sum(len(m[a][3]) for a in ('upper_arm', 'forearm', 'thigh', 'shin') if a + '_r' not in m)
         s.say(x - 60, 6, f'{n}: {q} quads drawn')
-        s.put(pose(m, k), x, 225, 5.4, 0.0); s.put(pose(m, k), x, 445, 5.4, -0.65); s.put(pose(m, k), x, 665, 5.4, math.pi - 0.45)
-        s.put(pose(m, k, 'joy', CHEER), x, 905, 5.0, 0.2); s.put(pose(m, k, 'worry', FEAR), x, 1090, 5.0, 0.6); s.put(pose(m, k, 'blink', WALK), x, 1280, 5.0, 0.75)
-        for j, (f, pz, yaw) in enumerate((('open', {}, 0.0), ('joy', WAVE, 0.25), ('open', WALK, math.pi * 0.8))): s.put(pose(m, k, f, pz), x - 55 + 55 * j, 1390, 2.0, yaw, 0.25)
-        for j, f in enumerate(('open', 'blink', 'worry', 'joy')): s.put(pose({a: b for a, b in m.items() if a.startswith(('head', 'face_'))}, k, f), x - 68 + 45 * j, 1515 , 3.0, 0.0, 0.0)
+        s.put(pose(m, k), x, 225, 5.0, 0.0); s.put(pose(m, k), x, 445, 5.0, -0.65); s.put(pose(m, k), x, 665, 5.0, math.pi - 0.35)
+        s.put(pose(m, k, 'joy', CHEER), x, 905, 4.8, 0.2); s.put(pose(m, k, 'fright', FEAR), x, 1100, 4.8, 0.6); s.put(pose(m, k, 'effort', WALK), x, 1295, 4.8, 0.75)
+        for j, (f, pz, yaw) in enumerate((('open', {}, 0.0), ('joy', WAVE, 0.25), ('open', WALK, math.pi * 0.8))): s.put(pose(m, k, f, pz), x - 60 + 60 * j, 1400, 2.0, yaw, 0.25)
+        for j, (pz, yaw) in enumerate((({}, math.pi), (WALK, math.pi + 0.5), (CHEER, math.pi - 0.3))): # the outline test: black, from behind, 60 pixels
+            p, nn, c = pose(m, k, 'open', pz); s.put((p, nn, c * 0), x - 60 + 60 * j, 1500, 2.0, yaw, 0.1)
+        for j, f in enumerate(('open', 'blink', 'worry', 'joy', 'fright', 'effort')): s.put(pose({a: b for a, b in m.items() if a.startswith(('head', 'face_'))}, k, f), x - 64 + 64 * (j % 3), 1625 + 75 * (j // 3), 3.4, 0.0, 0.0)
     s.save(out)
 
 
@@ -117,6 +126,12 @@ def props(names, out, cols=4, cell=370):
 if __name__ == '__main__':
     a = sys.argv[1:] or ['climbers', 'props']; have = [f[:-4] for f in sorted(os.listdir(MODELS)) if f.endswith('.sxm')]
     if 'climbers' in a: climbers([n for n in SIX if n in have], 'climbers')
+    if 'hand' in a:
+        s = Sheet(1200, 520); m = load('hand_wood'); t = pose(m, 0); s.put(t, 200, 300, 2.0, 0, 1.45); s.put(t, 560, 330, 2.0, -0.5, 0.6)
+        crowd = [t]
+        for i, n in enumerate(SIX): c = pose(load(n), 13 if i == 6 else i); crowd.append((c[0] + np.array([-24 + 24 * (i % 3) + (24 if i > 5 else 0), 0, (-16, 8, 30)[i // 3]]), c[1], c[2]))
+        s.put([np.concatenate(x) for x in zip(*crowd)], 960, 330, 2.0, 0.35, 0.45)
+        s.save('hand')
     if 'props' in a: props([n for n in have if n not in SIX], 'props')
-    rest = [n for n in a if n not in ('climbers', 'props')]
+    rest = [n for n in a if n not in ('climbers', 'props', 'hand')]
     if rest: (climbers if rest[0] in SIX else props)(rest, '_'.join(rest)[:60])
