@@ -35,8 +35,17 @@ class GhostTest {
         }
         println("ghost: $n ropes, hand at another anchor $other"); assertTrue("$n", n >= 20); assertEquals("[]", bad.toString()); assertTrue("$other", other.size <= 2)
     }
-    @Test fun aLedgeWithinReachOfTheHand_makesNoGhost() {
-        real(); var near = 0; each(0f) { p, a, b, name -> if (b.at.to(p.eye) < tu.ghostMin) { near++; p.hold(a); p.lookAt(b.at); p.wait(.5f); assertNull(name, p.run.pull!!.ghost) } }; println("ghost: $near ropes end within ${tu.ghostMin} m of the eye"); assertTrue(near > 0)
+    /** From where the player really stands: only a ledge nearer to the eye than `ghostMin` makes no ghost, the hand is there already. */
+    @Test fun fromTheUsualPlace_onlyLedgesNearerThanGhostMin_makeNoGhost() {
+        real(); val near = ArrayList<String>(); val bad = ArrayList<String>()
+        val n = each(0f) { p, a, b, name ->
+            p.hold(a); if (p.run.pull!!.target != null) return@each
+            p.lookAt(b.at); p.wait(.5f); val lit = p.run.pull!!.ghost != null; val d = b.at.to(p.eye); if (d <= tu.ghostMin) near += "$name %.2f m".format(d); if (lit != (d > tu.ghostMin)) bad += "$name $d"
+        }
+        println("ghost: of $n ropes from the usual place ${near.size} end within ${tu.ghostMin} m of the eye $near"); assertEquals("[]", bad.toString())
+        // The limit itself, on a small mountain.
+        val p = trek(FIRST); val k = p.on("knee"); val a = p.on("camp"); for ((d, lit) in listOf(tu.ghostMin - .02f to false, tu.ghostMin + .02f to true)) {
+            p.eye = k.at + (EYE - k.at).unit() * d; p.hold(a); p.lookAt(k.at); p.wait(.5f); assertEquals("$d", lit, p.run.pull!!.ghost != null); p.slide(1, a.at); p.release(1); p.frame() }
     }
     @Test fun aLedgeTheRopeCannotReach_doesNotLight_andLettingGoSpringsBack() {
         real(); var n = 0

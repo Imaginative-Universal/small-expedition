@@ -12,8 +12,8 @@ Two peaks with a deep saddle: a tall one on the right, a low one on the left.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| right horn | 34, 60, -10 | 30, -8 | 24 |
-| left stump | -30, 25, -10 | -32, -8 | 24 |
+| right horn | 34, 59, -10 | 30, -8 | 24 |
+| left stump | -31, 27, -10 | -33, -8 | 24 |
 
 ```
  y
@@ -33,21 +33,21 @@ Final numbers, proven in the real rock on 2026-12-24; the drawing above shows th
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
 | camp | -30 | 11 | 17 | Rock | start |
-| perch | 15 | 31 | 23 | Rock | flag 1, top of the first zip |
-| meadow | 38 | 10 | 22 | Rock | flag 2, a grassy shelf |
-| rib | 6 | 33 | 4 | Rock | step up, back toward the middle |
-| crown | 36 | 54 | 11 | Rock | flag 3, launch of the long zip |
-| hollow | -42 | 35 | 23 | Rock | flag 4, end of the long zip |
+| perch | 15 | 32 | 23 | Rock | flag 1, top of the first zip |
+| meadow | 37 | 10 | 22 | Rock | flag 2, a grassy shelf |
+| rib | 5 | 33 | 3 | Rock | step up, back toward the middle |
+| crown | 26 | 50 | 12 | Rock | flag 3, launch of the long zip |
+| hollow | -39 | 33 | 23 | Rock | flag 4, end of the long zip |
 
 ## Legs
 | Leg | goal | coil (m) | way | rope used | note |
 |---|---|---|---|---|---|
-| 1 | perch | 0.67 | camp, perch | 0.51 |  |
-| 2 | meadow | 0.53 | perch, meadow | 0.31 | zip |
-| 3 | crown | 0.89 | meadow, rib, crown | 0.81 | two ropes up |
-| 4 | hollow | 0.99 | crown, hollow | 0.88 | the long zip, strung when they stand there |
+| 1 | perch | 0.68 | camp, perch | 0.51 |  |
+| 2 | meadow | 0.49 | perch, meadow | 0.31 | zip |
+| 3 | crown | 0.83 | meadow, rib, crown | 0.73 | two ropes up |
+| 4 | hollow | 0.84 | crown, hollow | 0.72 | the long zip, strung when they stand there |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-perch 0.89. perch-meadow zip, falls 21 over 23. meadow-rib 0.99. rib-crown 0.99. crown-hollow zip, falls 19 over 79. perch-meadow 1.14 (too steep to walk). meadow-crown 4.05 (too steep to walk).
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-perch 0.92. perch-meadow zip, falls 22 over 22. meadow-rib 0.99. rib-crown 0.97. crown-hollow zip, falls 17 over 66. perch-meadow 1.22 (too steep to walk). meadow-crown 2.84 (too steep to walk).
 
 - No wrong way is planned any more: the crown has a flag of its own, so nobody walks from the rib to the hollow and misses the ride.
 - No short cut over the perch: the first zip is too steep to walk back up.
@@ -73,4 +73,4 @@ String as before. To catch Evan: look at him, pinch. His arc is slow (4 s or mor
 
 ## The find
 `campfire` at `hollow`, cold, with one tin mug.
-Diary: "His campfire is cold. He did not stop long."
+Diary: "His campfire is cold. He never even finished his tea."

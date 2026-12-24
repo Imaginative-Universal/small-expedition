@@ -15,13 +15,13 @@ fun main() {
     val spot = FloatArray(5); val yaw = 0.6f; val foot = P3(0.37f, 0.72f, -1.13f); val c = cos(yaw); val s = sin(yaw)
     for (v in Levels.all) {
         val rock = Massif(v)
-        for ((what, m) in listOf("rock" to rock.mesh, "cloud" to rock.cloud)) {
+        for ((what, m) in listOf("rock" to rock.mesh, "cloud" to rock.cloud, "wall" to rock.wall)) {
             val pieces = Cutter.cut(m, v); val of = arrayOfNulls<Piece>(m.count); for (p in pieces) for (f in p.facets) of[f] = p
             /** The corner as the entity puts it into the room. */
             fun world(i: Int, t: Float): P3 { val p = of[i / 3]!!; Rise.at(p, t, spot); val x = m.pos[i * 3] - p.pivot.x; val y = m.pos[i * 3 + 1] - p.pivot.y; val z = m.pos[i * 3 + 2] - p.pivot.z
                 val w = spot[3]; val h = spot[4]; val tx = foot.x + (c * spot[0] + s * spot[2]); val tz = foot.z + (-s * spot[0] + c * spot[2]); return P3(c * w * x + s * w * z + tx, h * y + (foot.y + spot[1]), -s * w * x + c * w * z + tz) }
             fun raw(i: Int) = P3(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2])
-            val edge = HashMap<Pair<P3, P3>, Int>(); for (f in 0 until rock.skin.tris) for (k in 0..2) edge[raw(f * 3 + k) to raw(f * 3 + (k + 1) % 3)] = f * 3 + k
+            val edge = HashMap<Pair<P3, P3>, Int>(); for (f in 0 until m.rock) for (k in 0..2) edge[raw(f * 3 + k) to raw(f * 3 + (k + 1) % 3)] = f * 3 + k
             var seams = 0; var apart = 0; var bits = 0; var worst = 0f; var alone = 0; var joints = 0; var rising = 0f; var holes = 0
             for ((e, i) in edge) {
                 if (e.first == e.second) continue

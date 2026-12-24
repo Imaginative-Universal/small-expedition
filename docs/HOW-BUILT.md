@@ -81,3 +81,28 @@ For `D:/Source/Repos/FUI-LAB-FINDINGS.md`. Not copied there yet: the other arm o
 - `audio/Sfx.kt`: `loaded(id)`, so a sound that failed to load is seen in the log and not only missed by ear.
 - `scene/Solids.kt`: boxes, tubes, lathes and ropes as opaque flat-shaded quads in one dynamic mesh. Two such meshes, one
   for what moves and one for what stands still, are never uploaded in the same frame.
+
+## The full game (from 24 December, 10:58)
+
+| Time | Step |
+|---|---|
+| 10:58 | The owner played the slice: 26 seconds at the camp and not one grab in the log. The full game starts from that |
+| 11:00-12:00 | Brief, one architecture page with file owners, then eight agents side by side: rules, terrain, levels, look, figures, room and hands, cards, sound. A second Claude session films every level with a bot on the PC |
+| 12:08 | Expedition 1 on the new mountain, launch to Quit, by fake hands |
+| 13:07 | Expeditions 1 to 4 in one run on the emulator |
+| 13:33 | Expedition 8 plays: night, storm, morning, seven home on the carved hand |
+| 13:46 | M1 closed: the mountain rises from the bed in the emulator's room, four standing places |
+
+What this part taught, so far:
+
+- **Everything that thinks is plain Kotlin and runs on the PC.** Rules, rock, levels, figures, even the photograph and the
+  sound are drawn or computed without the SDK, so eight lanes could test at once while one emulator stayed with the lead.
+- **A bot that uses eyes and hands like a player finds what tests do not**, and a second player finds what the first
+  does not: the PC bot moved its hand straight to every ledge and won 144 of 144; the emulator's player, whose arm is
+  too short for one of them, found that a rope could not be tied to a ledge one only looks at.
+- **Forced mistakes find dead ends.** Tying a useless rope on purpose on every leg of every level found two that no
+  ordinary run met.
+- **Make the next thing while the player is looking at this one.** A mountain takes about 2.5 s to build on the emulator;
+  it is built out of sight, 60 m below the floor, while the party cheers.
+- **A script that waits for a log line breaks when the line is reworded.** The survey stood still for ten minutes that way.
+- **Check that a build succeeded before copying its APK.** Once the old app was copied under the new name.

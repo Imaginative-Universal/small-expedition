@@ -12,7 +12,6 @@ import com.pico.spatial.core.math.Vector3
 import com.jamesashley.expedition.kit.scene.minus
 import com.jamesashley.expedition.kit.scene.plus
 import com.pico.spatial.tracking.hand.HandJoint
-import com.pico.spatial.tracking.hand.HandPinch
 import com.pico.spatial.tracking.hand.HandTrackingProvider
 
 /**
@@ -57,10 +56,7 @@ class Hands(private val context: Context) {
     private var retryAt = 0f
     private var clock = 0f
     private var said = ""
-    private val closed = booleanArrayOf(false, false)
-    private val byTips = arrayOf(TipPinch(), TipPinch())
-    /** Seconds since each hand's tips were last seen. */
-    private val blind = floatArrayOf(99f, 99f)
+    private val pinch = arrayOf(PinchReader(), PinchReader())
     private val still = arrayOf(Still(), Still())
     // What arrived over the last 10 s, for the log: frames, frames with data, then per hand: tips seen, SDK pinch ready, closes, frames frozen.
     private val got = IntArray(10); private var gotClock = 0f; private val least = floatArrayOf(9f, 9f)
@@ -71,9 +67,6 @@ class Hands(private val context: Context) {
         Log.i(Kit.TAG, "hands: of ${got[0]} frames ${got[1]} with data; tips L ${got[2]} R ${got[3]}; SDK pinch ready L ${got[4]} R ${got[5]}; closed L ${got[6]} R ${got[7]} times; closest tips L ${mm(0)} R ${mm(1)} mm; frozen L ${got[8]} R ${got[9]} frames")
         got.fill(0); gotClock = 0f; least.fill(9f)
     }
-    /** Seconds each hand has been lost: a closed pinch survives a dropout of up to [HOLD]. */
-    private val lost = floatArrayOf(0f, 0f)
-    private var frameDt = 0f
 
     private fun tryStart() {
         if (started || clock < retryAt) return
@@ -94,7 +87,7 @@ class Hands(private val context: Context) {
 
     /** Left and right pinches this frame, in [frame]'s space; null for a hand that is not tracked. */
     fun read(frame: Entity, dt: Float): List<Pinch?> {
-        clock += dt; frameDt = dt
+        clock += dt
         tryStart()
         tips[0] = null; tips[1] = null
         whole.fill(null)
@@ -122,36 +115,16 @@ class Hands(private val context: Context) {
             }
         }
         return listOf(data.leftPinch, data.rightPinch).mapIndexed { k, p ->
-            val was = closed[k]
-            if (p != null && runCatching { p.isReady }.getOrDefault(false)) got[4 + k]++
+            val was = pinch[k].closed; val ready = p != null && runCatching { p.isReady }.getOrDefault(false)
+            if (ready) got[4 + k]++
             val tip = tips[k]; val thumb = whole[k * WHOLE + 4]
-            val r = if (tip != null && thumb != null) {
-                got[2 + k]++; lost[k] = 0f; blind[k] = 0f
-                val firm = byTips[k].read(tip, thumb, whole[k * WHOLE + 5], was)
-                closed[k] = byTips[k].closed; least[k] = minOf(least[k], byTips[k].gap)
-                Pinch((tip + thumb) * 0.5f, closed[k], firm)
-            } else { blind[k] += dt; if (blind[k] <= HOLD || still[k].frozen) gone(k) else one(frame, k, p) }
-            if (closed[k] && !was) got[6 + k]++
+            if (tip != null && thumb != null) got[2 + k]++
+            val r = pinch[k].read(dt, tip, thumb, whole[k * WHOLE + 5], still[k].frozen,
+                if (ready) p!!.pinchPose.position.takeIf { it.x != 0f || it.y != 0f || it.z != 0f }?.let { frame.convertPositionFrom(it, null) } else null, if (ready) p!!.pinchValue else 0f)
+            if (tip != null && thumb != null) least[k] = minOf(least[k], pinch[k].gap)
+            if (pinch[k].closed && !was) got[6 + k]++
             r
         }
-    }
-
-    private fun one(frame: Entity, k: Int, p: HandPinch?): Pinch? {
-        if (p == null || !p.isReady) return gone(k)
-        val at = p.pinchPose.position
-        if (at.x == 0f && at.y == 0f && at.z == 0f) return gone(k)
-        lost[k] = 0f
-        closed[k] = if (closed[k]) p.pinchValue > OPENS else p.pinchValue > CLOSES
-        return Pinch(frame.convertPositionFrom(at, null), closed[k], closed[k] && p.pinchValue > 0.75f)
-    }
-    /**
-     * The hand is not tracked. Its pinch is remembered for [HOLD] seconds, so a hand that comes back half closed (0.5 to
-     * 0.85) after a short dropout still reads closed: forgetting at once read as letting go, and tied a rope.
-     */
-    private fun gone(k: Int): Pinch? {
-        lost[k] += frameDt
-        if (lost[k] > HOLD) closed[k] = false
-        return null
     }
 
     companion object {
@@ -162,6 +135,52 @@ class Hands(private val context: Context) {
         const val HOLD = 0.6f
         /** Joints that do not change by a hair for this long are not a hand held still but a hand no longer seen. */
         const val FROZEN = 0.5f
+    }
+}
+
+/**
+ * One hand's pinch from what the tracker gives of it each frame: the rules of [Hands] without the SDK, so that a test on the PC
+ * plays them with hands as people have them (app/src/pc, play/FirstRope.kt).
+ */
+class PinchReader {
+    private val byTips = TipPinch()
+    /** Seconds since the tips were last seen, and since the hand was. */
+    private var blind = 99f; private var lost = 0f
+    /** Seconds the tips have been apart since they were closed. */
+    private var opening = 0f
+    var closed = false
+        private set
+    /** Between the tips when they were last seen, metres. */
+    val gap get() = byTips.gap
+
+    /**
+     * This frame's fingertip, thumb tip and palm (null: not tracked); [frozen]: an old hand told again. [at] and [value]: the SDK's own
+     * pinch, null when it is not ready; it stands in once the tips have been missing for [Hands.HOLD].
+     */
+    fun read(dt: Float, tip: Vector3?, thumb: Vector3?, palm: Vector3?, frozen: Boolean = false, at: Vector3? = null, value: Float = 0f): Hands.Pinch? {
+        if (tip != null && thumb != null) {
+            lost = 0f; blind = 0f
+            val firm = byTips.read(tip, thumb, palm, closed)
+            // One frame of noise is not letting go: open for a moment, or wide open.
+            opening = if (closed && !byTips.closed) opening + dt else 0f
+            closed = byTips.closed || closed && opening < OPENING && gap < WIDE
+            return Hands.Pinch((tip + thumb) * 0.5f, closed, firm)
+        }
+        blind += dt
+        if (blind <= Hands.HOLD || frozen || at == null) {
+            // Remembered for a while, so that a hand that comes back half closed after a short dropout still reads closed: forgetting at once
+            // read as letting go, and tied a rope.
+            lost += dt; if (lost > Hands.HOLD) closed = false
+            return null
+        }
+        lost = 0f
+        closed = if (closed) value > Hands.OPENS else value > Hands.CLOSES
+        return Hands.Pinch(at, closed, closed && value > 0.75f)
+    }
+
+    companion object {
+        /** A closed pinch opens when the tips have been apart for this long, or this far apart at once: seconds, metres. */
+        const val OPENING = 0.04f; const val WIDE = 0.05f
     }
 }
 

@@ -31,7 +31,7 @@ import kotlin.math.sqrt
  * It also moves and tints the climbers of [cast], whom the owner then draws. Knows nothing of meshes or entities. [level] stands in the root's frame; [rims] are the edges of its ledges by key
  * ([Cutter.rim]), turned like the mountain.
  */
-internal class PeakLive(budget: Int, private val stand: Stand, private val level: Level, private val rims: Map<String, FloatArray>, private val top: Float, private var cast: Cast) {
+internal class PeakLive(budget: Int, private val stand: Stand, private val level: Level, private val rims: Map<String, FloatArray>, private val top: Float, private var cast: Cast, private val clear: (String, String) -> Boolean = { _, _ -> true }) {
     val cords = Cords(budget).also { it.lively = true; it.zips = Idea.Zip in level.ideas }
     private val signs = Signs(cords).also { it.yaw = stand.yaw }
     val scraps = Scraps(40)
@@ -50,6 +50,8 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
 
     /** The sky's tint for the climbers, and the dark they have outside the lantern's light. */
     val tint = floatArrayOf(1f, 1f, 1f)
+    /** That tint at a height, for the time in which one sky follows another ([Front]). */
+    var tintAt: (Float, FloatArray) -> Unit = { _, _ -> }
 
     /**
      * Moves everything on by [dt] and draws it. [rise]: seconds since the mountain began to rise; nothing of the
@@ -66,7 +68,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         for (i in events.indices) react(events[i])
 
         cast.step(run, dt, eye.x, eye.y, eye.z, Rise.party(rise) * fade)
-        for (i in cast.figures.indices) { val f = cast.figures[i]; val l = if (night) lit(f.x, f.y + 0.012f, f.z) else 0f; val g = Tint.GLOW; f.tintR = tint[0] + (g[0] - tint[0]) * l; f.tintG = tint[1] + (g[1] - tint[1]) * l; f.tintB = tint[2] + (g[2] - tint[2]) * l }
+        for (i in cast.figures.indices) { val f = cast.figures[i]; tintAt(f.y, tint); val l = if (night) lit(f.x, f.y + 0.012f, f.z) else 0f; val g = Tint.GLOW; f.tintR = tint[0] + (g[0] - tint[0]) * l; f.tintG = tint[1] + (g[1] - tint[1]) * l; f.tintB = tint[2] + (g[2] - tint[2]) * l }
         for (i in run.climbers.indices) {
             val k = run.climbers[i]; val f = cast.figures[k.id]
             if (f.landed) scraps.puff(f.x, f.y + 0.004f, f.z, 6, 0.09f, Paint.SNOW)
@@ -110,28 +112,45 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
     /** Which way a ledge faces, radians about +y. */
     fun yawOf(a: Anchor): Float { val o = spec(a)?.out; return if (o != null) atan2(o.x, o.z) else if (abs(a.normal.x) + abs(a.normal.z) > 0.3f) atan2(a.normal.x, a.normal.z) else stand.yaw }
 
-    /** Where a rope may go: yellow lips on all the ledges in reach, a ring on the one it would tie to. And what a pinch would grab. */
+    // Whom a rope from the ledge it is pulled from could reach through the rock: asked once a pull, a ledge a frame, for it is dear.
+    private var asked = -1; private var next = 0; private val open = BooleanArray(MOST)
+    private fun ask(run: Run, from: Anchor) {
+        if (asked != from.id) { asked = from.id; next = 0; open.fill(false) }
+        if (next < run.anchors.size && next < MOST) { val a = run.anchors[next]; open[next++] = from.key.isEmpty() || a.key.isEmpty() || a.key == from.key || clear(from.key, a.key) }
+    }
+    private fun joined(run: Run, a: Anchor, b: Anchor): Boolean { for (i in run.ropes.indices) { val r = run.ropes[i]; if (r.a.id == a.id && r.b.id == b.id || r.a.id == b.id && r.b.id == a.id) return true }; return false }
+
+    /**
+     * Where a rope may go: a thin pale line on the ledges it can really reach (long enough, no rock between, not roped
+     * already), the full yellow lip and a ring only on the one it would tie to. And what a pinch would grab.
+     */
     private fun places(pen: Pen, run: Run) {
         val p = run.pull; val h = run.hover
         if (p != null) {
             val have = run.meter + p.length; val f = p.from.at
-            for (i in run.anchors.indices) { val a = run.anchors[i]; if (a.id == p.from.id || spec(a)?.ground == Ground.Snow || a.crack >= 1f || a.at.to(f) > have) continue; lip(pen, a, if (p.target?.id == a.id) 1.6f else 1f) }
+            ask(run, p.from)
+            for (i in run.anchors.indices) {
+                val a = run.anchors[i]; if (p.target?.id == a.id) { lip(pen, a, 1.6f); continue }
+                if (i >= MOST || !open[i] || a.id == p.from.id || spec(a)?.ground == Ground.Snow || a.crack >= 1f || a.at.to(f) * SLACK > have || joined(run, p.from, a)) continue
+                lip(pen, a, 0f)
+            }
             val to = p.target; if (to != null) signs.here(pen, to.at.x, to.at.y, to.at.z, t, fade)
             p.ghost?.let { it.point(1f, v, 0); if (to == null) signs.here(pen, v[0], v[1], v[2], t, fade) }
-        } else if (h != null && h.target == Target.Anchor) for (i in run.anchors.indices) { val a = run.anchors[i]; if (a.id == h.id) { lip(pen, a, 1.6f); signs.here(pen, a.at.x, a.at.y, a.at.z, t, fade) } }
+        } else { asked = -1; if (h != null && h.target == Target.Anchor) for (i in run.anchors.indices) { val a = run.anchors[i]; if (a.id == h.id) { lip(pen, a, 1.6f); signs.here(pen, a.at.x, a.at.y, a.at.z, t, fade) } } }
     }
 
-    /** A ledge's lip again in yellow with an ink line under it, seen from above and below. */
+    /** A ledge's lip again in yellow with an ink line under it, seen from above and below. [fat] 0: only a thin line in half yellow, as bright as the sky lets it. */
     private fun lip(pen: Pen, a: Anchor, fat: Float) {
-        val r = rims[a.key] ?: PEG_RIM; val n = r.size / 2; val y = a.at.y; val out = 1f + 0.0016f / 0.055f; val inn = 1f - 0.0035f * fat / 0.055f
+        val r = rims[a.key] ?: PEG_RIM; val n = r.size / 2; val y = a.at.y; val out = 1f + 0.0016f / 0.055f
+        val faint = fat <= 0f; val inn = if (faint) 1f - 0.0010f / 0.055f else 1f - 0.0035f * fat / 0.055f; val low = if (faint) 0.0016f else 0.0065f; val dim = if (faint) 0.35f + 0.5f * tint[1] else 1f
         pen.shade = false
         for (i in 0 until n) {
             val j = (i + 1) % n; val x0 = a.at.x + r[i * 2] * out; val z0 = a.at.z + r[i * 2 + 1] * out; val x1 = a.at.x + r[j * 2] * out; val z1 = a.at.z + r[j * 2 + 1] * out
             val nx = r[i * 2] + r[j * 2]; val nz = r[i * 2 + 1] + r[j * 2 + 1]
-            pen.paint(Paint.YELLOW)
+            pen.paint(Paint.YELLOW, dim, if (faint) 0.45f else 0f)
             if (eye.y > y - 0.05f) pen.quad(x0, y + 0.0009f, z0, x1, y + 0.0009f, z1, a.at.x + r[j * 2] * inn, y + 0.0009f, a.at.z + r[j * 2 + 1] * inn, a.at.x + r[i * 2] * inn, y + 0.0009f, a.at.z + r[i * 2 + 1] * inn, 0f, 1f, 0f)
             if (!pen.faces(x0, y, z0, nx, 0f, nz)) continue
-            pen.quad(x0, y + 0.0009f, z0, x1, y + 0.0009f, z1, x1, y - 0.0065f, z1, x0, y - 0.0065f, z0, nx, 0f, nz)
+            pen.quad(x0, y + 0.0009f, z0, x1, y + 0.0009f, z1, x1, y - low, z1, x0, y - low, z0, nx, 0f, nz); if (faint) continue
             pen.paint(Paint.INK); pen.quad(x0, y - 0.0065f, z0, x1, y - 0.0065f, z1, x1, y - 0.0085f, z1, x0, y - 0.0085f, z0, nx, 0f, nz)
         }
         pen.shade = true
@@ -234,6 +253,8 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
     companion object {
         /** Millimetres behind a ledge's middle: the pennant's pole. */
         const val POLE_Z = -26f
+        /** Anchors asked about; how much longer than the straight way a rope is at least. */
+        const val MOST = 32; const val SLACK = 1.02f
         const val FLAGS = 8
         private const val STREAKS = 14; private const val FLAKES = 30
         /** A peg's small ledge, 7 x 5 cm. */

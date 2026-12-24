@@ -43,6 +43,8 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     internal open val patience get() = tu.idleHint
     /** Another thing a pinch at a place, or along the look, may take before all else ([Trek]'s haul). */
     internal open fun special(hand: Int, at: P3, eye: P3, look: P3) = false
+    /** Whether [special] would take a pinch now: then nothing else lights. */
+    internal open fun wants(at: P3, eye: P3, look: P3) = false
     internal open fun letGoSpecial(hand: Int) {}
     /** Before the frame's slices, once a frame. */
     internal open fun before(dt: Float) {}
@@ -212,6 +214,8 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
 
     private var pickFar = false; private var pickLedge: Ledge? = null; private var pickCord: Cord? = null; private var pickClimber: Walker? = null; private var pickT = 0f
 
+    /** By gaze: by how many degrees a rope must be nearer to the look than a ledge to be meant. */
+    internal open val ring get() = tu.gazeTight
     /** The table of rule 2, for a pinch and for the swelling before it. */
     private fun pick(at: P3, eye: P3, look: P3): Target? {
         pickFar = false; near(at)
@@ -227,7 +231,8 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         pickFar = true; far(eye, look)
         return when {
             dC <= tu.gazeWide -> climber(nearC)
-            dA <= tu.gazeTight -> anchor(nearA)
+            // The nearer to the look; about equally near, the ledge.
+            dA <= tu.gazeTight && dA <= dR + ring -> anchor(nearA)
             dR <= tu.gazeTight -> rope(nearR)
             dA <= tu.gazeWide -> anchor(nearA)
             else -> null
@@ -264,6 +269,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         val l = look ?: return null; var best: Hover? = null; var bestFar = true
         for (h in hands) {
             if (h.closed || !h.tracked || (best != null && !bestFar)) continue
+            if (wants(h.at, eye, l)) continue
             val k = pick(h.at, eye, l) ?: continue; if ((k == Target.Anchor && pulling != null) || (best != null && pickFar)) continue
             val id: Int; val at: P3
             when (k) { Target.Anchor -> { id = pickLedge!!.id; at = pickLedge!!.at }; Target.Rope -> { id = pickCord!!.id; at = pickCord!!.at(pickT) }; else -> { id = pickClimber!!.id; at = pickClimber!!.at } }

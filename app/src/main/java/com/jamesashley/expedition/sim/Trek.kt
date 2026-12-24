@@ -65,12 +65,12 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         party.place(0f)
     }
 
-    /** The legs before are strung along their ways as far as ropes go, and done; the party stands at the last goal. */
+    /** The legs before are strung along their ways as far as ropes go, and done; the party stands at the last goal. On ice their ropes have come off again. */
     private fun skipTo(n: Int) {
         tied = true
         for (i in 0 until n) {
             show(i); var a = start
-            for (b in w.ways[i + 1]) { if (outlook.may(a, b) && !w.joined(a, b)) w.tie(a, b).fixed = true; a = b }
+            for (b in w.ways[i + 1]) { if (!frost.on && outlook.may(a, b) && !w.joined(a, b)) w.tie(a, b).fixed = true; a = b }
             if (level.legs[i].flag) a.planted = true
             if (level.legs[i].basket) hoist?.finish()
             for (c in party.all) c.reached[i + 1] = true
@@ -128,6 +128,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     /** Ice has taken [r] away. */
     internal fun drop(r: Cord) { for (h in hands) if (h.cord === r) letGo(h); w.untie(r); w.events.add(Event.TakenBack(r.at(0.5f))); tidy(); gone(r) }
     override fun special(hand: Int, at: P3, eye: P3, look: P3) = hoist?.take(hand, at, eye, look) == true
+    override fun wants(at: P3, eye: P3, look: P3) = hoist?.meant(at, eye, look) == true
     override fun letGoSpecial(hand: Int) { hoist?.letGo(hand) }
     override fun planted(flag: Ledge, by: Walker) { if (leg + 1 < level.legs.size) show(leg + 1) else over = true; reckon() }
 
@@ -322,6 +323,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     override fun ledgeOn(s: Spot?): Place? = ledgeOn(s, eye, tu)
     override val airPegs get() = false
     override val spare get() = Outlook.SLACK
+    override val ring get() = tu.gazeRing
     override fun blocked(a: Ledge, b: P3) = deepest(surfaces, Curve(tu).also { it.set(a.at, b, a.end(b, tu), b) }, tu) > tu.rockDip
     override fun blocked(a: Ledge, b: Ledge) = !outlook.hop(a, b).clear
     override fun holds(a: Ledge) = a.ground != Ground.Snow && a.crack < 1f
@@ -352,6 +354,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         if (w.phase != Phase.Climb) return null
         if (pulling == null) for (r in w.ropes) if (r.waste) return cue(CueKind.Rope, restAt(r, 0.5f), null)
         weather.lesson?.let { if (!it.steady && party.hanging() == 0) return cue(CueKind.Rope, restAt(it, 0.5f), null) }
+        for (c in party.all) if (c.state == ClimberState.Dangle && c.clock >= tu.hangHint) return cue(CueKind.Anchor, c.at, null)
         val next = todo
         if ((ghostHand || byHand && !carry.known) && pulling == null && !carry.busy && next != null && can(next)) return cue(CueKind.GhostHand, next.first.at, next.second.at, byHand)
         if (farewell && !carry.busy) { val g = w.goal!!.at; return cue(CueKind.GhostHand, g + P3(eye.x - g.x, 0f, eye.z - g.z).unit() * tu.palmTouch * 2f, g, true) }

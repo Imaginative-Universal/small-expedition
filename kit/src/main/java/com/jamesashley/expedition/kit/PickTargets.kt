@@ -12,14 +12,14 @@ import kotlin.math.abs
  * The things the system's look-and-pinch can take, as unseen balls. Say them anew each frame with [put]; one not said is
  * put away, so nobody has to clean up. The one being pinched stays where it is until it is let go.
  */
-class PickTargets(private val root: Entity) {
+open class PickTargets(private val root: Entity) {
     private class Ball(val entity: Entity, val r: Float) { var key: Any? = null; var x = 0f; var y = 0f; var z = 0f; var frame = -1 }
     private val balls = ArrayList<Ball>()
     private var frame = 0
 
     /** [key] (equal keys are the same thing) can be taken at [at], a ball of [r] metres. */
     fun put(key: Any, at: Vector3, r: Float) = put(key, at.x, at.y, at.z, r)
-    fun put(key: Any, x: Float, y: Float, z: Float, r: Float) {
+    open fun put(key: Any, x: Float, y: Float, z: Float, r: Float) {
         var free: Ball? = null; var b: Ball? = null
         for (k in balls) { if (k.r != r) continue; if (k.key == key) { b = k; break }; if (k.key == null && free == null) free = k }
         val own = b ?: free ?: Ball(Entity().place(PARKED).also { pickableSphere(it, r); root.addChild(it) }, r).also { balls += it }

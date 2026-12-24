@@ -1,5 +1,6 @@
 package com.jamesashley.expedition
 
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.launch
 import android.util.Log
 import androidx.compose.runtime.Composable
@@ -46,7 +47,7 @@ class TheGame : Game() {
     override val panels = listOf(
         Panel(TITLE, PanelSize.TITLE_W, PanelSize.TITLE_H) { TitlePanel({ go(PLACE) }, if (trip.begun) ({ openJournal() }) else null) },
         Panel(JOURNAL, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) {
-            JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() })
+            JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() })
         },
         Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
             ResultPanel(result.value, next = { trip.onward(); go(CLIMB) }, move = { if (result.value?.lost == null) trip.onward(); go(PLACE) }, again = { go(CLIMB) }, quit = { ctx.quit() }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) })
@@ -100,8 +101,8 @@ class TheGame : Game() {
         val lost = if (!r.dusk) null else if (level?.sky == Sky.Storm) Lost.Storm else Lost.Dusk
         trip.over(r)
         result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost)
-        Boards.home = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z)
-        ctx.show(RESULT, Boards.result(ctx), Boards.RESULT_SCALE)
+        Boards.settle(ctx, run.climbers.map { it.at })
+        ctx.show(RESULT, Boards.result(ctx), Boards.resultScale)
     }
     fun hideResult() { ctx.show(RESULT, null); result.value = null }
 

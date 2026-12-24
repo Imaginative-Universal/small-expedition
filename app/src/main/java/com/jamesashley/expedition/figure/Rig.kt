@@ -10,6 +10,8 @@ class Paints(srgb: IntArray, val parkas: IntArray) {
     val snow = 8
     /** Ink: boots. */
     val ink = 11
+    /** What they take out while they wait, one set for all. */
+    val toys by lazy { Toys(this) }
 }
 
 /** The faces a head can wear, in the order of [Rig.faces]. */
@@ -33,6 +35,8 @@ enum class Bone(val up: Int) {
  */
 class Flesh(val bone: Int, val name: String, val pts: FloatArray, val idx: IntArray, val plane: FloatArray, val rgb: FloatArray, val shines: BooleanArray, val least: Float = 0f) {
     val faces get() = shines.size
+    /** The middle of the box round it, from the bone's pivot. */
+    val mid = FloatArray(3) { q -> var a = 1e9f; var b = -1e9f; for (i in q until pts.size step 3) { a = minOf(a, pts[i]); b = maxOf(b, pts[i]) }; (a + b) / 2f }
 }
 
 /**
@@ -65,6 +69,9 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
     /** How far down the third link of the scarf ends, from its pivot. */
     val scarfEnd = FloatArray(3)
     val hasTip: Boolean; val hasLamp: Boolean
+    val toys = paints.toys
+    /** The part of the model with this very name, or null: Dot has no pack. */
+    fun part(name: String): Flesh? = flesh.firstOrNull { it.name == name }
 
     init {
         val parka = paints.parkas[id]

@@ -75,7 +75,9 @@ internal class Shelf(val spec: LedgeSpec, val halfW: Float, val front: Float, va
  * sizes of tilted cells, under snow where snow would lie; then the air over and before every ledge is taken away and the
  * ledges put back. [at] leaves the slope and the stuff of the surface nearest by in [gx], [gy], [gz], [stuff].
  */
-internal class Shape(val level: Level, private val ban: Set<String> = emptySet()) {
+internal class Shape(val level: Level, private val ban: Set<String> = emptySet(), /** For a camp on a wall: no snow round the foot; the rock goes on below it, back and down into the wall. */ val hung: Boolean = false) {
+    /** The same once more: [at] and [focus] remember things, so each thread needs its own. */
+    fun twin() = Shape(level, ban, hung)
     /** How each ledge is carried, by its key: to [ban] when it turns out not to hold. */
     val picks = HashMap<String, String>()
     private var rnd = Random(level.seed * 7919L + 17)
@@ -92,6 +94,8 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     /** The ropes of the way as they hang, every centimetre or so, with the ledges each belongs to. */
     private val lines = ArrayList<Triple<P3, P3, List<P3>>>()
     private val beads = ArrayList<P3>(); private val heads = ArrayList<P3>()
+    /** What the rock below a hung camp keeps within: four floats a plane. */
+    private var under = FloatArray(0)
     /** The highest any rock reaches. */
     private var roof = 0f
     private val ribs = ArrayList<Block>()
@@ -139,10 +143,26 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         for (i in 1 until level.peaks.size) { val a = level.peaks[i - 1]; val b = level.peaks[i]; arete(P3(a.footX, a.tip.y * r(0.4f, 0.6f), a.footZ), P3(b.footX, b.tip.y * r(0.4f, 0.6f), b.footZ)) }
         val xs = level.peaks.flatMap { listOf(it.footX - it.radius * 1.35f, it.footX + it.radius * 1.35f, it.tip.x) } + shelves.flatMap { listOf(it.c.x - 0.13f, it.c.x + 0.13f) }
         val zs = level.peaks.flatMap { listOf(it.footZ - it.radius * 1.35f, it.footZ + it.radius * 1.35f, it.tip.z) } + shelves.flatMap { listOf(it.c.z - 0.13f, it.c.z + 0.13f) }
-        x0 = xs.min() - 0.09f; x1 = xs.max() + 0.09f; z0 = max(zs.min() - 0.09f, -0.36f); z1 = min(zs.max() + 0.09f, 0.42f)
+        x0 = xs.min() - 0.09f; x1 = xs.max() + 0.09f; z0 = max(zs.min() - 0.09f, -0.36f).let { if (hung) min(it, -BACK - 0.025f) else it }; z1 = min(zs.max() + 0.09f, 0.42f)
         y1 = roof + 0.02f
+        if (hung) belly()
         big.lay(x0, 0f, z0, x1, y1, z1); small.lay(x0, 0f, z0, x1, y1, z1)
     }
+
+    /** A half bowl of slanted planes, wide enough at the foot for every ledge, that runs down to a point at the wall. */
+    private fun belly() {
+        val q = Random(level.seed * 7919L + 5); val mid = (shelves.minOf { it.c.x } + shelves.maxOf { it.c.x }) / 2; val out = ArrayList<Float>(); val n = 7
+        for (i in 0 until n) {
+            val a = (-78f + 156f * i / (n - 1) + 7f * (2 * q.nextFloat() - 1)) * PI.toFloat() / 180; val d = P3(sin(a), 0f, cos(a))
+            // Low ledges must stand on it whole; what stands higher is carried from behind.
+            val far = shelves.maxOf { s -> val w = max(0f, s.c.y - 0.10f) * 0.6f; max(max((s.world(s.halfW, s.front, 0f) - P3(mid, 0f, -BACK)) dot d, (s.world(-s.halfW, s.front, 0f) - P3(mid, 0f, -BACK)) dot d), max((s.world(s.halfW, -s.back, 0f) - P3(mid, 0f, -BACK)) dot d, (s.world(-s.halfW, -s.back, 0f) - P3(mid, 0f, -BACK)) dot d)) - w } + 0.012f
+            val near = 0.05f + 0.05f * q.nextFloat(); val m = P3(d.x * (HANG + 0.035f), -(far - near), d.z * (HANG + 0.035f)).unit(); val at = P3(mid, 0.035f, -BACK) + d * far
+            out += m.x; out += m.y; out += m.z; out += m dot at
+        }
+        under = out.toFloatArray()
+    }
+    private fun below(x: Float, y: Float, z: Float): Float { var m = -1e9f; var i = 0; while (i < under.size) { val v = under[i] * x + under[i + 1] * y + under[i + 2] * z - under[i + 3]; if (v > m) { m = v; low = i }; i += 4 }; return m }
+    private var low = 0
 
     /** Knocks [n] flat chips off the upright edges of a solid round the line from [lo] to [hi], each [least]..[most] of its thickness deep. */
     private fun chip(c: Cut, lo: P3, hi: P3, n: Int, least: Float = 0.03f, most: Float = 0.14f, load: Float = 0f) {
@@ -378,9 +398,9 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         na = 0; for (b in air) { val v = b.at(x, y, z); if (v < a) a = v; if (v <= rad) la[na++] = b }
         nt = 0; for (b in tight) { val v = b.at(x, y, z); if (v < a) a = v; if (v <= rad) lt[nt++] = b }
         // The skirt adds up to 12 cm of width low down, the chisel takes at most DEEP.
-        val low = if (y - rad < 0.075f) 0.14f else 0.01f
+        val low = if (!hung && y - rad < 0.075f) 0.14f else 0.01f
         if (m > rad + low && s > rad + low - 0.01f) return min(m - low, s - low + 0.01f)
-        if (m < -rad - DEEP && a > rad && y > rad) return m
+        if (m < -rad - DEEP && a > rad && (if (hung) below(x, y, z) < -rad - DEEP else y > rad)) return m
         return 0f
     }
 
@@ -412,7 +432,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
                     if (s < f) { f = s; gx = bx; gy = by; gz = bz; stuff = SNOW }
                 }
             } else f = base
-            if (y < 0.08f && base < 0.16f) {
+            if (!hung && y < 0.08f && base < 0.16f) {
                 val lift = 0.004f + 0.030f * rag(x, z, 0.075f) + 0.008f * rag(x + 5f, z, 0.03f)
                 val s = (y + 0.40f * base - lift) / 1.08f
                 if (s < f) { f = s; gx = bx * 0.4f; gy = 1f + by * 0.4f; gz = bz * 0.4f; stuff = SNOW }
@@ -421,7 +441,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         for (i in 0 until no) { val v = lo[i]!!.at(x, y, z); if (-v > f) { f = -v; grad(lo[i]!!, x, y, z, -1f); stuff = ROCK } }
         for (i in 0 until nr) {
             val v = lr[i]!!.at(x, y, z)
-            if (y < 0.08f && v < 0.16f) {
+            if (!hung && y < 0.08f && v < 0.16f) {
                 val s = (y + 0.40f * v - 0.004f - 0.030f * rag(x, z, 0.075f) - 0.008f * rag(x + 5f, z, 0.03f)) / 1.08f
                 if (s < f) { f = s; grad(lr[i]!!, x, y, z, 0.4f); gy += 1f; stuff = SNOW }
             }
@@ -433,7 +453,13 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         for (i in 0 until na) { val v = la[i]!!.at(x, y, z); if (-v > f) { f = -v; grad(la[i]!!, x, y, z, -1f); stuff = ROCK } }
         for (i in 0 until ns) { val v = ls[i]!!.at(x, y, z); if (v < f) { f = v; grad(ls[i]!!, x, y, z, 1f); stuff = ROCK } }
         for (i in 0 until nt) { val v = lt[i]!!.at(x, y, z); if (-v > f) { f = -v; grad(lt[i]!!, x, y, z, -1f) } }
-        if (-y > f) { f = -y; gx = 0f; gy = -1f; gz = 0f }
+        if (hung) {
+            var u = below(x, y, z); val i = low
+            if (u > f - 0.03f) {
+                if (y < 0.03f) { if (cellA == 0) { big.at(x, y, z); small.at(x, y, z); cellA = big.id; cellB = small.id }; u += big.v * 0.8f + small.v }
+                if (u > f) { f = u; gx = under[i]; gy = under[i + 1]; gz = under[i + 2]; stuff = ROCK; if (y < 0.03f) { gx += big.gx * 0.8f + small.gx; gy += big.gy * 0.8f + small.gy; gz += big.gz * 0.8f + small.gz } }
+            }
+        } else if (-y > f) { f = -y; gx = 0f; gy = -1f; gz = 0f }
         val l = sqrt(gx * gx + gy * gy + gz * gz); if (l > 1e-6f) { gx /= l; gy /= l; gz /= l }
         return f
     }
@@ -449,7 +475,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     }
     private fun hash(i: Int, j: Int): Float { var h = i * 374761393 + j * 668265263 + level.seed * 1274126177; h = (h xor (h ushr 13)) * 1274126177; return ((h xor (h ushr 16)) and 0xFFFF) / 65535f }
 
-    companion object { const val ROCK = 0; const val SNOW = 1; const val DEEP = 0.045f; const val OVER = 0.56f; const val BACK = 0.25f
+    companion object { const val ROCK = 0; const val SNOW = 1; const val DEEP = 0.045f; const val OVER = 0.56f; /** How far a hung mountain runs down the wall below its foot. */ const val HANG = 0.26f; const val BACK = 0.25f
         /** The rock under a ledge ends this far below the ledge's top; lip and shadow line lie between. */
         const val TOP = -0.013f }
 }

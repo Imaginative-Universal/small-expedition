@@ -10,6 +10,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.pow
 
 /** The pieces the mountain rises in (art bible, section 7), each growing from its own pivot. */
 internal enum class Part { Foot, Left, Right, Main, Ledge, Pines }
@@ -17,9 +18,9 @@ internal enum class Part { Foot, Left, Right, Main, Ledge, Pines }
 /**
  * Some facets of a [RockMesh], no more than [Cutter.MOST], that are one static mesh and grow together from [pivot].
  * [key]: the ledge's, for [Part.Ledge]; [order]: which comes when among its like; [host]: the part of the rock it is or
- * stands on; [x]: its middle from left to right, for a sky that sweeps over.
+ * stands on.
  */
-internal class Piece(val part: Part, val pivot: P3, val facets: IntArray, val key: String = "", val order: Int = 0, val host: Part = part, val x: Float = pivot.x)
+internal class Piece(val part: Part, val pivot: P3, val facets: IntArray, val key: String = "", val order: Int = 0, val host: Part = part)
 
 /** Deals out the facets of a mountain, all in the mountain's own frame. Heavy enough for a thread of its own; knows no SDK. */
 internal object Cutter {
@@ -77,8 +78,8 @@ internal object Cutter {
         val rock = Array(4) { ArrayList<Int>() }
         for (f in 0 until m.count) if (of[f] < 0) rock[part(x(f), y(f)).ordinal] += f
         val foot = P3(0f, 0f, 0f); val over = P3(0f, FOOT, 0f)
-        // From left to right, so that a new sky sweeps over the mountain and no mesh is seen as a patch.
-        for (k in 0..3) for ((n, c) in rock[k].sortedBy { x(it) }.chunked(MOST).withIndex()) out += Piece(Part.entries[k], if (k == 0) foot else over, c.toIntArray(), order = n, x = c.map { x(it) }.average().toFloat())
+        // In layers from the top down, so that the line between two skies ([Front]) crosses few of them at a time.
+        for (k in 0..3) for ((n, c) in rock[k].sortedByDescending { y(it) }.chunked(MOST).withIndex()) out += Piece(Part.entries[k], if (k == 0) foot else over, c.toIntArray(), order = n)
         return out
     }
     private const val PINES = 1000
@@ -114,11 +115,17 @@ internal class Tint {
         }
         return this
     }
-    /** The lantern's pool: noon's tones, warmer (art bible, section 3). */
-    fun lamp(): Tint { set(Sky.Noon); for (i in rgb.indices) rgb[i] *= when (i % 3) { 0 -> 1.10f; 1 -> 0.92f; else -> 0.62f }; return this }
+    /** The lantern's pool: noon's tones, warmer (art bible, section 3). Rock and ice have colours of their own: their blue, warmed, turns olive. */
+    fun lamp(): Tint {
+        set(Sky.Noon); for (i in rgb.indices) rgb[i] *= when (i % 3) { 0 -> 1.10f; 1 -> 0.92f; else -> 0.62f }
+        for ((p, c) in listOf(Paint.STONE to LAMP_ROCK, Paint.ICE to LAMP_ICE)) for (i in 0..11) rgb[p.ordinal * 12 + i] = ((c[i / 3] shr (16 - 8 * (i % 3)) and 255) / 255f).pow(2.2f)
+        return this
+    }
 
     companion object {
         private val PAINTS = Paint.values()
+        /** Light, middle, shade and deep, sRGB. */
+        private val LAMP_ROCK = intArrayOf(0xC79468, 0x99694C, 0x68463C, 0x412E33); private val LAMP_ICE = intArrayOf(0xF4E6CC, 0xD3BFA9, 0x9A8684, 0x5F5661)
         /** The one tint of figures, tent and props within the lantern's pool. */
         val GLOW = floatArrayOf(1f, 0.92f, 0.70f)
         /** The one tint of figures, tent and props under a sky. */

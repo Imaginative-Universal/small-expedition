@@ -33,6 +33,8 @@ internal class Stage(val page: Page, private val massif: Massif, private val on:
     /** [Bot.strayLeg]. */
     var stray = -1
     fun play(gaze: Boolean, skill: Skill, seed: Int, most: Float = 300f, each: (Bot) -> Unit) { bot = Bot(run, run, run::step, FOOT, gaze, skill, seed, page, each); bot.strayLeg = stray; bot.play(most); if (run.result != null) aloft = judge.aloft(run) }
+    /** Somebody who has never seen the game plays; [knows] is what they have understood so far. */
+    fun meet(knows: Learnt, gaze: Boolean, seed: Int, most: Float = 420f, each: (Bot) -> Unit) { bot = Newcomer(run, run, run::step, FOOT, gaze, seed, page, each, knows) { judge.sees(it, bot.eye) }; bot.play(most) }
     /** Who has no ledge under the boots when a finished climb is over. */
     var aloft: List<String> = emptyList(); private set
 
@@ -60,7 +62,7 @@ internal class Stage(val page: Page, private val massif: Massif, private val on:
 
 internal object Film {
     @JvmStatic fun main(args: Array<String>) {
-        when (args.firstOrNull()) { "ways" -> { ways(); return }; "trial" -> { trial(args.drop(1).mapNotNull { it.toIntOrNull() }.ifEmpty { Pages.all.map { it.level.id } }, Skill.values().filter { it.name in args }.ifEmpty { Skill.values().toList() }); return }; "night" -> { Table.write(); return }; "props" -> { Strip.props(); return } }
+        when (args.firstOrNull()) { "ways" -> { ways(); return }; "trial" -> { trial(args.drop(1).mapNotNull { it.toIntOrNull() }.ifEmpty { Pages.all.map { it.level.id } }, Skill.values().filter { it.name in args }.ifEmpty { Skill.values().toList() }); return }; "night" -> { Table.write(); return }; "first" -> { FirstTimer.main(args.drop(1)); return }; "props" -> { Strip.props(); return } }
         val words = args.toList(); val numbers = words.mapNotNull { it.toIntOrNull() }; val id = numbers.getOrNull(0) ?: 1; val seed = numbers.getOrNull(1) ?: 1; val gaze = "gaze" in words; val skill = Skill.values().firstOrNull { it.name in words } ?: Skill.careful
         val stray = words.firstOrNull { it.matches(Regex("stray\\d")) }?.last()?.digitToInt()?.minus(1) ?: -1
         val page = Pages.all.firstOrNull { it.level.id == id } ?: error("no level $id"); val on = if ("cloud" in words) Base.Cloud else Base.Top
@@ -77,7 +79,7 @@ internal object Film {
         val born = System.nanoTime(); val run = st.run; val level = st.level; val dir = File("shots/film/$name"); val frames = File(dir, "frames")
         if (!dry) { frames.mkdirs(); frames.listFiles()!!.filter { it.name.matches(Regex("\\d{5}\\.jpg")) }.forEach { it.delete() } }
         // Pictures are drawn while the climb goes on, on all but a few processors; a few wait at most.
-        val crew = Runtime.getRuntime().availableProcessors().minus(10).coerceIn(2, 6); val pool = Executors.newFixedThreadPool(crew); val room = Semaphore(crew * 3); val big = ThreadLocal.withInitial { Raster(W, H) }; val small = ThreadLocal.withInitial { Raster(CW, CH) }
+        val crew = 2; val pool = Executors.newFixedThreadPool(crew); val room = Semaphore(crew * 3); val big = ThreadLocal.withInitial { Raster(W, H) }; val small = ThreadLocal.withInitial { Raster(CW, CH) }
         val cells = ConcurrentHashMap<Int, Cell>(); var broke: Throwable? = null; var n = 0; var clock = 0; var leg = -1; val veiled = ArrayList<String>(); val walk = ArrayList<Pair<Float, Boolean>>()
         st.play(gaze, skill, seed) { b ->
             if (!dry) st.live(b)
@@ -144,7 +146,7 @@ internal object Film {
 
     /** Every hop of every page against the rock as it is now: does the game let a rope hang there, and can it be walked. */
     private fun ways() {
-        val tu = Tuning(); val pool = Executors.newFixedThreadPool(4)
+        val tu = Tuning(); val pool = Executors.newFixedThreadPool(2)
         val texts = Pages.all.map { page -> pool.submit(Callable {
             val v = page.level; val m = Massif(v); val room = m.placed(Stand(P3.ZERO, 0f, Base.Top), NoSurfaces); val out = StringBuilder("${v.id} ${v.name}\n"); var from = v.camp.key
             for ((i, leg) in v.legs.withIndex()) { var a = from; var sum = 0f

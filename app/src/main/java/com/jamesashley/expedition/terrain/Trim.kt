@@ -58,7 +58,7 @@ internal class Trim(private val level: Level, private val m: Body, private val s
                 if (h > -0.004f && h < 0.058f && u < s.halfW + 0.02f && w in -s.back - 0.10f..0f) { calm[f] = true; pin[f] = true }
             }
             if (q.y < -0.30f) { dark[f] = true; pin[f] = true }
-            white[f] = !pin[f] && q.y > -0.1f && (q.y >= 0.72f || shape.stuff == Shape.SNOW || q.y >= 0.45f && mid.y / top > 0.55f || mid.y < 0.024f && q.y > -0.3f && m.depth(mid + P3(0f, 0.045f, 0f)) > 0.02f)
+            white[f] = !pin[f] && q.y > -0.1f && (q.y >= 0.72f || shape.stuff == Shape.SNOW || q.y >= 0.45f && mid.y / top > 0.55f || !shape.hung && mid.y < 0.024f && q.y > -0.3f && m.depth(mid + P3(0f, 0.045f, 0f)) > 0.02f)
         }
         // Specks go: a patch smaller than a thumbnail takes the colour round it.
         val next = IntArray(nt * 3) { -1 }; val edge = HashMap<Long, Int>(nt * 3)
@@ -191,9 +191,9 @@ internal class Trim(private val level: Level, private val m: Body, private val s
     private fun icicles() {
         val used = ArrayList<P3>()
         for (e in edges) {
-            if (used.size >= 6) break
+            if (used.size >= (if (shape.hung) 9 else 6)) break
             val a = point(e[2]); val b = point(e[3]); val mid = (a + b) * 0.5f; val d = b - a; val u = up(e[0]); val w = up(e[1]); val under = if (u.y < w.y) u else w; val front = if (u.y < w.y) w else u
-            if (under.y > -0.40f || front.y < -0.32f || front.z < 0.2f || d.len() < 0.018f || abs(d.y) > 0.6f * d.len() || mid.z < 0f || mid.y < 0.18f || used.any { it.to(mid) < 0.12f }) continue
+            if (under.y > -0.40f || front.y < -0.32f || front.z < 0.2f || d.len() < 0.018f || abs(d.y) > 0.6f * d.len() || mid.z < (if (shape.hung && mid.y < 0.05f) -0.20f else 0f) || (if (shape.hung) mid.y in 0.05f..0.18f else mid.y < 0.18f) || used.any { it.to(mid) < 0.12f }) continue
             if (shape.shelves.any { abs(it.u(mid)) < it.halfW + 0.05f && it.v(mid) > -it.back && abs(mid.y - it.c.y) < 0.055f } || !free(mid - P3(0f, 0.045f, 0f), 0.045f, 0.01f)) continue
             if (m.depth(mid - P3(0f, 0.03f, 0f)) < 0.004f) continue
             used += mid; val k = 3 + rnd.nextInt(3); val span = min(0.8f, 0.045f / d.len())

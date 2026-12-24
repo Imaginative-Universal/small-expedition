@@ -7,6 +7,8 @@
 #   ... clip     shots/film/clip/<level>.mp4: 20 to 30 s, 1920 x 1080, 30 a second, a moving camera, no text
 #   bash tools/studio/film.sh trial [levels] [skills]   every kind of player on them, a line each, no pictures
 #   bash tools/studio/film.sh night       all of that into production/qa/film-table.md; prints which verdicts CHANGED
+#   bash tools/studio/film.sh first [players]   somebody who has never seen the game, all levels in order: production/qa/first-timer.md
+#   bash tools/studio/film.sh first <level> [gaze] [player] dry   the notes of one of them
 #   bash tools/studio/film.sh ways        no film: every hop of every level against the rock as it is now
 # A film goes to shots/film/<level>[-gaze][-skill][-cloud][-s<seed>]/: frames/, film.mp4, sheet.png (one picture every 3 s), notes.txt.
 # KEEP=game-<name> before it uses that build of the game (a folder in build/film), whatever others have saved since.
@@ -15,7 +17,7 @@
 set -u
 export MSYS2_ARG_CONV_EXCL='*'
 cd "$(dirname "$0")/../.."
-AS="C:/Program Files/Android/Android Studio"; J="$AS/jbr/bin/java"; K="$AS/plugins/Kotlin/kotlinc/lib"
+AS="C:/Program Files/Android/Android Studio"; J="$(pwd)/tools/studio/java.sh"; K="$AS/plugins/Kotlin/kotlinc/lib"
 OUT=build/film; mkdir -p $OUT; P=app/src/main/java/com/jamesashley/expedition
 # compile <name> <friend folder or ""> <sources...>: leaves the folder in $MADE. Folders are named after what is in them, so that
 # a film that runs keeps its classes while others compile newer ones; the newest four stay.
@@ -47,14 +49,14 @@ FILM=$MADE; unlock; trap - EXIT
 echo "game: $(basename $GAME)"
 [ "${1:-}" = compile ] && { echo "compiled ($SECONDS s)"; exit 0; }
 LOG=$OUT/log-$$.txt; "$J" -Xmx1800m -Djava.awt.headless=true "-Dgame=$(basename $GAME)" -cp "$FILM;$GAME;$K/kotlin-stdlib.jar" com.jamesashley.expedition.film.Film "$@" 2>&1 | tee $LOG
-case " $* " in *" ways "*|*" trial "*|*" night "*|*" props "*|*" judge "*|*" dry "*) DRY=1;; *) DRY=;; esac
+case " $* " in *" ways "*|*" trial "*|*" night "*|*" first "*|*" props "*|*" judge "*|*" dry "*) DRY=1;; *) DRY=;; esac
 [ -n "$DRY" ] && { rm -f $LOG; echo "($SECONDS s)"; exit 0; }
 CLIP=$(sed -n 's/^CLIP \([^:]*\):.*/\1/p' $LOG)
 if [ -n "$CLIP" ]; then
-  rm -f $LOG; ffmpeg -v error -y -framerate 30 -i "$CLIP/%05d.jpg" -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p -movflags +faststart "$CLIP.mp4" || { echo "FILM: ffmpeg failed"; exit 1; }
+  rm -f $LOG; nice -n 10 ffmpeg -v error -y -threads 2 -framerate 30 -i "$CLIP/%05d.jpg" -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p -movflags +faststart "$CLIP.mp4" || { echo "FILM: ffmpeg failed"; exit 1; }
   rm -f "${CLIP:?}"/[0-9][0-9][0-9][0-9][0-9].jpg; rmdir "${CLIP:?}"; echo "clip: $CLIP.mp4   ($SECONDS s in all)"; exit 0
 fi
 DIR=$(sed -n 's/^FILM \([^:]*\):.*/\1/p' $LOG); rm -f $LOG
 [ -z "$DIR" ] && { echo "FILM: FAILED"; exit 1; }
-ffmpeg -v error -y -framerate 15 -i "$DIR/frames/%05d.jpg" -c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p "$DIR/film.mp4" || { echo "FILM: ffmpeg failed"; exit 1; }
+nice -n 10 ffmpeg -v error -y -threads 2 -framerate 15 -i "$DIR/frames/%05d.jpg" -c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p "$DIR/film.mp4" || { echo "FILM: ffmpeg failed"; exit 1; }
 echo "sheet: $DIR/sheet.png   film: $DIR/film.mp4   ($SECONDS s in all)"

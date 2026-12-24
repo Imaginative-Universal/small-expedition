@@ -57,7 +57,7 @@ internal class Draw(private val eye: P3, look: P3, private val w: Int = 1200, pr
         private fun lin(p: Int, ch: Int) = srgb(hex[p] shr (16 - 8 * ch))
 
         fun view(m: Massif, name: String, eye: P3, at: P3, cloud: Boolean = false, ropes: Boolean = false, fov: Float = 62f, extras: Boolean = true, wall: Boolean = false) {
-            val d = Draw(eye, at, fov = fov); if (!cloud) d.table(); d.mesh(if (cloud) m.cloud else if (wall) m.wall else m.mesh, m.level.sky)
+            val d = Draw(eye, at, fov = fov); if (!cloud && !wall) d.table(); d.mesh(if (cloud) m.cloud else if (wall) m.wall else m.mesh, m.level.sky)
             if (wall) d.wall()
             val sh = Shape(m.level).shelves
             if (extras) for ((i, s) in sh.withIndex()) { d.ball(s.c + P3(0f, 0.003f, 0f), 0.003f, 0xFF2090); if (i == 0 || i == sh.size / 2 || i == sh.size - 1) d.party(s) }

@@ -13,13 +13,13 @@ internal class Climb(val level: Int, val name: String, val gaze: Boolean, val sk
 /** Many climbs without pictures, and the table of all of them. */
 internal object Table {
     fun climbs(ids: List<Int>, who: List<Skill>): List<Climb> {
-        val pool = Executors.newFixedThreadPool(5)
+        val pool = Executors.newFixedThreadPool(2)
         val all = ids.flatMap { id -> val page = Pages.all.first { it.level.id == id }; val m = pool.submit(Callable { Massif(page.level) }); listOf(false, true).flatMap { gaze -> who.flatMap { sk -> (1..3).map { seed -> pool.submit(Callable { one(page, m.get(), gaze, sk, seed, -1) }) } } } }
         return all.map { it.get() }.also { pool.shutdown() }
     }
     /** An average player who, on one leg, first ties a rope to a peg that leaves too little for the way: every level, every leg, both ways. */
     fun strays(): List<Climb> {
-        val pool = Executors.newFixedThreadPool(5)
+        val pool = Executors.newFixedThreadPool(2)
         val all = Pages.all.flatMap { page -> val m = pool.submit(Callable { Massif(page.level) }); listOf(false, true).flatMap { gaze -> page.level.legs.indices.map { leg -> pool.submit(Callable { one(page, m.get(), gaze, Skill.average, 1, leg) }) } } }
         return all.map { it.get() }.also { pool.shutdown() }
     }

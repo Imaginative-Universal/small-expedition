@@ -9,20 +9,20 @@ import com.jamesashley.expedition.sim.*
  */
 internal object Pages {
     val first = draw(1, "First Rope", Sky.Dawn) {
-        seed = 193
+        seed = 23
         ledge("camp", -28, 6, 19); ledge("knee", 8, 14, 20); ledge("east", 33, 32, 11); ledge("shelf", -24, 29, 10); ledge("nose", -10, 42, 22); ledge("top", 0, 54, 5)
         peak(0, 58, -8, 0, -6, 36); peak(30, 34, -4, 32, -4, 18)
         leg(0.60f, "knee"); leg(1.00f, "east top")
         red("knee-top shelf-top"); shut("knee-nose"); pays(2, "shelf nose top")
-        find = Find("mitten", "top"); diary = "Found Hob's mitten on the ridge. Still warm. We go on."
+        find = Find("mitten", "top"); diary = "Hob left before breakfast. He dropped a mitten. We follow."
     }
     val down = draw(2, "The Long Way Down", Sky.Noon, Idea.Zip) {
         seed = 237
-        ledge("camp", -30, 11, 17); ledge("perch", 15, 31, 23); ledge("meadow", 38, 10, 22); ledge("rib", 6, 32, 4); ledge("crown", 31, 51, 11); ledge("hollow", -41, 33, 23)
-        peak(34, 59, -10, 30, -8, 24); peak(-31, 25, -10, -33, -8, 24)
-        leg(0.66f, "perch"); leg(0.50f, "meadow"); leg(0.87f, "rib crown"); leg(0.92f, "hollow")
+        ledge("camp", -30, 11, 17); ledge("perch", 15, 32, 23); ledge("meadow", 37, 10, 22); ledge("rib", 5, 33, 3); ledge("crown", 26, 50, 12); ledge("hollow", -39, 33, 23)
+        peak(34, 59, -10, 30, -8, 24); peak(-31, 27, -10, -33, -8, 24)
+        leg(0.68f, "perch"); leg(0.49f, "meadow"); leg(0.83f, "rib crown"); leg(0.84f, "hollow")
         zip("perch-meadow crown-hollow"); shut("perch-meadow meadow-crown")
-        find = Find("campfire", "hollow"); diary = "His campfire is cold. He did not stop long."
+        find = Find("campfire", "hollow"); diary = "His campfire is cold. He never even finished his tea."
     }
     val hand = draw(3, "A Helping Hand", Sky.Dusk, Idea.Palm, Idea.Zip) {
         seed = 303
@@ -30,7 +30,7 @@ internal object Pages {
         peak(-32, 47, 2, -31, 3, 13); peak(0, 20, 8, 0, 6, 11); peak(22, 58, -5, 23, -2, 14)
         leg(0.05f, "turret"); leg(0.40f, "knob crown"); leg(0.25f, "bell")
         palm("camp-turret knob-crown crown-bell"); red("turret-bracket"); shut("knob-crown turret-crown")
-        find = Find("mitten", "bell"); diary = "His other mitten. His hands will be cold. Hurry."
+        find = Find("mitten", "bell"); diary = "His other mitten. His hands will be freezing. Best hurry."
     }
     val ridge = draw(4, "The Windy Ridge", Sky.Noon, Idea.Wind, Idea.Zip, Idea.Palm) {
         seed = 123
@@ -39,7 +39,7 @@ internal object Pages {
         peak(-30, 23, -8, -28, -6, 15); peak(-7, 51, -11, -11, -9, 17); peak(36, 65, -9, 28, -7, 22)
         leg(0.74f, "gap"); leg(0.94f, "fang saddle"); leg(0.34f, "crest"); leg(0.81f, "lee"); leg(0.55f, "brow"); leg(0.61f, "summit")
         zip("crest-lee"); windy("camp-gap fang-saddle saddle-lee lee-brow brow-summit"); shut("gap-saddle gap-notch saddle-brow lee-summit"); pays(1, "shelter gap"); pays(2, "fang notch saddle"); pays(5, "horn brow"); pays(6, "horn summit")
-        find = Find("rope end", "summit"); diary = "Hob cut his rope here. He was in a hurry."
+        find = Find("rope end", "summit"); diary = "His rope, cut. Something has gone wrong. Nobody said so."
     }
     val night = draw(5, "The Night Climb", Sky.Night, Idea.Night, Idea.Zip, Idea.Palm) {
         seed = 171
@@ -48,7 +48,7 @@ internal object Pages {
         peak(-9, 43, -11, -7, -9, 32); peak(5, 70, -5, 13, -9, 20)
         leg(0.52f, "porch"); leg(1.24f, "step hollow hook"); leg(0.62f, "well"); leg(0.95f, "chin tip"); leg(0.52f, "fang")
         zip("hook-well tip-fang"); red("well-tip"); shut("hook-fang hook-tip step-hook porch-gleam gleam-tip"); pays(2, "step gleam hook")
-        find = Find("lantern", "fang"); diary = "Hob's lantern, still lit. He is climbing without it."
+        find = Find("lantern", "fang"); diary = "His lantern, still lit. He is out there in the dark."
     }
     val ice = draw(6, "The Icefall", Sky.Dawn, Idea.Ice, Idea.Zip, Idea.Palm) {
         seed = 29
@@ -57,7 +57,7 @@ internal object Pages {
         peak(-28, 55, -12, -26, -10, 24); peak(2, 58, -14, 2, -12, 24); peak(28, 65, -9, 28, -7, 24)
         leg(0.46f, "ice1 r1"); leg(0.46f, "ice2 ice3 r2"); leg(0.34f, "ice4 ice5 summit")
         wrong("ice3-icicle"); pays(2, "ice3 r2"); dear(1, "r1"); dear(2, "r2"); dear(3, "summit"); dear(3, "ice4 summit"); dear(3, "ice5 summit")
-        find = Find("ski", "summit"); diary = "Half of Hob's ski. We did not say anything."
+        find = Find("ski", "summit"); diary = "Half of Hob's ski. We did not say much."
     }
     val load = draw(7, "The Heavy Load", Sky.Dusk, Idea.Haul, Idea.Palm, Idea.Zip) {
         seed = 132
@@ -65,7 +65,7 @@ internal object Pages {
         peak(-8, 68, -10, -8, -8, 24); peak(22, 30, -6, 20, -4, 24)
         leg(0.60f, "stair"); leg(0.45f, "lip", basket = true); leg(0.94f, "gallery crown"); leg(0.75f, "hearth"); leg(0.31f, "den")
         red("lip-crown"); shut("camp-lip"); pays(3, "knob crown"); zip("crown-hearth"); haul = Haul("lip", "camp")
-        find = Find("campfire", "den"); diary = "His fire is still warm. Bram put the kettle on."
+        find = Find("campfire", "den"); diary = "A fire, still warm. He is close. Bram filled the kettle."
     }
     val seventh = draw(8, "The Seventh Climber", Sky.Storm, *Idea.values()) {
         seed = 206
@@ -73,7 +73,7 @@ internal object Pages {
         peak(-1, 52, -14, -1, -10, 38); peak(-26, 62, -10, -24, -8, 18); peak(36, 68, -10, 30, -8, 22)
         leg(0.65f, "hut"); leg(0.35f, "ice nook", sky = Sky.Night); leg(0.74f, "ridge summit", basket = true, sky = Sky.Storm); leg(1.04f, "camp", flag = false, sky = Sky.Dawn)
         zip("summit-camp"); windy("camp-hut"); pays(1, "rib hut"); dear(2, "nook"); haul = Haul("ridge", "nook")
-        find = Find("ski", "nook"); diary = "Found Hob. Ski broken, cheeks red. Seven of us go home."
+        find = Find("ski", "nook"); diary = "Found Hob. Very sorry about the ski. Seven for tea."
     }
     val all = listOf(first, down, hand, ridge, night, ice, load, seventh)
 }

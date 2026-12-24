@@ -17,4 +17,8 @@ class RawMeshDescriptorBuilder : AutoCloseable { private var s = 0; private var 
 class RawMesh(val d: Desc) : AutoCloseable { val vb: ByteBuffer = ByteBuffer.allocate(d.stride * d.v).order(ByteOrder.nativeOrder())
     fun populateVertexBuffer(i: Int, f: (ByteBuffer) -> Boolean) = f(vb.duplicate().order(ByteOrder.nativeOrder())); fun populateIndicesBuffer(f: (ByteBuffer) -> Boolean) = f(ByteBuffer.allocate(d.v * 6 + 64)); override fun close() {}
     companion object { fun create(d: Desc) = RawMesh(d) } }
-class MeshResource(val raw: RawMesh, val name: String) { fun close() {}; fun updateRawMeshVertexBuffer(i: Int, f: (ByteBuffer) -> Boolean) = f(raw.vb.duplicate().order(ByteOrder.nativeOrder())); companion object { fun createWithRawMesh(r: RawMesh, n: String) = MeshResource(r, n) } }
+class MeshResource(val raw: RawMesh, val name: String) { fun close() {}; fun updateRawMeshVertexBuffer(i: Int, f: (ByteBuffer) -> Boolean) = sent(raw.vb.capacity()) && f(raw.vb.duplicate().order(ByteOrder.nativeOrder())); companion object { fun createWithRawMesh(r: RawMesh, n: String) = MeshResource(r, n) } }
+
+/** Bytes given to updates since somebody set it to 0: whole buffers, as the SDK takes them. */
+var sentBytes = 0
+private fun sent(n: Int): Boolean { sentBytes += n; return true }

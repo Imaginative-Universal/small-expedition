@@ -18,19 +18,26 @@ class StrayTest {
         val row = p.trek.party.all.filter { it.state == ClimberState.Zip && it.speed < .01f && p.trek.spot(it)!!.kind == AnchorKind.Peg }
         for (i in row.indices) for (j in 0 until i) if (row[i].on === row[j].on) assertTrue("${row[i].gone} ${row[j].gone}", kotlin.math.abs(row[i].gone - row[j].gone) > tu.spacing * .6f)
     } }
-    /** A steep rope down from [from] to a peg in the rock toward [to]. */
-    private fun Player.pegDown(from: String, to: String): Rope {
-        val a = on(from).at; val b = on(to).at
-        for (k in 3..8) { val r = tie(a, trek.surfaces.near(a + (b - a) * (k / 10f), .15f)?.at ?: continue) ?: continue; if (r.b.kind == AnchorKind.Peg && (r as Cord).zip && !r.climbable) return r; return fail("${r.a.key}-${r.b.key} ${r.climbable}").let { r } }
+    private fun Player.state(r: Cord): String { return "${r.a.key}-${r.b.key} zip ${r.zip} span ${r.span} waste ${r.waste} tugged ${r.tugged} hangs ${r in run.ropes} todo ${trek.todo?.first?.key}-${trek.todo?.second?.key} gather ${trek.gather.key} cue ${run.cue} ${trek.party.all.map { "${it.state}@${it.ledge?.key} %.3f".format(it.gone) }}" }
+    /** A zip line from [from] down to a peg in the rock on the way to [to]. */
+    private fun Player.pegDown(from: String, to: String): Cord {
+        val a = on(from).at; val b = on(to).at; val side = (b - a).cross(P3.UP).unit(); look = away; at[1] = a; frame(); assertEquals(Grab.Pull, grab(1)); val was = run.ropes.map { it.id }
+        for (f in listOf(.55f, .7f, .4f, .85f)) for (up in listOf(0f, -.04f, .04f, -.08f)) for (s in listOf(0f, .05f, -.05f)) {
+            slide(1, a + (b - a) * f + P3(0f, up, .02f) + side * s, 1.5f); wait(.25f); val q = run.pull!!
+            if (q.tie == Tie.Peg && q.zip) { release(1); frame(); rest(1); return run.ropes.first { it.id !in was } as Cord }
+        }
         throw AssertionError("no place for a peg")
     }
 
     @Test fun level8_aSteepRopeRiddenDown_isNotTuggedOff_nobodyStandsInAnother_andAllSevenComeHome() {
-        val p = at(8, 3); assertEquals(7, p.run.climbers.size); p.guardPegs(); val r = p.pegDown("summit", "rib") as Cord; val peg = p.pegs().single()
+        val p = at(8, 3); assertEquals(7, p.run.climbers.size); p.guardPegs(); val r = p.pegDown("summit", "camp"); val peg = p.pegs().single()
         // Nobody ties on: three stand on the peg, four hang in a row on the rope.
-        assertTrue(p.until(15f) { p.trek.party.all.count { it.on === r && it.state == ClimberState.Zip && it.speed < .01f } == 4 }); assertEquals(3, p.trek.party.all.count { it.ledge === peg })
-        p.wait(8f); assertFalse(r.tugged); assertTrue(r in p.run.ropes); assertEquals(4, p.trek.party.all.count { it.on === r })
-        var t = 0f; val t0 = p.run.time; while (p.run.result == null && t < 120f) { t = p.run.time - t0; p.goOn() }
+        if (!p.until(20f) { p.trek.party.all.count { it.on === r && it.state == ClimberState.Zip && it.speed < .01f } == 4 }) fail(p.state(r)); assertEquals(3, p.trek.party.all.count { it.ledge === peg })
+        p.wait(8f); assertTrue(r in p.run.ropes); assertEquals(4, p.trek.party.all.count { it.on === r })
+        // On from the peg over a rope nobody could climb: it is ridden, and those below leave it alone.
+        val on = p.tie(peg.at, p.on("rib").at) as Cord; assertTrue(on.zip); assertFalse(on.climbable)
+        assertTrue(p.until(30f) { p.allAt("rib") }); p.wait(5f); assertFalse(on.tugged); assertTrue(on in p.run.ropes)
+        val t0 = p.run.time; while (p.run.result == null && p.run.time - t0 < 120f) p.goOn()
         assertEquals("${p.trek.todo?.first?.key}-${p.trek.todo?.second?.key} ${p.trek.party.all.map { "${it.state}@${it.ledge?.key}" }}", 7, p.run.result?.count)
     }
     /** What the pulses and the ghost hand ask for. */
@@ -39,11 +46,11 @@ class StrayTest {
         if (w != null) { at[1] = w.at(.5f); look = away; frame(); if (grab(1) == Grab.Hold) slide(1, at[1] + P3(0f, .17f, 0f)); release(1); rest(1); wait(.5f) }
         else if (n != null && !trek.byHand) { tie(n.first.at, n.second.at); wait(.5f) } else wait(.5f)
     }
-    @Test fun aPegThatLeadsNowhere_letsThemAllGo_theRowToo() {
-        // The next rope leaves from the summit itself: those on the peg and those in the row are cut off together, and come back together.
-        val p = at(8, 3); p.guardPegs(); val r = p.pegDown("summit", "rib") as Cord; assertTrue(p.until(15f) { p.trek.party.all.count { it.on === r && it.speed < .01f } == 4 })
-        val t0 = p.run.time; var t = 0f; while (p.run.result == null && t < 150f) { t = p.run.time - t0; if (t > 20f || p.trek.gather !== p.pegs().firstOrNull()) p.goOn() else p.frame() }
-        assertEquals(7, p.run.result?.count)
+    @Test fun aRowCutOffWithItsPeg_comesBackTogether() {
+        // The coil gets them on from the summit, not from the peg: nobody may wait three by three for a place to be lost from.
+        val p = at(8, 3); p.guardPegs(); val r = p.pegDown("summit", "camp"); if (!p.until(20f) { p.trek.party.all.count { it.on === r && it.state == ClimberState.Zip && it.speed < .01f } == 4 }) fail(p.state(r))
+        p.trek.w.coil -= p.trek.w.left; p.trek.w.age++; val t0 = p.run.time; while (p.run.result == null && p.run.time - t0 < 150f) p.goOn()
+        assertEquals("${p.trek.todo?.first?.key}-${p.trek.todo?.second?.key} ${p.trek.party.all.map { "${it.state}@${it.ledge?.key}" }}", 7, p.run.result?.count)
     }
 
     @Test fun byTheHandle_theNearerThingIsTaken_byHandAndByGaze() {

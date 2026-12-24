@@ -6,7 +6,7 @@ set -u
 cd "$(dirname "$0")/../.."
 WHY=$1; shift; TASKS=${*:-:app:assembleDebug}
 LOG=production/experiment-log.md
-others() { powershell.exe -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"name='java.exe'\" | Where-Object { \$_.CommandLine -match 'gradle' }).Count" | tr -d '\r'; }
+others() { powershell.exe -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"name='java.exe'\" | Where-Object { \$_.CommandLine -match 'org\.gradle\.|gradle-wrapper\.jar|gradle-launcher|GradleDaemon' }).Count" | tr -d '\r'; }
 W0=$(date +%s)
 # Several agents share this folder: one at a time from here, by a folder only this script makes and removes.
 TURN=build/.gradle-turn; mkdir -p build

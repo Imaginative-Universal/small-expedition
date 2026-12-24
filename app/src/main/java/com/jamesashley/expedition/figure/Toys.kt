@@ -1,0 +1,128 @@
+package com.jamesashley.expedition.figure
+
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * The small things the seven take out while they wait: a kettle, a map, knitting. Built once from boxes, prisms and balls in the
+ * poster's paints, millimetres round their own origin, and written into the same mesh as the figures. Nothing thinner than
+ * 1.2 mm (art bible, section 4). Never changes; any thread may read it.
+ */
+class Toys(private val paints: Paints) {
+    private inner class Shape(val name: String) {
+        val pts = ArrayList<Float>(); val idx = ArrayList<Int>(); val plane = ArrayList<Float>(); val rgb = ArrayList<Float>()
+        /** Four corners, counter-clockwise from outside; a triangle repeats its last. */
+        fun quad(paint: Int, v: FloatArray) {
+            val o = pts.size / 3; for (x in v) pts.add(x); for (k in 0..3) idx.add(o + k)
+            val ax = v[3] - v[0]; val ay = v[4] - v[1]; val az = v[5] - v[2]; val bx = v[6] - v[0]; val by = v[7] - v[1]; val bz = v[8] - v[2]
+            var x = ay * bz - az * by; var y = az * bx - ax * bz; var z = ax * by - ay * bx; val l = sqrt(x * x + y * y + z * z); x /= l; y /= l; z /= l
+            var d = 1e9f; for (k in 0..3) d = minOf(d, v[k * 3] * x + v[k * 3 + 1] * y + v[k * 3 + 2] * z)
+            plane.add(x); plane.add(y); plane.add(z); plane.add(d); for (q in 0..2) rgb.add(paints.linear[paint * 3 + q])
+        }
+        fun box(paint: Int, x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float): Shape {
+            quad(paint, floatArrayOf(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1)); quad(paint, floatArrayOf(x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0))
+            quad(paint, floatArrayOf(x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1)); quad(paint, floatArrayOf(x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0))
+            quad(paint, floatArrayOf(x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0)); quad(paint, floatArrayOf(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1)); return this
+        }
+        /** Upright, [r0] wide at [y0] and [r1] at [y1], of eight sides. */
+        fun drum(paint: Int, y0: Float, r0: Float, y1: Float, r1: Float, lid: Int = paint): Shape {
+            val c = FloatArray(9) { cos(it * PI.toFloat() / 4) }; val s = FloatArray(9) { sin(it * PI.toFloat() / 4) }
+            for (i in 0..7) quad(paint, floatArrayOf(c[i + 1] * r0, y0, s[i + 1] * r0, c[i] * r0, y0, s[i] * r0, c[i] * r1, y1, s[i] * r1, c[i + 1] * r1, y1, s[i + 1] * r1))
+            for (i in 1..5 step 2) {
+                quad(lid, floatArrayOf(r1, y1, 0f, c[i + 2] * r1, y1, s[i + 2] * r1, c[i + 1] * r1, y1, s[i + 1] * r1, c[i] * r1, y1, s[i] * r1))
+                quad(paint, floatArrayOf(r0, y0, 0f, c[i] * r0, y0, s[i] * r0, c[i + 1] * r0, y0, s[i + 1] * r0, c[i + 2] * r0, y0, s[i + 2] * r0))
+            }
+            return this
+        }
+        fun ball(paint: Int): Shape {
+            fun at(i: Int, j: Int, v: FloatArray, o: Int) { val a = i * PI.toFloat() / 3; val b = (j - 1.5f) * PI.toFloat() / 3; v[o] = cos(a) * cos(b); v[o + 1] = sin(b); v[o + 2] = sin(a) * cos(b) }
+            for (i in 0..5) for (j in 0..2) { val v = FloatArray(12)
+                if (j == 0) { at(0, 0, v, 0); at(i, 1, v, 3); at(i + 1, 1, v, 6); at(i + 1, 1, v, 9) }
+                else if (j == 2) { at(0, 3, v, 0); at(i + 1, 2, v, 3); at(i, 2, v, 6); at(i, 2, v, 9) }
+                else { at(i + 1, 1, v, 0); at(i, 1, v, 3); at(i, 2, v, 6); at(i + 1, 2, v, 9) }
+                quad(paint, v) }
+            return this
+        }
+        fun done() = Flesh(0, name, pts.toFloatArray(), idx.toIntArray(), plane.toFloatArray(), rgb.toFloatArray(), BooleanArray(idx.size / 4))
+    }
+
+    /** Of radius 1. */
+    val ball = Shape("ball").ball(SNOW).done()
+    /** The spout goes to +x. */
+    val kettle = Shape("kettle").drum(BRASS, -2.6f, 3.9f, 1.6f, 3.1f).drum(INK, 1.6f, 1.4f, 2.8f, 1.0f).box(BRASS, 3.2f, -0.6f, -0.8f, 6.6f, 1.2f, 0.8f).box(INK, -3.2f, 4.2f, -0.7f, 3.2f, 5.6f, 0.7f).box(INK, -3.4f, 1.2f, -0.7f, -2.0f, 5.6f, 0.7f).box(INK, 2.0f, 1.2f, -0.7f, 3.4f, 5.6f, 0.7f).done()
+    val cup = Shape("cup").drum(RED, -2.0f, 1.7f, 2.0f, 2.5f, WOOD).done()
+    /** One millimetre long, downward. */
+    val tea = Shape("tea").box(WOOD, -0.6f, -1f, -0.6f, 0.6f, 0f, 0.6f).done()
+    /** Open, its back to -y, the lines to be read from -z. */
+    val book = Shape("book").box(CANVAS, -7.4f, -0.9f, -5.0f, 7.4f, 0f, 5.0f).box(INK, -1.2f, -1.4f, -5.2f, 1.2f, -0.2f, 5.2f).box(SNOW, -6.6f, 0f, -4.2f, -0.5f, 1.2f, 4.2f).box(SNOW, 0.5f, 0f, -4.2f, 6.6f, 1.2f, 4.2f).done()
+    /** A pencil, a needle: upright, its lower end at the origin. */
+    val needle = Shape("needle").box(WOOD, -0.6f, 0f, -0.6f, 0.6f, 11f, 0.6f).box(RED, -1.1f, 11f, -1.1f, 1.1f, 13.2f, 1.1f).done()
+    /** Eight millimetres of a scarf hanging down, striped. */
+    val scarf = Shape("scarf").let { for (i in 0..3) it.box(if (i % 2 == 0) RED else SNOW, -3.4f, -2f * i - 2f, -0.6f, 3.4f, -2f * i, 0.6f); it }.done()
+    /** Upright, a route on both sides with a red cross at its end, up on the right. */
+    val map = Shape("map").box(CANVAS, -9.5f, -6f, -0.6f, 9.5f, 6f, 0.6f).box(PINE, -7.8f, -4.6f, -0.9f, -3.4f, -3.0f, 0.9f).box(BLUE, -3.8f, -3.4f, -0.9f, -2.2f, 1.0f, 0.9f).box(BLUE, -2.4f, -0.6f, -0.9f, 3.4f, 1.0f, 0.9f)
+        .box(RED, 3.6f, 1.8f, -1f, 8.2f, 3.3f, 1f).box(RED, 5.2f, 0.2f, -1.1f, 6.7f, 4.9f, 1.1f).done()
+    /** The handle goes to -z, the middle of the pan is the origin. */
+    val pan = Shape("pan").drum(INK, -0.9f, 4.8f, 0.9f, 5.8f, BRASS).box(INK, -0.8f, -0.6f, -11f, 0.8f, 0.8f, -5f).done()
+    val cake = Shape("cake").drum(WOOD, -0.7f, 4.4f, 0.7f, 4.4f, CANVAS).done()
+    /** Upright round its middle, its tip bent to the front; and the snapped one, standing on the origin. */
+    val ski = Shape("ski").box(WOOD, -1.7f, -17f, -0.6f, 1.7f, 14f, 0.6f).box(WOOD, -1.7f, 14f, -0.2f, 1.7f, 16f, 1.4f).box(WOOD, -1.3f, 16f, 0.8f, 1.3f, 18f, 3.0f).box(INK, -2f, -2f, -0.9f, 2f, 1.4f, 1.5f).done()
+    val stump = Shape("stump").box(WOOD, -1.7f, -1f, -0.6f, 1.7f, 15f, 0.6f).box(WOOD, -1.7f, 15f, -0.6f, -0.1f, 18.4f, 0.6f).box(INK, -2f, 9f, -0.9f, 2f, 12.4f, 1.5f).done()
+    val wax = Shape("wax").box(YELLOW, -2f, -1.4f, -1f, 2f, 1.4f, 1f).done()
+
+    private companion object { // view/Paint.kt's order
+        const val RED = 0; const val BLUE = 1; const val YELLOW = 2; const val PINE = 4; const val ROPE = 6; const val SNOW = 8; const val CANVAS = 9; const val BRASS = 10; const val INK = 11; const val WOOD = 14
+    }
+}
+
+/**
+ * What one climber has in hand this frame: [Toys], and one part of their own model that is elsewhere than it was made (the pack
+ * sat on, the axe swung). Filled while the pose is made, placed once the bones are known. No allocation. Main thread only.
+ * Example: `box.clear(); box.put(toys.cup, Toybox.LEFT, 0f, 1f, 0f); box.solve(...); box.write(batch, bones, 1f, 1f, 1f)`.
+ */
+internal class Toybox(private val rig: Rig) {
+    private val what = arrayOfNulls<Flesh>(MOST); private val how = FloatArray(MOST * 8); private val hold = IntArray(MOST); private val m = FloatArray(MOST * 12)
+    private var n = 0; private val mat = Mat(); private val to = FloatArray(12)
+    /** The part that is not where it was made, or null; [away] then it is not drawn at all. */
+    private var lent: Flesh? = null; private var away = false; private var kind = 0; private var k = 0f; private val at = FloatArray(6)
+    val lentName: String? get() = lent?.name
+    val count get() = n
+
+    fun clear() { n = 0; lent = null; away = false }
+
+    /** [hand] [LEFT], [RIGHT] or [NONE] (from between the feet); (x, y, z) from there in the pose's millimetres; turned by [rz], then [rx], then [ry]; [s] times as big, [sy] along its height. */
+    fun put(f: Flesh, hand: Int, x: Float, y: Float, z: Float, rx: Float = 0f, ry: Float = 0f, rz: Float = 0f, s: Float = 1f, sy: Float = s) {
+        if (n >= MOST || s < 0.02f || sy < 0.02f) return
+        what[n] = f; hold[n] = hand; val o = n * 8; how[o] = x; how[o + 1] = y; how[o + 2] = z; how[o + 3] = rx; how[o + 4] = ry; how[o + 5] = rz; how[o + 6] = s; how[o + 7] = sy; n++
+    }
+    /** Takes [f] of the model from its bone and puts its middle at (x, y, z) from [hand]; [part] 0..1 of the way there. */
+    fun lend(f: Flesh?, hand: Int, x: Float, y: Float, z: Float, rx: Float, rz: Float, part: Float) { lent = f; kind = hand; k = part; at[0] = x; at[1] = y; at[2] = z; at[3] = rx; at[4] = rz }
+    /** Moves [f] on its own bone: goggles before the eyes. */
+    fun slip(f: Flesh?, y: Float, z: Float, rx: Float) { lent = f; kind = OWN; at[0] = 0f; at[1] = y; at[2] = z; at[3] = rx }
+    fun hide(f: Flesh?) { lent = f; away = true }
+
+    /** The feet at (x, y, z), turned by [yaw], [scale] metres a millimetre; [mittens]: left and right, metres. */
+    fun solve(bones: FloatArray, mittens: FloatArray, x: Float, y: Float, z: Float, yaw: Float, scale: Float) {
+        for (i in 0 until n) { val o = i * 8; val q = i * 12
+            root(m, q, hold[i], mittens, x, y, z, yaw, scale); mat.shift(m, q, how[o] * rig.size, how[o + 1] * rig.size, how[o + 2] * rig.size)
+            mat.turnY(m, q, how[o + 4]); mat.turnX(m, q, how[o + 3]); mat.turnZ(m, q, how[o + 5]); val s = how[o + 6] * rig.size; mat.scale(m, q, s, how[o + 7] * rig.size, s) }
+        val f = lent ?: return; val b = f.bone * 12
+        if (kind == OWN) { bones.copyInto(to, 0, b, b + 12); mat.shift(to, 0, 0f, at[1], at[2]); mat.turnX(to, 0, at[3]); return }
+        root(to, 0, kind, mittens, x, y, z, yaw, scale); mat.shift(to, 0, at[0] * rig.size, at[1] * rig.size, at[2] * rig.size)
+        mat.turnX(to, 0, at[3]); mat.turnZ(to, 0, at[4]); mat.shift(to, 0, -f.mid[0], -f.mid[1], -f.mid[2])
+        for (i in 0..11) to[i] = bones[b + i] + (to[i] - bones[b + i]) * k
+    }
+    private fun root(t: FloatArray, o: Int, hand: Int, mittens: FloatArray, x: Float, y: Float, z: Float, yaw: Float, scale: Float) {
+        mat.one(t, o); if (hand == NONE) { t[o + 3] = x; t[o + 7] = y; t[o + 11] = z } else for (q in 0..2) t[o + 3 + q * 4] = mittens[hand * 3 + q]
+        mat.turnY(t, o, yaw); mat.scale(t, o, scale, scale, scale)
+    }
+
+    fun write(b: Batch, r: Float, g: Float, bl: Float) {
+        for (i in 0 until n) b.add(what[i]!!, m, i * 12, r, g, bl)
+        val f = lent; if (f != null && !away) b.add(f, to, 0, r, g, bl)
+    }
+
+    companion object { const val LEFT = 0; const val RIGHT = 1; const val NONE = 2; private const val OWN = 3; private const val MOST = 5 }
+}

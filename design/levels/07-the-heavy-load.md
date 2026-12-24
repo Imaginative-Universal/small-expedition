@@ -81,4 +81,4 @@ Look at the handle, pinch, drag down, open. Repeat. One stroke is about 10 cm of
 
 ## The find
 `campfire` at `den`, still warm, with a small kettle.
-Diary: "His fire is still warm. Bram put the kettle on."
+Diary: "A fire, still warm. He is close. Bram filled the kettle."

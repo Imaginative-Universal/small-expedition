@@ -67,4 +67,4 @@ Look at the coil, pinch, look at the ledge, open. Take back: look at the rope, p
 
 ## The find
 `mitten` at `top`, lying by the flag.
-Diary: "Found Hob's mitten on the ridge. Still warm. We go on."
+Diary: "Hob left before breakfast. He dropped a mitten. We follow."

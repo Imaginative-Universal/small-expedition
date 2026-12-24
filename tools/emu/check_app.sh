@@ -9,7 +9,8 @@ set -u
 export MSYS_NO_PATHCONV=1
 APP=$1; SECS=${2:-30}
 cd "$(dirname "$0")/../.."
-ROOT=$PWD; OUT=$ROOT/shots/$APP; mkdir -p "$OUT"; WOUT=$(cygpath -w "$OUT")
+ROOT=$PWD; [ -f "shots/.skip-$APP" ] && { rm -f "shots/.skip-$APP"; echo "skipped: shots/.skip-$APP was there"; exit 0; }  # to take a queued run back
+OUT=$ROOT/shots/$APP; mkdir -p "$OUT"; WOUT=$(cygpath -w "$OUT")
 PKG=com.jamesashley.expedition
 APK=${APK:-$ROOT/app/build/outputs/apk/debug/app-debug.apk}
 L=/d/Source/Repos/.emu-lock
@@ -33,9 +34,14 @@ $A logcat -G 64M
 play() { # <name> <seconds> <flag file or nothing> <WIDE or nothing>
   local APP=$1 SECS=$2 OUT=$ROOT/shots/$1 WIDE=${4:-}; mkdir -p "$OUT"
   [ -n "${3:-}" ] && $A shell touch /sdcard/Android/data/$PKG/files/$3
-  $A logcat -c
-  $A shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-  sleep 2
+  # On a busy PC the emulator's Home hangs at boot, is killed and opened again over the game: then launch once more.
+  for try in 1 2 3; do
+    $A logcat -c
+    $A shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+    sleep ${try/1/3}
+    $A logcat -d | grep -q "START u0 .*category.HOME" || break
+    echo "Home opened over the game (launch $try)"; $A shell am force-stop $PKG; sleep 12
+  done
   # WIDE="<metres back> <metres up>": once the mountain stands, step the camera back so that the camp is in the picture
   # (after arcana-lab's film_wide.sh). The layout is placed round the head where the climb began, so it stays put.
   if [ -n "${WIDE:-}" ]; then (
@@ -48,6 +54,8 @@ play() { # <name> <seconds> <flag file or nothing> <WIDE or nothing>
     sleep 1; pico-cli capture camera move -d emulator-5554 --intent-json "{\"version\":1,\"steps\":[{\"kind\":\"in-place\",\"horizontalDegrees\":0,\"verticalDegrees\":-${TILT:-12}}]}" --format json > "$OUT/camera.json" 2>&1
   ) & fi
   pico-cli capture record -d emulator-5554 -o "$(cygpath -w "$OUT/raw.mp4")" --replace -t $SECS 2>&1 | tail -3
+  # A long recording that ends a little early is kept beside its place, as .raw.mp4.*.partial: it is good enough, do not play again.
+  if [ ! -f "$OUT/raw.mp4" ]; then PART=$(ls -S "$OUT"/.raw.mp4.*.partial 2>/dev/null | head -1); [ -n "$PART" ] && [ "$(stat -c %s "$PART")" -gt 5000000 ] && mv "$PART" "$OUT/raw.mp4"; fi
   [ -f "$OUT/raw.mp4" ] || { sleep 3; pico-cli capture record -d emulator-5554 -o "$(cygpath -w "$OUT/raw.mp4")" --replace -t $SECS 2>&1 | tail -3; }
   $A logcat -d > "$OUT/logcat.txt"
   pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1

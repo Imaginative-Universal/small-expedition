@@ -34,11 +34,12 @@ class WildPagesTest {
                     ?: if (t.climbers.any { it as Walker; it.ledge != null || it.on != null } && a !== t.gather && t.climbers.none { t.spot(it as Walker) === a }) "nobody at ${a.key}" else null
                 if (why != null && !told) { told = true; bad.add("$at: hint ${a.key}-${b.key}: $why") }
             } else shown = false
+            for (q in t.w.anchors) if (q.kind == AnchorKind.Peg && !told) { val on = t.party.all.count { it.ledge === q }; if (on > tu.pegRoom) { told = true; bad.add("$at: $on on a peg") } }
             val todo = t.todo; val live = t.phase == Phase.Climb && !t.farewell
             val way = t.through || c?.kind == CueKind.Rope || t.byHand || t.palm != null || todo != null && t.meter + .003f >= Hang.length(todo.first.at, todo.second.at, tu) && t.holds(todo.first) && t.holds(todo.second) || todo == null && basket != null && basket.up < 1f && l.legs[t.leg].basket
             val busy = t.pull != null || t.ropes.any { it.held } || t.climbers.any { it.state in BUSY }
             stuck = if (live && !way && !busy) stuck + p.dt else 0f; if (stuck > most) most = stuck
-            if (stuck > 15f && !told) { told = true; bad.add("$at: stuck in leg ${t.leg + 1}, todo ${todo?.first?.key}-${todo?.second?.key}, meter %.2f, ${t.climbers.joinToString { c -> c as Walker; "${c.state} ${c.ledge?.key ?: c.on?.let { q -> q.a.key + "-" + q.b.key }}" }}, ropes ${t.ropes.joinToString { it.a.key + "-" + it.b.key }}".format(t.meter)) }
+            if (stuck > 10f && !told) { told = true; bad.add("$at: stuck in leg ${t.leg + 1}, todo ${todo?.first?.key}-${todo?.second?.key}, meter %.2f, ${t.climbers.joinToString { c -> c as Walker; "${c.state} ${c.ledge?.key ?: c.on?.let { q -> q.a.key + "-" + q.b.key }}" }}, ropes ${t.ropes.joinToString { it.a.key + "-" + it.b.key }}".format(t.meter)) }
         }
         fun any() = t.w.anchors[r.nextInt(t.w.anchors.size)].at
         while (t.time < 120f && t.result == null) {

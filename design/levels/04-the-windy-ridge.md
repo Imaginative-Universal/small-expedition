@@ -86,4 +86,4 @@ Look at the rope and pinch and hold: it is steady. Look at a dangling climber, p
 
 ## The find
 `rope end` at `summit`, cut and frayed, flapping from a peg.
-Diary: "Hob cut his rope here. He was in a hurry."
+Diary: "His rope, cut. Something has gone wrong. Nobody said so."

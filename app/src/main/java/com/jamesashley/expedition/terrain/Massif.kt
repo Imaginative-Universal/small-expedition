@@ -91,8 +91,9 @@ internal class Body(val skin: Skin, private val lips: List<Shelf>) {
 class Massif(val level: Level) {
     private val born = System.nanoTime()
     private val shape: Shape
-    /** Kept with its samples for [rooted]. */
-    private val maker: Skinner
+    /** [shape] once more for a wall, its ledges the same. */
+    private val hung: Shape by lazy { Shape(level, spared, true) }
+    private val spared: Set<String>
     internal val body: Body
     internal val skin get() = body.skin
     /** Samples changed and loose pieces dropped while making it. */
@@ -105,12 +106,12 @@ class Massif(val level: Level) {
     val cloud: RockMesh by lazy { synchronized(shape) { Trim(level, body, shape).cloud() } }
     /** The rock that grows out of a wall [Shape.BACK] behind the foot: its outline carried straight back to the wall, flush and closed. */
     internal val rooted: Body by lazy {
-        val s = synchronized(shape) { maker.root(BEHIND); thin(maker.skin()) }
-        for (i in 0 until s.points) if (s.v[i * 3 + 2] < -Shape.BACK + 0.001f) s.v[i * 3 + 2] = -Shape.BACK
-        Body(s, shape.shelves)
+        val sk = Skinner(hung); sk.hanging(); sk.root(BEHIND); val s = thin(sk.skin())
+        for (i in 0 until s.points) if (s.v[i * 3 + 2] < -Shape.BACK + 0.004f) s.v[i * 3 + 2] = -Shape.BACK
+        Body(s, hung.shelves)
     }
-    /** The same mountain for Base.Wall: [rooted], and slabs of the wall that turned to rock at both sides. Drawn instead of [mesh]; some 0.4 s when first asked for. */
-    val wall: RockMesh by lazy { val r = rooted; synchronized(shape) { Trim(level, r, shape).wall() } }
+    /** The same mountain for Base.Wall: [rooted], and slabs of the wall that turned to rock at both sides. Drawn instead of [mesh]; half a second when first asked for. */
+    val wall: RockMesh by lazy { val r = rooted; synchronized(hung) { Trim(level, r, hung).wall() } }
     /** What is drawn where the camp stands [on]. */
     fun mesh(on: Base): RockMesh = when (on) { Base.Cloud -> cloud; Base.Wall -> wall; else -> mesh }
 
@@ -119,14 +120,14 @@ class Massif(val level: Level) {
         // A ledge whose arm was cut through somewhere gets another, then the air that another ledge is seen through, then a column of its own, and if ropes cut that too, what arms are left.
         val ban = HashSet<String>(); var sh = Shape(level); var sk = Skinner(sh); var loose = sk.hanging(); var n = 0
         while (loose.isNotEmpty() && n++ < 8) { for (k in loose) { ban += sh.picks[k]!!; if (n == 3) ban += "sight $k"; if (n == 4) ban += "$k column" else ban -= "$k column" }; sh = Shape(level, ban); sk = Skinner(sh); loose = sk.hanging() }
-        shape = sh; maker = sk; lap("shape, $n again")
+        shape = sh; spared = ban; lap("shape, $n again")
         val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}")
         val thin = thin(fine); lap("thin ${thin.tris}")
         body = Body(thin, shape.shelves); lap("near")
         val t = Trim(level, body, shape); mesh = t.mesh(); solid = t.solid; lap("trim ${mesh.count}")
     }
 
-    private fun thin(s: Skin) = Thin(s) { x, y, z -> shape.shelves.any { abs(y - it.c.y - Shape.TOP) < 0.002f && it.c.to(P3(x, y, z)) < 0.12f } }.to(ROCK)
+    private fun thin(s: Skin) = Thin(s) { x, y, z -> z < -Shape.BACK + 0.0005f || shape.shelves.any { abs(y - it.c.y - Shape.TOP) < 0.002f && it.c.to(P3(x, y, z)) < 0.12f } }.to(ROCK)
 
     /**
      * The bands of light of [mesh] for a camp that stands [on] under another [sky], facet for facet: for a level whose light changes.
@@ -134,8 +135,8 @@ class Massif(val level: Level) {
      */
     fun bands(sky: Sky, on: Base): ByteArray {
         if (sky == level.sky) return mesh(on).band
-        val b = if (on == Base.Wall) rooted else body
-        return synchronized(shape) { val t = Trim(level, b, shape, sky); when (on) { Base.Cloud -> t.cloud(); Base.Wall -> t.wall(); else -> t.mesh() }.band }
+        val b = if (on == Base.Wall) rooted else body; val sh = if (on == Base.Wall) hung else shape
+        return synchronized(sh) { val t = Trim(level, b, sh, sky); when (on) { Base.Cloud -> t.cloud(); Base.Wall -> t.wall(); else -> t.mesh() }.band }
     }
     fun bands(sky: Sky, sunk: Boolean = false): ByteArray = bands(sky, if (sunk) Base.Cloud else Base.Top)
 

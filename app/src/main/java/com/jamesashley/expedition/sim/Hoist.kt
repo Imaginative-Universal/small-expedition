@@ -32,10 +32,15 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
     /** It can be pulled now: from the start where it stands in the camp, else once its load is there. */
     val open get() = !done && w.phase == Phase.Climb && (bottom === w.camp || trek.level.legs[trek.leg].basket)
 
-    /** A pinch on the handle or the rope over it; by gaze, where the handle is nearer to the look than anything else. */
+    /** A pinch on the handle or the rope over it. */
     fun take(h: Int, p: P3, eye: P3, look: P3): Boolean {
+        if (!meant(p, eye, look)) return false
+        holds[h] = true; hand = h; was = p; w.events.add(Event.Grabbed(handle, Target.Rope)); known = true; return true
+    }
+    /** Whether a pinch now takes it: by hand and by gaze, where the handle is nearer than anything else. */
+    fun meant(p: P3, eye: P3, look: P3): Boolean {
         if (!open) return false
-        var near = Float.MAX_VALUE; for (i in 0..4) near = minOf(near, (handle + (P3(handle.x, pulley.y, handle.z) - handle) * (i / 4f)).to(p))
+        val x = p.x - handle.x; val z = p.z - handle.z; val y = p.y - p.y.coerceIn(minOf(handle.y, pulley.y), maxOf(handle.y, pulley.y)); val near = kotlin.math.sqrt(x * x + y * y + z * z)
         // What is nearer to the fingers is meant, unless nothing but the basket is missing.
         if (near <= tu.haulGrab) {
             if (!trek.pullNow) {
@@ -45,12 +50,13 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
             for (c in trek.party.all) if (c.catchable && c.at.to(p) < near) return false
         } else {
             val a = angle(eye, look, handle); if (a > tu.gazeWide) return false
-            // Nothing but the basket is missing: no ledge beside it competes.
-            if (!trek.pullNow) for (l in w.anchors) if (l.at.to(p) <= tu.handZone || angle(eye, look, l.at) < a) return false
-            for (r in w.ropes) if (!r.leaving && (r.near(p) <= tu.grabRope || !trek.pullNow && r.near(eye, look) < a)) return false
+            // Nothing but the basket is missing: what is beside it must be nearer to the look by far.
+            val more = if (trek.pullNow) FAVOUR else 0f
+            for (l in w.anchors) if (!trek.pullNow && l.at.to(p) <= tu.handZone || angle(eye, look, l.at) + more < a) return false
+            for (r in w.ropes) if (!r.leaving && (r.near(p) <= tu.grabRope || r.near(eye, look) + more < a)) return false
             for (c in trek.party.all) if (c.catchable && angle(eye, look, c.at) <= tu.gazeWide) return false
         }
-        holds[h] = true; hand = h; was = p; w.events.add(Event.Grabbed(handle, Target.Rope)); known = true; return true
+        return true
     }
     fun letGo(h: Int) { holds[h] = false; if (hand == h) { hand = if (holds[1 - h]) 1 - h else -1; if (hand >= 0) was = trek.hands[hand].at else if (up * tu.haulNotches - notch > SLIPS) w.events.add(Event.Hauled(at, false)) } }
     /** Somebody has pulled at it: the lesson is over. */
@@ -71,7 +77,7 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
 
     private companion object {
         /** Metres: the pulley before and over the ledge; the basket before the middle of its ledges, and over the upper one; the handle beside, before and under the pulley. */
-        const val AWAY = 0.085f; const val HIGH = 0.13f; const val STANDS = 0.036f; const val LANDS = 0.005f; const val ASIDE = 0.05f; const val FRONT = 0.035f; const val HANGS = 0.14f
+        /** Degrees the handle may be further from the look, while it is all that is missing. */ const val FAVOUR = 2f; const val AWAY = 0.085f; const val HIGH = 0.13f; const val STANDS = 0.036f; const val LANDS = 0.005f; const val ASIDE = 0.05f; const val FRONT = 0.035f; const val HANGS = 0.14f
         /** Most of a swing out, and what the basket keeps from the rock, metres; how quickly the handle runs back; the part of a notch that is worth a sound. */
         const val MOST = 0.16f; const val CLEAR = 0.03f; const val BACK = 14f; /** The knob goes no lower under its place, metres; the rope above it can be pulled on. */ const val LOWEST = 0.30f; const val SLIPS = 0.25f
     }

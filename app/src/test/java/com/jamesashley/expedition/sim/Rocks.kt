@@ -46,3 +46,20 @@ fun Player.on(key: String): Anchor = run.anchors.first { it.key == key }
 fun Player.hand(from: String, to: String) = tie(on(from).at, on(to).at)
 fun Player.gaze(from: String, to: String) = tieByLook(on(from).at, on(to).at)
 fun Player.allAt(key: String) = run.climbers.all { (it as Walker).ledge?.key == key }
+
+/**
+ * Not a test: plays every expedition on its real rock, by hand and by gaze, and writes production/qa/levels-report.md for the
+ * levels lane. bash tools/studio/simtest.sh RopeTest first (it compiles), then
+ *   java -cp "build/simtest-<name>/classes;<kotlin-stdlib.jar>;<junit>" com.jamesashley.expedition.sim.LevelsReportKt [id ...]
+ * Levels and rock are found by name, so that sim/ and its tests still compile without the other lanes' folders.
+ */
+object Real {
+    private const val PACK = "com.jamesashley.expedition"
+    @Suppress("UNCHECKED_CAST") val levels: List<Level> by lazy { val c = Class.forName("$PACK.levels.Levels"); c.getMethod("getAll").invoke(c.getField("INSTANCE").get(null)) as List<Level> }
+    private val rocks = HashMap<Level, Any>()
+    /** [level] standing at [stand] in its rock, with [room] round it. */
+    fun rock(level: Level, stand: Stand, room: Surfaces = NoSurfaces): Surfaces {
+        val c = Class.forName("$PACK.terrain.Massif"); val m = rocks.getOrPut(level) { c.getConstructor(Level::class.java).newInstance(level) }
+        return c.getMethod("placed", Stand::class.java, Surfaces::class.java).invoke(m, stand, room) as Surfaces
+    }
+}

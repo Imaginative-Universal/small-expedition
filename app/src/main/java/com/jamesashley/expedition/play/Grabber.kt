@@ -5,6 +5,7 @@ import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.MENU_AHEAD
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.kit.platform.Hands.Pinch
+import com.jamesashley.expedition.sim.AnchorKind
 import com.jamesashley.expedition.sim.ClimberState
 import com.jamesashley.expedition.sim.Hands
 import com.jamesashley.expedition.sim.P3
@@ -31,6 +32,8 @@ class Grabber(private val ctx: SceneContext) {
     /** This pinch belongs to a panel or began under the menu: it does nothing until it opens. */
     private val spent = BooleanArray(2)
     private val lost = BooleanArray(2)
+    /** What this hand took it took by the look, from afar; and where it closed. */
+    private val afar = BooleanArray(2); private val began = arrayOf(P3.ZERO, P3.ZERO)
     private var last = Float.NEGATIVE_INFINITY
     private var said = 0f
     /** The hand the system's pinch plays, or -1; how many of its pinches have been dealt with; where it took hold. */
@@ -79,8 +82,14 @@ class Grabber(private val ctx: SceneContext) {
                 // Still closed from pressing Begin, Restart or Resume: not meant for the mountain.
                 if (back && !down[k]) spent[k] = true
                 if (!down[k] && !spent[k]) {
-                    if (!atSomething(to, k, at) && onPanel(to, p.point)) { spent[k] = true; Log.i(Kit.TAG, "grab: hand $k pinched on a panel, ignored") }
-                    else { down[k] = true; to.grab(k, at, eye, look) }
+                    val near = atSomething(to, k, at)
+                    if (!near && onPanel(to, p.point)) { spent[k] = true; Log.i(Kit.TAG, "grab: hand $k pinched on a panel, ignored") }
+                    else if (!near && resting(to, k, at)) { spent[k] = true; Log.i(Kit.TAG, "grab: hand $k closed at rest while the other reaches, ignored") }
+                    else {
+                        // A hand at the thing itself wins over one that took something from afar and has gone nowhere with it.
+                        if (near && down[1 - k] && afar[1 - k] && now[1 - k]?.point?.let { P3(it.x, it.y, it.z).to(began[1 - k]) < STAYED } == true) { to.cancel(); down[1 - k] = false; spent[1 - k] = true; Log.i(Kit.TAG, "grab: hand $k takes over") }
+                        down[k] = true; afar[k] = !near; began[k] = at; to.grab(k, at, eye, look)
+                    }
                 }
                 to.move(k, at, eye, look)
             } else {
@@ -150,6 +159,12 @@ class Grabber(private val ctx: SceneContext) {
         run.basket?.let { put(marks(BASKET, 0, 0), it.handle, BALL) }
         // Behind everything, for a pinch that meets none of them: it takes what the gaze is on, as a far pinch does.
         if (n > 0) { val c = P3(x / n, y / n, z / n); val d = c - eye; val far = P3(d.x, d.y * 0.5f, d.z).unit(); put(WHOLE, c + far * 0.62f, 0.45f) }
+        // The coil of rope lies beside its ring, three times as wide: who looks at the rope they see means that ring. And the look down at
+        // the camp passes under the ball behind the whole mountain: a pinch a degree beside the first ring was told to nobody.
+        val a = run.coilOn; val out = run.level?.ledges?.firstOrNull { it.key == a.key }?.out ?: P3(0f, 0f, 1f)
+        val u = if (a.kind == AnchorKind.Camp) COIL_U else COIL_UP
+        put(marks(ANCHOR, a.id, 1), P3(a.at.x + out.z * u + out.x * COIL_V, a.at.y + 0.01f, a.at.z - out.x * u + out.z * COIL_V), BALL)
+        put(BELOW, a.at + (a.at - eye).unit() * 0.58f, 0.45f)
     }
     private val made = HashMap<Int, Mark>()
     /** One object a thing, so that saying them every frame makes none. */
@@ -159,6 +174,14 @@ class Grabber(private val ctx: SceneContext) {
     private fun aside(eye: P3): P3 {
         val c = cos(ctx.yaw); val s = sin(ctx.yaw); val x = if (Kit.leftHanded) -0.38f else 0.38f
         return P3(eye.x + x * c - 0.12f * s, eye.y - 0.62f, eye.z - x * s - 0.12f * c)
+    }
+
+    /** Hand [k] closed far from everything while the other one reaches for the mountain: a hand in the lap, whose loose fist reads as a pinch. */
+    private fun resting(to: Hands, k: Int, at: P3): Boolean {
+        val o = now[1 - k]?.point ?: return false; val run = to as? Run ?: return false
+        var mine = 9f; var its = 9f; val q = P3(o.x, o.y, o.z)
+        for (a in run.anchors) { mine = minOf(mine, a.at.to(at)); its = minOf(its, a.at.to(q)) }
+        return its + NEARER < mine
     }
 
     /** The fingers are at something of the mountain: that wins over a panel the eyes happen to cross behind it. */
@@ -173,8 +196,8 @@ class Grabber(private val ctx: SceneContext) {
      */
     private fun onPanel(to: Hands, pinch: Vector3): Boolean =
         Boards.hit(ctx, Boards.bar(ctx), Boards.BAR_W * ctx.mPerDp, Boards.BAR_H * ctx.mPerDp, pinch) ||
-            ((to as? Run)?.result != null && Boards.hit(ctx, Boards.result(ctx), PanelSize.RESULT_W * Boards.RESULT_SCALE * ctx.mPerDp,
-                PanelSize.RESULT_H * Boards.RESULT_SCALE * ctx.mPerDp, pinch))
+            ((to as? Run)?.result != null && Boards.hit(ctx, Boards.result(ctx), PanelSize.RESULT_W * Boards.resultScale * ctx.mPerDp,
+                PanelSize.RESULT_H * Boards.resultScale * ctx.mPerDp, pinch))
 
     /** The values the grab radii and angles are tuned from in a headset session. */
     private fun note(to: Hands, eye: P3, look: P3) {
@@ -192,9 +215,13 @@ class Grabber(private val ctx: SceneContext) {
     private fun off(eye: P3, look: P3, at: P3) = Math.toDegrees(acos((look.unit() dot (at - eye).unit()).coerceIn(-1f, 1f)).toDouble())
 
     internal companion object {
-        private const val PAUSED = 0.15f; private val REACH = com.jamesashley.expedition.sim.Tuning().handZone
+        private const val PAUSED = 0.15f; /** A hand that took from afar and has moved less than this since has not begun to pull, metres. */ private const val STAYED = 0.08f; private val REACH = com.jamesashley.expedition.sim.Tuning().handZone
         const val CLIMBER = 0; const val ANCHOR = 1; const val ROPE = 2; const val BASKET = 3; const val AROUND = 4
-        private val WHOLE = Mark(AROUND, 0)
+        private val WHOLE = Mark(AROUND, 0); private val BELOW = Mark(AROUND, 1)
+        /** Where the view lays the coil from its anchor (PeakView): to the side at the camp, elsewhere, and back; metres. */
+        private const val COIL_U = 0.062f; private const val COIL_UP = -0.050f; private const val COIL_V = -0.036f
+        /** The other hand reaches for the mountain when it is nearer to it than this one by so much, metres. */
+        private const val NEARER = 0.15f
         /** Where along a rope it can be taken. */
         private val PARTS = floatArrayOf(0.5f, 0.3f, 0.7f)
         /** The unseen balls the system's gaze must meet: 4 to 5 degrees each way at arm's length. */
@@ -208,7 +235,7 @@ class Grabber(private val ctx: SceneContext) {
  * that plays less: the left, or for the left-handed the right.
  */
 internal object Boards {
-    const val BAR_W = 640; const val BAR_H = 80; const val RESULT_SCALE = 1f
+    const val BAR_W = 640; const val BAR_H = 80
     /** The foot of the mountain that stands now: the result panel goes beside it. */
     var mountain: P3? = null
     /** Its ledges and peaks, which no panel may stand among. */
@@ -222,15 +249,31 @@ internal object Boards {
     /** Metres from the bar's middle, to the right, of its [button]: "quit", "restart" or "menu". The inner one is always Menu. */
     fun barKey(ctx: SceneContext, button: String) = side * ctx.mPerDp * when (button) { "quit" -> -212f; "menu" -> 212f; else -> 0f }
     fun title(ctx: SceneContext) = ctx.ahead(0.75f, ctx.eyeHeight - 0.12f)
-    /** Beside the mountain and near: a panel hides what is behind it. */
-    fun result(ctx: SceneContext): Vector3 {
-        val m = mountain ?: return ctx.ahead(0.72f, ctx.eyeHeight - 0.05f, -0.50f * side)
-        val mid = atan2(-(m.x - home.x), -(m.z - home.z))
-        // Past the outermost ledge on that side, its rim and half the panel; but never so far that the head must turn right round.
-        val edge = outline.maxOfOrNull { p -> var d = atan2(-(p.x - home.x), -(p.z - home.z)) - mid; while (d > PI) d -= 2 * PI.toFloat(); while (d < -PI) d += 2 * PI.toFloat(); d * side } ?: 0f
-        val a = mid + side * (edge + 0.48f).coerceIn(0.80f, 1.45f)
-        return Vector3(home.x - sin(a) * 0.68f, ctx.eyeHeight - 0.08f, home.z - cos(a) * 0.68f)
+    /** Where the result card stands since [settle], and its size there: the nearer, the smaller, so that it always looks the same. */
+    private var card: Vector3? = null
+    var resultScale = 1f; private set
+    fun result(ctx: SceneContext): Vector3 = card ?: ctx.ahead(CARD, ctx.eyeHeight - 0.08f, -0.50f * side)
+
+    /**
+     * The climb is over: the card may hide bare rock now, but not the [party], and nobody should have to look for it. It
+     * stands right beside them as the player sees it, on the side where it hides fewer ledges, before the rock there.
+     */
+    fun settle(ctx: SceneContext, party: List<P3>) {
+        val e = P3(ctx.eye.x, ctx.eyeHeight, ctx.eye.z); home = e; resultScale = 1f; card = null
+        if (mountain == null || party.isEmpty()) return
+        fun angle(p: P3) = atan2(-(p.x - e.x), -(p.z - e.z))
+        fun off(a: Float, b: Float): Float { var d = a - b; while (d > PI) d -= 2 * PI.toFloat(); while (d < -PI) d += 2 * PI.toFloat(); return d }
+        val at = angle(P3(party.map { it.x }.average().toFloat(), 0f, party.map { it.z }.average().toFloat()))
+        val half = atan2(com.jamesashley.expedition.ui.PanelSize.RESULT_W * ctx.mPerDp / 2, CARD)
+        fun middle(s: Float) = at + s * (party.maxOf { off(angle(it), at) * s }.coerceIn(0f, 0.3f) + 0.07f + half)
+        fun behind(s: Float) = outline.filter { abs(off(angle(it), middle(s))) < half + 0.12f }
+        val s = if (behind(-side).size < behind(side).size) -side else side
+        val d = ((behind(s).minOfOrNull { sqrt((it.x - e.x) * (it.x - e.x) + (it.z - e.z) * (it.z - e.z)) } ?: 1f) - 0.14f).coerceIn(0.42f, CARD)
+        resultScale = d / CARD; val a = middle(s)
+        card = Vector3(e.x - sin(a) * d, ctx.eyeHeight - 0.08f * resultScale, e.z - cos(a) * d)
     }
+    /** Metres to the card where it stands free. */
+    private const val CARD = 0.68f
     /** Where the player's head was when the result came up. */
     var home = P3.ZERO
     /** Where the menu opens while a mountain stands: beside it, on the result panel's side; null when none does. For FuiScene.menuSpot. */

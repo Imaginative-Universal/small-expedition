@@ -30,6 +30,8 @@ internal class Waits(private val run: Trek, private val tu: Tuning) {
     private var ghost = false
     /** How often the ghost hand came. */
     var cues = 0; private set
+    /** When the ghost hand first came, or below 0. */
+    var cueAt = -1f; private set
     val idle get() = a.worst; val empty get() = b.worst; val blind get() = c.worst
 
     private fun state(c: Climber): String { c as Walker; return if (c.state == ClimberState.Walk && c.on != null) (if (c.queue) "queues" else "walks") + " ${c.last?.key?.ifEmpty { "peg" }}-${c.on!!.other(c.last!!).key.ifEmpty { "peg" }}" else c.state.name + " " + (c.ledge?.key?.ifEmpty { "peg" } ?: "") }
@@ -42,7 +44,7 @@ internal class Waits(private val run: Trek, private val tu: Tuning) {
         for (c in run.climbers) when (c.state) { ClimberState.Dangle -> out += Deed.Lift; ClimberState.Fly -> out += Deed.Catch; ClimberState.Freeze -> out += Deed.Light; ClimberState.Walk -> if (run.lantern != null) out += Deed.Light; else -> {} }
         if (run.palm != null) out += Deed.Palm
         if (run.carry.on && run.climbers.any { it as Walker; it.stray > 0f && it.ledge != null }) out += Deed.Fetch
-        val g = run.cue?.kind == CueKind.GhostHand; if (g && !ghost) cues++; ghost = g
+        val g = run.cue?.kind == CueKind.GhostHand; if (g && !ghost) { cues++; if (cueAt < 0f) cueAt = run.time }; ghost = g
         if (run.hoist?.open == true) out += Deed.Haul
         return out
     }

@@ -237,6 +237,10 @@ data class Tuning(
     val lampGrace: Float = 0.3f,
     /** Seconds somebody stands in the dark before a ring shows where. Safe: 2-6. */
     val lampHint: Float = 3f,
+    /** Seconds somebody hangs before the pulse shows where a hand is wanted. Safe: 3-8. */
+    val hangHint: Float = 4f,
+    /** By gaze: degrees a rope must be nearer to the look than a ledge to be taken. Safe: 0.5-2. */
+    val gazeRing: Float = 1f,
     /** Ice: seconds from the first boot until it cracks and falls, and until it has frozen back. Safe: 6-12, 12-22, 5-10. */
     val iceCrack: Float = 11f,
     val iceFall: Float = 20f,

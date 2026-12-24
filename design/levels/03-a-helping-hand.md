@@ -76,7 +76,7 @@ Look at a ledge and pinch: the carved wooden hand goes there. They step on. Look
 
 ## The find
 `mitten` (the other one) at `bell`, caught on a spike of rock.
-Diary: "His other mitten. His hands will be cold. Hurry."
+Diary: "His other mitten. His hands will be freezing. Best hurry."
 
 ## For the programmer
 - The dead-end check must count the palm as a way, or it will flag legs 1 and 3.

@@ -80,7 +80,7 @@ All as taught. At the end, look at the tent and pinch: the carved hand comes and
 
 ## The find
 `ski` (the back half) at `nook`, with Hob.
-Diary: "Found Hob. Ski broken, cheeks red. Seven of us go home."
+Diary: "Found Hob. Very sorry about the ski. Seven for tea."
 
 ## For the programmer (needed rules)
 - A fourth leg whose goal is camp plants no flag (provisional).

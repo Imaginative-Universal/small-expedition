@@ -72,7 +72,7 @@ class Autoplay(game: TheGame) : Actor(game) {
             // A full run ends with one mountain of Free Climb.
             if (!won || if (only == null) id == 0 else climbed >= (if (only == 0) ROW else 1)) break
             look = { Boards.on(ctx, Boards.result(ctx), 0f, 0f) }; pause(3f)
-            tap(Places.next, Boards.RESULT_SCALE) { Boards.result(ctx) }
+            tap(Places.next, Boards.resultScale) { Boards.result(ctx) }
             if (!await(20f) { run !== was }) { stuck(100 * id + 90, "on to the next expedition"); break }
         }
         if (only == null && run.result != null) endSteps()
@@ -286,7 +286,7 @@ class Autoplay(game: TheGame) : Actor(game) {
     /** After the last expedition: the menu, the questions it asks, Restart and Quit. */
     private suspend fun endSteps() {
         val was = run
-        tap(Places.restart, Boards.RESULT_SCALE) { Boards.result(ctx) }
+        tap(Places.restart, Boards.resultScale) { Boards.result(ctx) }
         val what = "Restart pressed, a new run of the same mountain"
         if (await(8f) { run !== was }) pass(14, what) else { stuck(14, what); return }
         settle(5); ready(); pause(3f)

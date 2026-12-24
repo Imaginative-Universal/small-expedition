@@ -77,7 +77,7 @@ Take back: look at the old rope, pinch, drag, open. String: look at the coil, pi
 
 ## The find
 `ski` (broken, the front half) at `summit`.
-Diary: "Half of Hob's ski. We did not say anything."
+Diary: "Half of Hob's ski. We did not say much."
 
 ## For the programmer (needed rules)
 - Ice falls 10 s after the first boot: groan at 0, crack at 6, fall at 10 (provisional). Six climbers pass in about 5 s.

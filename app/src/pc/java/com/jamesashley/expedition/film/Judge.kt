@@ -43,6 +43,8 @@ internal class Judge(private val m: Massif) {
             c.state != ClimberState.Ride && d > 0.02f && near > 0.05f -> "stands in the air, %.0f mm from rock".format(d * 1000); else -> null }
         how?.let { "${WHO[c.id]} $it" }
     }
+    /** Whether somebody at [eye] sees a ledge at [at] past the rock. */
+    fun sees(at: P3, eye: P3) = (-1..1).any { s -> val p = at + P3(0.035f * s, 0.012f, 0f); val d = p - eye; val hit = m.along(eye - FOOT, d.unit(), d.len()); hit == null || hit.at.to(eye - FOOT) >= d.len() - 0.025f }
     /** Ledges of leg [leg]'s way that the player cannot see from [eye]. */
     fun hidden(level: Level, leg: Int, eye: P3): List<String> = level.legs[leg].way.filter { k ->
         val l = level.ledge(k); (-1..1).all { s -> val p = l.at + P3(0.035f * s, 0.012f, 0f); val d = p - eye; val hit = m.along(eye - FOOT, d.unit(), d.len()); hit != null && hit.at.to(eye - FOOT) < d.len() - 0.025f }

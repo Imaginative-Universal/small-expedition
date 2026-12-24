@@ -8,7 +8,7 @@
 set -u
 export MSYS2_ARG_CONV_EXCL='*'
 cd "$(dirname "$0")/../.."
-AS="C:/Program Files/Android/Android Studio"; J="$AS/jbr/bin/java"; K="$AS/plugins/Kotlin/kotlinc/lib"
+AS="C:/Program Files/Android/Android Studio"; J=$(git rev-parse --show-toplevel)/tools/studio/java.sh; K="$AS/plugins/Kotlin/kotlinc/lib"
 JU=$(cygpath -m "$(find ~/.gradle/caches/modules-2/files-2.1/junit/junit -name 'junit-4.13.2.jar' | head -1)")
 HA=$(cygpath -m "$(find ~/.gradle/caches/modules-2/files-2.1/org.hamcrest/hamcrest-core -name 'hamcrest-core-1.3.jar' | head -1)")
 MODE=${1:-}

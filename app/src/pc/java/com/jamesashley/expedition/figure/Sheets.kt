@@ -62,6 +62,29 @@ class Sheets {
             for (p in listOf(big, small)) { val e = p.open(0f, 0.012f, 0f, 0.16f, 0f, 0.2f, 0.7f); p.floor(0f, 0f, 0f, 0.09f); b.begin(); b.eye(e[0], e[1], e[2]); for (f in c.figures) f.write(b); p.draw(b); p.close(i, "%.2f s".format(t)) } }
         big.save("summit"); small.save("summit_small")
     }
+    /** What they do while they wait, a strip each, large and as small as in the game; then the pieces for two. */
+    @Test fun waiting() {
+        val solo = Deed.entries.filter { it.who >= 0 } + Deed.Stretch + Deed.Trip; val two = listOf(Deed.Throw, Deed.Lean, Deed.Map); val cols = 9; val big = Shot(cols, solo.size + two.size * 1, 150); val small = Shot(cols, solo.size + two.size, 54); val b = Batch(3000)
+        for ((row, d) in solo.withIndex()) { val id = if (d.who >= 0) d.who else if (d == Deed.Stretch) 1 else 0; val f = Figure(Kit.rigs[id]); f.state = ClimberState.Wait; f.faceX = 0.25f * (id % 3 - 1); f.faceZ = 1f; for (i in 0..30) f.step(dt, 0f, 0.16f, 0.6f); var t = 0f
+            for (c in 0 until cols) { val until = d.long * (c + 0.6f) / cols; while (t < until) { t += dt; f.deed = d; f.deedT = t; f.step(dt, 0f, 0.16f, 0.6f) }
+                for (p in listOf(big, small)) { val e = p.open(0f, 0.019f, 0f, 0.058f, 0f); p.floor(0f, 0f, 0f, 0.022f); b.begin(); b.eye(e[0], e[1], e[2]); f.write(b); p.draw(b); p.close(row * cols + c, if (c == 0) "${Rig.NAMES[id]} $d" else "%.1f".format(t)) } } }
+        for ((n, d) in two.withIndex()) { val row = solo.size + n; val ids = listOf(2 to 5, 1 to 4, 0 to 3)[n]; val m = Deed.entries[d.ordinal + 1]; val f = Figure(Kit.rigs[ids.first]); val g = Figure(Kit.rigs[ids.second]); val h = if (d == Deed.Throw) 0.019f else if (d == Deed.Lean) 0.0068f else 0.0093f; var t = 0f
+            for (x in listOf(f, g)) { x.state = ClimberState.Wait; val s = if (x === f) -1f else 1f; x.place(s * h, 0f, 0f); if (d == Deed.Throw) { x.faceX = -s; x.faceZ = 0f } else { x.faceX = 0f; x.faceZ = 1f }; x.mateX = -s * h; x.mateZ = 0f; for (i in 0..30) x.step(dt, 0f, 0.16f, 0.6f) }
+            for (c in 0 until cols) { val until = d.long * (c + 0.6f) / cols; while (t < until) { t += dt; f.deed = d; g.deed = m; f.deedT = t; g.deedT = t; f.step(dt, 0f, 0.16f, 0.6f); g.step(dt, 0f, 0.16f, 0.6f) }
+                for (p in listOf(big, small)) { val e = p.open(0f, 0.019f, 0f, 0.075f, 0f); p.floor(0f, 0f, 0f, 0.033f); b.begin(); b.eye(e[0], e[1], e[2]); f.write(b); g.write(b); p.draw(b); p.close(row * cols + c, if (c == 0) "$d, $m" else "%.1f".format(t)) } } }
+        big.save("waiting"); small.save("waiting_small")
+    }
+    private class Post(override val at: P3, override val key: String) : com.jamesashley.expedition.sim.Anchor { override val id = 0; override val kind = com.jamesashley.expedition.sim.AnchorKind.Camp; override val normal = P3.UP; override val real = false; override val flag = 0; override val planted = false }
+    /** A party of six as the game has it, a second a picture: out of the tent, then waiting for a rope to the upper right. */
+    @Test fun party() {
+        val tu = com.jamesashley.expedition.sim.Tuning(); val run = CastTest.Fake(emptyList()); val c = Cast(Kit.rigs); val b = Batch(6000); val p = Shot(6, 6, 240); var t = 0f
+        fun slot(i: Int) = P3((i % 3 - 1) * tu.ledgeW / 3 + (if (i < 3) -1 else 1) * tu.ledgeW / 12, 0f, (if (i < 3) 1 else -1) * tu.ledgeD / 4)
+        val men = List(6) { CastTest.Man(it, ClimberState.Tent, slot(it)).apply { facing = P3(0f, 0f, 1f) } }; run.climbers = men; run.anchors = listOf(Post(P3.ZERO, "camp")); run.level = CastTest.camp(); run.phase = com.jamesashley.expedition.sim.Phase.Camp
+        for (i in 0 until 36) { val until = if (i < 12) 0.4f + i * 0.55f else 7f + (i - 12) * 1.0f
+            while (t < until) { t += dt; for (m in men) if (t > (m.id + 0.5f) * 4f / 6f) m.state = ClimberState.Wait; if (t > 4f) { run.phase = com.jamesashley.expedition.sim.Phase.Climb; men[0].pointing = P3(0.25f, 0.18f, -0.1f); for (m in men) m.facing = P3(0.6f, 0f, 0.8f) }; c.step(run, dt, 0f, 0.3f, 0.65f) }
+            val e = p.open(0f, 0.012f, 0f, 0.15f, 0f, 0.35f, 0.7f); p.floor(0f, 0f, 0f, 0.085f); b.begin(); b.eye(e[0], e[1], e[2]); for (f in c.figures) f.write(b); p.draw(b); p.close(i, "%.1f s".format(t)) }
+        p.save("party")
+    }
     /** Everyone in every pose, as small as in the game. */
     @Test fun small() { val p = Shot(21, scenes.size, 60); for ((i, s) in scenes.withIndex()) for (id in 0..6) film(p, i * 21 + id * 3, 1, 3, Kit.rigs[id], s, ""); p.save("small") }
     /** One pose, all seven, large. */

@@ -12,7 +12,7 @@ One crooked horn that hooks over to the left.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| base | -8, 43, -11 | -6, -9 | 32 |
+| base | -9, 43, -11 | -7, -9 | 32 |
 | hook | 5, 70, -5 | 13, -9 | 20 |
 
 ```
@@ -34,27 +34,27 @@ Final numbers, proven in the real rock on 2026-12-24; the drawing above shows th
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -31 | 6 | 20 | Rock | start, tent lamp |
-| porch | -3 | 11 | 22 | Rock | flag 1 |
-| step | 31 | 21 | 17 | Rock | way up on the right |
+| camp | -32 | 6 | 21 | Rock | start, tent lamp |
+| porch | -3 | 11 | 21 | Rock | flag 1 |
+| step | 31 | 19 | 16 | Rock | way up on the right |
 | hollow | -2 | 33 | 3 | Rock | hidden far back; the long way |
 | gleam | 10 | 31 | 22 | Rock | **short cut**, one small glint |
 | hook | 23 | 37 | 8 | Rock | flag 2 |
-| fang | 37 | 52 | 14 | Rock | flag 5, end of the last ride, pale |
+| fang | 36 | 52 | 14 | Rock | flag 5, end of the last ride, pale |
 | well | -16 | 27 | 20 | Rock | flag 3, bottom of the dark zip |
-| chin | -38 | 44 | 11 | Rock | climb back up |
-| tip | 11 | 59 | 4 | Rock | flag 4 |
+| chin | -35 | 43 | 12 | Rock | climb back up |
+| tip | 10 | 59 | 5 | Rock | flag 4 |
 
 ## Legs
 | Leg | goal | coil (m) | way | rope used | note |
 |---|---|---|---|---|---|
-| 1 | porch | 0.50 | camp, porch | 0.29 |  |
+| 1 | porch | 0.52 | camp, porch | 0.30 |  |
 | 2 | hook | 1.24 | porch, step, hollow, hook | 1.01 | short cut by gleam 0.80 |
-| 3 | well | 0.60 | hook, well | 0.43 | zip into the dark |
-| 4 | tip | 0.95 | well, chin, tip | 0.83 |  |
+| 3 | well | 0.62 | hook, well | 0.43 | zip into the dark |
+| 4 | tip | 0.95 | well, chin, tip | 0.76 |  |
 | 5 | fang | 0.52 | tip, fang | 0.29 | zip |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-porch 0.46. porch-step 0.63. step-hollow 0.69. hollow-hook 0.41. hook-well zip, falls 10 over 41. well-chin 0.95. chin-tip 0.80. tip-fang zip, falls 7 over 28. well-tip 1.33 (red). hook-fang 1.14 (too steep to walk). hook-tip 1.87 (too steep to walk). step-hook 1.45 (too steep to walk). porch-gleam 1.67 (too steep to walk). gleam-tip 1.73 (too steep to walk). also in leg 2: porch-step-gleam-hook, 0.80 m.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-porch 0.46. porch-step 0.58. step-hollow 0.75. hollow-hook 0.41. hook-well zip, falls 10 over 41. well-chin 0.98. chin-tip 0.81. tip-fang zip, falls 7 over 28. well-tip 1.37 (red). hook-fang 1.19 (too steep to walk). hook-tip 1.78 (too steep to walk). step-hook 1.70 (too steep to walk). porch-gleam 1.66 (too steep to walk). gleam-tip 1.82 (too steep to walk). also in leg 2: porch-step-gleam-hook, 0.81 m.
 
 - Wrong way: hook to fang. Its pale cap catches the eye. From the hook it is too steep; the way there is a last ride down from the tip.
 - Short cut: step, gleam, hook. Only a player who sweeps the light over the face finds it.
@@ -83,7 +83,7 @@ Looking is both the light and the aim, so the two take turns: look at the far le
 
 ## The find
 `lantern` at `fang`, still lit.
-Diary: "Hob's lantern, still lit. He is climbing without it."
+Diary: "His lantern, still lit. He is out there in the dark."
 
 ## For the programmer
 - Ropes can be tied to a ledge in the dark (provisional). A ledge brightens as the light nears.

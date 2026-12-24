@@ -24,25 +24,26 @@ The full game's rules where they differ from `rope-and-party.md`; everything not
 4. A rope is measured from ring to ring (length, slope, cost), and drawn and walked from rim to rim: it leaves each ledge at the rim that faces the other end, `rimUp` above the lip (half sizes `rimW` x `rimD`; the camp `campW` x `campD`; a peg `pegW` x `pegD`). They step over the ledge to the rope and from it to their places.
 5. A rope may dip into rock by `rockDip`, measured on the drawn curve. Deeper anywhere further than `rimRock` from its rims, it is not possible: it shows as `Recoil` while pulling.
 6. A far pull makes a peg only when the look has rested on that spot for `pegDwell`; a near one only with rock within `pegNear` of the fingers. Else the rope recoils.
-7. A peg holds `pegRoom` climbers. The others queue on the rope before it and turn round if the climb goes on elsewhere.
+7. A peg holds `pegRoom` climbers, whatever brings them there. The others queue on the rope before it, `spacing` apart, and turn round if the climb goes on elsewhere. Riders of a zip line brake and hang from it in the same row, moving up as places come free; cut off together with the peg, they come back together. The carved or open hand sets down no more than fit. Whoever would be put on a full peg is put on the ledge they came from.
 8. A ledge of snow takes no rope at either end.
 9. The ghost rope of a hand pull lights only on ledges and the real room, never on bare rock: eyes rest on rock all the time. The rope's end in free air does not keep it out, although the air takes no pegs here. What does: the end or the hand within `cancelR` of its start, the fingers at an anchor or at rock they may not tie to, a ledge the coil cannot reach, or one nearer to the eye than `ghostMin` (the hand reaches that itself).
+10. By gaze, what is nearer to the look is taken: a rope only when it is more than `gazeRing` nearer than a ledge, both within `gazeTight`. What lights is what a pinch takes.
 
 ### No dead ends (decision 4)
 1. After every change of ropes or coil, and whenever somebody arrives at a ledge, the run looks for the way from the party to the goal that needs the least new rope. Ropes that hang are free; new ones count at their real length, only where they can be climbed and are clear of rock. New pegs are not counted.
 2. If that is more than the coil has, the fewest ropes that would put it right are marked: a rope to a peg first, then the one that leaves the most to spare; never one because it is the newest. A marked rope pulses at once (`wasted` 0 to 1, `Event.Wasted`, a "hand here" pulse) and comes off by itself after `wasteTime`; not out of a hand, not during a pull, not before those on it or beyond it have walked back. A climber tugging it adds the `scurry` home.
-3. A rope that is too steep comes off by itself once a climber has tugged it (one tug), whether it spoils anything or not. Whoever has the lowest number on the ledge goes; the party comes to a steep rope's near end to try it.
+3. A rope that is too steep comes off by itself once a climber has tugged it (one tug), whether it spoils anything or not. Not one they came down on: a zip line that has been ridden, or whose top hangs together with the party, is left alone by those below. Whoever has the lowest number on the ledge goes; the party comes to a steep rope's near end to try it.
 4. Without a way to the goal the party goes to the far end of the newest rope from which the coil can still reach the goal, along any further ropes that lead on from there, and waits. So two ropes in a row draw them to the end of the second, in whatever order they were tied.
 5. The climb goes on from the leg's start; if ropes behind the party were taken away, from the ledge where most of them stand, if the coil gets them on from there.
 6. Whoever is cut off from that ledge for `trekStrand` tumbles off, and after `respawn` comes out there, not at the camp: they lose seconds, not the mountain. The same after a fall.
-7. No pinch for `trekIdle` (`idleHint` before the first rope) with a rope to tie: the ghost hand shows the next one. It starts where the party gathers, and it shows only what can be done now: both ledges are there, the coil has the rope, nothing is in the way. A rope that has to come back first pulses instead.
+7. No pinch for `trekIdle` (`idleHint` before the first rope) with a rope to tie: the ghost hand shows the next one. It starts where the party gathers, and it shows only what can be done now: both ledges are there, the coil has the rope, nothing is in the way. A rope that has to come back first pulses instead. Whoever hangs for `hangHint` pulses too. So nobody waits 10 s without an offer, whatever is left to do.
 8. If the next rope can only be tied from a ledge they have left, they walk back there; before that a too steep rope beside them is tugged at and comes off.
 9. Last resort: with all of the stretch's rope back on the coil and still too little for any way, the coil grows by what is missing.
 
 ### Zip (levels with `Idea.Zip`)
 1. A rope whose one end lies lower than the other by `zipFall` of its run is a zip line down to that end, however steep. Upward it is an ordinary rope: walked if it can be climbed, otherwise no way up.
 2. They let go one after another, `zipGap` apart. Speed gains `zipPull` x sin(slope) a second and loses `zipDrag` x speed, between `zipLeast` and `zipMost`. Wind does not touch riders.
-3. Evan goes last. The last rider of a ledge does not brake: past the end he flies `flyTime` in a slow arc, `flyFar` out and toward the player, clear of the rock.
+3. Evan goes last. The last rider of a ledge does not brake, unless the rope ends at a peg: past the end he flies `flyTime` in a slow arc, `flyFar` out and toward the player, clear of the rock.
 4. A pinch (near, or by gaze within `gazeWide`) catches him: he goes with the hand and stands on the end's ledge when it opens. An open palm within 0.10 m catches him too, where the palm is in play. Else he lands in snow and is back on that ledge after `flyBack`.
 
 ### Wind (levels with `Idea.Wind`)
@@ -75,7 +76,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 6. On ice that has groaned they go at `iceRun`, and the ghost hand comes after `iceIdle`.
 
 ### Haul (levels with a `haul`)
-1. A basket hangs from a pulley over `top`, its load at `bottom`. The handle, or the rope above it, is taken within `haulGrab`, or by gaze within `gazeWide` when no ledge is nearer to the look; when only the basket is missing no ledge competes.
+1. A basket hangs from a pulley over `top`, its load at `bottom`. The handle, or the rope above it, is taken within `haulGrab`, or by gaze within `gazeWide`, when no ledge, rope or hanging climber is nearer to the fingers or the look. When only the basket is missing it is favoured: by hand over ledges and ropes, by gaze by 2 degrees.
 2. Pulling down raises it: `haulPull` metres of rope for the whole way, `haulNotches` notches. Let go, it slips back by `haulSlip` a second to the last notch, never further. The other hand can take hold before the first lets go.
 3. It can be pulled from the start where it stands in the camp, else in the leg with `basket`. That leg is done when somebody is at the goal and the basket is up; when only the basket is missing the ghost hand pulls down from the handle.
 
@@ -117,6 +118,9 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 | `wasteTime` | 8 | 5-9 | how long a spoiling rope pulses |
 | `trekStrand` | 6 | 4-8 | help for whoever is cut off |
 | `trekIdle` | 8 | 5-9 | when the ghost hand helps |
+| `hangHint` | 4 | 3-8 | when somebody who hangs pulses |
+| `gazeRing` | 1 | 0.5-2 | degrees by which a rope must be nearer to the look than a ledge |
+| `ghostMin` | 0.50 | 0.50-0.70 | what the ghost rope leaves to the hand |
 
 ## Acceptance Criteria
 `TrekTest.kt`, `EndsTest.kt`, `IdeasTest.kt`, `HardTest.kt` and `WildPagesTest.kt` in `app/src/test/java/com/jamesashley/expedition/sim/`, one test per rule; every expedition played on its real rock in made-up rooms: `production/qa/levels-report.md`, by `app/src/pc/java/com/jamesashley/expedition/bots/BotsTest.kt`. Among them: one steep rope of 0.79 of 1.21 m, 0.42 left, pulses at once and is off within 10 s with the coil whole; in 600 wild runs no moment without a way on lasts over 10 s.

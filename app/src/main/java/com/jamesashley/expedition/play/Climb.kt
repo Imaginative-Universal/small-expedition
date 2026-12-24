@@ -121,5 +121,5 @@ class Climb(private val the: TheGame) : Chapter() {
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 
-    private companion object { const val HINT_AFTER = 12f; const val NEXT_AFTER = 2.5f }
+    private companion object { const val HINT_AFTER = 9f; const val NEXT_AFTER = 2.5f }
 }

@@ -20,7 +20,7 @@ internal object Mitts {
         pen.ball(2f, 28f + gap * 0.9f, 4f, 14f, 14f, 14f, 8, 3)
         pen.paint(Paint.SNOW, 0.86f)
         pen.tube(8f, 10f, 56f, -3f, 1f - gap * 0.4f, 26f, 14f, 10f, 7); pen.tube(-3f, 1f - gap * 0.4f, 26f, 0f, -6f - gap * 0.5f, 1f, 10f, 7f, 7, 2)
-        pen.paint(Paint.RED); pen.tube(36f, 40f, 96f, 45f, 52f, 134f, 25f, 30f, 9, 3)
+        cuff(pen, 35f, 38f, 90f, 0.22f, 0.29f, 0.93f, 24f)
     }
 
     /** Hand [k] (0 left, 1 right) from the kit's joints [jp], in metres. Nothing where the hand is not there. */
@@ -34,11 +34,24 @@ internal object Mitts {
         }
         bone(pen, jp, b + Joint.WRIST, b + Joint.THUMB_META, 0.017f, 0.015f); bone(pen, jp, b + Joint.THUMB_META, b + Joint.THUMB_PROX, 0.015f, 0.0125f)
         bone(pen, jp, b + Joint.THUMB_PROX, b + Joint.THUMB_DIST, 0.0125f, 0.011f); bone(pen, jp, b + Joint.THUMB_DIST, b + Joint.THUMB_TIP, 0.011f, 0.009f, 2)
-        // A red cuff, away from the fingers.
+        // The cuff, away from the fingers.
         val dx = w.x - m.x; val dy = w.y - m.y; val dz = w.z - m.z; val l = 1f / sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1e-4f)
-        pen.paint(Paint.RED)
-        pen.tube(w.x - dx * l * 0.005f, w.y - dy * l * 0.005f, w.z - dz * l * 0.005f, w.x + dx * l * 0.05f, w.y + dy * l * 0.05f, w.z + dz * l * 0.05f, 0.027f, 0.033f, 10, 3)
+        cuff(pen, w.x, w.y, w.z, dx * l, dy * l, dz * l, 0.0195f)
     }
+
+    /**
+     * A knitted cuff from (x, y, z) along the unit vector (ax, ay, az), about as long as it is wide ([r]: its radius): soft
+     * ribs, a stripe of snow, and a rounded end, for it is the end that a player looks at from behind.
+     */
+    private fun cuff(pen: Pen, x: Float, y: Float, z: Float, ax: Float, ay: Float, az: Float, r: Float) {
+        for (i in 0 until CUFF.size / 3 - 1) {
+            val a = CUFF[i * 3] * r; val b = CUFF[i * 3 + 3] * r
+            when (CUFF[i * 3 + 2]) { 0f -> pen.paint(Paint.RED); 1f -> pen.paint(Paint.SNOW, 0.95f); else -> pen.paint(Paint.RED, 0.62f) }
+            pen.tube(x + ax * a, y + ay * a, z + az * a, x + ax * b, y + ay * b, z + az * b, CUFF[i * 3 + 1] * r, CUFF[i * 3 + 4] * r, 10, 0)
+        }
+    }
+    /** Ring by ring: how far along, how wide, both in radii, and what is knitted from there on: 0 red, 1 snow, 2 dark red. */
+    private val CUFF = floatArrayOf(-0.25f, 0.80f, 2f, -0.12f, 1.00f, 0f, 0.14f, 1.02f, 2f, 0.22f, 0.93f, 0f, 0.46f, 1.03f, 2f, 0.54f, 0.94f, 0f, 0.80f, 1.00f, 1f, 1.08f, 0.84f, 0f, 1.26f, 0.58f, 2f, 1.32f, 0.44f, 0f, 1.40f, 0f, 0f)
 
     private fun bone(pen: Pen, jp: Array<Vector3?>, i: Int, j: Int, ra: Float, rb: Float, lids: Int = 0) {
         val a = jp[i] ?: return; val c = jp[j] ?: return

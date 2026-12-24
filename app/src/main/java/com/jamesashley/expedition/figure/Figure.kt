@@ -54,6 +54,10 @@ class Figure(val rig: Rig) {
     var crack = 0f
     /** The player hauls the basket and they pull along from the ledge; [hauled] is its way up, 0..1: hands go with it. */
     var hauling = false; var hauled = 0f
+    /** What they do to pass the time, in [ClimberState.Wait] only, how long already, s, and the other one's feet, metres. Null breaks it off at once. */
+    var deed: Deed? = null; var deedT = 0f; var mateX = 0f; var mateZ = 0f
+    /** Where they all look: a place someone points at. */
+    var watch: P3? = null
     /** Ride: in the basket, not on a palm. */
     var boxed = false
     /** Ride: 1 the palm is still .. 0 they sit and hold on. */
@@ -88,6 +92,7 @@ class Figure(val rig: Rig) {
     // A jump from place to place: how far through it, and from where.
     private var leap = 1f; private var fromX = 0f; private var fromY = 0f; private var fromZ = 0f
     private var waveK = 0f; private var pointK = 0f; private var gazeK = 0f; private var helpK = 0f; private var reach = 0f
+    private var pointFor = 0f
     private var gazeYaw = 0f; private var gazeNod = 0f
     private var faceFor = 0f
     private val v = FloatArray(3); private val aim = FloatArray(3)
@@ -100,9 +105,12 @@ class Figure(val rig: Rig) {
     private val tip = if (rig.hasTip) if (id == CORA) Swing(0.9f, 26f, 2.0f, 0.05f) else Swing(0.8f, 15f, 3.0f, 0.12f) else null
     private val lamp = if (rig.hasLamp) Swing(0.95f, 20f, 1.4f, 0.0f) else null
     private val mat = Mat()
+    private val box = Toybox(rig); private val deeds = Deeds(rig, base, box); private val mits = FloatArray(6)
+    /** Things in hand or lent out now. */
+    val toys get() = box.count + (if (box.lentName != null) 1 else 0)
 
     /** Nothing but breath and sway: a frame of it left out is not seen. */
-    val resting get() = state == ClimberState.Wait && act == ClimberState.Wait.ordinal * ACTS && blend >= 1f && size >= 1f && visible && !hover && swell < 1.01f && pop > 0.4f && leap >= 1f && moving < 0.02f && waveK < 0.02f && helpK < 0.02f && gazing == null
+    val resting get() = state == ClimberState.Wait && act == ClimberState.Wait.ordinal * ACTS && blend >= 1f && size >= 1f && visible && !hover && swell < 1.01f && pop > 0.4f && leap >= 1f && moving < 0.02f && waveK < 0.02f && helpK < 0.02f && gazing == null && pointing == null && watch == null
 
     val hanging get() = state == ClimberState.Dangle || state == ClimberState.Held
 
@@ -128,7 +136,7 @@ class Figure(val rig: Rig) {
         if (here) {
             move(dt)
             choose()
-            base.rest(); act(dt)
+            base.rest(); box.clear(); act(dt)
             if (blend < 1f) { blend = (blend + dt / blendTime).coerceAtMost(1f); base.mix(from, soft(blend)) }
             shown.set(base)
             onTop(dt)
@@ -140,7 +148,9 @@ class Figure(val rig: Rig) {
         if (!visible) { known = false; for (s in scarf) s.forget(); tip?.forget(); lamp?.forget(); return }
         // On a rope the boots stand on its top, not in its middle.
         val up = if (onRope && !hanging && state != ClimberState.Fall && state != ClimberState.Zip && state != ClimberState.Fly) ROPE_R else 0f
-        skeleton.solve(shown, x, y + up, z, yaw, scale)
+        val turn = deeds.whirl
+        skeleton.solve(shown, x, y + up, z, yaw + turn, scale)
+        if (toys > 0) { mitten(false, mits, 0); mitten(true, mits, 3); box.solve(bones, mits, x, y + up, z, yaw + turn, scale) }
         lag(dt, scale / MM)
     }
 
@@ -148,7 +158,9 @@ class Figure(val rig: Rig) {
     fun write(b: Batch, far: Boolean = false) {
         if (!visible) return
         val m = bones; val all = if (far) rig.far else rig.flesh
-        for (i in all.indices) { val f = all[i]; b.add(f, m, f.bone * 12, tintR, tintG, tintB) }
+        val lent = box.lentName
+        for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) b.add(f, m, f.bone * 12, tintR, tintG, tintB) }
+        if (toys > 0) box.write(b, tintR, tintG, tintB)
         b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, tintR, tintG, tintB)
     }
 
@@ -195,7 +207,7 @@ class Figure(val rig: Rig) {
     /** Which act is played; a new one starts from the pose shown. */
     private fun choose() {
         val now = state.ordinal * ACTS + when (state) {
-            ClimberState.Wait -> if (moving > 0.5f) 1 else if (cheer > 0f) 2 else if (crack > 0f) 5 else if (windy) 3 else if (hauling) 4 else 0
+            ClimberState.Wait -> if (moving > 0.5f) 1 else if (cheer > 0f) 2 else if (crack > 0f) 5 else if (windy) 3 else if (hauling) 4 else deed.let { if (it != null) DEEDS + it.ordinal else 0 }
             ClimberState.Tug -> if (moving > 0.5f) 1 else 0
             ClimberState.Fall -> if (down) 1 else 0
             ClimberState.Ride -> if (boxed) 2 else if (steady < 0.5f || act == ClimberState.Ride.ordinal * ACTS + 1 && steady < 0.7f) 1 else 0
@@ -204,10 +216,11 @@ class Figure(val rig: Rig) {
         if (now == act && !fresh) return
         if (fresh) blend = 1f else {
             // Turned over more than once: the same pose with the fewest turns.
-            from.set(base); from[Pose.SPIN] = round(from[Pose.SPIN]); blend = 0f
+            from.set(base); from[Pose.SPIN] = round(from[Pose.SPIN]); from[Pose.SWING] = round(from[Pose.SWING]); blend = 0f
             blendTime = when (state) { ClimberState.Fall -> if (down) 0.16f else 0.08f; ClimberState.Zip, ClimberState.Fly -> 0.14f; ClimberState.Ride, ClimberState.Freeze -> 0.26f; else -> BLEND }
         }
         if (now / ACTS != act / ACTS) spin = 0f
+        yaw = round(yaw + deeds.unwind())
         if (state == ClimberState.Zip) { local(ex, ey, ez); side = if (v[0] < 0f) -1f else 1f }
         act = now; fresh = false
     }
@@ -216,7 +229,7 @@ class Figure(val rig: Rig) {
         val kind = act % ACTS
         when (state) {
             ClimberState.Tent -> {}
-            ClimberState.Wait -> when (kind) { 1 -> walk(false); 2 -> cheers(); 3 -> brace(); 4 -> haul(); 5 -> teeter(); else -> idle() }
+            ClimberState.Wait -> when (kind) { 1 -> walk(false); 2 -> cheers(); 3 -> brace(); 4 -> haul(); 5 -> teeter(); 0 -> idle(); else -> { local(mateX, y, mateZ); deeds.pose(Deed.all[kind - DEEDS], deedT, v[0], v[2]) } }
             ClimberState.Walk -> { walk(true); if (cheer > 0f) armsUp() }
             ClimberState.Tug -> if (moving > 0.5f) walk(true) else tug()
             ClimberState.Crouch -> crouch()
@@ -520,13 +533,14 @@ class Figure(val rig: Rig) {
         val h = help; helpK = ease(helpK, h != null && !bound && wave <= 0f, dt, 0.10f)
 
         // What catches their eye: a hand first, then whom they wave to or point at, then a friend, or the giant above.
-        val idle = calm && cheer <= 0f; val turnTaken = (own * (0.23f + id * 0.021f)) % 1f
+        val at = deed != null && act >= ClimberState.Wait.ordinal * ACTS + DEEDS; val idle = calm && cheer <= 0f && !at; val turnTaken = (own * (0.23f + id * 0.021f)) % 1f
         val look = gazing; val pal = friend
         val on = when {
             state == ClimberState.Fall -> false
             look != null -> { sight(look.x, look.y, look.z, dt, 0.09f); true }
             state == ClimberState.Held || state == ClimberState.Dangle || waveK > 0.3f && wave > 0f -> { sight(ex, ey, ez, dt, 0.12f); true }
             h != null -> { sight(h.x, h.y, h.z, dt, 0.12f); true }
+            calm && watch != null && deed != Deed.Handstand && deed != Deed.Trip -> { val w = watch!!; sight(w.x, w.y, w.z, dt, 0.14f); true }
             // At the place, and now and then at the giant: do you see it too?
             points && to != null && turnTaken > 0.28f -> { sight(to.x, to.y, to.z, dt, 0.12f); true }
             idle && turnTaken < (if (glad) 0.5f else 0.34f) -> { sight(ex, ey, ez, dt, 0.16f); true }
@@ -540,20 +554,21 @@ class Figure(val rig: Rig) {
         if (look != null && idle) { p[Pose.HIP] += 0.5f * gazeK; p[Pose.LEAN] -= 0.06f * gazeK }
 
         // Fitz looks back every four seconds.
-        if (id == FITZ && !glad && crack <= 0f && look == null && h == null && !points && waveK < 0.3f && cheer <= 0f && (state == ClimberState.Wait || state == ClimberState.Walk)) {
+        if (id == FITZ && !glad && !at && crack <= 0f && look == null && h == null && !points && waveK < 0.3f && cheer <= 0f && (state == ClimberState.Wait || state == ClimberState.Walk)) {
             val back = hump(own % 4f - 0.7f, 0.42f, 0.24f); p[Pose.TURN] += (1.9f - p[Pose.TURN]) * back; p[Pose.TWIST] += 0.75f * back; p[Pose.NOD] += (0.1f - p[Pose.NOD]) * back
         }
 
         if (pointK > 0.01f && to != null) { local(to.x, to.y, to.z); val l = sqrt(v[0] * v[0] + (v[1] - 13f) * (v[1] - 13f) + v[2] * v[2]).coerceAtLeast(1f); aim[0] = v[0] / l; aim[1] = (v[1] - 13f) / l; aim[2] = v[2] / l }
         if (pointK > 0.01f) {
-            // The whole arm, a little longer than it is, as on a poster; on the side the place is.
+            // The whole arm, half as long again, as on a poster; on the side the place is. Two hops to begin with: there!
+            p[Pose.LONG] = max(p[Pose.LONG], REACH * pointK); pointFor += dt; if (pointFor < 0.9f && base[Pose.HOP] < 0.5f) p[Pose.HOP] += 3.2f * abs(sin(pointFor * TAU / 0.9f)) * pointK
             if (pointK < 0.2f) reach = if (aim[0] < 0.1f) 1f else 0f
             val right = reach > 0.5f; val s = if (right) -1f else 1f
             p[Pose.TWIST] += atan2(aim[0], max(aim[2], 0.2f)).coerceIn(-0.8f, 0.8f) * 0.45f * pointK; p[Pose.LEAN] += 0.10f * pointK
             // Beside the big hood, not through it.
-            var hx = s * 4.2f + aim[0] * 11.6f; val hy = 13.4f + p[Pose.HIP] + aim[1] * 11.6f; if (hy > 15f && abs(hx) < 9.4f && aim[2] < 0.75f) hx = s * 9.4f
-            p.hand(right, hx, hy, aim[2] * 11.6f + 1f, pointK)
-        }
+            var hx = s * 4.2f + aim[0] * ARM; val hy = 13.4f + p[Pose.HIP] + aim[1] * ARM; if (hy > 15f && abs(hx) < 9.4f && aim[2] < 0.75f) hx = s * 9.4f
+            p.hand(right, hx, hy, aim[2] * ARM + 1f, pointK)
+        } else pointFor = 0f
         if (waveK > 0.01f) {
             val w = sin(own * (if (id == BRAM) 9f else 13f)); val y0 = p[Pose.HIP]
             when (id) {
@@ -606,12 +621,13 @@ class Figure(val rig: Rig) {
             ClimberState.Freeze -> if (own % 3.2f < 1.1f) Face.Fright else Face.Worry
             ClimberState.Cheer -> Face.Joy
             ClimberState.Walk -> if (cheer > 0f || wave > 0f) Face.Joy else if (help != null || slope > 0.6f) Face.Effort else if (id == EVAN && ropeT < 0.18f) Face.Worry else Face.Open
-            else -> if (cheer > 0f || wave > 0f || gazing != null) Face.Joy else if (crack > 0f) if (crack > 0.55f) Face.Fright else Face.Worry else if (hauling && !windy) Face.Effort else if (glad && !windy) Face.Joy else if (windy) Face.Worry else if (help != null) Face.Effort else Face.Open
+            else -> if (cheer > 0f || wave > 0f || gazing != null) Face.Joy else if (deed != null && act % ACTS >= DEEDS) deeds.face(deed!!, deedT) else if (crack > 0f) if (crack > 0.55f) Face.Fright else Face.Worry else if (hauling && !windy) Face.Effort else if (glad && !windy) Face.Joy else if (windy) Face.Worry else if (help != null) Face.Effort else Face.Open
         }
         faceFor += dt
         val every = 3.1f + (id * 0.77f) % 1.8f; val shut = own % every < 0.12f
         // No face for less than a fifth of a second, except a blink.
-        if (face == Face.Blink && !shut) { face = want; faceFor = 0f }
+        if (face == Face.Blink && !shut && want != Face.Blink) { face = want; faceFor = 0f }
+        else if (want == Face.Blink) { face = want; faceFor = 0f }
         else if (shut && want == Face.Open) face = Face.Blink
         else if (want != face && faceFor > 0.2f) { face = want; faceFor = 0f }
     }
@@ -646,7 +662,9 @@ class Figure(val rig: Rig) {
         /** The height the trunk turns about, and how far under a rope it is for one who hangs, mm. */
         private const val HIPS = 6.2f; private const val HANG = -21f
         /** Acts a state may have; how much longer than usual an arm gets in a cheer; how far from the player's eye a face turns to a friend, radians; pulls a haul. */
-        private const val ACTS = 8; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
+        private const val ACTS = 40; private const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
+        /** How far a mitten that points is from the shoulder, mm. */
+        private const val ARM = 15f
         /** A friend's eyes over their feet, m. */
         private const val EYES = 0.021f
         private const val APPEAR = 0.25f; private const val BLEND = 0.2f

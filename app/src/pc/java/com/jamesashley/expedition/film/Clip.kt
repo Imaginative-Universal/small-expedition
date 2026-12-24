@@ -48,7 +48,7 @@ internal object Clip {
     fun make(page: Page, base: Base, gaze: Boolean, skill: Skill, seed: Int, name: String) {
         val born = System.nanoTime(); val rock = Massif(page.level); val takes = takes(page, rock, base, gaze, skill, seed); val st = Stage(page, rock, base); val run = st.run; val level = st.level
         val dir = File("shots/film/clip/$name"); dir.mkdirs(); dir.listFiles()!!.filter { it.name.matches(Regex("\\d{5}\\.jpg")) }.forEach { it.delete() }
-        val crew = Runtime.getRuntime().availableProcessors().minus(10).coerceIn(2, 6); val pool = Executors.newFixedThreadPool(crew); val room = Semaphore(crew * 2); val big = ThreadLocal.withInitial { Raster(W, H) }; var broke: Throwable? = null
+        val crew = 2; val pool = Executors.newFixedThreadPool(crew); val room = Semaphore(crew * 2); val big = ThreadLocal.withInitial { Raster(W, H) }; var broke: Throwable? = null
         var n = 0; var clock = 0; var take = -1; var at = P3.ZERO; val goal = level.ledge(level.legs.last().goal).at; val said = ArrayList<String>()
         fun film(b: Bot) {
             st.live(b); val i = takes.indexOfFirst { run.time >= it.from && run.time < it.to }; if (i < 0) return; val k = takes[i]

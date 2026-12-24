@@ -43,6 +43,8 @@ internal class Pool(private val rock: Massif, private val m: RockMesh, private v
         }
     }
 
+    /** How strong the lamp is, 0..1: it grows when a night has just come. */
+    var power = 1f
     /** Moves the pool to where the unit line [look] from [eye] meets the rock; [wide]: half the light's angle, degrees. */
     fun aim(eye: P3, look: P3, wide: Float, dt: Float) {
         val ox = eye.x - stand.foot.x; val oy = eye.y - stand.foot.y; val oz = eye.z - stand.foot.z
@@ -69,7 +71,7 @@ internal class Pool(private val rock: Massif, private val m: RockMesh, private v
         val dx = x - stand.foot.x; val dz = z - stand.foot.z
         return at(c * dx - s * dz, y - stand.foot.y, s * dx + c * dz)
     }
-    private fun at(x: Float, y: Float, z: Float): Float { val d = sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz)); return 1f - smooth((d - r0) / (r1 - r0)) }
+    private fun at(x: Float, y: Float, z: Float): Float { val d = sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz)); return power * (1f - smooth((d - r0) / (r1 - r0))) }
 
     fun draw(to: Patch, fade: Float) {
         if (fade < 0.999f) return
