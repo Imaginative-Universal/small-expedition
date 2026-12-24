@@ -435,7 +435,7 @@ private fun AskPanel(what: String, no: () -> Unit, yes: () -> Unit) {
     Plate(Modifier.fillMaxSize(), opens = false) {
         Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically)) {
             Heading(if (quit) "QUIT THE GAME?" else "START AGAIN?")
-            Text(if (quit) "The party will be here when you come back." else "The party goes back to the camp.", fontSize = 20.sp, color = Ink.Text2)
+            Text(if (quit) "This climb will not be kept." else "The party goes back to the camp.", fontSize = 20.sp, color = Ink.Text2)
             Choice("Keep playing", true, Modifier.width(480.dp), "$what/") { no() }
             Choice(if (quit) "Quit" else "Restart", false, Modifier.width(480.dp), "$what/", tone = Ink.Red) { yes() }
         }

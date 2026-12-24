@@ -43,7 +43,7 @@ Notes on how an AI studio of role agents built the first playable slice, kept as
 - The first wind run was recorded for 110 seconds, but the game's day lasts 150: its last step could not be reached.
 - The sun set behind the summit flag. No test looks at that; a screenshot showed it.
 - The stories' file lists were written before the code and named files that never came to be.
-- Autoplay's own drawn hand goes missing for a while in some recordings (row 5 of the debt register).
+- Autoplay's own drawn hand goes missing for a while in some recordings (TD-005 in the debt register).
 - The lead read the other arm's notes in a shared file by mistake (05:19 in the experiment log).
 
 ## What nobody has seen yet

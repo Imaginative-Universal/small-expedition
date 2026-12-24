@@ -44,12 +44,14 @@ STORIES = {
         ["sim/Weather.kt", "sim/Party.kt", "view/Live.kt", "view/ClimbView.kt"],
         r"step (9|10|11|21|22|23|24) |Gust|Slipped|Rescued|Fell|lifted|wind:|Dusk",
         [(F, "Slipped", 1.9, "one-slipped", "760:760:760:480"), (F, "Rescued", 0.3, "lifted-back", "760:760:760:480"), (F, "GustBlow", 1.2, "the-gust-blows"),
-         (W, "Fell", 0.7, "falling", "760:760:760:480"), (W, "DuskWarn", 1.5, "dusk")]),
+         (W, "Fell", 0.7, "falling", "760:760:760:480"), (W, "DuskWarn", 1.5, "dusk"),
+         (W, "Slipped 4", 2.2, "two-hang-apart", "760:760:760:480")]),
     "story-007-result": (
-        ["TheGame.kt", "ui/Panels.kt", "ui/Poster.kt", "ui/ResultText.kt", "KIT/Host.kt", "KIT/ui/Heading.kt"], r"step (0|12|13|14|24|27|29|30) |press:|title:|Done",
+        ["TheGame.kt", "ui/Panels.kt", "ui/Poster.kt", "ui/ResultText.kt", "KIT/Host.kt", "KIT/ui/Heading.kt"], r"step (0|12|13|14|24|27|29|30|31|32) |^\S+ quit|press:|title:|Done",
         [(F, "title: ready", 2.6, "title"), (F, "'menu' at", 3.0, "menu"), (B, "autoplay: step 13 ", 1.5, "result"),
          (F, "autoplay: step 14 ", 2.0, "camp-again-after-restart"), (N, "autoplay: step 27 ", 1.5, "result-at-dusk"),
-         (N, "'restart' at", 1.8, "asks-before-restart"), (N, "'quit' at", 1.8, "asks-before-quit")]),
+         (N, "'restart' at", 1.8, "asks-before-restart"), (N, "'quit' at", 1.8, "asks-before-quit"),
+         (F, "autoplay: step 31 ", 0.8, "bar-restart-leads-to-the-camp")]),
     "story-008-sound": (
         ["audio/Sounds.kt", "audio/Snd.kt", "audio/Tape.kt"], r"sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26|27|28) ",
         [(F, "GustWarn", 1.5, "wind-warning"), (F, "'menu' at", 3.0, "menu-open"), (W, "'menu' at", 1.5, "menu-open-in-the-wind")]),

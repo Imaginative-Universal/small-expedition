@@ -88,6 +88,26 @@ class WindTest {
     @Test fun lifted4cm_isBackOnTheRope_andWaves() {
         val p = withDangler(); val c = p.hanging(); p.at[1] = c.at; assertEquals(Grab.Lift, p.grab(1)); p.slide(1, c.at + P3(0f, .04f, 0f)); assertTrue(c.state == ClimberState.Walk || c.state == ClimberState.Crouch); assertTrue(c.wave > 1f && c.grip > .9f); assertEquals(1, p.all<Event.Rescued>().size)
     }
+    /** Two who hang at once never cover each other: seen from the eye they are a body's width apart once the rope is still. */
+    @Test fun twoWhoHang_inAnyRoom_hangApart() {
+        var pairs = 0; var close = 0; var least = 9f
+        for (s in 0..60) {
+            val p = Player(Expedition(if (s == 0) NoSurfaces else randomRoom(s, 2000), EYE, 0f, s, startAt = Phase.Third)); assertTrue("seed $s", p.string(3))
+            fun two() = p.run.climbers.filter { it.state == ClimberState.Dangle }
+            if (!p.until(60f) { two().size == 2 }) continue
+            p.until(4f) { p.run.gust.stage == GustStage.None }; p.wait(1f); val (a, b) = two().takeIf { it.size == 2 } ?: continue
+            val u = (a.at - EYE).unit(); val v = b.at - EYE; val gap = (v - u * (v dot u)).len(); pairs++
+            if (gap < 0.045f) { // allowed only where neither rope has a place both apart and in the open
+                close++
+                for ((m, o) in listOf(a to b, b to a)) for (i in 0..50) {
+                    val r = (m as Walker).on!!; val q = r.at(i / 50f) - EYE; val w = o.at - EYE; val apart = (w - q.unit() * (w dot q.unit())).len()
+                    assertTrue("seed $s: climber ${m.id} could hang at ${i / 50f}", apart <= 0.055f || p.run.party.seen(r, i / 50f) < 20)
+                }
+            }
+            least = minOf(least, gap); if (s == 0) assertTrue("empty room: $gap", gap >= 0.045f)
+        }
+        println("two hang in $pairs of 61 rooms: closer than 45 mm in $close, least %.3f m".format(least)); assertTrue("$pairs", pairs > 30)
+    }
     @Test fun aSlipGainsNoGround() {
         val p = third(); assertTrue(p.until(20f) { p.run.climbers.any { it.state == ClimberState.Dangle } }); val c = p.hanging() as Walker; val rope = c.rope
         assertTrue("moved into sight", c.ropeT > c.slipT); val from = c.slipT; p.wait(.5f)

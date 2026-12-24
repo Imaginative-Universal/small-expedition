@@ -96,3 +96,50 @@ B. **The skid moves the slipped climber to the front.** Climber 2, last on the r
    r6-full and r6-wide; in r4 it was climber 0. A slip now gains ground. The game designer should decide if that is wanted.
 C. **The first rescue is further away.** In r4-full autoplay reached the climber by hand; in r6-full she was out of its reach
    and it used gaze. Check on the headset that a new player can still do it.
+
+## Third check
+
+2026-12-24, app code 7b9cc57, runs r7-full, r7-wind, r7-wide, r7-dusk. Open points only. Unit tests: 121 run, 0 failed, 0 skipped;
+no source file is newer. All nine stamps match the files. All steps reached, no step stuck, no crash. "Frames" = cut by me from
+`shots/<run>/raw.mp4`, not kept.
+
+| Point | Verdict | Why |
+|---|---|---|
+| Finding A, hidden climber | COVERED for stones | r7-full (006/01, 006/06, my frames): head to boots in view from 0.2 s to the rescue at 2.6 s, the wind over from 1.3 s. r7-wide, same slip from another eye place: in view. r7-wind: five slips; no stone hides anyone, two of them watched for the whole 8 s to the fall. But see D |
+| Finding B, ground gained | COVERED | `WindTest.aSlipGainsNoGround`: same rope, `ropeT` back to `slipT`. r7-full and r7-wide: flag 3 planted by climber 0 (r6: by 2); frames show climber 2 back on flag 2's ledge behind the others. The test calls `rescue` directly, for the first slip in the empty room; the log gives no rope position |
+| AC-S8a | COVERED | 26 of 26 on this code: r7-full 20, r7-wind adds `bell`, `knock`, `recoil`, `tumble`, r7-dusk adds `dry`, `gentle`. 26 ready, 0 failed in all four. A line is written only when the player returned a stream; nobody has listened |
+| START AGAIN?, QUIT THE GAME? | COVERED | 007/06, 007/07: poster theme, English, safe answer first. Steps 29 and 30: same run, daylight equal, climbers moved 0.00000 m. Only "Keep playing" was pressed: see E and F |
+| AC-S3a | COVERED as written | Flags 1, 2 and 3 each log a count on the scan mesh (96358 triangles), and the runs play to the end. The number is 0 every time: see below |
+
+**The sight test.** `SightTest` is independent in shape: it cuts sight lines against the quads `Props.ledge` really draws, not the
+rule's outline. It is not independent in the rest: the climber's place comes from the simulation, the depths (0, 22, 45 mm) are the
+same as the rule's, and it places the stones with its own copy of the view's code. It leaves out:
+- everything but stones: other climbers, pegs (a plate 132 mm wide; the rule skips them too), flags, coil, ropes;
+- the time while the wind blows; the second and later slips; two climbers hanging at once;
+- a player who moves. `Party` keeps the eye from the start of the climb, and the test uses that same eye. r7-wide is the only other view.
+Boots are hidden in 8 of 60 random rooms; GDD rule 11 now allows that. The rule was reworded after the test failed: tell the owner.
+
+**AC-S8a's new wording** is fair: one run cannot end both at the summit and at dusk, and no sound was dropped from the list. It is
+weaker, though: that reason covers only `gentle`. `dry`, `knock`, `recoil`, `tumble` and `bell` are missing from the full run because
+the script does not do those things there. The owner should be told that it changed after it failed.
+
+**AC-S3a, what stays unproven.** No r7 run tied to a real surface, so "whatever the number is" is shown in the app for 0 only.
+Counts above 0 exist only in `WholeRunTest.randomRooms` (200 made-up rooms, mean 2.0 anchors). `RoomSurfaces`, which asks the real
+scan, has no unit test: if it never found anything, these logs would look the same. My two earlier PARTLY verdicts asked for more
+than the text does; the gap is real and belongs on the headset list.
+
+**New faults**
+
+D. **Two climbers who slip together hang on top of each other** (S3). r7-wind, 06:35:29, climbers 5 and 4: the skid brings both to
+   nearly the same place, and pink covers green's body from about 1.5 s until both fall at 8 s; only green's head shows, and the two
+   rings overlap. `Party.skid` looks at stones only. Whether a player can pick the one they mean is not shown.
+E. **The quit panel promises too much** (S4). "The party will be here when you come back", but nothing in `app/` writes a save: after
+   Quit the climb is lost. Change the sentence.
+F. **The bar's Restart and Quit have never been carried out** in an r7 run; only the result panel's Restart was pressed. GDD rule 15
+   says the bar's Restart starts at the camp. No criterion asks for it.
+
+**Other criteria.** Nothing broken in the r7 logs: AC-1 to AC-10, AC-S7a and AC-S8b repeat their r6 results, with the menu opened in
+a warning again. AC-S9b holds: 45 entities, 195 KB, means at most 0.23 ms (simulation) and 1.26 ms (writing). Every rescue in r7 was
+by gaze; lifting by hand is still shown only in `WindTest`.
+
+**Closing.** No story is held back. File D, E and F as bugs first; put a real surface, a moving head and a rescue by hand on the headset list.

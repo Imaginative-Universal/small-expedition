@@ -486,14 +486,7 @@ class Autoplay(private val game: TheGame) {
      * under the menu, so a coroutine of the scene's own turns the script's frames until it closes.
      */
     private suspend fun overlay(open: String, x: Float, close: String, y: Float, secs: Float): String? {
-        val pump: Job = ctx.scope.launch {
-            var last = System.nanoTime()
-            while (true) {
-                delay(11)
-                val t = System.nanoTime(); val dt = ((t - last) / 1e9f).coerceAtMost(0.1f); last = t
-                if (Kit.paused && !done) { tick(dt); show(dt) }
-            }
-        }
+        val pump = pump()
         try {
             val m = mark(); val dp = ctx.mPerDp
             press(left, open, Boards.on(ctx, Boards.bar(ctx), x * dp, 0f))
@@ -517,6 +510,7 @@ class Autoplay(private val game: TheGame) {
     // ---- The scripts.
 
     private suspend fun play() {
+        if (leaving) { quitStep(); return }
         if (now == null) begin()
         while (now == null) frame()
         note("playing from ${run.phase}, ${if (ctx.flag("dusk")) "nightfall" else if (run.phase == Phase.Third) "the other outcomes" else "the slice"}")
@@ -547,6 +541,7 @@ class Autoplay(private val game: TheGame) {
         val over = carry(170f) { run.result != null }
         endStep(13, over)
         againStep()
+        restartStep()
     }
 
     /** 1 and 2: one rope by hand to flag 1 (AC1). */
@@ -730,6 +725,34 @@ class Autoplay(private val game: TheGame) {
         if (said != null && said.startsWith("same") && run === old) pass(n, "$what; $said") else stuck(n, "$what: ${said ?: "it did not open"}")
     }
 
+    /** 31: the bar's Restart, answered with Restart. The kit builds a new scene, whose own Autoplay goes on in [quitStep]. */
+    private suspend fun restartStep() {
+        leaving = true
+        if (!leave("restart", 0f, "menu/restart/Restart")) { leaving = false; stuck(31, "the bar's Restart, answered with Restart") }
+    }
+
+    /** 31's proof and 32: a new run at the camp without the title; then the bar's Quit, answered with Quit. The app ending is Android's to log. */
+    private suspend fun quitStep() {
+        val what = "the bar's Restart, answered with Restart: a new run at the camp without the title"
+        if (now != null && await(12f) { run.phase == Phase.Camp || run.phase == Phase.First } && titles == 0) pass(31, what) else stuck(31, "$what: titles seen $titles")
+        pause(2f)
+        if (leave("quit", -212f, "menu/quit/Quit")) pass(32, "the bar's Quit, answered with Quit") else stuck(32, "the bar's Quit, answered with Quit")
+    }
+
+    /** Presses [open] on the bar, then the answer [yes]; true when both buttons were there. This script ends with it. */
+    private suspend fun leave(open: String, x: Float, yes: String): Boolean {
+        val pump = pump()
+        try {
+            val dp = ctx.mPerDp
+            press(left, open, Boards.on(ctx, Boards.bar(ctx), x * dp, 0f))
+            if (!await(4f) { Kit.paused }) return false
+            pause(1.5f)
+            val there = press(left, yes, Boards.on(ctx, Boards.menu(ctx), 0f, -115f * MENU_SCALE * dp))
+            if (there) done = true
+            return there
+        } finally { pump.cancel() }
+    }
+
     /** 25: a rope let go of where it began springs back to the coil (rule 3); its sound is heard nowhere else in the script. */
     private suspend fun recoilStep(from: Anchor) {
         val what = "a rope let go of at its start sprang back"
@@ -839,7 +862,19 @@ class Autoplay(private val game: TheGame) {
             .take(5).map { e + it }
     }
 
+    /** The kit calls no scene under the menu: this turns the script's frames until it closes. */
+    private fun pump(): Job = ctx.scope.launch {
+        var last = System.nanoTime()
+        while (true) {
+            delay(11)
+            val t = System.nanoTime(); val dt = ((t - last) / 1e9f).coerceAtMost(0.1f); last = t
+            if (Kit.paused && !done) { tick(dt); show(dt) }
+        }
+    }
+
     private companion object {
+        /** Restart was pressed on the bar: the next scene's script goes on from there. */
+        var leaving = false
         /** Seconds to close or open the fingers; seconds of travel per metre; how fast the eyes turn. */
         const val PINCH = 0.2f; const val PACE = 1.5f; const val GLANCE = 0.07f
         /** From the shoulder to the pinch point with a little lean, metres. */

@@ -62,7 +62,7 @@ internal class Party(private val w: World, private val eye: P3, private val plan
     val climbers: List<Walker> = all.asList()
     lateinit var weather: Weather
     private val tu = w.tu
-    private val f = FloatArray(3); private val f2 = FloatArray(2)
+    private val f = FloatArray(3); private val f2 = FloatArray(2); private val f3 = FloatArray(3)
     val anyOut get() = all.any { it.occupies }
 
     fun occupied(r: Cord): Boolean { for (c in all) if (c.on === r && c.occupies) return true; return false }
@@ -200,15 +200,16 @@ internal class Party(private val w: World, private val eye: P3, private val plan
     }
 
     /**
-     * A slip behind a stone would leave a ring with nobody in it: they skid along the rope to the nearest place in the open.
+     * A slip behind a stone would leave a ring with nobody in it: they skid along the rope to the nearest place in the open,
+     * clear of anyone who hangs already.
      * Where a rope has no such place, to the one that shows most of them once the wind is over.
      */
     private fun skid(c: Walker) {
-        val r = c.on!!; val was = c.ropeT; c.slipT = was; var most = seen(r, was); var to = was
+        val r = c.on!!; val was = c.ropeT; c.slipT = was; var most = seen(r, was, c); var to = was
         for (i in 1..SKIDS) for (way in intArrayOf(c.dir, -c.dir)) {
             if (most == ALL) break
             val t = was + way * i / SKIDS.toFloat(); if (t !in 0f..1f) continue
-            val n = seen(r, t); if (n > most) { most = n; to = t }
+            val n = seen(r, t, c); if (n > most) { most = n; to = t }
         }
         if (to != was) slide(c, to)
     }
@@ -218,8 +219,25 @@ internal class Party(private val w: World, private val eye: P3, private val plan
         c.gone = max(0f, c.gone + (t - c.ropeT) * c.dir * r.length); c.ropeT = t
     }
 
-    /** How much of a body that hangs from [r] at [t] the eye sees past the stones: a digit for the rope when still, then one as the wind bends it now. */
-    fun seen(r: Cord, t: Float): Int { r.still(t, f); val calm = parts(); r.point(t, f); return calm * 10 + parts() }
+    /**
+     * How much of a body that hangs from [r] at [t] the eye sees past the stones: a digit for the rope when still, then one as
+     * the wind bends it now. With [c], a place in line with somebody else who hangs counts no more than a head in sight.
+     */
+    fun seen(r: Cord, t: Float, c: Walker? = null): Int {
+        r.still(t, f); val calm = if (c != null && crowded(c, true)) min(1, parts()) else parts()
+        r.point(t, f); return calm * 10 + if (c != null && crowded(c, false)) min(1, parts()) else parts()
+    }
+    /** Whether [f] is within [APART] of another hanging climber, across the line of sight. */
+    private fun crowded(c: Walker, calm: Boolean): Boolean {
+        val dx = f[0] - eye.x; val dy = f[1] - eye.y; val dz = f[2] - eye.z; val d2 = max(1e-6f, dx * dx + dy * dy + dz * dz)
+        for (o in all) if (o !== c && (o.state == ClimberState.Dangle || o.state == ClimberState.Held)) {
+            val r = o.on ?: continue; if (calm) r.still(o.ropeT, f3) else r.point(o.ropeT, f3)
+            val x = f3[0] - eye.x; val y = f3[1] - eye.y; val z = f3[2] - eye.z; val along = (x * dx + y * dy + z * dz) / d2
+            val ax = x - dx * along; val ay = y - dy * along; val az = z - dz * along
+            if (ax * ax + ay * ay + az * az < APART * APART) return true
+        }
+        return false
+    }
     /** Head, waist, boots: how many of them, from the head down, are in sight. */
     private fun parts(): Int {
         val x = f[0]; val y = f[1]; val z = f[2]
@@ -310,7 +328,7 @@ internal class Party(private val w: World, private val eye: P3, private val plan
         /** Looks only: how fast a step from ledge to rope settles; the fall's shares of `respawn`, depth and curl in metres. */
         const val GLIDE = 9f; const val LANDED = 0.35f; const val DUSTED = 0.65f; const val DROP = 0.30f; const val CURL = 0.04f
         /** Half sizes of a stone's rim as view/Props.kt draws it, with half a body more; the camp's against the others'. */
-        const val ROCK_W = 0.085f; const val ROCK_D = 0.060f; const val CAMP_K = 1.6f; const val SKIDS = 50; const val STEPS = 24; const val LEAN = 0.86f; const val ALL = 33
+        const val ROCK_W = 0.085f; const val ROCK_D = 0.060f; const val CAMP_K = 1.6f; const val SKIDS = 50; const val STEPS = 24; const val LEAN = 0.86f; const val ALL = 33; const val APART = 0.055f
         /** Head, waist and boots of a hanging body, metres below the rope. */
         val HANGS = floatArrayOf(0f, 0.022f, 0.045f)
     }
