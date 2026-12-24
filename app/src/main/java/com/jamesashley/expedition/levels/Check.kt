@@ -53,6 +53,10 @@ data class Bounds(
     val x: ClosedFloatingPointRange<Float> = -0.42f..0.42f,
     val y: ClosedFloatingPointRange<Float> = 0.04f..0.70f,
     val z: ClosedFloatingPointRange<Float> = -0.20f..0.27f,
+    /** The highest a goal may be: from the seated eye the rim of anything higher hides the party that cheers there. */
+    val top: Float = 0.62f,
+    /** How much of whoever stands in the middle of a ledge its own rim may hide from [eye]: their middle stays to be seen. */
+    val lip: Float = 0.0105f,
     /** Least distance between two ledges; never under 2 x Tuning.catchR. */
     val apart: Float = 0.20f,
     /** The seated player's eye over a table top, and how far a hand goes from it. */
@@ -81,12 +85,16 @@ data class Bounds(
     val lift: Float = 0.10f,
 )
 
+/** Metres of whoever stands in the middle of [l] that its own rim hides from the eye. */
+internal fun Bounds.hides(l: LedgeSpec, camp: Boolean, tu: Tuning): Float = (l.at.y - eye.y) / max(Hang.run(l.at, eye, tu), 0.1f) * Hang.run(l.at, rim(l.at, l.out, camp, eye, tu), tu)
+
 /** One thing wrong: in words, and by how much (in units of about a centimetre or a degree, for the nudging tool). */
 class Fault(val text: String, val by: Float) { override fun toString() = text }
 
 class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
             /** Leave the palm out when looking for dead ends, except where a leg's own way uses it. */ private val handsOff: Boolean = false,
-            /** Whether a rope between two ledges, by name, hangs clear of the rock; heavy to know, so only the tests ask. */ private val clear: (String, String) -> Boolean = { _, _ -> true }) {
+            /** Whether a rope between two ledges, by name, hangs clear of the rock; heavy to know, so only the tests ask. */ private val clear: (String, String) -> Boolean = { _, _ -> true },
+            /** Whether the player sees who stands on a ledge, by name, past the rock; as heavy. */ private val seen: (String) -> Boolean = { true }) {
     /** Everything wrong with [page]'s level; empty when it stands. */
     fun faults(page: Page): List<Fault> {
         val out = ArrayList<Fault>()
@@ -145,6 +153,11 @@ class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
             }
         }
         for (k in needed) if (k !in page.far) { val d = b.eye.to(v.ledge(k).at); if (d > b.reach) out += Fault("$k is out of reach: ${d.s} from the eye", (d - b.reach) * 100) }
+        for (k in v.legs.map { it.goal }.toSet()) { val y = v.ledge(k).at.y; if (y > b.top + 1e-4f) out += Fault("$k is a goal and ${y.s} high (at most ${b.top.s})", (y - b.top) * 100) }
+        for (k in needed) {
+            val l = v.ledge(k); val hid = b.hides(l, l === v.camp, tu)
+            if (hid > b.lip) out += Fault("the rim of $k hides %.0f mm of those on it".format(hid * 1000), (hid - b.lip) * 1000) else if (!seen(k)) out += Fault("$k is hidden from the eye by rock", 10f)
+        }
         v.haul?.let {
             val h = v.ledge(it.top).at.y - v.ledge(it.bottom).at.y; if (h < b.lift) out += Fault("the basket rises ${h.s} only", (b.lift - h) * 100)
             if (v.legs.none { l -> l.basket && it.top in l.way }) out += Fault("no leg brings the party and the basket to ${it.top}", 100f)

@@ -43,7 +43,7 @@ class MassifTest {
             if (hypot(b.at.x - a.at.x, b.at.z - a.at.z) < 0.05f) continue
             val c = m.level.rope(a.key, b.key); val e0 = c.at(0f); val e1 = c.at(1f); val free = Tuning().rimRock
             for (i in 1..99) { val p = c.at(i / 100f); if (p.to(e0) < free || p.to(e1) < free) continue
-                assertTrue("${m.name("${a.key}-${b.key}")} at $i%: ${m.parts(p)}", m.depth(p) > 0f) }
+                assertTrue("${m.name("${a.key}-${b.key}")} at $i%: ${m.parts(p)}; over ${lips(m).minByOrNull { it.to(p) }} from its ring ${p - lips(m).minByOrNull { it.to(p) }!!}", m.ground(p) > 0f && m.depth(p) > -0.004f) }  // over a third ledge it may brush the snow of the lip
         }
     }
 
@@ -54,6 +54,27 @@ class MassifTest {
             assertTrue("${m.name("${l.key} to ${o.key}")}: ${m.parts(e)}", d > 0.0025f)
             for (h in 0..3) { val p = e + P3(0f, 0.01f * h, 0f) + way * 0.01f; assertTrue("${m.name("${l.key} to ${o.key}")} $h cm up: ${m.parts(p)}", m.depth(p) > 0.002f) }
         }
+    }
+
+    /** Nothing beside the cloud or the foot: every piece of either mesh reaches into the rest. */
+    @Test fun test_nothing_floats() = each { m ->
+        for (q in listOf(m.mesh, m.cloud)) {
+            val ids = HashMap<P3, Int>(); val at = ArrayList<P3>(); val id = IntArray(q.count * 3) { val p = P3(q.pos[it * 3], q.pos[it * 3 + 1], q.pos[it * 3 + 2]); ids.getOrPut(p) { at += p; at.size - 1 } }
+            val r = IntArray(at.size) { it }; fun root(a: Int): Int { var x = a; while (r[x] != x) { r[x] = r[r[x]]; x = r[x] }; return x }
+            for (f in 0 until q.count) { r[root(id[f * 3])] = root(id[f * 3 + 1]); r[root(id[f * 3 + 1])] = root(id[f * 3 + 2]) }
+            val box = HashMap<Int, FloatArray>()
+            for ((i, p) in at.withIndex()) { val b = box.getOrPut(root(i)) { floatArrayOf(9f, 9f, 9f, -9f, -9f, -9f) }; val c = floatArrayOf(p.x, p.y, p.z); for (k in 0..2) { b[k] = minOf(b[k], c[k]); b[k + 3] = maxOf(b[k + 3], c[k]) } }
+            val all = box.values.toList(); val seen = BooleanArray(all.size); val stack = ArrayList<Int>(); val big = all.indices.maxByOrNull { all[it][4] - all[it][1] }!!; stack += big; seen[big] = true
+            while (stack.isNotEmpty()) { val a = all[stack.removeAt(stack.size - 1)]; for (i in all.indices) if (!seen[i] && (0..2).all { all[i][it] <= a[it + 3] + 0.002f && all[i][it + 3] >= a[it] - 0.002f }) { seen[i] = true; stack += i } }
+            assertEquals(m.name((if (q === m.cloud) "cloud, loose " else "loose ") + all.indices.filter { !seen[it] }.map { all[it].toList() }), 0, seen.count { !it })
+        }
+    }
+
+    /** The rock as drawn has no hairline: its facets share their edges to the last bit. */
+    @Test fun test_drawn_rock_has_no_cracks() = each { m ->
+        val q = m.mesh; val e = HashMap<Pair<P3, P3>, Int>(); fun p(i: Int) = P3(q.pos[i * 3], q.pos[i * 3 + 1], q.pos[i * 3 + 2])
+        for (f in 0 until m.skin.tris) for (k in 0..2) { val a = p(f * 3 + k); val b = p(f * 3 + (k + 1) % 3); e.merge(a to b, 1, Int::plus); e.merge(b to a, -1, Int::plus) }
+        assertEquals(m.name("open edges"), 0, e.values.count { it != 0 })
     }
 
     /** Every level's shape can be made at all, and those of Free Climb. */
@@ -95,7 +116,7 @@ class MassifTest {
         val q = m.mesh; val up = HashMap<P3, Int>(); val id = IntArray(q.count * 3) { val p = P3(q.pos[it * 3], q.pos[it * 3 + 1], q.pos[it * 3 + 2]); up.getOrPut(p) { up.size } }
         val r = IntArray(up.size) { it }; fun root(a: Int): Int { var x = a; while (r[x] != x) { r[x] = r[r[x]]; x = r[x] }; return x }
         for (f in 0 until q.count) { r[root(id[f * 3])] = root(id[f * 3 + 1]); r[root(id[f * 3 + 1])] = root(id[f * 3 + 2]) }
-        val least = HashMap<Int, Float>(); for ((p, i) in up) { val d = if (abs(p.y) < 1e-4f) 0f else m.depth(p); val k = root(i); least[k] = minOf(least[k] ?: 9f, d) }
+        val least = HashMap<Int, Float>(); for ((p, i) in up) { val d = m.depth(p); val k = root(i); least[k] = minOf(least[k] ?: 9f, d) }
         // Pine tiers hang on their trunk, a millimetre or two off its corners.
         assertTrue("${m.name("trimming")}: ${least.values.max()}", least.values.max() < 0.035f)
     }

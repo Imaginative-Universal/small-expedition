@@ -20,6 +20,7 @@ internal class Scraps(private val most: Int = 24) {
     private val px = FloatArray(most * 7); private val age = FloatArray(most) { 9f }; private val hue = arrayOfNulls<Paint>(most); private var next = 0; private var dice = 1
     private fun roll(): Float { dice = dice * 1103515245 + 12345; return ((dice ushr 16) and 0x7FFF) / 32767f }
 
+    fun clear() = age.fill(9f)
     /** [n] scraps thrown out from a place at about [speed] metres a second; they fall, shrink and are gone. */
     fun puff(x: Float, y: Float, z: Float, n: Int, speed: Float, c: Paint) {
         for (i in 0 until n) {

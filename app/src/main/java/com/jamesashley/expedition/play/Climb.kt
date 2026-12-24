@@ -14,6 +14,7 @@ import com.jamesashley.expedition.sim.Stand
 import com.jamesashley.expedition.sim.Trek
 import com.jamesashley.expedition.ui.Hint
 import com.jamesashley.expedition.view.PeakView
+import kotlinx.coroutines.launch
 
 /**
  * The climb: wires the pinch and the gaze to the simulation, and its state and events to the view, the sounds and the
@@ -33,10 +34,10 @@ class Climb(private val the: TheGame) : Chapter() {
 
     override suspend fun build() {
         TheGame.begun = true
-        the.result.value = null
-        val stand: Stand = the.trip.stand ?: CampPlacer(ctx, the.surfaces).suggest().also { the.trip.stand = it }
+        the.result.value = null; the.photo.value = null
+        val stand: Stand = the.trip.stand ?: CampPlacer(ctx, the.surfaces, the.trip.level).suggest().also { the.trip.stand = it }
         val which = "${the.trip.id}/${the.trip.stage}"
-        val m = the.mountains.take(the.trip.id, stand, the.trip.seen == which).also { mountain = it }
+        val m = the.mountains.take(the.trip.id, stand, the.trip.seen == which).also { mountain = it; the.trip.stand = it.stand }
         run = m.run; view = m.view
         Boards.mountain = stand.foot
         Boards.outline = run.level?.let { l -> l.ledges.map { it.at } + l.peaks.map { it.tip } } ?: emptyList()
@@ -63,10 +64,10 @@ class Climb(private val the: TheGame) : Chapter() {
         if (ctx.autoplay) the.auto.saw(run, events)
         if (view.risen) hint(dt)
         run.result?.let {
-            if (it !== shown) { shown = it; since = 0f; the.showResult(run, it) }
+            if (it !== shown) { shown = it; since = 0f; the.showResult(run, it); ctx.scope.launch { the.photo.value = view.photograph(run, it) } }
             // The next mountain is made while they cheer.
             val was = since; since += dt
-            if (was < NEXT_AFTER && since >= NEXT_AFTER && !it.dusk) the.mountains.prepare(the.trip.after, the.trip.stand!!)
+            if (was < NEXT_AFTER && since >= NEXT_AFTER && !it.dusk) the.mountains.prepare(the.trip.after, Camps.fit(the.trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), the.trip.levelOf(the.trip.after)))
         }
         simNs += t1 - t0; drawNs += t2 - t1; frames++; worstNs = maxOf(worstNs, t2 - t0); clock += dt
         if (clock >= 10f) {
@@ -115,7 +116,7 @@ class Climb(private val the: TheGame) : Chapter() {
     }
 
     override fun dispose() {
-        the.hideHint(); the.sounds.quiet(); mountain?.dispose(); the.hideResult()
+        the.hideHint(); the.sounds.quiet(); mountain?.let { the.mountains.keep(it) }; the.hideResult()
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 

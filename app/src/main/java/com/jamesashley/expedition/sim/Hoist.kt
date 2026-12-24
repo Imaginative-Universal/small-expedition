@@ -1,0 +1,69 @@
+package com.jamesashley.expedition.sim
+
+import kotlin.math.exp
+
+/**
+ * The haul (full-game-rules.md, "Haul"): a basket on a rope over a pulley at [top]. The handle is pulled down hand over hand;
+ * let go, the basket slips back to its last notch.
+ */
+internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) {
+    private val w = trek.w; private val tu = trek.tu
+    var up = 0f; private set
+    val done get() = up >= 1f
+    private var notch = 0
+    private val out = P3(top.normal.x, 0f, top.normal.z).unit()
+    private val pulley = top.at + out * AWAY + P3(0f, HIGH, 0f)
+    private val from = P3(bottom.normal.x, 0f, bottom.normal.z).unit().let { bottom.at + it * STANDS + P3(0f, tu.rimUp, 0f) }
+    private val to = top.at + out * STANDS + P3(0f, LANDS, 0f)
+    private val rest = pulley + w.across * ASIDE + P3(trek.eye.x - pulley.x, 0f, trek.eye.z - pulley.z).unit() * FRONT + P3(0f, -HANGS, 0f)
+    private var handle = rest
+    /** How far the way up swings out from the rock, metres: no more than it takes to stay clear. */
+    private val swing: Float
+    /** The hand that pulls, where it was, and whether it holds from afar; the other one if both hold. */
+    private var hand = -1; private var was = P3.ZERO; private val holds = BooleanArray(2)
+
+    init {
+        var s = 0f; while (s < MOST && (2..9).any { trek.surfaces.depth(way(it / 10f, s)) < CLEAR }) s += 0.02f
+        swing = s
+    }
+    private fun way(u: Float, s: Float) = from + (to - from) * u + out * (s * 4 * u * (1 - u))
+    val at get() = way(up, swing)
+    val shown get() = Basket(up, at, pulley, handle, notch / tu.haulNotches.toFloat(), hand >= 0)
+    /** It can be pulled now: from the start where it stands in the camp, else once its load is there. */
+    val open get() = !done && w.phase == Phase.Climb && (bottom === w.camp || trek.level.legs[trek.leg].basket)
+
+    /** A pinch on the handle or the rope over it; by gaze, where the handle is nearer to the look than anything else. */
+    fun take(h: Int, p: P3, eye: P3, look: P3): Boolean {
+        if (!open) return false
+        var near = Float.MAX_VALUE; for (i in 0..4) near = minOf(near, (handle + (P3(handle.x, pulley.y, handle.z) - handle) * (i / 4f)).to(p))
+        if (near > tu.haulGrab) {
+            val a = angle(eye, look, handle); if (a > tu.gazeWide) return false
+            for (l in w.anchors) if (l.at.to(p) <= tu.handZone || angle(eye, look, l.at) < a) return false
+            for (r in w.ropes) if (r.near(p) <= tu.grabRope) return false
+        }
+        holds[h] = true; hand = h; was = p; w.events.add(Event.Grabbed(handle, Target.Rope)); known = true; return true
+    }
+    fun letGo(h: Int) { holds[h] = false; if (hand == h) { hand = if (holds[1 - h]) 1 - h else -1; if (hand >= 0) was = trek.hands[hand].at else if (up * tu.haulNotches - notch > SLIPS) w.events.add(Event.Hauled(at, false)) } }
+    /** Somebody has pulled at it: the lesson is over. */
+    var known = false; private set
+
+    fun step(dt: Float) {
+        if (done) { handle += (rest - handle) * (1 - exp(-dt * BACK)); return }
+        val floor = notch / tu.haulNotches.toFloat()
+        if (hand >= 0) {
+            val h = trek.hands[hand]; if (h.tracked) { val d = was.y - h.at.y; handle += h.at - was; if (handle.y < rest.y - LOWEST) handle = P3(handle.x, rest.y - LOWEST, handle.z); was = h.at; up = (up + d / tu.haulPull).coerceIn(floor, 1f) }
+        } else { up = maxOf(floor, up - tu.haulSlip * dt); handle += (rest - handle) * (1 - exp(-dt * BACK)) }
+        val n = (up * tu.haulNotches + 1e-3f).toInt()
+        if (n >= tu.haulNotches) up = 1f
+        if (n > notch) { notch = n; w.events.add(Event.Hauled(at, true)); trek.cheerHaul() }
+        if (done) finish()
+    }
+    fun finish() { up = 1f; notch = tu.haulNotches; hand = -1; holds.fill(false); trek.landed() }
+
+    private companion object {
+        /** Metres: the pulley before and over the ledge; the basket before the middle of its ledges, and over the upper one; the handle beside, before and under the pulley. */
+        const val AWAY = 0.085f; const val HIGH = 0.13f; const val STANDS = 0.036f; const val LANDS = 0.005f; const val ASIDE = 0.05f; const val FRONT = 0.035f; const val HANGS = 0.14f
+        /** Most of a swing out, and what the basket keeps from the rock, metres; how quickly the handle runs back; the part of a notch that is worth a sound. */
+        const val MOST = 0.16f; const val CLEAR = 0.03f; const val BACK = 14f; /** The knob goes no lower under its place, metres; the rope above it can be pulled on. */ const val LOWEST = 0.30f; const val SLIPS = 0.25f
+    }
+}

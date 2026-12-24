@@ -22,6 +22,7 @@ import com.jamesashley.expedition.sim.Tie
 import com.jamesashley.expedition.sim.Tuning
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.ModelEntity
+import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.resource.MeshResource
 import com.pico.spatial.core.ecs.resource.UnlitMaterial
 import com.pico.spatial.core.math.Quat
@@ -71,14 +72,22 @@ internal class Meshes {
 internal class Prop(mesh: MeshResource, mat: UnlitMaterial, root: Entity) {
     private val e: Entity = ModelEntity(mesh, mat).place(PARKED).also { root.addChild(it) }
     private var x = 0f; private var y = 0f; private var z = 0f; private var s = 0f
+    private var h = 0f
     val out get() = s > 0f
 
     fun put(ax: Float, ay: Float, az: Float, size: Float, turn: Quat? = null) {
         val k = if (size < 0.01f) 0f else size
         if (k == 0f) { if (s != 0f) e.move(PARKED); s = 0f; return }
         if (turn == null && abs(k - s) < 0.002f && abs(ax - x) + abs(ay - y) + abs(az - z) < 0.0003f) return
-        x = ax; y = ay; z = az; s = k
+        x = ax; y = ay; z = az; s = k; h = k
         e.move(Vector3(ax, ay, az), turn, k)
+    }
+    /** The same with a height of its own: [wide] across, [high] up. */
+    fun grow(ax: Float, ay: Float, az: Float, wide: Float, high: Float, turn: Quat) {
+        if (wide < 0.01f || high < 0.01f) { hide(); return }
+        if (wide == s && high == h && ax == x && ay == y && az == z) return
+        x = ax; y = ay; z = az; s = wide; h = high
+        e.components[TransformComponent::class.java]?.apply { setPosition(Vector3(ax, ay, az)); quaternion = turn; setScaleVector(Vector3(wide, high, wide)) }
     }
     fun hide() = put(0f, 0f, 0f, 0f)
 }

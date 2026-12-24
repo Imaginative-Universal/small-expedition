@@ -51,11 +51,13 @@ internal class Walker(override val id: Int, flags: Int = 3) : Climber {
     var step = 0f; var steps = 1f; var stood = P3.ZERO
     /** Waits on the rope because there is no room at its end. */
     var queue = false
+    /** Seconds out of the lantern's light; too long to go on. */
+    var shade = 0f; var dark = false
     /** Speed on a zip line; the one who does not brake; which way they fly; where they come back to; their place on the palm. */
     var speed = 0f; var wild = false; var flight = P3.ZERO; var back: Ledge? = null; var seat = 0; var rode = false
     /** Leftover of a change of place, faded out so that nobody jumps. */
     var ox = 0f; var oy = 0f; var oz = 0f; var place = -1; var watched = 0f
-    val onLedge get() = ledge != null && (state == ClimberState.Wait || state == ClimberState.Cheer)
+    val onLedge get() = ledge != null && (state == ClimberState.Wait || state == ClimberState.Cheer || state == ClimberState.Freeze)
     /** Rule 7: what keeps a rope from being taken back. Someone tugging does not. */
     val occupies get() = state == ClimberState.Walk || state == ClimberState.Crouch || state == ClimberState.Dangle || state == ClimberState.Held || state == ClimberState.Zip || state == ClimberState.Freeze
     /** What a pinch may take hold of. */
@@ -417,7 +419,8 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
             var n = 0; for (o in all) if (o.ledge === l && o.id < i) n++
             val s = (n % tu.pegRoom - (tu.pegRoom - 1) / 2f) * PEG_APART; f[0] = l.at.x + rx * s; f[1] = l.at.y; f[2] = l.at.z + rz * s; return
         }
-        val s = (i % 3 - 1) * tu.ledgeW / 3 + (if (i < 3) -1 else 1) * tu.ledgeW / 12; val d = (if (i < 3) 1 else -1) * tu.ledgeD / 4
+        // The seventh stands before them, in the gap.
+        val s = if (i == 6) tu.ledgeW / 12 else (i % 3 - 1) * tu.ledgeW / 3 + (if (i < 3) -1 else 1) * tu.ledgeW / 12; val d = if (i == 6) tu.ledgeD * 0.47f else (if (i < 3) 1 else -1) * tu.ledgeD / 4
         f[0] = l.at.x + rx * s - rz * d; f[1] = l.at.y; f[2] = l.at.z + rz * s + rx * d
     }
 

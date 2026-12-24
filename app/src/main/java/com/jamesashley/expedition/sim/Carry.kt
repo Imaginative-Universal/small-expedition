@@ -20,6 +20,11 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     // The carved hand: where it is, the ledge it goes to, the way there and how far along it.
     private var wood: P3? = null; private var woodTo: Ledge? = null; private var woodFrom = P3.ZERO; private var woodWay = 0f; private var woodRest = 0f; private var next: Ledge? = null; private var nextFor = 0f
 
+    /** The ledge the carved hand was called to: only there they step on it. */
+    private var asked: Ledge? = null
+    /** It has set everybody down: it goes at once. */
+    private var served = false
+    val all get() = aboard.size == trek.party.all.size
     /** Someone is on it, or stepping on or off. */
     val busy get() = aboard.isNotEmpty() || touch != null && boarders(touch!!) || woodWay < 1f && woodTo != null
     /** Somebody has stood on it in this run: the lesson is over. */
@@ -43,7 +48,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
         shyFor += dt; val s = shy; if (s != null && (at.to(s.at) > tu.palmTouch + LEAVE || shyFor >= tu.palmPause && trek.leg != shyLeg && trek.helped)) shy = null
         if (t == null || steady < STAND || !still()) { touchFor = 0f; return }
         touchFor += dt; beat -= dt; if (touchFor < tu.palmDwell || beat > 0f) return
-        if (aboard.isNotEmpty() && (t !== from || away || leads(t))) off(t) else if (aboard.size < SEATS && (t !== shy || news(t))) { shy = null; aboard(t) }
+        if (aboard.isNotEmpty() && !trek.farewell && (t !== from || away || leads(t))) off(t) else if (aboard.size < SEATS && (t !== shy || news(t)) && (who != WOOD || asked === t)) { shy = null; aboard(t) }
     }
 
     /** Which hand it is: the one they are on; else one near the mountain, before the carved one. */
@@ -74,7 +79,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     }
     /** Somebody at [l] would step on: not at the goal, nor where a rope already leads on. */
     private fun boarders(l: Ledge): Boolean { for (c in trek.party.all) if (steps(c, l)) return true; return false }
-    private fun steps(c: Walker, l: Ledge): Boolean = c.ledge === l && c.onLedge && l !== w.goal && !leads(l)
+    private fun steps(c: Walker, l: Ledge): Boolean = c.ledge === l && c.onLedge && (if (trek.farewell) l === w.goal else l !== w.goal && !leads(l))
     /** A rope leads on from [l]: they take that, also those who stand on the palm already. */
     private fun leads(l: Ledge): Boolean { val g = w.goal; return g != null && g !== l && w.connected(l, g) || trek.gather !== l && w.connected(l, trek.gather) || rope(l) }
     /** One tied in this stretch goes from [l] to where the climb can go on. */
@@ -93,7 +98,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
         c.fell = c.at; c.on = null; c.ledge = null; c.last = l; c.stray = 0f; c.seat = seat; c.pointing = null; c.state = ClimberState.Ride; aboard.add(c); known = true; trek.party.moved = true
     }
     private fun off(l: Ledge) {
-        val c = aboard.removeAt(0); w.events.add(Event.SteppedOffPalm(l.at, c.id)); beat = tu.palmOff
+        val c = aboard.removeAt(0); asked = null; served = aboard.isEmpty(); w.events.add(Event.SteppedOffPalm(l.at, c.id)); beat = tu.palmOff
         if (shy !== l) { shy = l; shyFor = 0f; shyLeg = trek.leg; for (o in trek.party.all) o.rode = false }
         c.rode = true
         trek.troop.comeTo(c, l); if (aboard.isEmpty()) from = null
@@ -119,6 +124,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     /** Comes to [l], from out of the player's side when it is not there yet; called to where it lies, it takes them on again. */
     fun call(l: Ledge) {
         if (who in 0..1 && aboard.isNotEmpty()) return
+        asked = l; served = false
         if (wood == null) { wood = beside(l) + toward(l) * 0.25f + P3(0f, -0.08f, 0f); go(l) }
         else if (woodTo === l) { if (woodWay >= 1f) shy = null }
         else { next = l; nextFor = 0f }
@@ -134,7 +140,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
         if (woodWay < 1f) {
             val e = beside(to); val far = woodFrom.to(e).coerceAtLeast(0.01f); woodWay = (woodWay + dt * tu.woodSpeed / far).coerceAtMost(1f)
             val s = woodWay * woodWay * (3 - 2 * woodWay); wood = woodFrom + (e - woodFrom) * s + toward(to) * (far * BULGE * 4 * s * (1 - s))
-        } else if (aboard.isEmpty() && !boarders(to)) { woodRest += dt; if (woodRest >= tu.woodRest) { wood = null; woodTo = null } } else { woodRest = 0f; wood = p }
+        } else if (aboard.isEmpty() && (served || !boarders(to))) { woodRest += dt; if (woodRest >= if (served) tu.woodDone else tu.woodRest) { wood = null; woodTo = null } } else { woodRest = 0f; wood = p }
     }
 
     private companion object {

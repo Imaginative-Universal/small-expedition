@@ -205,7 +205,7 @@ data class Tuning(
     val flyTime: Float = 4.5f,
     val flyFar: Float = 0.16f,
     val flyUp: Float = 0.05f,
-    val flyBack: Float = 2f,
+    val flyBack: Float = 1f,
     /** A palm: how near a ledge's middle it counts as beside it, and for how long; seconds between two who step on, and off. Safe: 0.10-0.14, 0.2-0.6, 0.3-0.7. */
     val palmTouch: Float = 0.12f,
     val palmDwell: Float = 0.35f,
@@ -227,4 +227,25 @@ data class Tuning(
     val woodSpeed: Float = 0.24f,
     val woodOff: Float = 0.085f,
     val woodRest: Float = 6f,
+    /** Seconds it stays once the last of them has stepped off it. Safe: 0.5-1.5. */
+    val woodDone: Float = 0.8f,
+    /** Seconds at the end of the way home until the carved hand comes by itself. Safe: 6-12. */
+    val woodComes: Float = 10f,
+    /** The lantern: half its angle, degrees; metres of light round a planted flag; seconds in the dark before they stop. Safe: 5-8, 0.08-0.15, 0.2-0.6. */
+    val lampWide: Float = 6f,
+    val lampPool: Float = 0.11f,
+    val lampGrace: Float = 0.3f,
+    /** Seconds somebody stands in the dark before a ring shows where. Safe: 2-6. */
+    val lampHint: Float = 3f,
+    /** Ice: seconds from the first boot until it cracks and falls, and until it has frozen back. Safe: 6-12, 12-22, 5-10. */
+    val iceCrack: Float = 9f,
+    val iceFall: Float = 17f,
+    val iceBack: Float = 8f,
+    /** Seconds with idle hands until the ghost hand shows the next rope, on ice. Safe: 1.5-5. */
+    val iceIdle: Float = 3f,
+    /** The haul: metres of rope through the hands for the whole way, notches, how much of the way slips back a second, ease of the grip. Safe: 1-1.8, 4-8, 0.05-0.2, 0.06-0.10. */
+    val haulPull: Float = 1.3f,
+    val haulNotches: Int = 6,
+    val haulSlip: Float = 0.10f,
+    val haulGrab: Float = 0.08f,
 )

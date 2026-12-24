@@ -53,17 +53,17 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
     /**
      * What [Camps.suggest] would find had the player been elsewhere in this room: 90 places, each with the eye as at launch and
      * seated, each facing all four ways (flag file "survey"; the other build's idea). Off the main thread; the log is the
-     * result. It ends with up to six "survey: go" lines, the best place of each kind as moves from the launch, for
-     * tools/studio/extra.sh to stand there and take pictures, and "survey: all done".
+     * result. It ends with "survey: go" lines, places as moves from the launch for tools/studio/extra.sh to stand at and take pictures:
+     * up to four with a real top, each on another piece of furniture, and a wall for each eye height; then "survey: all done".
      */
     private fun survey(room: RoomData) {
         class Way(val eye: Float, val x: Float, val z: Float, val quarter: Int, val pick: Camps.Pick)
         val now = ctx.eyeHeight; val low = room.floorY + SEATED
         Thread {
-            val go = ArrayList<Pair<String, Way>>()
+            val tops = ArrayList<Pair<String, Way>>(); val go = ArrayList<Pair<String, Way>>()
             for ((name, eye) in listOf("launch" to now, "seated" to low)) {
                 val n = IntArray(Base.entries.size); var ahead = 0; var full = 0; var ms = 0L; var worst = 0L
-                val best = arrayOfNulls<Way>(Base.entries.size)
+                var wall: Way? = null
                 for (iz in 0..8) for (ix in -4..5) {
                     val x = ix * 0.5f; val z = -iz * 0.4f; val t0 = System.nanoTime()
                     val g = Ground(room.tris, x, eye, z); val t1 = System.nanoTime()
@@ -73,13 +73,17 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
                     val b = ways.minBy { it.pick.cost }; val on = b.pick.stand.on.ordinal
                     ms += t1 - t0; worst = maxOf(worst, t1 - t0)
                     n[on]++; if (ways[0].pick.stand.on != Base.Cloud) ahead++
-                    if (b.pick.cost < (best[on]?.pick?.cost ?: 99f)) best[on] = b
+                    for (w in ways) if (w.pick.stand.on == Base.Top) tops += name to w else if (w.pick.stand.on == Base.Wall && w.pick.cost < (wall?.pick?.cost ?: 99f)) wall = w
                     Log.i(Kit.TAG, "survey: eye %.2f right %.1f forward %.1f: ahead ${ways[0].pick.stand.on}, level %.2f m2, ${g.faces.size} walls; best facing ${b.quarter * 90} ".format(eye, x, -z, g.levelArea) + b.pick)
                 }
                 val all = n.sum()
                 Log.i(Kit.TAG, "survey: $name eye %.2f (%.2f over the floor) done: of $all places ($full more are inside furniture) ${n[0]} on a top, ${n[1]} on a wall, ${n[2]} on cloud; $ahead real without turning round; map %.0f ms, worst %.0f".format(eye, eye - room.floorY, ms / 1e6 / all.coerceAtLeast(1), worst / 1e6))
-                for (w in best) if (w != null) go += "$name-${w.pick.stand.on.name.lowercase()}" to w
+                wall?.let { go += "$name-wall" to it }
             }
+            // The best first, then the best that stands well away from those: three places on one table prove one table.
+            val apart = ArrayList<Pair<String, Way>>()
+            for (t in tops.sortedBy { it.second.pick.cost }) if (apart.size < 4 && apart.none { it.second.pick.stand.foot.to(t.second.pick.stand.foot) < APART }) apart += t
+            go.addAll(0, apart.mapIndexed { i, (name, w) -> "$name-top${'a' + i}" to w })
             // Turned: degrees to the right, as the emulator's camera counts them.
             for ((name, w) in go) Log.i(Kit.TAG, "survey: go $name right %.1f forward %.1f down %.2f turned ${(if (w.quarter > 2) 4 - w.quarter else -w.quarter) * 90} expect ".format(w.x, -w.z, now - w.eye) + w.pick)
             Log.i(Kit.TAG, "survey: all done, ${go.size} places to stand")
@@ -188,6 +192,8 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
         const val SCAN = "scan mesh"; const val WAIT = 5f
         /** A seated player's eye over the floor, metres (the owner's, 2026-12). */
         const val SEATED = 1.06f
+        /** Metres between two feet that count as on different furniture. */
+        const val APART = 0.8f
         /** Samples lie about 2 cm apart within 1.6 m of the player, some 5 cm further off. */
         const val ASIDE = 0.06f
         /** [several]: spots this share of the radius apart. */

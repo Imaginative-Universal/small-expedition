@@ -124,6 +124,8 @@ class IdeasTest {
             p.each = { q ->
                 val at = "seed $s at ${q.run.time}"; val t = q.trek; assertTrue("$at meter", t.meter >= 0f); assertEquals(6, t.climbers.size); assertTrue("$at: ${t.palm?.aboard}", (t.palm?.aboard ?: 0) == t.climbers.count { it.state == ClimberState.Ride })
                 for (c in t.climbers) { c as Walker; assertFalse("$at ${c.id} ${c.at}", c.at.x.isNaN()); assertTrue("$at ${c.id} ${c.state} ${c.at}", c.at.to(FOOT) < 1.6f); if (c.rope >= 0) assertTrue(at, t.ropes.any { it.id == c.rope }); if (c.onLedge) assertTrue(at, c.ledge!! in t.anchors); assertTrue("$at stray", c.stray <= tu.palmStrand + .1f) }
+                // The ghost hand starts where somebody stands or is going to.
+                t.cue?.takeIf { it.kind == CueKind.GhostHand && t.climbers.any { c -> (c as Walker).let { c.ledge != null || c.on != null } } }?.let { k -> assertTrue("$at hint from nowhere", t.climbers.any { c -> t.spot(c as Walker)?.at?.to(k.at)?.let { it < 1e-3f } == true } || t.gather.at.to(k.at) < 1e-3f) }
                 val go = t.through || t.todo != null && (t.byHand || t.w.left + 2e-3f >= Hang.length(t.todo!!.first.at, t.todo!!.second.at, tu)) && t.w.ropes.none { it.waste }
                 bad = if (go || t.pull != null || t.ropes.any { it.held } || t.phase == Phase.Done) 0f else bad + q.dt; worst = maxOf(worst, bad); assertTrue("$at stuck for $bad, party ${t.climbers.map { (it as Walker).ledge?.key }}", bad < 12f)
             }

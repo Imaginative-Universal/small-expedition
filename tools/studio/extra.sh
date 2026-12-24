@@ -58,9 +58,9 @@ cards() {
     if [ -n "$c" ]; then sleep 1.5; $A exec-out screencap -p > "$OUT/card-$(printf %02d $n)-${c##* }.png"; n=$((n + 1)); W=0; else W=$((${W:-0} + 1)); [ $W -gt 160 ] && { echo "TIMED OUT at card $n"; break; }; sleep 0.5; fi; done
   $A shell rm -f $FILES/cards; $A logcat -d > "$OUT/$N-cards.log"; echo "$n cards"; grep -E "FATAL EXCEPTION|SmallExpedition: .*failed" "$OUT/$N-cards.log" | head; }
 # Where the mountain would stand, asked of the game itself: one launch with the flag file `survey` tries 90 places in the emulator's room, each
-# with the eye as at launch and seated, each facing four ways (play/RoomSurfaces.kt), and names the best place of each kind. Then one launch at the
+# with the eye as at launch and seated, each facing four ways (play/RoomSurfaces.kt), and names up to four with a real top, each on other furniture, and two walls. Then one launch at the
 # launch place and at each of those: the camp put down, with a picture of the climb, one from above, and the checks of play/Checks.kt that the
-# flag file `offers` asks for. Writes <n>-survey-map.txt (every place) and stand-<n>-<place>.log, -offer-<on>.png, -climb.png, -down.png.
+# flag file `offers` asks for; facing a wall, the flag file `suggest` instead. Writes <n>-survey-map.txt (every place) and stand-<n>-<place>.log, -offer-<on>.png, -climb.png, -down.png.
 steps() { # <right> <forward> <down> <turned right> -> the camera's plan
   awk -v r="$1" -v f="$2" -v d="$3" -v t="$4" 'function m(w,v){ if (v<0) { v=-v; w=o[w] } if (v>0.005) s=s (s?",":"") sprintf("{\"kind\":\"move\",\"direction\":\"%s\",\"distanceMeters\":%.2f}",w,v) }
     BEGIN { o["right"]="left"; o["forward"]="backward"; o["down"]="up"; m("right",r); m("forward",f); m("down",d)
@@ -79,7 +79,7 @@ survey() {
     n=$((n + 1)); $A shell am force-stop $PKG; pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1; sleep 1
     echo "== $n $name ($plan) expected: ${expect:-whatever is there}"
     [ -z "$plan" ] || camera "$(steps $plan)" "$OUT/stand-$n-$name.json" || continue
-    $A shell "rm -f $FILES/soak $FILES/cards $FILES/leave $FILES/gaze $FILES/suggest $FILES/survey; touch $FILES/autoplay $FILES/only1 $FILES/offers"
+    $A shell "rm -f $FILES/soak $FILES/cards $FILES/leave $FILES/gaze $FILES/suggest $FILES/survey $FILES/offers; touch $FILES/autoplay $FILES/only1 $FILES/$(case $name in *-wall) echo suggest;; *) echo offers;; esac)"
     $A logcat -c; front
     # The offers stand 2.5 s each: a picture of each as its line comes.
     local shot=""; for i in $(seq 1 240); do
@@ -93,6 +93,6 @@ survey() {
     $A logcat -d > "$OUT/stand-$n-$name.log"; grep -F SmallExpedition "$OUT/stand-$n-$name.log" | grep -E "place: put|climb: from|camp: (suggests|placed)|autoplay: (step|STUCK|4)|room: worst" | cut -c30-330
     grep -F "FATAL EXCEPTION" "$OUT/stand-$n-$name.log"
   done 3< "$OUT/$N-places.txt"
-  $A shell rm -f $FILES/only1 $FILES/offers $FILES/autoplay; pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1; }
+  $A shell rm -f $FILES/only1 $FILES/offers $FILES/suggest $FILES/autoplay; pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1; }
 N=0
 for job in "$@"; do N=$((N + 1)); K=${job%%:*}; echo "--- $N $job"; $K "${job#*:}" 2>&1 | tee "$OUT/$N-$K.txt"; done

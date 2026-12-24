@@ -9,21 +9,24 @@ import com.jamesashley.expedition.terrain.Tones
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.max
 
 /** The pieces the mountain rises in (art bible, section 7), each growing from its own pivot. */
 internal enum class Part { Foot, Left, Right, Main, Ledge, Pines }
 
 /**
  * Some facets of a [RockMesh], no more than [Cutter.MOST], that are one static mesh and grow together from [pivot].
- * [key]: the ledge's, for [Part.Ledge]; [order]: which comes when among its like.
+ * [key]: the ledge's, for [Part.Ledge]; [order]: which comes when among its like; [host]: the part of the rock it is or
+ * stands on; [x]: its middle from left to right, for a sky that sweeps over.
  */
-internal class Piece(val part: Part, val pivot: P3, val facets: IntArray, val key: String = "", val order: Int = 0)
+internal class Piece(val part: Part, val pivot: P3, val facets: IntArray, val key: String = "", val order: Int = 0, val host: Part = part, val x: Float = pivot.x)
 
 /** Deals out the facets of a mountain, all in the mountain's own frame. Heavy enough for a thread of its own; knows no SDK. */
 internal object Cutter {
     /** Facets a mesh: 700 x 176 bytes is 120 KB, what a change of sky uploads in one frame. */
     const val MOST = 700
-    private const val FOOT = 0.05f
+    /** How high the foot reaches; the rest of the rock grows from there. */
+    const val FOOT = 0.05f
 
     fun cut(m: RockMesh, level: Level): List<Piece> {
         val of = IntArray(m.count) { -1 }; val out = ArrayList<Piece>()
@@ -44,9 +47,11 @@ internal object Cutter {
                 if (white && (flat || lip) || m.paint[f].toInt() == RockMesh.STONE && m.band[f].toInt() == Tones.DEEP && h < -0.003f && m.shade[f * 3] == 1f) of[f] = i
             }
         }
+        val main = level.peaks.maxByOrNull { it.tip.y }; val mx = main?.tip?.x ?: 0f; val half = (main?.radius ?: 0.3f) * 0.5f
+        fun part(x: Float, y: Float) = if (y < FOOT) Part.Foot else if (x < mx - half) Part.Left else if (x > mx + half) Part.Right else Part.Main
         val low = level.ledges.sortedBy { it.at.y }.map { it.key }
         for ((i, l) in level.ledges.withIndex()) {
-            val all = (0 until m.count).filter { of[it] == i }; if (all.isNotEmpty()) out += Piece(Part.Ledge, l.at, all.toIntArray(), l.key, low.indexOf(l.key))
+            val all = (0 until m.count).filter { of[it] == i }; if (all.isNotEmpty()) out += Piece(Part.Ledge, l.at, all.toIntArray(), l.key, low.indexOf(l.key), part(l.at.x, l.at.y))
         }
 
         // Pines: each starts with its trunk; its cones follow it in the mesh and stand over it.
@@ -63,16 +68,15 @@ internal object Cutter {
         for (i in trunks.indices) if (grove[i] < 0) { for (j in i until trunks.size) if (grove[j] < 0 && hypot(trunks[i].x - trunks[j].x, trunks[i].z - trunks[j].z) < 0.10f) grove[j] = groves; groves++ }
         for (g in 0 until groves) {
             val all = (0 until m.count).filter { tree[it] >= 0 && grove[tree[it]] == g && of[it] < 0 }; for (f in all) of[f] = PINES
-            for (c in all.chunked(MOST)) out += Piece(Part.Pines, trunks[grove.indexOf(g)], c.toIntArray(), order = g)
+            val at = trunks[grove.indexOf(g)]; for (c in all.chunked(MOST)) out += Piece(Part.Pines, at, c.toIntArray(), order = g, host = part(at.x, at.y))
         }
 
         // The rest is rock: what is low is the foot, the main peak's own is the main piece, the rest goes left and right of it.
-        val main = level.peaks.maxByOrNull { it.tip.y }; val mx = main?.tip?.x ?: 0f; val half = (main?.radius ?: 0.3f) * 0.5f
-        val rock = arrayOf(ArrayList<Int>(), ArrayList(), ArrayList(), ArrayList())
-        for (f in 0 until m.count) if (of[f] < 0) rock[if (y(f) < FOOT) 0 else if (x(f) < mx - half) 1 else if (x(f) > mx + half) 2 else 3] += f
-        val at = arrayOf(P3(0f, 0f, 0f), P3(mx - half * 1.6f, 0f, 0f), P3(mx + half * 1.6f, 0f, 0f), P3(mx, 0f, main?.footZ ?: 0f)); val parts = arrayOf(Part.Foot, Part.Left, Part.Right, Part.Main)
+        val rock = Array(4) { ArrayList<Int>() }
+        for (f in 0 until m.count) if (of[f] < 0) rock[part(x(f), y(f)).ordinal] += f
+        val foot = P3(0f, 0f, 0f); val over = P3(0f, FOOT, 0f)
         // From left to right, so that a new sky sweeps over the mountain and no mesh is seen as a patch.
-        for (k in 0..3) for ((n, c) in rock[k].sortedBy { x(it) }.chunked(MOST).withIndex()) out += Piece(parts[k], at[k], c.toIntArray(), order = n)
+        for (k in 0..3) for ((n, c) in rock[k].sortedBy { x(it) }.chunked(MOST).withIndex()) out += Piece(Part.entries[k], if (k == 0) foot else over, c.toIntArray(), order = n, x = c.map { x(it) }.average().toFloat())
         return out
     }
     private const val PINES = 1000
@@ -113,6 +117,8 @@ internal class Tint {
 
     companion object {
         private val PAINTS = Paint.values()
+        /** The one tint of figures, tent and props within the lantern's pool. */
+        val GLOW = floatArrayOf(1f, 0.92f, 0.70f)
         /** The one tint of figures, tent and props under a sky. */
         fun props(sky: Sky): FloatArray = when (sky) {
             Sky.Dawn -> floatArrayOf(1f, 0.94f, 0.92f); Sky.Noon -> floatArrayOf(1f, 1f, 1f); Sky.Dusk -> floatArrayOf(1f, 0.90f, 0.84f)
@@ -129,19 +135,32 @@ internal object Rise {
     /** Bigger than whole for a moment, then settled. */
     fun pop(k: Float, over: Float = 0.06f): Float = when { k <= 0f -> 0f; k >= 1f -> 1f; k < 0.78f -> smooth(k / 0.78f) * (1f + over); else -> 1f + over * (1f - smooth((k - 0.78f) / 0.22f)) }
     private fun span(t: Float, from: Float, long: Float, over: Float = 0.06f) = pop((t - from) / long, over)
-    fun ledgeAt(order: Int) = 1.60f + 0.08f * order.coerceAtMost(8)
+    /** The camp's snow is under the tent from the first; the others pop out one after another. */
+    fun ledgeAt(p: Piece) = if (p.key == "camp") 0.15f else 1.60f + 0.08f * p.order.coerceAtMost(8)
     fun of(p: Piece, t: Float): Float = when (p.part) {
-        Part.Foot -> span(t, 0.15f, 0.55f, 0.03f)
-        Part.Left -> span(t, 0.40f, 0.95f)
-        Part.Right -> span(t, 0.55f, 1.05f)
-        Part.Main -> span(t, 1.00f, 1.10f)
-        Part.Ledge -> span(t, ledgeAt(p.order), 0.20f, 0.10f)
+        Part.Foot, Part.Left, Part.Right, Part.Main -> rock(p.part, t)
+        Part.Ledge -> span(t, ledgeAt(p), 0.20f, 0.10f)
         Part.Pines -> span(t, 2.00f + 0.09f * p.order.coerceAtMost(6), 0.24f, 0.10f)
     }
-    /** The folded roll, the half-raised and the standing tent. */
-    fun roll(t: Float) = if (t < 2.05f) 1f else 0f
-    fun half(t: Float) = if (t < 2.05f || t >= 2.35f) 0f else 0.75f + 0.25f * smooth((t - 2.05f) / 0.3f)
-    fun tent(t: Float) = if (t < 2.35f) 0f else 0.85f + 0.15f * span(t, 2.35f, 0.35f, 0.5f)
+    /** How high a part of the rock stands. The foot's is also how wide all of it is: so no two parts ever gape beside each other. */
+    private fun rock(p: Part, t: Float): Float = when (p) {
+        Part.Left -> max(low(t), span(t, 0.40f, 0.95f, 0.10f))
+        Part.Right -> max(low(t), span(t, 0.60f, 1.00f, 0.10f))
+        Part.Main -> max(low(t), span(t, 1.00f, 1.10f, 0.10f))
+        else -> span(t, 0.15f, 0.55f, 0.03f)
+    }
+    /** Before their turn the summits lie as a low rough lid on the foot, so that nobody looks into it. */
+    private fun low(t: Float) = 0.05f * rock(Part.Foot, t)
+    /**
+     * Where [p] stands at [t] and how big it is: x, y and z in the mountain's frame, its width and its height. The foot
+     * spreads over the ground, then the summits shoot up out of it one after another, each from the foot's top; what stands on them rides along.
+     */
+    fun at(p: Piece, t: Float, to: FloatArray) {
+        val wide = rock(Part.Foot, t); val y = p.pivot.y; val own = of(p, t)
+        to[0] = p.pivot.x * wide; to[2] = p.pivot.z * wide
+        to[1] = if (y <= Cutter.FOOT) y * wide else Cutter.FOOT * wide + (y - Cutter.FOOT) * rock(p.host, t)
+        to[3] = if (p.part <= Part.Main) wide else own; to[4] = own
+    }
     /** Everything that stands on a ledge, and the first pennant. */
     fun things(t: Float) = span(t, 2.30f, 0.30f, 0.10f)
     fun flag(t: Float) = span(t, 2.60f, 0.40f, 0.08f)

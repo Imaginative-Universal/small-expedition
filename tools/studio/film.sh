@@ -2,7 +2,9 @@
 # Films a climb on the PC: a bot plays a level against the real simulation, drawn from the player's eye. No Gradle, no emulator.
 #   bash tools/studio/film.sh <level id> [hands|gaze] [careful|average|clumsy] [cloud] [seed]
 #   ... dry      plays and prints the notes, draws nothing (seconds)
-#   ... judge    shots/film/judge/<level>.png: the 8 most telling moments, no text, for a fresh eye (<level>.txt says which)
+#   ... judge    shots/film/judge/<level>.png: the 8 most telling moments, no text, for a fresh eye (<level>.txt says which);
+#                on a table and, as <level>-cloud.png, on the bank of cloud; add table or cloud for one of them
+#   ... clip     shots/film/clip/<level>.mp4: 20 to 30 s, 1920 x 1080, 30 a second, a moving camera, no text
 #   bash tools/studio/film.sh trial [levels] [skills]   every kind of player on them, a line each, no pictures
 #   bash tools/studio/film.sh night       all of that into production/qa/film-table.md; prints which verdicts CHANGED
 #   bash tools/studio/film.sh ways        no film: every hop of every level against the rock as it is now
@@ -47,6 +49,11 @@ echo "game: $(basename $GAME)"
 LOG=$OUT/log-$$.txt; "$J" -Xmx1800m -Djava.awt.headless=true "-Dgame=$(basename $GAME)" -cp "$FILM;$GAME;$K/kotlin-stdlib.jar" com.jamesashley.expedition.film.Film "$@" 2>&1 | tee $LOG
 case " $* " in *" ways "*|*" trial "*|*" night "*|*" props "*|*" judge "*|*" dry "*) DRY=1;; *) DRY=;; esac
 [ -n "$DRY" ] && { rm -f $LOG; echo "($SECONDS s)"; exit 0; }
+CLIP=$(sed -n 's/^CLIP \([^:]*\):.*/\1/p' $LOG)
+if [ -n "$CLIP" ]; then
+  rm -f $LOG; ffmpeg -v error -y -framerate 30 -i "$CLIP/%05d.jpg" -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p -movflags +faststart "$CLIP.mp4" || { echo "FILM: ffmpeg failed"; exit 1; }
+  rm -f "${CLIP:?}"/[0-9][0-9][0-9][0-9][0-9].jpg; rmdir "${CLIP:?}"; echo "clip: $CLIP.mp4   ($SECONDS s in all)"; exit 0
+fi
 DIR=$(sed -n 's/^FILM \([^:]*\):.*/\1/p' $LOG); rm -f $LOG
 [ -z "$DIR" ] && { echo "FILM: FAILED"; exit 1; }
 ffmpeg -v error -y -framerate 15 -i "$DIR/frames/%05d.jpg" -c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p "$DIR/film.mp4" || { echo "FILM: ffmpeg failed"; exit 1; }

@@ -23,9 +23,19 @@ internal class Outlook(private val w: World, private val surfaces: Surfaces) {
     }
 
     /** For every ledge, by [Ledge.ix]: the new rope needed from there to the goal, the ledge to go to next, and whether that needs a new rope. */
-    class Sight(n: Int) { val need = FloatArray(n) { FAR }; val next = arrayOfNulls<Ledge>(n); val fresh = BooleanArray(n)
+    inner class Sight(n: Int, private val chain: Boolean = false) { val need = FloatArray(n) { FAR }; val next = arrayOfNulls<Ledge>(n); val fresh = BooleanArray(n)
         /** That new way is the palm, not a rope. */
         val carry = BooleanArray(n)
+        /** The best new rope from [a] itself with which the goal can be reached for [have], not by way of [a] again; or null. */
+        fun from(a: Ledge, have: Float): Pair<Ledge, Ledge>? {
+            var best: Ledge? = null; var least = have
+            for (v in w.anchors) if (v !== a && need[v.ix] < FAR && may(a, v) && !w.joined(a, v)) {
+                val c = hop(a, v).length; val all = if (chain) max(need[v.ix], c) else need[v.ix] + c; if (all > least) continue
+                var at = v; var n = need.size; while (at !== a && n-- > 0) at = next[at.ix] ?: break
+                if (at !== a) { least = all; best = v }
+            }
+            return best?.let { a to it }
+        }
         /** The first new rope on the way from [from], or null. */
         fun first(from: Ledge): Pair<Ledge, Ledge>? {
             var a = from; if (need[from.ix] >= FAR) return null
@@ -38,7 +48,7 @@ internal class Outlook(private val w: World, private val surfaces: Surfaces) {
      * hop (Ice), so a way needs its longest rope, not the sum. [palm]: the player's hand carries them anywhere near, for no rope.
      */
     fun look(goal: Ledge, chain: Boolean, palm: Boolean = false, gone: (Cord) -> Boolean = { false }): Sight {
-        val n = w.anchors.size; val s = Sight(n); val done = BooleanArray(n); s.need[goal.ix] = 0f
+        val n = w.anchors.size; val s = Sight(n, chain); val done = BooleanArray(n); s.need[goal.ix] = 0f
         while (true) {
             var u = -1; for (i in 0 until n) if (!done[i] && s.need[i] < FAR && (u < 0 || s.need[i] < s.need[u])) u = i
             if (u < 0) return s

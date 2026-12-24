@@ -6,6 +6,7 @@ import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.kit.platform.Face
 import com.jamesashley.expedition.kit.platform.Ground
 import com.jamesashley.expedition.sim.Base
+import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Stand
 import com.pico.spatial.core.math.Vector3
@@ -25,9 +26,11 @@ import kotlin.math.tan
  * The folded tent in the hand: it waits in front of the player; pinched at the fingers, or by looking at it and pinching
  * (the hand's own pinch, or the system's when no hand is seen), it is carried, and let go it puts the mountain where [offer]
  * showed it. Also picks the mountain up again ([lift]). Reads the hands, the eyes and the system's pinch from [ctx] itself.
- * Not to be updated while the game is held, so nothing is placed while the player is away.
+ * Not to be updated while the game is held, so nothing is placed while the player is away. [level]: the expedition to be
+ * climbed; its tallest goal says how high a cloud or a wall carries the mountain ([Camps.under]).
  */
-class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces) {
+class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, level: Level? = null) {
+    private val under = Camps.under(level)
     /** Where the folded tent is now. */
     var tent = P3.ZERO
         private set
@@ -83,7 +86,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces) 
         val g = room.ground
         if (offer == null || g !== askedOf || (askIn <= 0f && askedAt.to(tent) > 0.004f)) {
             askedOf = g; askedAt = tent; askIn = 0.04f
-            val now = Camps.near(g, eye, tent, held && by == By.Hand, offer).stand
+            val now = Camps.near(g, eye, tent, held && by == By.Hand, offer, under).stand
             offer = now
             if (now.on != told) { told = now.on; Log.i(Kit.TAG, "camp: would stand on ${say(now)} (${room.source})") }
         }
@@ -149,7 +152,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces) 
 
     private fun letGo() {
         held = false
-        val s = past.firstOrNull()?.second ?: Camps.near(room.ground, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), tent, by == By.Hand, offer).stand
+        val s = past.firstOrNull()?.second ?: Camps.near(room.ground, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), tent, by == By.Hand, offer, under).stand
         placed = s; offer = s
         Log.i(Kit.TAG, "camp: placed on ${say(s)}, by $by, foot %.2f under the eye, %.2f m away, the room from ${room.source}".format(ctx.eye.y - s.foot.y, hypot(s.foot.x - ctx.eye.x, s.foot.z - ctx.eye.z)))
     }
@@ -179,7 +182,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces) 
         val g = room.ground; val yaw = ctx.yaw
         if (busy || lookIn > 0f || best?.fits(g, eye, yaw) == true) return
         lookIn = 0.5f; busy = true
-        Thread { try { best = Best(Camps.suggest(g, eye, yaw), g, eye, yaw) } catch (t: Throwable) { Log.w(Kit.TAG, "camp: no suggestion ($t)") } finally { busy = false } }
+        Thread { try { best = Best(Camps.suggest(g, eye, yaw, under), g, eye, yaw) } catch (t: Throwable) { Log.w(Kit.TAG, "camp: no suggestion ($t)") } finally { busy = false } }
             .apply { priority = Thread.MIN_PRIORITY; name = "camp" }.start()
     }
 
@@ -188,7 +191,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces) 
         val eye = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val g = room.ground
         val b = best?.takeIf { it.fits(g, eye, ctx.yaw) } ?: run {
             val t0 = System.nanoTime()
-            Best(Camps.suggest(g, eye, ctx.yaw), g, eye, ctx.yaw).also { best = it; Log.i(Kit.TAG, "camp: suggestion made on the spot in %.1f ms".format((System.nanoTime() - t0) / 1e6)) }
+            Best(Camps.suggest(g, eye, ctx.yaw, under), g, eye, ctx.yaw).also { best = it; Log.i(Kit.TAG, "camp: suggestion made on the spot in %.1f ms".format((System.nanoTime() - t0) / 1e6)) }
         }
         Log.i(Kit.TAG, "camp: suggests ${b.pick} (${room.source})")
         return b.pick.stand
@@ -224,10 +227,22 @@ internal object Camps {
         override fun toString() = CampPlacer.say(stand) + " (cost %.2f: ".format(cost) + why + ")"
     }
 
+    /**
+     * How far under the eye the foot of [level]'s mountain should be: its highest goal ends [SEEN] under the eye, so that nobody up
+     * there is behind the rim. On a real top the top decides instead, but of two tops the one nearer to this is suggested.
+     */
+    fun under(level: Level?): Float {
+        val goals = level?.legs?.mapTo(HashSet()) { it.goal } ?: return IDEAL
+        return ((level.ledges.filter { it.key in goals }.maxOfOrNull { it.at.y } ?: 0f) + SEEN).coerceIn(IDEAL, DEEPEST)
+    }
+    /** [stand] for another expedition's mountain: a cloud and a wall take the height that one wants, a real top stays. */
+    fun fit(stand: Stand, eye: P3, level: Level?): Stand = if (stand.on == Base.Top) stand else Stand(P3(stand.foot.x, eye.y - under(level), stand.foot.z), stand.yaw, stand.on)
+    const val SEEN = 0.03f; const val DEEPEST = 0.72f
+
     /** The foot under the eye: best, lowest a suggestion goes, lowest where the hand itself has been, highest. */
     const val IDEAL = 0.45f; const val LOW = 0.80f; const val LOW_HAND = 0.95f; const val HIGH = 0.25f
     /** From the eye to the middle of the foot, level: nearest, best, furthest. */
-    const val NEAR = 0.60f; const val WELL = 0.72f; const val FAR = 1.12f
+    const val NEAR = 0.68f; const val WELL = 0.76f; const val FAR = 1.12f
     /** The level surface it needs under its middle, and how much of that must be there. */
     const val WIDE = 0.25f; const val DEEP = 0.20f; const val ENOUGH = 0.85f
     /** Half the foot's depth: the back against a wall. */
@@ -244,7 +259,7 @@ internal object Camps {
     const val HELD_OUT = 0.45f; private val BEYOND = floatArrayOf(0.20f, 0.40f)
     private val SHIFTS = floatArrayOf(0f, -0.10f, 0.10f)
 
-    private fun height(below: Float) = if (below > IDEAL) (below - IDEAL) / 0.30f else (IDEAL - below) / 0.20f
+    private fun height(below: Float, under: Float) = if (below > under) (below - under) / 0.30f else (under - below) / 0.20f
     private fun distance(d: Float) = abs(d - WELL) / 0.40f
     private fun facing(eye: P3, x: Float, z: Float) = atan2(eye.x - x, eye.z - z)
 
@@ -252,7 +267,7 @@ internal object Camps {
     private fun crowd(g: Ground, x: Float, y: Float, z: Float, yaw: Float) = g.filled(x, y, z, yaw, -0.36f, 0.36f, 0.09f, 0.54f, -0.15f, 0.25f)
 
     /** A stand on the level surface at height [y] here, or null. [cost] so far without what is in the way. */
-    private fun top(g: Ground, eye: P3, x: Float, z: Float, y: Float, low: Float, mean: FloatArray): Pick? {
+    private fun top(g: Ground, eye: P3, x: Float, z: Float, y: Float, low: Float, mean: FloatArray, under: Float): Pick? {
         val below = eye.y - y; if (below > low || below < HIGH) return null
         val d = hypot(x - eye.x, z - eye.z); if (d < NEAR - 0.02f || d > FAR + 0.02f) return null
         val yaw = facing(eye, x, z)
@@ -260,7 +275,7 @@ internal object Camps {
             // The surface may lie a little to the front or the back of the middle: the rock overhangs the rest.
             if (g.cover(x + sin(yaw) * s, z + cos(yaw) * s, y, yaw, WIDE, DEEP, mean) < ENOUGH) continue
             val h = mean[0]; val all = g.cover(x, z, h, yaw, 0.84f, 0.44f)
-            return Pick(Stand(P3(x, h, z), yaw, Base.Top), height(eye.y - h) + distance(d) + (1f - all) * 0.6f + abs(s), "%.2f under the eye, %.2f away, %.0f%% of the foot on it".format(eye.y - h, d, all * 100))
+            return Pick(Stand(P3(x, h, z), yaw, Base.Top), height(eye.y - h, under) + distance(d) + (1f - all) * 0.6f + abs(s), "%.2f under the eye, %.2f away, %.0f%% of the foot on it".format(eye.y - h, d, all * 100))
         }
         return null
     }
@@ -273,8 +288,9 @@ internal object Camps {
         return if (f > FRONT) null else Pick(s, p.cost + 2f * c + 8f * f, p.why + ", %.0f%% taken, %.0f%% of the front".format(c * 100, f * 100))
     }
 
-    /** A stand with its back to wall [f], [u] along it (kept on the wall and facing the player), its foot at height [y]; null when out of reach. */
-    private fun wall(g: Ground, f: Face, eye: P3, u: Float, y: Float): Pick? {
+    /** A stand with its back to wall [f], [u] along it (kept on the wall and facing the player), its foot [under] the eye; null when out of reach. */
+    private fun wall(g: Ground, f: Face, eye: P3, u: Float, under: Float): Pick? {
+        val y = eye.y - under
         val ex = eye.x - g.ex; val ez = eye.z - g.ez
         val away = f.away + ex * f.nx + ez * f.nz; val out = away - BACK
         if (out < NEAR - 0.05f || out > FAR) return null
@@ -283,7 +299,7 @@ internal object Camps {
         val lo = max(f.u0 + half, mine - out * tan(ASKEW)); val hi = min(f.u1 - half, mine + out * tan(ASKEW)); if (lo > hi) return null
         val at = u.coerceIn(lo, hi); val d = hypot(at - mine, out); if (d > FAR) return null
         val foot = P3(eye.x - f.nx * out + f.nz * (at - mine), y, eye.z - f.nz * out - f.nx * (at - mine))
-        return Pick(Stand(foot, atan2(f.nx, f.nz), Base.Wall), WALL + height(eye.y - y) + distance(d), "%.2f under the eye, %.2f away, a wall %.1f m wide".format(eye.y - y, d, f.width))
+        return Pick(Stand(foot, atan2(f.nx, f.nz), Base.Wall), WALL + distance(d), "%.2f under the eye, %.2f away, a wall %.1f m wide".format(eye.y - y, d, f.width))
     }
 
     private fun cloud(g: Ground?, eye: P3, x: Float, z: Float, y: Float, more: Float): Pick {
@@ -292,7 +308,7 @@ internal object Camps {
     }
 
     /** The best place for a player with the eye at [eye] facing [yaw]; [g] null: nothing real is known. */
-    fun suggest(g: Ground?, eye: P3, yaw: Float): Pick {
+    fun suggest(g: Ground?, eye: P3, yaw: Float, under: Float = IDEAL): Pick {
         val found = ArrayList<Pick>()
         if (g != null) {
             val mean = FloatArray(1)
@@ -301,13 +317,13 @@ internal object Camps {
                 var d = NEAR
                 while (d <= FAR + 0.001f) {
                     val x = eye.x - sin(a) * d; val z = eye.z - cos(a) * d
-                    g.eachLevel(x, z) { y -> top(g, eye, x, z, y, LOW, mean)?.let { found += Pick(it.stand, it.cost + turn, it.why) } }
+                    g.eachLevel(x, z) { y -> top(g, eye, x, z, y, LOW, mean, under)?.let { found += Pick(it.stand, it.cost + turn, it.why) } }
                     d += 0.04f
                 }
             }
             for (f in g.faces) {
                 val ex = eye.x - g.ex; val ez = eye.z - g.ez; val mine = ex * f.nz - ez * f.nx
-                for (u in floatArrayOf(0f, -0.3f, 0.3f)) wall(g, f, eye, mine + u, eye.y - IDEAL)?.let {
+                for (u in floatArrayOf(0f, -0.3f, 0.3f)) wall(g, f, eye, mine + u, under)?.let {
                     val s = it.stand.foot; val a = atan2(-(s.x - eye.x), -(s.z - eye.z)) - yaw; val turn = abs(atan2(sin(a), cos(a)))
                     if (turn < 1.25f) found += Pick(it.stand, it.cost + turn * 0.5f + abs(u) * 0.2f, it.why)
                 }
@@ -320,36 +336,37 @@ internal object Camps {
         var best: Pick? = null
         for (i in 0..9) for (d in floatArrayOf(WELL, 0.62f, 0.85f)) {
             val k = if (i % 2 == 0) i / 2 else -(i + 1) / 2
-            val a = yaw + k * 0.25f; val p = cloud(g, eye, eye.x - sin(a) * d, eye.z - cos(a) * d, eye.y - IDEAL, abs(k) * 0.12f + distance(d))
+            val a = yaw + k * 0.25f; val p = cloud(g, eye, eye.x - sin(a) * d, eye.z - cos(a) * d, eye.y - under, abs(k) * 0.12f + distance(d))
             if (best == null || p.cost < best.cost - 1e-4f) best = p
         }
         return best!!
     }
 
     /**
-     * Where the mountain would stand for a tent held at [tent]: the nearest top, a wall close by, or a cloud right there.
+     * Where the mountain would stand for a tent held at [tent]: the nearest top, a wall close by, or a cloud right there. The hand chooses where a
+     * cloud or a wall carries it, [under] how high.
      * [reached]: the hand itself is there, so a low surface it has come down to is in reach. [was]: the last answer, kept
      * unless another is clearly better. An arm held out that finds nothing there means what lies beyond the hand: an arm is shorter
      * than the way to many a table, so that is looked at before a cloud is offered.
      */
-    fun near(g: Ground?, eye: P3, tent: P3, reached: Boolean, was: Stand? = null): Pick {
+    fun near(g: Ground?, eye: P3, tent: P3, reached: Boolean, was: Stand? = null, under: Float = IDEAL): Pick {
         // Held too near or too far, the mountain stands as near to it as it may.
         var dx = tent.x - eye.x; var dz = tent.z - eye.z; val d = hypot(dx, dz)
         if (d < 0.05f) { dx = 0f; dz = -0.05f }
         val k = d.coerceIn(NEAR + 0.01f, FAR) / max(d, 0.05f); val wx = eye.x + dx * k; val wz = eye.z + dz * k
         if (g != null) {
-            real(g, eye, tent, wx, wz, d, reached, was)?.let { return it }
+            real(g, eye, tent, wx, wz, d, reached, was, under)?.let { return it }
             if (reached && d > HELD_OUT) for (more in BEYOND) {
                 val out = d + more; if (out > FAR) break
                 val x = eye.x + dx / d * out; val z = eye.z + dz / d * out
-                real(g, eye, P3(x, tent.y, z), x, z, out, false, was)?.let { return it }
+                real(g, eye, P3(x, tent.y, z), x, z, out, false, was, under)?.let { return it }
             }
         }
-        return keep(cloud(g, eye, wx, wz, tent.y.coerceIn(eye.y - 0.60f, eye.y - 0.35f), 0f), was)
+        return keep(cloud(g, eye, wx, wz, eye.y - under, 0f), was)
     }
 
     /** The nearest top or a wall for a tent at [tent], [d] from the eye, that puts the mountain at [wx], [wz]; null when there is neither. */
-    private fun real(g: Ground, eye: P3, tent: P3, wx: Float, wz: Float, d: Float, reached: Boolean, was: Stand?): Pick? {
+    private fun real(g: Ground, eye: P3, tent: P3, wx: Float, wz: Float, d: Float, reached: Boolean, was: Stand?, under: Float): Pick? {
         val mean = FloatArray(1); val found = ArrayList<Pick>()
         // Held far off, a tent means the place it is at, not one an arm nearer.
         val far = max(0f, d - FAR)
@@ -373,7 +390,7 @@ internal object Camps {
         var best: Pick? = null; var tried = 0
         for (p in found) {
             if (++tried > 40 || (best != null && p.cost > best.cost)) break
-            val f = p.stand.foot; val t = top(g, eye, f.x, f.z, f.y, LOW_HAND, mean) ?: continue
+            val f = p.stand.foot; val t = top(g, eye, f.x, f.z, f.y, LOW_HAND, mean, under) ?: continue
             val c = clear(g, t) ?: continue
             val stay = if (was != null && was.on == Base.Top && abs(was.foot.y - f.y) < 0.05f && hypot(was.foot.x - f.x, was.foot.z - f.z) < 0.03f) 0.03f else 0f
             val cost = p.cost + 0.25f * t.cost - stay; if (best == null || cost < best.cost) best = Pick(c.stand, cost, c.why)
@@ -382,8 +399,7 @@ internal object Camps {
         for (f in g.faces) {
             val rx = tent.x - g.ex; val rz = tent.z - g.ez; val gap = f.away + rx * f.nx + rz * f.nz; val u = rx * f.nz - rz * f.nx
             if (gap > BACK + TO_WALL || u < f.u0 - 0.15f || u > f.u1 + 0.15f) continue
-            val y = tent.y.coerceIn(eye.y - 0.60f, eye.y - 0.35f)
-            val c = wall(g, f, eye, u, y)?.let { clear(g, it) } ?: continue
+            val c = wall(g, f, eye, u, under)?.let { clear(g, it) } ?: continue
             val cost = c.cost + abs(gap); if (best == null || cost < best!!.cost) best = Pick(c.stand, cost, c.why)
         }
         return best?.let { keep(it, was) }

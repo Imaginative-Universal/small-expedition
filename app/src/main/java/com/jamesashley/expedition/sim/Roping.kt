@@ -246,7 +246,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     private fun near(p: P3) {
         clearNear(); var tight = FAR
         for (c in party.all) if (c.catchable) { val d = body(c.at, p); if (d < dC) { dC = d; nearC = c } }
-        for (a in w.anchors) {
+        for (a in w.anchors) if (a.crack < 1f) {
             val d = a.at.to(p); if (d < dA) { dA = d; nearA = a }
             if (d < tight && d <= tu.grabAnchorTight && d <= w.shortest(a) / 4) { tight = d; tightA = a }
         }
@@ -255,7 +255,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     private fun far(eye: P3, look: P3) {
         clearNear()
         for (c in party.all) if (c.catchable) { val d = angle(eye, look, c.at); if (d < dC) { dC = d; nearC = c } }
-        for (a in w.anchors) { val d = angle(eye, look, a.at); if (d < dA) { dA = d; nearA = a } }
+        for (a in w.anchors) if (a.crack < 1f) { val d = angle(eye, look, a.at); if (d < dA) { dA = d; nearA = a } }
         for (r in w.ropes) if (!r.leaving) { val d = r.near(eye, look); if (d < dR) { dR = d; nearR = r; nearT = r.found } }
     }
 

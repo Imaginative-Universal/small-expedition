@@ -40,14 +40,17 @@ play() { # <name> <seconds> <flag file or nothing> <WIDE or nothing>
   # (after arcana-lab's film_wide.sh). The layout is placed round the head where the climb began, so it stays put.
   if [ -n "${WIDE:-}" ]; then (
     read -r BACK UP <<< "$WIDE"
-    for i in $(seq 1 60); do $A logcat -d | grep -q "climb: from" && break; sleep 0.5; done
+    for i in $(seq 1 60); do $A logcat -d | grep -q "climb: expedition" && break; sleep 0.5; done
     PLAN="{\"version\":1,\"steps\":[{\"kind\":\"move\",\"direction\":\"backward\",\"distanceMeters\":$BACK},{\"kind\":\"move\",\"direction\":\"up\",\"distanceMeters\":$UP}]}"
     pico-cli capture camera move -d emulator-5554 --intent-json "$PLAN" --format json > "$OUT/camera.json" 2>&1
+  ) & elif [ -n "${TILT:-12}" ] && [ "${TILT:-12}" != 0 ]; then (
+    # As a player would: the head bent down a little, so that the camp is in the picture too. TILT=0: level.
+    sleep 1; pico-cli capture camera move -d emulator-5554 --intent-json "{\"version\":1,\"steps\":[{\"kind\":\"in-place\",\"horizontalDegrees\":0,\"verticalDegrees\":-${TILT:-12}}]}" --format json > "$OUT/camera.json" 2>&1
   ) & fi
   pico-cli capture record -d emulator-5554 -o "$(cygpath -w "$OUT/raw.mp4")" --replace -t $SECS 2>&1 | tail -3
   [ -f "$OUT/raw.mp4" ] || { sleep 3; pico-cli capture record -d emulator-5554 -o "$(cygpath -w "$OUT/raw.mp4")" --replace -t $SECS 2>&1 | tail -3; }
   $A logcat -d > "$OUT/logcat.txt"
-  [ -n "$WIDE" ] && pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1
+  pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1
   local PID=$($A shell pidof $PKG | tr -d '\r')
   grep -E "^[0-9-]+ [0-9:.]+ +${PID:-x} +${PID:-x} I " "$OUT/logcat.txt" | grep -E "built|frames|autoplay|did not|failed" | cut -c1-160 | head -60
   grep -E "FATAL EXCEPTION|AndroidRuntime: (java|Caused|	at com.jamesashley)" "$OUT/logcat.txt" | head -20
@@ -55,8 +58,8 @@ play() { # <name> <seconds> <flag file or nothing> <WIDE or nothing>
   [ -n "${3:-}" ] && $A shell rm -f /sdcard/Android/data/$PKG/files/$3
 }
 play "$APP" "$SECS" "${FLAG:-}" "${WIDE:-}"
-if [ -n "${ALSO:-}" ]; then IFS=: read -r N2 S2 F2 <<< "$ALSO"; play "$N2" "$S2" "$F2" "${ALSO_WIDE:-}"; fi
+for more in ${ALSO:-}; do IFS=: read -r N2 S2 F2 <<< "$more"; play "$N2" "$S2" "$F2" "${ALSO_WIDE:-}" < /dev/null; done
 trap - EXIT; release  # the emulator and the lock go free before the clips are cut
 bash tools/emu/clip.sh "$APP"; echo "clip: $OUT/$APP.mp4"
-[ -n "${ALSO:-}" ] && { bash tools/emu/clip.sh "$N2"; echo "clip: $ROOT/shots/$N2/$N2.mp4"; }
+for more in ${ALSO:-}; do N2=${more%%:*}; bash tools/emu/clip.sh "$N2"; echo "clip: $ROOT/shots/$N2/$N2.mp4"; done
 exit 0

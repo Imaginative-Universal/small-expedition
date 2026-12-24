@@ -23,8 +23,9 @@ internal class Trim(private val m: Massif, private val shape: Shape, sky: Sky = 
     private val top = max(level.peaks.maxOf { it.tip.y }, level.ledges.maxOf { it.at.y })
 
     /** A facet a, b, c, counter-clockwise from outside. [tone] -1: by the light. */
-    private fun face(a: P3, b: P3, c: P3, p: Int, tone: Int = -1, sh: Float = 1f) {
-        val q = (b - a).cross(c - a); if (q.len() < 1e-10f) return; val u = q.unit()
+    private fun face(a: P3, b: P3, c: P3, p: Int, tone: Int = -1, sh: Float = 1f, slim: P3? = null) {
+        // A sliver is left out, unless it has a [slim] slope given: one of the skin, where its neighbours would show a hairline.
+        val q = (b - a).cross(c - a); val u = if (q.len() < 1e-10f) slim ?: return else q.unit()
         if (n == paint.size) { pos = pos.copyOf(n * 18); nor = nor.copyOf(n * 6); paint = paint.copyOf(n * 2); band = band.copyOf(n * 2); shade = shade.copyOf(n * 6) }
         var o = n * 9; for (v in arrayOf(a, b, c)) { pos[o++] = v.x; pos[o++] = v.y; pos[o++] = v.z }
         nor[n * 3] = u.x; nor[n * 3 + 1] = u.y; nor[n * 3 + 2] = u.z; paint[n] = p.toByte(); band[n] = (if (tone >= 0) tone else Tones.band(u dot sun)).toByte()
@@ -69,10 +70,17 @@ internal class Trim(private val m: Massif, private val shape: Shape, sky: Sky = 
             }
         }
         val tones = IntArray(nt); val free = FloatArray(nt); val ups = Array(nt) { f -> val a = p(t[f * 3]); (p(t[f * 3 + 1]) - a).cross(p(t[f * 3 + 2]) - a).unit() }
+        // Faces: neighbours that look nearly the same way take one band, by their mean direction, so that light and dark part only at a real crease.
+        val mean = arrayOfNulls<P3>(nt); val pile = IntArray(nt)
+        for (s in (0 until nt).sortedByDescending { area[it] }) if (mean[s] == null) {
+            var top = 0; var sum = P3.ZERO; val all = ArrayList<Int>(); pile[top++] = s; mean[s] = ups[s]
+            while (top > 0) { val f = pile[--top]; all += f; sum += ups[f] * area[f]; for (k in 0..2) { val g = next[f * 3 + k]; if (g >= 0 && mean[g] == null && white[g] == white[s] && (ups[g] dot ups[s]) > 0.88f && (ups[g] dot ups[f]) > 0.88f) { mean[g] = ups[s]; pile[top++] = g } } }
+            val way = if (sum.len() > 1e-12f) sum.unit() else ups[s]; for (f in all) mean[f] = way
+        }
         for (f in 0 until nt) {
             val a = p(t[f * 3]); val b = p(t[f * 3 + 1]); val c = p(t[f * 3 + 2]); val q = ups[f]
             free[f] = (open(a, q) + open(b, q) + open(c, q) + 2 * open((a + b + c) * (1f / 3), q)) / 5
-            var tone = Tones.band(q dot sun); if (calm[f]) tone = max(tone, Tones.MID); if (free[f] < NOOK && !white[f]) tone = min(tone + 1, Tones.DEEP); if (dark[f]) tone = Tones.DEEP
+            var tone = Tones.band(mean[f]!! dot sun); if (calm[f]) tone = max(tone, Tones.MID); if (free[f] < NOOK && !white[f]) tone = min(tone + 1, Tones.DEEP); if (dark[f]) tone = Tones.DEEP
             tones[f] = tone
         }
         // Calm faces: a small patch of one band takes the band it borders most, unless a real edge lies between.
@@ -85,7 +93,12 @@ internal class Trim(private val m: Massif, private val shape: Shape, sky: Sky = 
             }
         }
         // On cloud the thin skirt is left out: the lobes lie where it was.
-        for (f in 0 until nt) if (!sunk || (0..2).any { p(t[f * 3 + it]).y > (if (white[f]) 0.045f else 0.012f) } && !(ups[f].y < -0.6f && p(t[f * 3]).y < 0.03f)) face(p(t[f * 3]), p(t[f * 3 + 1]), p(t[f * 3 + 2]), if (white[f]) RockMesh.SNOW else RockMesh.STONE, tones[f], free[f])
+        // Nor may a scrap of it stay behind, cut off from the mountain.
+        val whole = IntArray(m.skin.points) { it }; fun root(a: Int): Int { var x = a; while (whole[x] != x) { whole[x] = whole[whole[x]]; x = whole[x] }; return x }
+        fun stays(f: Int) = !sunk || (0..2).any { p(t[f * 3 + it]).y > (if (white[f]) 0.045f else 0.012f) } && !(ups[f].y < -0.6f && p(t[f * 3]).y < 0.03f)
+        val high = FloatArray(m.skin.points)
+        if (sunk) { for (f in 0 until nt) if (stays(f)) { whole[root(t[f * 3])] = root(t[f * 3 + 1]); whole[root(t[f * 3 + 1])] = root(t[f * 3 + 2]) }; for (i in high.indices) { val o = root(i); high[o] = max(high[o], v[i * 3 + 1]) } }
+        for (f in 0 until nt) if (stays(f) && (!sunk || high[root(t[f * 3])] > 0.06f)) face(p(t[f * 3]), p(t[f * 3 + 1]), p(t[f * 3 + 2]), if (white[f]) RockMesh.SNOW else RockMesh.STONE, tones[f], free[f], mean[f]!!.let { if (it.len() > 0.5f) it else P3.UP })
     }
     /** How free a place is, 0..1: how much nearer the rock is, going out from it, than it would be over a plain. */
     private fun open(p: P3, q: P3): Float {
@@ -229,16 +242,19 @@ internal class Trim(private val m: Massif, private val shape: Shape, sky: Sky = 
         }
     }
 
-    /** Loose stones and scraps of snow on the table round the foot. */
+    /** Stones that lie on the foot's snow, sunk in a little. None beside it: the foot may stand out over a table's edge or hang on a wall. */
     private fun stones() {
-        var stone = 11; var scrap = 4; var tries = 0
-        while (stone + scrap > 0 && tries++ < 400) {
-            val p = P3(r(shape.x0 - 0.02f, shape.x1 + 0.02f), 0f, r(-0.18f, shape.z1 + 0.02f)); val d = m.depth(p + P3(0f, 0.002f, 0f)); if (d < 0.008f || d > 0.055f) continue
-            val snow = scrap > 0 && tries % 4 == 0; if (!snow && stone == 0) continue; val s = if (snow) r(0.008f, 0.018f) else r(0.003f, 0.012f); val k = 5; val turn = r(0f, 6f)
-            val ring = Array(k) { val a = turn - 2 * PI.toFloat() * it / k; p + P3(cos(a), 0f, sin(a)) * (s * r(0.75f, 1.2f)) }; val h = if (snow) 0.0025f else s * r(0.9f, 1.5f); val lid = P3(r(-0.2f, 0.2f) * s, h, r(-0.2f, 0.2f) * s)
-            val up = Array(k) { p + (ring[it] - p) * (if (snow) 0.8f else 0.6f) + lid + P3(0f, if (snow) 0f else -h * r(0f, 0.35f), 0f) }; val q = if (snow) RockMesh.SNOW else RockMesh.STONE
-            for (i in 0 until k) { val j = (i + 1) % k; quad(ring[i], ring[j], up[j], up[i], q); face(p + lid, up[i], up[j], q); face(p, ring[j], ring[i], q, Tones.DEEP) }
-            if (snow) scrap-- else stone--
+        var left = 11; var tries = 0
+        while (left > 0 && tries++ < 600) {
+            val at = m.along(P3(r(shape.x0, shape.x1), 0.12f, r(-0.10f, shape.z1)), P3(0f, -1f, 0f), 0.2f) ?: continue
+            val s = r(0.003f, 0.011f); if (at.at.y > 0.030f || at.at.y < 0.001f || at.normal.y < 0.80f || !free(at.at, s * 1.5f, s)) continue
+            val k = 5; val turn = r(0f, 6f); val dirs = Array(k) { val a = turn - 2 * PI.toFloat() * it / k; P3(cos(a), 0f, sin(a)) * (s * r(0.75f, 1.2f)) }
+            // Its whole foot in the snow, or it would show air under one side.
+            if (dirs.any { m.depth(at.at + it + P3(0f, -0.0005f, 0f)) > 0f }) continue
+            val low = at.at.y - max(0.0005f, min(0.002f, at.at.y)); val p = P3(at.at.x, low, at.at.z); val h = at.at.y - low + s * r(0.8f, 1.3f); val lid = P3(r(-0.2f, 0.2f) * s, h, r(-0.2f, 0.2f) * s)
+            val ring = Array(k) { p + dirs[it] }; val up = Array(k) { p + dirs[it] * 0.6f + lid + P3(0f, -h * r(0f, 0.35f), 0f) }
+            for (i in 0 until k) { val j = (i + 1) % k; quad(ring[i], ring[j], up[j], up[i], RockMesh.STONE); face(p + lid, up[i], up[j], RockMesh.STONE); face(p, ring[j], ring[i], RockMesh.STONE, Tones.DEEP) }
+            left--
         }
     }
 
@@ -264,7 +280,6 @@ internal class Trim(private val m: Massif, private val shape: Shape, sky: Sky = 
         while (a < end - 0.06f) { val t = edge(a); rim += P3(cos(a) * t, 0f, sin(a) * t); var e = a; val was = rim.last(); while (e < end) { e += 0.02f; val g = edge(e); if (P3(cos(e) * g, 0f, sin(e) * g).to(was) > 0.105f) break }; a = e }
         for (p in rim) { val w = r(0.068f, 0.095f); val c = mid + p * (1f + 0.012f / p.len()) + P3(0f, -0.004f, 0f); lobe(c, w, w * r(0.75f, 0.95f), fit(c, w, r(0.045f, 0.072f)), r(0f, 1f)) }
         for (i in rim.indices step 2) { val p = rim[i]; val w = r(0.045f, 0.07f); val c = mid + p * (1f + r(0.06f, 0.09f) / p.len()) + P3(0f, -0.014f, 0f); lobe(c, w, w * 0.85f, fit(c, w, r(0.030f, 0.045f)), r(0f, 1f)) }
-        for (i in 0..1) lobe(P3(shape.x1 + 0.06f + 0.09f * i, 0.01f - 0.035f * i, 0.12f - 0.08f * i), 0.045f - 0.01f * i, 0.030f, 0.022f, r(0f, 1f))
         return done()
     }
     private companion object { /** Square metres under which a patch of colour is a speck; how closed a nook is a band darker. */ const val SPECK = 0.0006f; const val NOOK = 0.40f; const val SINK = 0.030f }

@@ -21,6 +21,8 @@ internal class Bot(val run: Run, private val hands: Hands, private val step: (Fl
     val said = ArrayList<Pair<Float, String>>(); val fresh = ArrayList<Event>()
     /** When the hands last did something, and the longest they had nothing to do, with when that began. */
     var busy = 0f; private set
+    /** When somebody last got a centimetre further. */
+    private var moved = 0f; private val was = Array(7) { P3.ZERO }
     var idle = 0f; private set
     var idleAt = 0f; private set
     /** Ropes let go at a ledge that did not hold, by the two ledges. */
@@ -37,6 +39,7 @@ internal class Bot(val run: Run, private val hands: Hands, private val step: (Fl
         val want = (aim - eye).unit(); look = (look + (want - look) * minOf(1f, dt / 0.06f)).unit()
         for (h in 0..1) { hands.move(h, at[h], eye, look); hands.palm(h, palm[h], P3.UP, if (palm[h] != null) 0.9f else 0f) }
         step(dt); fresh.clear(); run.drain(fresh); for (e in fresh) said(e)
+        for ((i, c) in run.climbers.withIndex()) if (i < 7 && (c.at - was[i]).len() > 0.01f) { was[i] = c.at; moved = run.time }
         if (closed[0] || closed[1] || palm[0] != null || palm[1] != null) busy = run.time
         if (run.phase == Phase.Climb && run.time - busy > idle) { idle = run.time - busy; idleAt = busy }
         each(this)
@@ -173,8 +176,10 @@ internal class Bot(val run: Run, private val hands: Hands, private val step: (Fl
             if (run.leg != leg) { leg = run.leg; failed = 0; carries = 0; hauls = 0; thought = false; anchor(level.legs[leg].goal)?.let { aim = it.at } }
             val path = path; val s = start; val far = run.climbers.minOf { reached(it, path) }
             val hop = (s until path.size - 1).firstOrNull { i -> i >= far && !joined(path[i], path[i + 1]) }?.let { path[it] to path[it + 1] }
-            val steep = run.ropes.any { !it.fixed && (!it.climbable && !it.zip || it.wasted > 0f) }
+            val steep = run.ropes.any { !it.fixed && (!it.climbable && !it.zip || it.wasted > 0f && !ice) }
             if (steep || run.gust.stage != GustStage.None || run.climbers.any { it.state == ClimberState.Dangle || it.state == ClimberState.Fly }) { watch(); continue }
+            // Two tries did not help, and somebody stands in the dark: light comes first.
+            if (failed >= 2 && run.climbers.any { it.state == ClimberState.Freeze }) { watch(); continue }
             if (hop == null) {
                 // Whoever the palm left behind is fetched; then the basket.
                 val cue = run.cue; val lost = cue?.takeIf { palms && it.kind == CueKind.Anchor }?.let { q -> run.anchors.firstOrNull { it.at.to(q.at) < 0.01f } }; val goal = anchor(path.last())
@@ -196,20 +201,23 @@ internal class Bot(val run: Run, private val hands: Hands, private val step: (Fl
                 if (failed >= 6) { stopped = "no rope comes back from behind"; break }
                 if (q != null) { val n = run.ropes.size; take(q); until(1f) { run.ropes.size < n }; if (run.ropes.size == n) { failed++; refused.merge("take back ${name(q.a)}-${name(q.b)}", 1, Int::plus) }; continue }
                 // The rope is short and none lies behind them: they look on for a while, then wait for the hint.
-                if (run.time - busy < 6f) { watch(); continue }; failed = 2
+                if (run.time - busy < 6f || run.time - moved < 4f) { watch(); continue }; failed = 2
             }
             val way = path.subList(s, path.size)
             val lure = if (skill.fooled) page.red.firstOrNull { it !in tried && it.first == hop.first && it.second in way && !joined(it.first, it.second) && way.indexOf(it.second) > way.indexOf(it.first) + 1 } else null
             // The same rope a third time, or two tries that sprang back: a person stops, looks, and does what the ghost hand shows.
             if (lure == null && ((again[hop] ?: 0) >= 2 || failed >= 2)) {
                 again.remove(hop); failed = 0; val from = run.time; note("player is stuck and waits for a hint; the party is at ${run.climbers.groupBy { name(by(it)) }.entries.joinToString { "${it.key} ${it.value.size}" }}")
-                until(14f) { run.cue?.let { it.kind == CueKind.GhostHand && it.to != null } == true }; if (run.result != null) break
+                until(14f) { run.climbers.firstOrNull { it.state == ClimberState.Freeze }?.let { aim = it.at }; run.cue?.let { it.kind == CueKind.GhostHand && it.to != null } == true }; if (run.result != null) break
                 val q = run.cue?.takeIf { it.kind == CueKind.GhostHand && it.to != null }; if (q == null) { note("NO HINT in 14 s (cue: ${run.cue?.kind})"); if (++unhelped >= 3) { stopped = "stuck, and no hint three times"; break }; continue }
                 val x = run.anchors.minByOrNull { it.at.to(q.at) }!!; val y = run.anchors.minByOrNull { it.at.to(q.to!!) }!!
                 // A pinch now would catch whoever is still in the air.
                 until(6f) { run.climbers.none { it.state == ClimberState.Fly || it.state == ClimberState.Held } }
-                note("the ghost hand shows ${name(x)} to ${name(y)}, after %.0f s".format(run.time - from))
-                if (!(if (q.flat) carry(x, y) else tie(x, y, false))) { note("the hint did not work"); if (++unhelped >= 3) { stopped = "stuck, and the hint failed three times"; break } }; thought = false; continue
+                note("the ghost hand shows ${name(x)} to ${name(y)}, after %.0f s%s".format(run.time - from, if (q.flat) "" else ": needs %.2f m, %.2f m left".format(Hang.length(x.at, y.at, tu), run.meter)))
+                val did = if (q.flat) carry(x, y) else tie(x, y, false)
+                // It worked: they look on while the party goes there, and at night light the way.
+                if (did && !q.flat) { val was = run.leg; val since = run.time; while (run.time - since < 14f && run.leg == was && run.result == null && standing(y) < run.climbers.size) watch() }
+                if (!did) { note("the hint did not work"); if (++unhelped >= 3) { stopped = "stuck, and the hint failed three times"; break } } else unhelped = 0; thought = false; continue
             }
             if (lure != null) tried += lure
             val air = rnd.nextFloat() < skill.drop; val to = lure?.let { anchor(it.second) } ?: b

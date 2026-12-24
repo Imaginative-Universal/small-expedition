@@ -2,6 +2,7 @@ package com.jamesashley.expedition.play
 
 import com.jamesashley.expedition.kit.platform.Ground
 import com.jamesashley.expedition.kit.platform.Soup
+import com.jamesashley.expedition.levels.Levels
 import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Stand
@@ -146,7 +147,7 @@ class CampsTest {
     @Test fun test_near_in_the_air_is_a_cloud_right_there_at_a_good_height() {
         val g = ground(seated, room())
         val s = Camps.near(g, seated, P3(-0.4f, 0.8f, -0.6f), true).stand
-        assertEquals(Base.Cloud, s.on); assertEquals(-0.4f, s.foot.x, 0.02f); assertEquals(0.71f, s.foot.y, 0.01f); check("air", seated, s)
+        assertEquals(Base.Cloud, s.on); assertEquals(-0.4f, s.foot.x, 0.02f); assertEquals("the height is not the hand's to choose", seated.y - Camps.IDEAL, s.foot.y, 0.001f); check("air", seated, s)
         check("held low", seated, Camps.near(g, seated, P3(0f, 0.2f, -0.3f), true).stand)
     }
 
@@ -163,12 +164,32 @@ class CampsTest {
     }
 
     @Test fun test_near_an_arm_held_out_means_the_table_beyond_it() {
-        // Its edge is 0.85 m away, further than an arm; the emulator's shelf was such a one.
-        val g = ground(seated, room { box(0f, 0f, -1.1f, 0.5f, 0.72f, 0.25f) })
+        // Its edge is 0.95 m away, further than an arm and a tent's look aside; the emulator's shelf was such a one.
+        val g = ground(seated, room { box(0f, 0f, -1.2f, 0.5f, 0.72f, 0.25f) })
         val out = Camps.near(g, seated, P3(0f, 0.85f, -0.6f), true).stand
         assertEquals("${CampPlacer.say(out)}", Base.Top, out.on); check("beyond the hand", seated, out)
         assertEquals("the arm drawn in: right there", Base.Cloud, Camps.near(g, seated, P3(0f, 0.85f, -0.4f), true).stand.on)
         assertEquals("aside of it", Base.Cloud, Camps.near(g, seated, P3(-0.6f, 0.85f, 0f), true).stand.on)
+    }
+
+    @Test fun test_a_cloud_and_a_wall_put_every_summit_just_under_the_eye() {
+        for (level in Levels.all) {
+            val goals = level.legs.map { it.goal }; val top = level.ledges.filter { it.key in goals }.maxOf { it.at.y }; val under = Camps.under(level)
+            for (eye in listOf(seated, standing)) for (s in listOf(
+                Camps.suggest(null, eye, 0f, under).stand, Camps.near(null, eye, P3(0f, eye.y - 0.2f, -0.6f), true, null, under).stand,
+                Camps.suggest(ground(eye, room { wall(1.05f) }), eye, 0f, under).stand, Camps.near(ground(eye, room { wall(1.1f) }), eye, P3(0.2f, eye.y - 0.2f, -0.9f), true, null, under).stand)) {
+                val seen = eye.y - (s.foot.y + top); check("expedition ${level.id}", eye, s)
+                assertTrue("expedition ${level.id} on ${s.on}: summit $seen under the eye", if (top + Camps.SEEN < Camps.IDEAL) seen >= Camps.SEEN else abs(seen - Camps.SEEN) < 0.001f)
+            }
+            println("expedition ${level.id}: highest goal %.2f, foot %.2f under the eye".format(top, under))
+        }
+    }
+
+    @Test fun test_a_real_top_keeps_its_height_whatever_the_level() {
+        val g = ground(seated, room { box(0f, 0f, -0.75f, 0.6f, 0.72f, 0.35f) })
+        val s = Camps.suggest(g, seated, 0f, 0.65f).stand
+        assertEquals(0.72f, s.foot.y, 0.01f); assertEquals(s, Camps.fit(s, seated, Levels.all.last()))
+        val c = Camps.fit(Stand(P3(0f, 0.9f, -0.7f), 0f, Base.Cloud), seated, Levels.all.last()); assertEquals(seated.y - Camps.under(Levels.all.last()), c.foot.y, 0.001f)
     }
 
     @Test fun test_near_does_not_shiver() {

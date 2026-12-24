@@ -43,9 +43,9 @@ class Massif(val level: Level) {
 
     init {
         var c = born; fun lap(s: String) { val n = System.nanoTime(); log.append("$s ${(n - c) / 1000000} ms; "); c = n }
-        // A ledge whose arm was cut through somewhere gets another, and at last a column of its own.
+        // A ledge whose arm was cut through somewhere gets another, then a column of its own, and if ropes cut that too, what arms are left.
         val ban = HashSet<String>(); var sh = Shape(level); var sk = Skinner(sh); var loose = sk.hanging(); var n = 0
-        while (loose.isNotEmpty() && n++ < 3) { for (k in loose) ban += if (n < 3) sh.picks[k]!! else "$k column"; sh = Shape(level, ban); sk = Skinner(sh); loose = sk.hanging() }
+        while (loose.isNotEmpty() && n++ < 8) { for (k in loose) { ban += sh.picks[k]!!; if (n == 3) ban += "$k column" else ban -= "$k column" }; sh = Shape(level, ban); sk = Skinner(sh); loose = sk.hanging() }
         shape = sh; lap("shape, $n again")
         val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}")
         skin = Thin(fine) { x, y, z -> shape.shelves.any { abs(y - it.c.y - Shape.TOP) < 0.002f && it.c.to(P3(x, y, z)) < 0.12f } }.to(ROCK); lap("thin ${skin.tris}")
@@ -70,6 +70,8 @@ class Massif(val level: Level) {
         return d
     }
 
+    /** Metres to the bare rock, the ledges' slabs left out. */
+    internal fun ground(p: P3) = near.ask(p.x, p.y, p.z, hits.get()!!)
     internal fun parts(p: P3): String { val h = Near.Hit(); near.ask(p.x, p.y, p.z, h); return "rock ${h.d} facet ${h.f} at ${h.x} ${h.y} ${h.z}, slabs ${lips.map { it.slab(p.x, p.y, p.z) }.min()}" }
     /** The place on the rock nearest to [p], no further than [r]. */
     fun nearest(p: P3, r: Float): Spot? {

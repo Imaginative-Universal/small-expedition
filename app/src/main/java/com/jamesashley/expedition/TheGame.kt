@@ -1,8 +1,12 @@
 package com.jamesashley.expedition
 
 import android.util.Log
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.jamesashley.expedition.audio.Sounds
 import com.jamesashley.expedition.kit.Chapter
 import com.jamesashley.expedition.kit.Game
@@ -28,8 +32,10 @@ import com.jamesashley.expedition.ui.Lost
 import com.jamesashley.expedition.ui.PanelSize
 import com.jamesashley.expedition.ui.ResultCard
 import com.jamesashley.expedition.ui.ResultPanel
+import com.jamesashley.expedition.ui.SettingsPanel
 import com.jamesashley.expedition.ui.TitlePanel
 import com.jamesashley.expedition.ui.posterPalette
+import com.jamesashley.expedition.view.Snapshot
 import com.jamesashley.expedition.view.TitleView
 
 /** Small Expedition: the title, then the climb. Shared by both: the room, the sounds, the autoplayer. */
@@ -42,7 +48,7 @@ class TheGame : Game() {
             JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() })
         },
         Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
-            ResultPanel(result.value, next = { trip.onward(); go(CLIMB) }, move = { if (result.value?.lost == null) trip.onward(); go(PLACE) }, again = { go(CLIMB) }, quit = { ctx.quit() })
+            ResultPanel(result.value, next = { trip.onward(); go(CLIMB) }, move = { if (result.value?.lost == null) trip.onward(); go(PLACE) }, again = { go(CLIMB) }, quit = { ctx.quit() }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) })
         },
         Panel(HINT, PanelSize.HINT_W, PanelSize.HINT_H) { hint.value?.let { HintCard(it, !ctx.handsLive) } },
         Panel(CARDS, Gallery.W, Gallery.H) { if (card.intValue >= 0) GalleryPanel(card.intValue) },
@@ -62,6 +68,8 @@ class TheGame : Game() {
     val auto = Autoplay(this)
     val result = mutableStateOf<ResultCard?>(null)
     private val hint = mutableStateOf<Hint?>(null)
+    /** The party at the summit; null until it is developed, or when nobody got there. */
+    internal val photo = mutableStateOf<android.graphics.Bitmap?>(null)
     private val pages = mutableStateOf<List<JournalEntry>>(emptyList())
 
     override suspend fun shared() {
@@ -74,6 +82,12 @@ class TheGame : Game() {
     override fun always(dt: Float) = surfaces.poll(dt)
 
     /** The title once a launch; after it the menu's Restart, which begins a new frame for the room, asks for the camp again. */
+    /** Beside the mountain, where one stands: ahead of the face it would open inside the rock. */
+    override fun menuSpot() = Boards.menuSpot(ctx)
+    override val settings: (@Composable (done: () -> Unit) -> Unit)? = { done ->
+        var s by remember { mutableStateOf(Triple(trip.sound, trip.music, trip.leftHanded)) }
+        SettingsPanel(s.first, s.second, s.third, { a, b, c -> s = Triple(a, b, c); trip.set(a, b, c) }, done)
+    }
     override fun first() = if (begun) PLACE else 0
     override fun saves(i: Int) = false
 
@@ -100,7 +114,7 @@ class TheGame : Game() {
     private fun openJournal() { pages.value = trip.entries(); ctx.show(TITLE, null); ctx.show(JOURNAL, Boards.title(ctx)) }
     private fun closeJournal() { ctx.show(JOURNAL, null); ctx.show(TITLE, Boards.title(ctx)) }
 
-    override fun dispose() { super.dispose(); mountains.drop(); surfaces.stop(); sounds.release() }
+    override fun dispose() { super.dispose(); mountains.clear(); surfaces.stop(); sounds.release() }
 
     companion object {
         const val TITLE = "title"; const val RESULT = "result"; const val CARDS = "cards"; const val JOURNAL = "journal"; const val HINT = "hint"; const val PLACE = 1; const val CLIMB = 2

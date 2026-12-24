@@ -1,13 +1,19 @@
 package com.jamesashley.expedition.view
 
+import com.jamesashley.expedition.figure.Paints
+import com.jamesashley.expedition.figure.Rig
+import com.jamesashley.expedition.figure.Sxm
 import com.jamesashley.expedition.kit.scene.Pen
 import com.jamesashley.expedition.levels.Levels
 import com.jamesashley.expedition.sim.Sky
+import com.jamesashley.expedition.sim.rope
 import com.jamesashley.expedition.terrain.Massif
 import com.jamesashley.expedition.terrain.RockMesh
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -51,8 +57,54 @@ class PeakTest {
     }
 
     @Test fun rise_everyPiece_startsAtNothingAndEndsWhole() {
-        for ((l, r) in rocks) for (p in Cutter.cut(r.mesh, l)) { assertEquals(0f, Rise.of(p, 0.1f), 0f); assertEquals("${l.id} ${p.part} ${p.order}", 1f, Rise.of(p, Rise.LONG), 1e-4f); for (i in 0..60) assertTrue(Rise.of(p, i / 20f) <= 1.11f) }
-        assertEquals(1f, Rise.tent(Rise.LONG), 1e-3f); assertEquals(1f, Rise.party(Rise.LONG), 0f)
+        val a = FloatArray(5)
+        for ((l, r) in rocks) for (p in Cutter.cut(r.mesh, l)) {
+            assertEquals(0f, Rise.of(p, 0.1f), 0f); for (i in 0..60) assertTrue(Rise.of(p, i / 20f) <= 1.11f)
+            Rise.at(p, Rise.LONG, a); val whole = floatArrayOf(p.pivot.x, p.pivot.y, p.pivot.z, 1f, 1f)
+            for (k in 0..4) assertEquals("${l.id} ${p.part} ${p.order} $k", whole[k], a[k], 1e-4f)
+        }
+        assertEquals(1f, Rise.party(Rise.LONG), 0f)
+    }
+
+    /** No gaps while it rises: the parts of the rock share their width and place, and those above begin where the foot ends. */
+    @Test fun rise_partsOfTheRock_neverPartBesideOrOverTheFoot() {
+        val a = FloatArray(5); val all = Cutter.cut(rocks[0].second.mesh, rocks[0].first).filter { it.part <= Part.Main }
+        for (i in 0..60) {
+            val t = i / 20f; val foot = all.first { it.part == Part.Foot }; Rise.at(foot, t, a); val wide = a[3]; val top = Cutter.FOOT * a[4]
+            for (p in all) { Rise.at(p, t, a); assertEquals(0f, a[0], 0f); assertEquals(0f, a[2], 0f); assertEquals(wide, a[3], 0f); if (p.part != Part.Foot) assertEquals("${p.part} $t", top, a[1], 1e-6f) }
+        }
+    }
+
+    /** The rope as it is seen ends at the lip that is drawn, on both ledges of every rope of the planned way. */
+    @Test fun ropes_everyPlannedWay_endAtTheDrawnLip() {
+        var near = 9f; var far = -9f; var dip = 0f; var where = ""; var ends = 0; var under = 0
+        for ((l, r) in rocks) {
+            val rims = Cutter.cut(r.mesh, l).filter { it.part == Part.Ledge }.associate { it.key to Cutter.rim(r.mesh, it) }
+            for (leg in l.legs) for ((a, b) in leg.way.zipWithNext()) {
+                val rope = l.rope(a, b); val v = FloatArray(3)
+                for ((key, t) in listOf(a to 0f, b to 1f)) {
+                    rope.point(t, v, 0); val c = l.ledge(key).at; val x = v[0] - c.x; val z = v[2] - c.z; val d = hypot(x, z); val rim = rims.getValue(key); val n = rim.size / 2; var edge = 0f
+                    for (i in 0 until n) { val j = (i + 1) % n; val px = rim[i * 2]; val pz = rim[i * 2 + 1]; val ex = rim[j * 2] - px; val ez = rim[j * 2 + 1] - pz; val q = x * ez - z * ex; if (q == 0f) continue
+                        val s = (px * ez - pz * ex) / q; val u = (px * z - pz * x) / q; if (s > 0f && u in 0f..1f) edge = maxOf(edge, s * d) }
+                    val over = d - edge; near = minOf(near, over); far = maxOf(far, over)
+                    assertTrue("level ${l.id} $a-$b at $key: $over", over in -0.032f..0.012f)
+                    // Does it cut through the snow on its way out?
+                    for (i in 0..40) { rope.point(if (t == 0f) i / 200f else 1f - i / 200f, v, 0); if (hypot(v[0] - c.x, v[2] - c.z) < edge && c.y - v[1] > dip) { dip = c.y - v[1]; where = "level ${l.id} $a-$b at $key" } }
+                    ends++; if ((0..40).any { rope.point(if (t == 0f) it / 200f else 1f - it / 200f, v, 0); hypot(v[0] - c.x, v[2] - c.z) < edge && c.y - v[1] > 0.004f }) under++
+                }
+            }
+        }
+        println("rope ends against the drawn lip: %.1f to %.1f mm; deepest under the snow before the lip %.1f mm, $where; $under of $ends ends dip over 4 mm".format(near * 1000, far * 1000, dip * 1000))
+    }
+
+    /** The photograph shows those who are there and nobody else, by the colours of their parkas. */
+    @Test fun photograph_whoIsThere_isInIt() {
+        fun model(n: String) = Sxm.read(ByteBuffer.wrap((listOf(File("src/main/assets/models"), File("app/src/main/assets/models")).first { it.isDirectory }.resolve("$n.sxm")).readBytes()))
+        val paints = Paints(IntArray(Paint.entries.size) { Paint.entries[it].srgb }, IntArray(7) { if (it < 6) Paint.parkas[it].ordinal else Paint.hob.ordinal }); val rigs = Rig.NAMES.mapIndexed { i, n -> Rig(i, model(n), paints) }
+        fun shot(vararg who: Int) = Darkroom.develop(rigs, BooleanArray(6) { it in who }, Sky.Storm, model("pennant"), null)
+        fun plum(px: IntArray) = px.count { val r = it shr 16 and 255; val g = it shr 8 and 255; val b = it and 255; r > g + 35 && b > r + 15 }
+        val all = shot(0, 1, 2, 3, 4, 5); assertEquals(Darkroom.W * Darkroom.H, all.size); assertTrue(all.all { it ushr 24 == 255 })
+        assertTrue("Dot is there: ${plum(all)}", plum(all) > 400); assertTrue("Dot is not: ${plum(shot(0, 1))}", plum(shot(0, 1)) < 40); shot()
     }
 
     @Test fun loops_meter_countDownAndTagTheLast() {

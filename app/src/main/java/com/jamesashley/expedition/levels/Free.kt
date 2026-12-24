@@ -132,7 +132,7 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
         return false
     }
     private fun fits(at: P3, needed: Boolean): Boolean {
-        if (needed && b.eye.to(at) > b.reach) return false
+        if (needed && (b.eye.to(at) > b.reach || b.hides(spec("", at), false, tu) > b.lip)) return false
         val look = (at - b.eye).unit(); return ledges.all { it.at.to(at) >= b.apart && angle(b.eye, look, it.at) >= b.look }
     }
 
@@ -164,13 +164,13 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
         val DAY = listOf(Sky.Dawn, Sky.Noon, Sky.Dusk)
         /** Stages from which the storm comes, and from which night and ice meet. */
         const val STORM = 8; const val NIGHT_ICE = 8
-        const val EDGE = 0.40f; const val TURN = 0.25f; const val LOW = 0.05f; const val TOP = 0.68f
+        const val EDGE = 0.40f; const val TURN = 0.25f; const val LOW = 0.05f; const val TOP = 0.62f
         /** How far a rope may dip into the rock's shape: Tuning.rockDip less what the facets may add. */
         const val SPARE = 0.004f
         const val HOP_TRIES = 40; const val DECOY_TRIES = 12
         /** A palm's leg: rope for nothing, not even a peg. An ice stair: rope for part of the way. */
         const val STUB = 0.05f; const val ICE_SHARE = 0.68f
-        val HOP = Piece(.20f..0.32f, .08f..0.17f); val DARK = Piece(.22f..0.34f, .08f..0.16f, .01f..0.06f); val BRIDGE = Piece(.46f..0.55f, 0f..0.10f, .10f..0.23f)
+        val HOP = Piece(.20f..0.32f, .07f..0.14f); val DARK = Piece(.22f..0.34f, .08f..0.16f, .01f..0.06f); val BRIDGE = Piece(.46f..0.55f, 0f..0.10f, .10f..0.23f)
         val STAIR = Piece(.24f..0.36f, .04f..0.13f, .08f..0.23f); val ZIP = Piece(.30f..0.70f, -.35f..-.15f, .10f..0.23f)
         val LIFT = Piece(.10f..0.25f, .33f..0.42f, .10f..0.23f); val RIDE = Piece(.40f..0.55f, -.08f..0.06f, .12f..0.23f)
         /** Seconds: stringing a rope, the file behind the first, the basket; and walking, metres a second. */

@@ -54,12 +54,15 @@ class Autoplay(game: TheGame) : Actor(game) {
     override suspend fun play() {
         if (leaving) { quitStep(); return }
         begin()
-        camp()
+        val placing = placer
+        if (ctx.flag("offers") && placing != null) offersOnTopAndWall(placing)
+        else if (!ctx.flag("checks") || placing == null || !tentBySystemPinch(placing)) camp()
         if (!await(20f) { now != null }) { stuck(2, "the climb began"); return }
         settle(5)
         note("expedition ${game.trip.id} from leg ${run.leg}, ${if (gaze) "by looks and pinches alone" else "by hand"}")
         if (ctx.flag("soak")) { soak(); return }
         if (ctx.flag("leave")) { leaveSteps(); return }
+        if (ctx.flag("checks")) { checks(); return }
         val until = only ?: PLAYED
         while (true) {
             val id = game.trip.id; val was = run
@@ -145,6 +148,16 @@ class Autoplay(game: TheGame) : Actor(game) {
     /** As far toward [p] as an arm goes: a tent let go above a surface falls to it. */
     private fun reach(p: P3): P3 { val s = shoulder(1); val d = p - s; val l = d.len(); return if (l <= REACHES) p else s + d * (REACHES / l) }
 
+    /** What a normal run never does: hands out of view, the palm turned over, Settings, the mountain moved. Flag file `checks`. */
+    private suspend fun checks() {
+        await(8f) { run.climbers[0].state != ClimberState.Tent }
+        settingsAndBack(Places.done.name)
+        hops(legWay()).firstOrNull { (a, b) -> joined(a, b) == null }?.let { (a, b) -> ropeBySystemPinch(a, b) }
+        palmOnAndOff()
+        moveCamp { placer }
+        pause(3f); left.park(); right.park(); pause(1f)
+    }
+
     // ---- An expedition.
 
     /**
@@ -194,7 +207,8 @@ class Autoplay(game: TheGame) : Actor(game) {
     private suspend fun nextRope(): Boolean {
         val hop = hops(legWay()).firstOrNull { (a, b) -> joined(a, b) == null && !passed(b) } ?: return false
         val (a, b) = hop
-        if (Idea.Palm in run.level!!.ideas && !Hang.climbable(a.at, b.at, tun) && !zips(a, b)) {
+        val short = run.coil < Hang.length(a.at, b.at, tun)
+        if (Idea.Palm in run.level!!.ideas && (short || !Hang.climbable(a.at, b.at, tun) && !zips(a, b))) {
             // The way goes over the player's hand; it waits until those who are coming have come.
             if (here(a) == 0 || run.climbers.any { it.rope >= 0 || it.state == ClimberState.Walk }) return false
             return carry(a, b)
@@ -331,7 +345,7 @@ class Autoplay(game: TheGame) : Actor(game) {
         /** The last expedition a full run plays. */
         /** Metres a second at which the palm carries them. */
         const val CARRY = 0.22f
-        const val PLAYED = 2
+        const val PLAYED = 4
         const val LEG_SECONDS = 150f
         /** A rope's sag, on top of the straight line. */
         const val SLACK = 1.06f

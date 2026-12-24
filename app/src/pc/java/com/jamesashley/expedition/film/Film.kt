@@ -30,7 +30,9 @@ internal class Stage(val page: Page, private val massif: Massif, private val on:
     val run = Trek(level, massif.placed(Stand(FOOT, 0f, on), NoSurfaces), FOOT + P3(0f, .45f, .75f), tu, 0)
     val judge = Judge(massif); val scene by lazy { Scene(massif, level, tu, on) }
     lateinit var bot: Bot; private set
-    fun play(gaze: Boolean, skill: Skill, seed: Int, most: Float = 200f, each: (Bot) -> Unit) { bot = Bot(run, run, run::step, FOOT, gaze, skill, seed, page, each); bot.play(most) }
+    fun play(gaze: Boolean, skill: Skill, seed: Int, most: Float = 300f, each: (Bot) -> Unit) { bot = Bot(run, run, run::step, FOOT, gaze, skill, seed, page, each); bot.play(most); if (run.result != null) aloft = judge.aloft(run) }
+    /** Who has no ledge under the boots when a finished climb is over. */
+    var aloft: List<String> = emptyList(); private set
 
     // ---- the pictures ----
 
@@ -60,7 +62,12 @@ internal object Film {
         val words = args.toList(); val numbers = words.mapNotNull { it.toIntOrNull() }; val id = numbers.getOrNull(0) ?: 1; val seed = numbers.getOrNull(1) ?: 1; val gaze = "gaze" in words; val skill = Skill.values().firstOrNull { it.name in words } ?: Skill.careful
         val page = Pages.all.firstOrNull { it.level.id == id } ?: error("no level $id"); val on = if ("cloud" in words) Base.Cloud else Base.Top
         val name = "$id" + (if (gaze) "-gaze" else "") + (if (skill != Skill.careful) "-$skill" else "") + (if (on == Base.Cloud) "-cloud" else "") + if (seed != 1) "-s$seed" else ""
-        if ("judge" in words) Strip.make(Stage(page, Massif(page.level), on), gaze, skill, seed, name) else film(Stage(page, Massif(page.level), on), gaze, skill, seed, name, "dry" in words)
+        if ("clip" in words) { Clip.make(page, on, gaze, skill, seed, name); return }
+        if ("judge" in words) {
+            // On both of the places it will stand on, unless one is named.
+            val rock = Massif(page.level); val plain = name.replace("-cloud", "")
+            for (b in if ("cloud" in words) listOf(Base.Cloud) else if ("table" in words) listOf(Base.Top) else listOf(Base.Top, Base.Cloud)) Strip.make(Stage(page, rock, b), gaze, skill, seed, plain + if (b == Base.Cloud) "-cloud" else "")
+        } else film(Stage(page, Massif(page.level), on), gaze, skill, seed, name, "dry" in words)
     }
 
     private fun film(st: Stage, gaze: Boolean, skill: Skill, seed: Int, name: String, dry: Boolean) {
@@ -87,6 +94,7 @@ internal object Film {
         report += "Level ${level.id} ${level.name}, ${if (gaze) "look and pinch" else "by hand"}, $skill player, seed $seed: " + (st.bot.stopped?.let { "STOPPED: $it" } ?: run.result!!.let { "done in %.0f s, flag ${it.flag}, ${it.count} there".format(it.seconds) })
         for ((a, b) in dull) { val w = walk.filter { it.first in a..b }; report += "DEAD TIME: no event from %.0f to %.0f s (%.0f s); somebody walked or worked in %d%% of it".format(a, b, b - a, w.count { it.second } * 100 / w.size.coerceAtLeast(1)) }
         if (st.bot.idle > 8f) report += "IDLE HANDS: nothing to do from %.0f s on for %.0f s".format(st.bot.idleAt, st.bot.idle)
+        report += st.aloft.map { "NOT ON A LEDGE: 4 s after the end $it" }
         report += veiled.map { "HIDDEN: $it" }; for ((k, v) in st.bot.refused) report += "REFUSED: $k, $v times"; for ((w, v) in st.judge.found) report += "LOOK: $w: %.0f, at %.0f s".format(v.second, v.first)
         if (st.judge.found.isEmpty()) report += "Ropes clear of rock; climbers on their ledges and apart."
         report.forEach(::println); if (dry) { notes.filter { !it.s.endsWith(" waves") }.forEach { println("%6.1f  ${it.s}".format(it.t)) }; return }

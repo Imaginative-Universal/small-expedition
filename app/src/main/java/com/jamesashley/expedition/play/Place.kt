@@ -17,10 +17,11 @@ class Place(private val the: TheGame) : Chapter() {
 
     override suspend fun build() {
         TheGame.begun = true
-        placer = CampPlacer(ctx, the.surfaces)
+        Boards.mountain = null
+        placer = CampPlacer(ctx, the.surfaces, the.trip.level)
         the.trip.stand?.let { placer.lift(it) }
         the.trip.rock(ctx.scope)
-        view = CampView(ctx, root).also { it.build() }
+        view = CampView(ctx, root).also { it.build(the.trip.level.sky) }
         Log.i(Kit.TAG, "place: the tent waits, expedition ${the.trip.id}, the room from ${the.surfaces.source}")
     }
 
@@ -28,7 +29,7 @@ class Place(private val the: TheGame) : Chapter() {
 
     override fun update(dt: Float) {
         placer.update(dt)
-        view.draw(placer.tent, placer.held, placer.hot, placer.offer, dt, game.fade)
+        view.draw(placer.tent, placer.held, placer.hot, placer.offer, dt, game.fade, placed = placer.placed, camp = the.trip.level.camp)
         the.sounds.title(dt)
         val s = placer.placed ?: return
         if (!went) {

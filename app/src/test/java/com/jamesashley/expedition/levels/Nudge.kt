@@ -45,7 +45,7 @@ private fun nudge(from: Page, r: Random): Page {
             val x = d(); val z = d()
             now.with(v.ledges, v.legs, v.peaks.mapIndexed { j, k -> if (j != i) k else Peak(k.tip + P3(x, d(), z), k.footX + x, k.footZ + z, k.radius) }) }
         else { val i = r.nextInt(v.ledges.size); val m = if (r.nextInt(4) == 0) 5 else 1; fun d() = r.nextInt(-m, m + 1) / 100f
-            now.with(v.ledges.mapIndexed { j, l -> if (j != i) l else LedgeSpec(l.key, l.at + P3(d(), d(), d()), l.out, l.ground) }, v.legs, v.peaks) }
+            now.with(v.ledges.mapIndexed { j, l -> if (j != i) l else (l.at + P3(d(), d(), d())).let { a -> LedgeSpec(l.key, a, P3(a.x, 0f, a.z + .45f).unit(), l.ground) } }, v.legs, v.peaks) }
         val n = cost(from, next)
         if (n < c || r.nextFloat() < kotlin.math.exp(-(n - c) / (heat + .05f))) { now = next; c = n; if (c < bc) { best = now; bc = c } }
     }
