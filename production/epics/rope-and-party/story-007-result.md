@@ -45,9 +45,13 @@
 
 - `app/src/main/java/com/jamesashley/expedition/ui/Panels.kt`
 - `app/src/main/java/com/jamesashley/expedition/ui/Poster.kt`
-- `app/src/main/java/com/jamesashley/expedition/view/Title.kt`
+- `app/src/main/java/com/jamesashley/expedition/view/TitleView.kt`
 - `app/src/main/java/com/jamesashley/expedition/TheGame.kt`
 - `app/src/test/java/com/jamesashley/expedition/sim/RunTest.kt`
+- `app/src/main/java/com/jamesashley/expedition/ui/ResultText.kt`
+- `kit/src/main/java/com/jamesashley/expedition/kit/Host.kt`
+- `kit/src/main/java/com/jamesashley/expedition/kit/ui/Heading.kt`
+- `app/src/test/java/com/jamesashley/expedition/ui/ResultTextTest.kt`
 
 ## QA Test Cases
 
@@ -58,7 +62,7 @@
 **Story Type**: UI
 **Required evidence**:
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/RunTest.kt`: must exist and pass
-- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/007-result/`
+- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-007-result/`
 
 **Status**: [ ] Not yet created
 

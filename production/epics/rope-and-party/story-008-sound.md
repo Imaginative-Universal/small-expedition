@@ -42,6 +42,9 @@
 
 - `app/src/main/java/com/jamesashley/expedition/audio/Sounds.kt`
 - `kit/src/main/java/com/jamesashley/expedition/kit/audio/Sfx.kt`
+- `app/src/main/java/com/jamesashley/expedition/audio/Snd.kt`
+- `app/src/main/java/com/jamesashley/expedition/audio/Tape.kt`
+- `app/src/main/java/com/jamesashley/expedition/play/Autoplay.kt`
 
 ## QA Test Cases
 
@@ -51,7 +54,7 @@
 
 **Story Type**: Visual/Feel
 **Required evidence**:
-- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/008-sound/`
+- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-008-sound/`
 
 **Status**: [ ] Not yet created
 

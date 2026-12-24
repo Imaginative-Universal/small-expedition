@@ -1,31 +1,31 @@
-# emulator run r6-full, app code at commit ac11086; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
-06:02:36.214 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
-06:02:48.035 event 15.6 FlagShown flag 2: 0 of 2 anchors on real surfaces (scan mesh), coil 0.790
-06:02:59.677 event 27.3 TooSteep
-06:02:59.690 autoplay: step 3 (steep rope from flag 1 to flag 2 tied and tugged, nobody crossed: red while pulled=true, tugged by 0)
-06:03:09.481 autoplay: climber 0 walked back to flag 1, the steep rope still tied
-06:03:12.083 event 39.7 TakenBack meter=0.790
-06:03:12.222 autoplay: rope 1 off 0.0 s after the hand opened
-06:03:12.222 autoplay: step 4 (steep rope taken back, meter restored: meter 0.7899, was 0.7899, climber 0 0.04 m from flag 1)
-06:03:16.768 event 44.4 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
-06:03:16.862 autoplay: step 5 (both hops by the stone tied, flag 3 shown: coil 1.248, 0 frames after the tie, ropes fixed, 0 anchors on real surfaces)
-06:03:39.155 autoplay: step 6 (flag 2 planted: 22.4 s after the way was tied (AC4: 35))
-06:04:41.877 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
-# emulator run r6-wind, app code at commit ac11086; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
-06:05:08.333 event 0.1 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
-06:05:49.638 event 41.4 TakenBack meter=0.705
-# emulator run r6-wide, app code at commit ac11086; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
-06:10:26.660 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
-06:10:38.824 event 15.9 FlagShown flag 2: 0 of 2 anchors on real surfaces (scan mesh), coil 0.790
-06:10:49.690 event 26.7 TooSteep
-06:10:49.702 autoplay: step 3 (steep rope from flag 1 to flag 2 tied and tugged, nobody crossed: red while pulled=true, tugged by 0)
-06:10:59.508 autoplay: climber 0 walked back to flag 1, the steep rope still tied
-06:11:01.642 event 38.7 TakenBack meter=0.790
-06:11:01.767 autoplay: rope 1 off 0.0 s after the hand opened
-06:11:01.767 autoplay: step 4 (steep rope taken back, meter restored: meter 0.7899, was 0.7899, climber 0 0.04 m from flag 1)
-06:11:05.416 event 42.4 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
-06:11:05.549 autoplay: step 5 (both hops by the stone tied, flag 3 shown: coil 1.248, 0 frames after the tie, ropes fixed, 0 anchors on real surfaces)
-06:11:28.298 autoplay: step 6 (flag 2 planted: 22.9 s after the way was tied (AC4: 35))
-06:12:32.408 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
-# emulator run r6-dusk, app code at commit ac11086; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
-06:13:01.054 event 0.1 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
+# emulator run r7-full, app code at commit 7b9cc57; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
+06:32:34.056 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
+06:32:45.862 event 15.7 FlagShown flag 2: 0 of 2 anchors on real surfaces (scan mesh), coil 0.790
+06:32:57.481 event 27.3 TooSteep
+06:32:57.492 autoplay: step 3 (steep rope from flag 1 to flag 2 tied and tugged, nobody crossed: red while pulled=true, tugged by 0)
+06:33:07.286 autoplay: climber 0 walked back to flag 1, the steep rope still tied
+06:33:09.892 event 39.7 TakenBack meter=0.790
+06:33:09.997 autoplay: rope 1 off 0.0 s after the hand opened
+06:33:09.997 autoplay: step 4 (steep rope taken back, meter restored: meter 0.7899, was 0.7899, climber 0 0.05 m from flag 1)
+06:33:14.474 event 44.3 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
+06:33:14.583 autoplay: step 5 (both hops by the stone tied, flag 3 shown: coil 1.248, 0 frames after the tie, ropes fixed, 0 anchors on real surfaces)
+06:33:36.856 autoplay: step 6 (flag 2 planted: 22.4 s after the way was tied (AC4: 35))
+06:34:40.753 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
+# emulator run r7-wind, app code at commit 7b9cc57; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
+06:35:06.115 event 0.1 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
+06:35:47.469 event 41.5 TakenBack meter=0.705
+# emulator run r7-wide, app code at commit 7b9cc57; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
+06:40:24.486 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
+06:40:36.863 event 15.8 FlagShown flag 2: 0 of 2 anchors on real surfaces (scan mesh), coil 0.790
+06:40:47.756 event 26.7 TooSteep
+06:40:47.766 autoplay: step 3 (steep rope from flag 1 to flag 2 tied and tugged, nobody crossed: red while pulled=true, tugged by 0)
+06:40:57.567 autoplay: climber 0 walked back to flag 1, the steep rope still tied
+06:40:59.726 event 38.7 TakenBack meter=0.790
+06:40:59.842 autoplay: rope 1 off 0.0 s after the hand opened
+06:40:59.842 autoplay: step 4 (steep rope taken back, meter restored: meter 0.7899, was 0.7899, climber 0 0.05 m from flag 1)
+06:41:03.465 event 42.4 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
+06:41:03.597 autoplay: step 5 (both hops by the stone tied, flag 3 shown: coil 1.248, 0 frames after the tie, ropes fixed, 0 anchors on real surfaces)
+06:41:26.323 autoplay: step 6 (flag 2 planted: 22.8 s after the way was tied (AC4: 35))
+06:42:31.477 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
+# emulator run r7-dusk, app code at commit 7b9cc57; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
+06:42:58.825 event 0.1 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248

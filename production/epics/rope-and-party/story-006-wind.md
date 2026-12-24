@@ -44,9 +44,11 @@
 
 - `app/src/main/java/com/jamesashley/expedition/sim/Weather.kt`
 - `app/src/main/java/com/jamesashley/expedition/sim/Party.kt`
-- `app/src/main/java/com/jamesashley/expedition/view/Figures.kt`
+- `app/src/main/java/com/jamesashley/expedition/view/Puppet.kt`
 - `app/src/main/java/com/jamesashley/expedition/play/Autoplay.kt`
 - `app/src/test/java/com/jamesashley/expedition/sim/WindTest.kt`
+- `app/src/main/java/com/jamesashley/expedition/view/Live.kt`
+- `app/src/test/java/com/jamesashley/expedition/view/SightTest.kt`
 
 ## QA Test Cases
 
@@ -57,7 +59,7 @@
 **Story Type**: Integration
 **Required evidence**:
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/WindTest.kt`: must exist and pass
-- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/006-wind/`
+- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-006-wind/`
 
 **Status**: [ ] Not yet created
 

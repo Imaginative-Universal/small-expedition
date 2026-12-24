@@ -57,7 +57,7 @@
 **Story Type**: Logic
 **Required evidence**:
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/MountainTest.kt`, `app/src/test/java/com/jamesashley/expedition/sim/WholeRunTest.kt`: must exist and pass
-- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/003-mountain/`
+- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-003-mountain/`
 
 **Status**: [ ] Not yet created
 

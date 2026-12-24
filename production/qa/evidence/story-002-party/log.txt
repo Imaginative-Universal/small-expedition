@@ -1,105 +1,105 @@
-# emulator run r6-full, app code at commit ac11086; lines matching: step (1|2|6) |SteppedOn|FlagPlanted
-06:02:39.206 event 7.0 SteppedOn
-06:02:39.314 autoplay: step 1 (first rope tied, meter as AC1: 0.750 to 0.311, climbable=true)
-06:02:40.040 event 7.8 SteppedOn
-06:02:40.877 event 8.7 SteppedOn
-06:02:41.905 event 9.5 SteppedOn
-06:02:42.761 event 10.4 SteppedOn
-06:02:43.633 event 11.2 SteppedOn
-06:02:48.035 event 15.6 FlagPlanted flag 1 by 0
-06:02:48.046 autoplay: step 2 (flag 1 planted: by 0, 8.6 s after the tie (AC1: 12))
-06:03:14.527 event 42.1 SteppedOn
-06:03:16.040 event 43.6 SteppedOn
-06:03:17.557 event 45.2 SteppedOn
-06:03:19.073 event 46.7 SteppedOn
-06:03:20.594 event 48.2 SteppedOn
-06:03:22.111 event 49.7 SteppedOn
-06:03:26.840 event 54.4 SteppedOn
-06:03:28.353 event 56.0 SteppedOn
-06:03:29.878 event 57.5 SteppedOn
-06:03:31.388 event 59.0 SteppedOn
-06:03:32.902 event 60.5 SteppedOn
-06:03:34.416 event 62.0 SteppedOn
-06:03:39.143 event 66.7 FlagPlanted flag 2 by 0
-06:03:39.155 autoplay: step 6 (flag 2 planted: 22.4 s after the way was tied (AC4: 35))
-06:03:42.224 event 69.8 SteppedOn
-06:03:43.442 event 71.0 SteppedOn
-06:03:44.667 event 72.3 SteppedOn
-06:03:46.983 event 74.6 SteppedOn
-06:03:49.086 event 76.7 SteppedOn
-06:03:50.315 event 77.9 SteppedOn
-06:04:00.761 event 88.4 SteppedOn
-06:04:03.050 event 90.7 SteppedOn
-06:04:11.432 event 91.9 SteppedOn
-06:04:12.633 event 93.1 SteppedOn
-06:04:13.854 event 94.3 SteppedOn
-06:04:15.079 event 95.5 SteppedOn
-06:04:26.483 event 106.9 FlagPlanted flag 3 by 2
-# emulator run r6-wind, app code at commit ac11086; lines matching: step (1|2|6) |SteppedOn|FlagPlanted
-06:05:12.581 event 4.3 SteppedOn
-06:05:13.799 event 5.5 SteppedOn
-06:05:15.016 event 6.8 SteppedOn
-06:05:16.235 event 8.0 SteppedOn
-06:05:17.459 event 9.2 SteppedOn
-06:05:18.683 event 10.4 SteppedOn
-06:05:32.437 event 24.2 SteppedOn
-06:05:33.779 event 25.5 SteppedOn
-06:05:35.002 event 26.7 SteppedOn
-06:05:36.226 event 28.0 SteppedOn
-06:05:43.352 event 35.1 SteppedOn
-06:05:46.883 event 38.6 SteppedOn
-06:05:52.526 event 44.3 FlagPlanted flag 3 by 0
-06:05:58.490 event 50.2 SteppedOn
-06:06:01.034 event 52.8 SteppedOn
-06:06:02.547 event 54.3 SteppedOn
-06:06:17.499 event 65.1 SteppedOn
-06:06:19.022 event 66.6 SteppedOn
-06:06:19.540 event 67.1 SteppedOn
-06:06:29.799 event 77.4 SteppedOn
-06:06:31.318 event 78.9 SteppedOn
-06:06:31.837 event 79.4 SteppedOn
-06:06:37.917 event 85.5 SteppedOn
-06:06:39.437 event 87.0 SteppedOn
-06:06:44.131 event 91.7 SteppedOn
-06:06:46.032 event 93.6 SteppedOn
-06:06:47.798 event 95.4 SteppedOn
-06:06:52.245 event 99.8 SteppedOn
-06:07:00.819 event 108.0 SteppedOn
-# emulator run r6-wide, app code at commit ac11086; lines matching: step (1|2|6) |SteppedOn|FlagPlanted
-06:10:29.858 event 7.2 SteppedOn
-06:10:29.967 autoplay: step 1 (first rope tied, meter as AC1: 0.750 to 0.311, climbable=true)
-06:10:30.707 event 8.1 SteppedOn
-06:10:31.557 event 8.9 SteppedOn
-06:10:32.392 event 9.7 SteppedOn
-06:10:33.472 event 10.6 SteppedOn
-06:10:34.414 event 11.4 SteppedOn
-06:10:38.824 event 15.9 FlagPlanted flag 1 by 0
-06:10:38.840 autoplay: step 2 (flag 1 planted: by 0, 8.6 s after the tie (AC1: 12))
-06:11:03.672 event 40.7 SteppedOn
-06:11:05.185 event 42.2 SteppedOn
-06:11:06.695 event 43.7 SteppedOn
-06:11:08.213 event 45.2 SteppedOn
-06:11:09.729 event 46.8 SteppedOn
-06:11:11.252 event 48.3 SteppedOn
-06:11:15.979 event 53.0 SteppedOn
-06:11:17.499 event 54.5 SteppedOn
-06:11:19.014 event 56.0 SteppedOn
-06:11:20.525 event 57.6 SteppedOn
-06:11:22.037 event 59.1 SteppedOn
-06:11:23.549 event 60.6 SteppedOn
-06:11:28.281 event 65.3 FlagPlanted flag 2 by 0
-06:11:28.298 autoplay: step 6 (flag 2 planted: 22.9 s after the way was tied (AC4: 35))
-06:11:31.824 event 68.9 SteppedOn
-06:11:33.041 event 70.1 SteppedOn
-06:11:34.257 event 71.3 SteppedOn
-06:11:36.576 event 73.6 SteppedOn
-06:11:38.691 event 75.7 SteppedOn
-06:11:39.910 event 76.9 SteppedOn
-06:11:50.359 event 87.4 SteppedOn
-06:11:52.644 event 89.7 SteppedOn
-06:11:53.859 event 90.9 SteppedOn
-06:12:02.541 event 92.1 SteppedOn
-06:12:03.757 event 93.3 SteppedOn
-06:12:04.979 event 94.5 SteppedOn
-06:12:16.390 event 106.0 FlagPlanted flag 3 by 2
-# emulator run r6-dusk, app code at commit ac11086; lines matching: step (1|2|6) |SteppedOn|FlagPlanted
+# emulator run r7-full, app code at commit 7b9cc57; lines matching: step (1|2|6) |SteppedOn|FlagPlanted
+06:32:37.068 event 7.0 SteppedOn
+06:32:37.177 autoplay: step 1 (first rope tied, meter as AC1: 0.750 to 0.311, climbable=true)
+06:32:37.912 event 7.9 SteppedOn
+06:32:38.752 event 8.7 SteppedOn
+06:32:39.691 event 9.5 SteppedOn
+06:32:40.600 event 10.4 SteppedOn
+06:32:41.444 event 11.2 SteppedOn
+06:32:45.862 event 15.7 FlagPlanted flag 1 by 0
+06:32:45.875 autoplay: step 2 (flag 1 planted: by 0, 8.6 s after the tie (AC1: 12))
+06:33:12.240 event 42.0 SteppedOn
+06:33:13.756 event 43.5 SteppedOn
+06:33:15.267 event 45.1 SteppedOn
+06:33:16.786 event 46.6 SteppedOn
+06:33:18.301 event 48.1 SteppedOn
+06:33:19.825 event 49.6 SteppedOn
+06:33:24.536 event 54.3 SteppedOn
+06:33:26.064 event 55.9 SteppedOn
+06:33:27.581 event 57.4 SteppedOn
+06:33:29.091 event 58.9 SteppedOn
+06:33:30.605 event 60.4 SteppedOn
+06:33:32.130 event 61.9 SteppedOn
+06:33:36.840 event 66.6 FlagPlanted flag 2 by 0
+06:33:36.856 autoplay: step 6 (flag 2 planted: 22.4 s after the way was tied (AC4: 35))
+06:33:39.941 event 69.7 SteppedOn
+06:33:41.168 event 71.0 SteppedOn
+06:33:42.385 event 72.2 SteppedOn
+06:33:44.699 event 74.5 SteppedOn
+06:33:46.802 event 76.6 SteppedOn
+06:33:48.405 event 78.2 SteppedOn
+06:33:59.919 event 89.7 SteppedOn
+06:34:01.170 event 91.0 SteppedOn
+06:34:10.251 event 92.9 SteppedOn
+06:34:11.466 event 94.1 SteppedOn
+06:34:12.710 event 95.4 SteppedOn
+06:34:13.932 event 96.6 SteppedOn
+06:34:24.618 event 107.3 FlagPlanted flag 3 by 0
+# emulator run r7-wind, app code at commit 7b9cc57; lines matching: step (1|2|6) |SteppedOn|FlagPlanted
+06:35:10.369 event 4.4 SteppedOn
+06:35:11.591 event 5.6 SteppedOn
+06:35:12.807 event 6.8 SteppedOn
+06:35:14.031 event 8.0 SteppedOn
+06:35:15.251 event 9.2 SteppedOn
+06:35:16.468 event 10.5 SteppedOn
+06:35:30.224 event 24.2 SteppedOn
+06:35:31.566 event 25.6 SteppedOn
+06:35:32.786 event 26.8 SteppedOn
+06:35:34.002 event 28.0 SteppedOn
+06:35:41.151 event 35.1 SteppedOn
+06:35:44.672 event 38.7 SteppedOn
+06:35:50.310 event 44.3 FlagPlanted flag 3 by 0
+06:35:56.314 event 50.3 SteppedOn
+06:35:58.834 event 52.8 SteppedOn
+06:36:00.356 event 54.3 SteppedOn
+06:36:15.283 event 65.1 SteppedOn
+06:36:16.815 event 66.6 SteppedOn
+06:36:17.343 event 67.2 SteppedOn
+06:36:27.586 event 77.4 SteppedOn
+06:36:29.100 event 78.9 SteppedOn
+06:36:29.645 event 79.5 SteppedOn
+06:36:35.690 event 85.5 SteppedOn
+06:36:37.204 event 87.0 SteppedOn
+06:36:41.952 event 91.8 SteppedOn
+06:36:43.800 event 93.6 SteppedOn
+06:36:45.566 event 95.4 SteppedOn
+06:36:50.069 event 99.9 SteppedOn
+06:36:58.186 event 108.0 SteppedOn
+# emulator run r7-wide, app code at commit 7b9cc57; lines matching: step (1|2|6) |SteppedOn|FlagPlanted
+06:40:27.714 event 7.2 SteppedOn
+06:40:27.835 autoplay: step 1 (first rope tied, meter as AC1: 0.750 to 0.311, climbable=true)
+06:40:28.561 event 8.0 SteppedOn
+06:40:29.712 event 8.9 SteppedOn
+06:40:30.738 event 9.7 SteppedOn
+06:40:31.580 event 10.5 SteppedOn
+06:40:32.414 event 11.4 SteppedOn
+06:40:36.863 event 15.8 FlagPlanted flag 1 by 0
+06:40:36.892 autoplay: step 2 (flag 1 planted: by 0, 8.6 s after the tie (AC1: 12))
+06:41:01.721 event 40.7 SteppedOn
+06:41:03.235 event 42.2 SteppedOn
+06:41:04.744 event 43.7 SteppedOn
+06:41:06.260 event 45.2 SteppedOn
+06:41:07.776 event 46.7 SteppedOn
+06:41:09.296 event 48.3 SteppedOn
+06:41:14.015 event 53.0 SteppedOn
+06:41:15.533 event 54.5 SteppedOn
+06:41:17.052 event 56.0 SteppedOn
+06:41:18.569 event 57.5 SteppedOn
+06:41:20.079 event 59.0 SteppedOn
+06:41:21.605 event 60.6 SteppedOn
+06:41:26.310 event 65.3 FlagPlanted flag 2 by 0
+06:41:26.323 autoplay: step 6 (flag 2 planted: 22.8 s after the way was tied (AC4: 35))
+06:41:29.858 event 68.8 SteppedOn
+06:41:31.077 event 70.0 SteppedOn
+06:41:32.298 event 71.3 SteppedOn
+06:41:34.616 event 73.6 SteppedOn
+06:41:36.717 event 75.7 SteppedOn
+06:41:38.312 event 77.3 SteppedOn
+06:41:49.833 event 88.8 SteppedOn
+06:41:51.098 event 90.1 SteppedOn
+06:42:00.478 event 92.0 SteppedOn
+06:42:01.711 event 93.2 SteppedOn
+06:42:02.948 event 94.4 SteppedOn
+06:42:04.166 event 95.7 SteppedOn
+06:42:14.860 event 106.3 FlagPlanted flag 3 by 0
+# emulator run r7-dusk, app code at commit 7b9cc57; lines matching: step (1|2|6) |SteppedOn|FlagPlanted

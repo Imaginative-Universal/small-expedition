@@ -40,9 +40,12 @@
 
 ## Files
 
-- `app/src/main/java/com/jamesashley/expedition/view/Figures.kt`
+- `app/src/main/java/com/jamesashley/expedition/view/Puppet.kt`
 - `app/src/main/java/com/jamesashley/expedition/view/Props.kt`
-- `app/src/main/java/com/jamesashley/expedition/view/Palette.kt`
+- `app/src/main/java/com/jamesashley/expedition/view/Paint.kt`
+- `app/src/main/java/com/jamesashley/expedition/view/ClimbView.kt`
+- `app/src/main/java/com/jamesashley/expedition/view/TitleView.kt`
+- `app/src/main/java/com/jamesashley/expedition/view/Live.kt`
 
 ## QA Test Cases
 
@@ -52,7 +55,7 @@
 
 **Story Type**: Visual/Feel
 **Required evidence**:
-- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/009-figures/`
+- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-009-figures/`
 
 **Status**: [ ] Not yet created
 

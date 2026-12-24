@@ -42,7 +42,7 @@
 
 - `app/src/main/java/com/jamesashley/expedition/sim/Expedition.kt`
 - `app/src/main/java/com/jamesashley/expedition/play/Autoplay.kt`
-- `app/src/main/java/com/jamesashley/expedition/view/Ropes.kt`
+- `app/src/main/java/com/jamesashley/expedition/view/Live.kt`
 - `app/src/test/java/com/jamesashley/expedition/sim/LookTest.kt`
 
 ## QA Test Cases
@@ -54,7 +54,7 @@
 **Story Type**: Integration
 **Required evidence**:
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/LookTest.kt`: must exist and pass
-- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/005-look/`
+- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-005-look/`
 
 **Status**: [ ] Not yet created
 

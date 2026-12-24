@@ -43,7 +43,7 @@ STORIES = {
     "story-006-wind": (
         ["sim/Weather.kt", "sim/Party.kt", "view/Live.kt", "view/ClimbView.kt"],
         r"step (9|10|11|21|22|23|24) |Gust|Slipped|Rescued|Fell|lifted|wind:|Dusk",
-        [(F, "Slipped", 2.2, "one-slipped", "760:760:760:480"), (F, "Rescued", 0.3, "lifted-back", "760:760:760:480"), (F, "GustBlow", 1.2, "the-gust-blows"),
+        [(F, "Slipped", 1.9, "one-slipped", "760:760:760:480"), (F, "Rescued", 0.3, "lifted-back", "760:760:760:480"), (F, "GustBlow", 1.2, "the-gust-blows"),
          (W, "Fell", 0.7, "falling", "760:760:760:480"), (W, "DuskWarn", 1.5, "dusk")]),
     "story-007-result": (
         ["TheGame.kt", "ui/Panels.kt", "ui/Poster.kt", "ui/ResultText.kt", "KIT/Host.kt", "KIT/ui/Heading.kt"], r"step (0|12|13|14|24|27|29|30) |press:|title:|Done",

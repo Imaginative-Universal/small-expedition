@@ -41,9 +41,10 @@
 ## Files
 
 - `app/src/main/java/com/jamesashley/expedition/sim/Party.kt`
-- `app/src/main/java/com/jamesashley/expedition/view/Figures.kt`
+- `app/src/main/java/com/jamesashley/expedition/view/Puppet.kt`
 - `app/src/main/java/com/jamesashley/expedition/view/Props.kt`
 - `app/src/test/java/com/jamesashley/expedition/sim/PartyTest.kt`
+- `app/src/main/java/com/jamesashley/expedition/view/Live.kt`
 
 ## QA Test Cases
 
@@ -54,7 +55,7 @@
 **Story Type**: Integration
 **Required evidence**:
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/PartyTest.kt`: must exist and pass
-- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/002-party/`
+- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-002-party/`
 
 **Status**: [ ] Not yet created
 

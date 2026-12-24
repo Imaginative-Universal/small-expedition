@@ -50,7 +50,7 @@
 - `app/src/main/java/com/jamesashley/expedition/play/Climb.kt`
 - `app/src/main/java/com/jamesashley/expedition/play/Grabber.kt`
 - `app/src/main/java/com/jamesashley/expedition/play/Autoplay.kt`
-- `app/src/main/java/com/jamesashley/expedition/view/Ropes.kt`
+- `app/src/main/java/com/jamesashley/expedition/view/Live.kt`
 - `kit/src/main/java/com/jamesashley/expedition/kit/scene/Solids.kt`
 - `kit/src/main/java/com/jamesashley/expedition/kit/Host.kt`
 - `kit/src/main/java/com/jamesashley/expedition/kit/platform/Hands.kt`
@@ -68,7 +68,7 @@
 **Story Type**: Integration
 **Required evidence**:
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/RopeTest.kt`, `app/src/test/java/com/jamesashley/expedition/sim/GrabTest.kt`: must exist and pass
-- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/001-rope/`
+- Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-001-rope/`
 
 **Status**: [ ] Not yet created
 

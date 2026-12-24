@@ -1,208 +1,206 @@
-# emulator run r6-full, app code at commit ac11086; lines matching: view:|climb cost|frames:|title view
-06:02:27.462 title view: 4 mesh entities, largest upload 171 KB
-06:02:32.301 view: 45 mesh entities made, at most 24 drawn at once; largest upload 195 KB a frame (and 55 KB for the autoplay's hands)
-06:02:37.172 frames: worst gap 240 ms, 15 over 50 ms in 10 s; update 10.2 ms, worst 96.0, 581 times
-06:02:42.412 view: worst upload 195 KB a frame, now 938 moving and 0 still quads, 0 lost; 2 ledges; autoplay's hands 55 KB more
-06:02:42.412 climb cost: sim 0.13 ms, writing 0.85 ms, uploads 11.40 ms (means), worst together 289.6
-06:02:47.397 frames: worst gap 291 ms, 2 over 50 ms in 10 s; update 12.3 ms, worst 289.7, 658 times
-06:02:52.419 view: worst upload 174 KB a frame, now 756 moving and 481 still quads, 0 lost; 4 ledges; autoplay's hands 15 KB more
-06:02:52.419 climb cost: sim 0.14 ms, writing 0.98 ms, uploads 11.07 ms (means), worst together 66.7
-06:02:57.389 frames: worst gap 53 ms, 1 over 50 ms in 10 s; update 12.1 ms, worst 46.8, 662 times
-06:03:02.431 view: worst upload 151 KB a frame, now 838 moving and 238 still quads, 0 lost; 4 ledges; autoplay's hands 14 KB more
-06:03:02.431 climb cost: sim 0.12 ms, writing 0.83 ms, uploads 11.06 ms (means), worst together 35.0
-06:03:07.399 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 31.3, 671 times
-06:03:12.430 view: worst upload 160 KB a frame, now 891 moving and 0 still quads, 0 lost; 4 ledges; autoplay's hands 15 KB more
-06:03:12.430 climb cost: sim 0.10 ms, writing 0.83 ms, uploads 10.90 ms (means), worst together 32.0
-06:03:17.410 frames: worst gap 41 ms, 0 over 50 ms in 10 s; update 12.1 ms, worst 35.6, 659 times
-06:03:22.423 view: worst upload 182 KB a frame, now 794 moving and 411 still quads, 0 lost; 6 ledges; autoplay's hands 15 KB more
-06:03:22.423 climb cost: sim 0.11 ms, writing 0.84 ms, uploads 11.11 ms (means), worst together 35.5
-06:03:27.415 frames: worst gap 33 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 28.0, 672 times
-06:03:32.451 view: worst upload 151 KB a frame, now 865 moving and 411 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:03:32.451 climb cost: sim 0.10 ms, writing 0.79 ms, uploads 11.09 ms (means), worst together 29.1
-06:03:37.432 frames: worst gap 33 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 29.2, 665 times
-06:03:42.453 view: worst upload 185 KB a frame, now 1081 moving and 411 still quads, 0 lost; 6 ledges; autoplay's hands 15 KB more
-06:03:42.453 climb cost: sim 0.09 ms, writing 0.88 ms, uploads 10.91 ms (means), worst together 27.6
-06:03:47.442 frames: worst gap 33 ms, 0 over 50 ms in 10 s; update 12.1 ms, worst 29.2, 663 times
-06:03:52.466 view: worst upload 188 KB a frame, now 813 moving and 877 still quads, 0 lost; 6 ledges; autoplay's hands 15 KB more
-06:03:52.466 climb cost: sim 0.13 ms, writing 1.00 ms, uploads 10.84 ms (means), worst together 29.0
-06:03:57.446 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 24.8, 679 times
-06:04:02.467 view: worst upload 188 KB a frame, now 1013 moving and 346 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:04:02.467 climb cost: sim 0.08 ms, writing 0.93 ms, uploads 10.67 ms (means), worst together 31.1
-06:04:07.443 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 11.4 ms, worst 31.3, 468 times
-06:04:17.465 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 11.7 ms, worst 30.2, 407 times
-06:04:19.614 view: worst upload 188 KB a frame, now 739 moving and 877 still quads, 0 lost; 6 ledges; autoplay's hands 29 KB more
-06:04:19.614 climb cost: sim 0.11 ms, writing 0.83 ms, uploads 10.13 ms (means), worst together 30.2
-06:04:27.475 frames: worst gap 36 ms, 0 over 50 ms in 10 s; update 11.6 ms, worst 25.9, 681 times
-06:04:29.630 view: worst upload 188 KB a frame, now 584 moving and 1095 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:04:29.630 climb cost: sim 0.09 ms, writing 0.85 ms, uploads 11.06 ms (means), worst together 26.1
-06:04:37.552 frames: worst gap 117 ms, 3 over 50 ms in 10 s; update 12.0 ms, worst 28.5, 655 times
-06:04:37.939 view: 45 mesh entities made, at most 24 drawn at once; largest upload 195 KB a frame (and 55 KB for the autoplay's hands)
-06:04:47.575 frames: worst gap 90 ms, 4 over 50 ms in 10 s; update 11.8 ms, worst 26.8, 663 times
-06:04:47.893 view: worst upload 195 KB a frame, now 860 moving and 0 still quads, 0 lost; 2 ledges; autoplay's hands 55 KB more
-06:04:47.894 climb cost: sim 0.04 ms, writing 0.53 ms, uploads 11.38 ms (means), worst together 26.7
-06:04:57.571 frames: worst gap 25 ms, 0 over 50 ms in 10 s; update 11.7 ms, worst 24.6, 690 times
-06:04:57.895 view: worst upload 148 KB a frame, now 850 moving and 0 still quads, 0 lost; 2 ledges
-06:04:57.896 climb cost: sim 0.04 ms, writing 0.65 ms, uploads 10.94 ms (means), worst together 24.5
-# emulator run r6-wind, app code at commit ac11086; lines matching: view:|climb cost|frames:|title view
-06:05:03.736 title view: 4 mesh entities, largest upload 171 KB
-06:05:08.332 view: 45 mesh entities made, at most 24 drawn at once; largest upload 195 KB a frame (and 55 KB for the autoplay's hands)
-06:05:13.284 frames: worst gap 135 ms, 12 over 50 ms in 10 s; update 9.5 ms, worst 59.2, 635 times
-06:05:18.283 view: worst upload 195 KB a frame, now 1060 moving and 346 still quads, 0 lost; 6 ledges; autoplay's hands 55 KB more
-06:05:18.283 climb cost: sim 0.20 ms, writing 1.21 ms, uploads 10.75 ms (means), worst together 28.3
-06:05:23.281 frames: worst gap 39 ms, 0 over 50 ms in 10 s; update 12.4 ms, worst 26.7, 659 times
-06:05:28.298 view: worst upload 188 KB a frame, now 589 moving and 1095 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:05:28.298 climb cost: sim 0.15 ms, writing 0.88 ms, uploads 10.77 ms (means), worst together 25.0
-06:05:33.298 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 11.7 ms, worst 27.9, 675 times
-06:05:38.303 view: worst upload 188 KB a frame, now 645 moving and 1095 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:05:38.303 climb cost: sim 0.15 ms, writing 0.94 ms, uploads 10.09 ms (means), worst together 27.6
-06:05:43.297 frames: worst gap 36 ms, 0 over 50 ms in 10 s; update 11.2 ms, worst 31.6, 692 times
-06:05:48.310 view: worst upload 188 KB a frame, now 1031 moving and 877 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:05:48.310 climb cost: sim 0.13 ms, writing 0.96 ms, uploads 11.14 ms (means), worst together 35.3
-06:05:53.294 frames: worst gap 42 ms, 0 over 50 ms in 10 s; update 12.3 ms, worst 35.5, 658 times
-06:05:58.315 view: worst upload 177 KB a frame, now 885 moving and 652 still quads, 0 lost; 7 ledges; autoplay's hands 15 KB more
-06:05:58.315 climb cost: sim 0.10 ms, writing 0.85 ms, uploads 10.72 ms (means), worst together 33.7
-06:06:03.309 frames: worst gap 36 ms, 0 over 50 ms in 10 s; update 11.8 ms, worst 33.8, 672 times
-06:06:08.320 view: worst upload 185 KB a frame, now 686 moving and 1078 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
-06:06:08.320 climb cost: sim 0.13 ms, writing 0.80 ms, uploads 10.74 ms (means), worst together 33.3
-06:06:13.313 frames: worst gap 35 ms, 0 over 50 ms in 10 s; update 11.5 ms, worst 33.4, 480 times
-06:06:22.486 view: worst upload 185 KB a frame, now 687 moving and 1078 still quads, 0 lost; 7 ledges; autoplay's hands 29 KB more
-06:06:22.486 climb cost: sim 0.15 ms, writing 0.89 ms, uploads 10.98 ms (means), worst together 31.2
-06:06:23.337 frames: worst gap 33 ms, 0 over 50 ms in 10 s; update 12.3 ms, worst 31.3, 580 times
-06:06:32.498 view: worst upload 185 KB a frame, now 982 moving and 652 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
-06:06:32.498 climb cost: sim 0.13 ms, writing 0.81 ms, uploads 10.82 ms (means), worst together 30.7
-06:06:33.347 frames: worst gap 40 ms, 0 over 50 ms in 10 s; update 11.8 ms, worst 30.9, 670 times
-06:06:42.514 view: worst upload 185 KB a frame, now 654 moving and 1078 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
-06:06:42.515 climb cost: sim 0.12 ms, writing 0.68 ms, uploads 10.71 ms (means), worst together 28.8
-06:06:43.354 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 11.6 ms, worst 28.9, 673 times
-06:06:52.531 view: worst upload 185 KB a frame, now 590 moving and 1078 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
-06:06:52.531 climb cost: sim 0.12 ms, writing 0.80 ms, uploads 11.57 ms (means), worst together 27.9
-06:06:53.365 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 12.5 ms, worst 28.0, 664 times
-06:07:02.931 view: worst upload 185 KB a frame, now 592 moving and 1078 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
-06:07:02.932 climb cost: sim 0.08 ms, writing 0.80 ms, uploads 11.38 ms (means), worst together 365.5
-06:07:03.765 frames: worst gap 368 ms, 3 over 50 ms in 10 s; update 12.3 ms, worst 365.6, 640 times
-06:07:12.945 view: worst upload 185 KB a frame, now 945 moving and 652 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
-06:07:12.945 climb cost: sim 0.10 ms, writing 0.75 ms, uploads 11.38 ms (means), worst together 43.4
-06:07:13.771 frames: worst gap 47 ms, 0 over 50 ms in 10 s; update 12.4 ms, worst 43.5, 649 times
-06:07:22.947 view: worst upload 185 KB a frame, now 649 moving and 1078 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
-06:07:22.948 climb cost: sim 0.07 ms, writing 0.74 ms, uploads 11.05 ms (means), worst together 31.5
-06:07:23.780 frames: worst gap 65 ms, 2 over 50 ms in 10 s; update 11.9 ms, worst 31.6, 663 times
-06:07:32.958 view: worst upload 112 KB a frame, now 648 moving and 1078 still quads, 0 lost; 7 ledges
-06:07:32.958 climb cost: sim 0.03 ms, writing 0.56 ms, uploads 10.91 ms (means), worst together 28.7
-06:07:33.797 frames: worst gap 34 ms, 0 over 50 ms in 10 s; update 11.5 ms, worst 28.8, 681 times
-06:07:42.968 view: worst upload 112 KB a frame, now 657 moving and 1078 still quads, 0 lost; 7 ledges
-06:07:42.968 climb cost: sim 0.03 ms, writing 0.56 ms, uploads 11.10 ms (means), worst together 34.8
-06:07:43.798 frames: worst gap 36 ms, 0 over 50 ms in 10 s; update 11.6 ms, worst 34.9, 689 times
-06:07:52.980 view: worst upload 113 KB a frame, now 649 moving and 1078 still quads, 0 lost; 7 ledges
-06:07:52.980 climb cost: sim 0.03 ms, writing 0.56 ms, uploads 11.86 ms (means), worst together 28.0
-06:07:53.815 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 12.6 ms, worst 28.1, 655 times
-06:08:02.976 view: worst upload 112 KB a frame, now 652 moving and 1078 still quads, 0 lost; 7 ledges
-06:08:02.976 climb cost: sim 0.03 ms, writing 0.54 ms, uploads 10.97 ms (means), worst together 29.5
-06:08:03.818 frames: worst gap 33 ms, 0 over 50 ms in 10 s; update 11.7 ms, worst 29.6, 680 times
-06:08:12.990 view: worst upload 113 KB a frame, now 647 moving and 1078 still quads, 0 lost; 7 ledges
-06:08:12.990 climb cost: sim 0.03 ms, writing 0.56 ms, uploads 11.20 ms (means), worst together 32.0
-06:08:13.828 frames: worst gap 33 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 32.1, 673 times
-06:08:23.008 view: worst upload 112 KB a frame, now 651 moving and 1078 still quads, 0 lost; 7 ledges
-06:08:23.008 climb cost: sim 0.03 ms, writing 0.55 ms, uploads 10.90 ms (means), worst together 24.5
-06:08:23.836 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 11.4 ms, worst 24.5, 684 times
-# emulator run r6-wide, app code at commit ac11086; lines matching: view:|climb cost|frames:|title view
-06:10:18.009 title view: 4 mesh entities, largest upload 171 KB
-06:10:22.679 view: 45 mesh entities made, at most 24 drawn at once; largest upload 195 KB a frame (and 55 KB for the autoplay's hands)
-06:10:27.658 frames: worst gap 164 ms, 15 over 50 ms in 10 s; update 10.3 ms, worst 159.8, 569 times
-06:10:32.661 view: worst upload 195 KB a frame, now 769 moving and 0 still quads, 0 lost; 2 ledges; autoplay's hands 55 KB more
-06:10:32.661 climb cost: sim 0.14 ms, writing 0.80 ms, uploads 11.58 ms (means), worst together 159.7
-06:10:38.010 frames: worst gap 322 ms, 3 over 50 ms in 10 s; update 12.5 ms, worst 320.8, 650 times
-06:10:42.998 view: worst upload 141 KB a frame, now 625 moving and 481 still quads, 0 lost; 4 ledges; autoplay's hands 14 KB more
-06:10:42.999 climb cost: sim 0.14 ms, writing 0.90 ms, uploads 11.63 ms (means), worst together 320.7
-06:10:47.995 frames: worst gap 40 ms, 0 over 50 ms in 10 s; update 12.2 ms, worst 39.4, 647 times
-06:10:53.010 view: worst upload 127 KB a frame, now 708 moving and 238 still quads, 0 lost; 4 ledges; autoplay's hands 14 KB more
-06:10:53.010 climb cost: sim 0.12 ms, writing 0.79 ms, uploads 10.73 ms (means), worst together 39.3
-06:10:58.005 frames: worst gap 41 ms, 0 over 50 ms in 10 s; update 11.6 ms, worst 39.8, 672 times
-06:11:03.018 view: worst upload 127 KB a frame, now 611 moving and 238 still quads, 0 lost; 4 ledges; autoplay's hands 14 KB more
-06:11:03.018 climb cost: sim 0.10 ms, writing 0.70 ms, uploads 10.87 ms (means), worst together 39.7
-06:11:08.018 frames: worst gap 35 ms, 0 over 50 ms in 10 s; update 11.6 ms, worst 32.3, 673 times
-06:11:13.039 view: worst upload 139 KB a frame, now 589 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:11:13.039 climb cost: sim 0.12 ms, writing 0.79 ms, uploads 10.52 ms (means), worst together 32.1
-06:11:18.024 frames: worst gap 36 ms, 0 over 50 ms in 10 s; update 11.3 ms, worst 28.9, 678 times
-06:11:23.040 view: worst upload 130 KB a frame, now 757 moving and 411 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:11:23.041 climb cost: sim 0.11 ms, writing 0.72 ms, uploads 10.49 ms (means), worst together 28.8
-06:11:28.028 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 11.8 ms, worst 26.7, 666 times
-06:11:33.039 view: worst upload 167 KB a frame, now 658 moving and 877 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:11:33.039 climb cost: sim 0.11 ms, writing 0.81 ms, uploads 10.77 ms (means), worst together 27.6
-06:11:38.029 frames: worst gap 40 ms, 0 over 50 ms in 10 s; update 11.7 ms, worst 30.3, 673 times
-06:11:43.045 view: worst upload 188 KB a frame, now 750 moving and 877 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:11:43.045 climb cost: sim 0.12 ms, writing 0.93 ms, uploads 10.75 ms (means), worst together 30.2
-06:11:48.059 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 11.7 ms, worst 27.9, 672 times
-06:11:53.055 view: worst upload 188 KB a frame, now 560 moving and 1095 still quads, 0 lost; 6 ledges; autoplay's hands 28 KB more
-06:11:53.055 climb cost: sim 0.09 ms, writing 0.98 ms, uploads 10.66 ms (means), worst together 27.8
-06:11:58.051 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 26.5, 430 times
-06:12:08.066 frames: worst gap 43 ms, 0 over 50 ms in 10 s; update 11.2 ms, worst 29.2, 415 times
-06:12:10.523 view: worst upload 188 KB a frame, now 1007 moving and 346 still quads, 0 lost; 6 ledges; autoplay's hands 28 KB more
-06:12:10.523 climb cost: sim 0.11 ms, writing 0.85 ms, uploads 10.52 ms (means), worst together 29.1
-06:12:18.074 frames: worst gap 44 ms, 0 over 50 ms in 10 s; update 11.8 ms, worst 42.7, 670 times
-06:12:20.530 view: worst upload 188 KB a frame, now 603 moving and 1095 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:12:20.530 climb cost: sim 0.09 ms, writing 0.85 ms, uploads 10.62 ms (means), worst together 42.6
-06:12:28.130 frames: worst gap 114 ms, 4 over 50 ms in 10 s; update 11.9 ms, worst 26.0, 665 times
-06:12:28.479 view: 45 mesh entities made, at most 24 drawn at once; largest upload 195 KB a frame (and 55 KB for the autoplay's hands)
-06:12:38.172 frames: worst gap 123 ms, 3 over 50 ms in 10 s; update 11.5 ms, worst 24.3, 671 times
-06:12:38.420 view: worst upload 195 KB a frame, now 808 moving and 0 still quads, 0 lost; 2 ledges; autoplay's hands 55 KB more
-06:12:38.421 climb cost: sim 0.04 ms, writing 0.54 ms, uploads 10.99 ms (means), worst together 24.2
-06:12:48.180 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 12.3 ms, worst 30.5, 673 times
-06:12:48.422 view: worst upload 148 KB a frame, now 850 moving and 0 still quads, 0 lost; 2 ledges
-06:12:48.422 climb cost: sim 0.04 ms, writing 0.70 ms, uploads 11.48 ms (means), worst together 30.5
-# emulator run r6-dusk, app code at commit ac11086; lines matching: view:|climb cost|frames:|title view
-06:12:56.561 title view: 4 mesh entities, largest upload 171 KB
-06:13:01.053 view: 45 mesh entities made, at most 24 drawn at once; largest upload 195 KB a frame (and 55 KB for the autoplay's hands)
-06:13:06.113 frames: worst gap 165 ms, 13 over 50 ms in 10 s; update 9.3 ms, worst 53.0, 623 times
-06:13:11.011 view: worst upload 195 KB a frame, now 575 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 55 KB more
-06:13:11.011 climb cost: sim 0.23 ms, writing 0.87 ms, uploads 10.74 ms (means), worst together 44.1
-06:13:16.122 frames: worst gap 38 ms, 0 over 50 ms in 10 s; update 11.5 ms, worst 28.2, 671 times
-06:13:21.011 view: worst upload 100 KB a frame, now 557 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:13:21.011 climb cost: sim 0.13 ms, writing 0.68 ms, uploads 10.49 ms (means), worst together 28.1
-06:13:26.122 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 11.8 ms, worst 26.4, 673 times
-06:13:31.022 view: worst upload 102 KB a frame, now 566 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:13:31.022 climb cost: sim 0.12 ms, writing 0.60 ms, uploads 11.08 ms (means), worst together 26.3
-06:13:36.115 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 11.7 ms, worst 31.1, 684 times
-06:13:41.028 view: worst upload 101 KB a frame, now 574 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:13:41.029 climb cost: sim 0.11 ms, writing 0.60 ms, uploads 10.88 ms (means), worst together 31.0
-06:13:46.125 frames: worst gap 43 ms, 0 over 50 ms in 10 s; update 12.3 ms, worst 39.3, 658 times
-06:13:51.037 view: worst upload 101 KB a frame, now 574 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:13:51.037 climb cost: sim 0.10 ms, writing 0.60 ms, uploads 12.21 ms (means), worst together 43.4
-06:13:56.136 frames: worst gap 46 ms, 0 over 50 ms in 10 s; update 12.4 ms, worst 43.5, 655 times
-06:14:01.039 view: worst upload 106 KB a frame, now 611 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:14:01.039 climb cost: sim 0.10 ms, writing 0.60 ms, uploads 11.12 ms (means), worst together 28.9
-06:14:06.146 frames: worst gap 35 ms, 0 over 50 ms in 10 s; update 11.8 ms, worst 30.9, 665 times
-06:14:11.042 view: worst upload 105 KB a frame, now 579 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:14:11.042 climb cost: sim 0.10 ms, writing 0.62 ms, uploads 11.17 ms (means), worst together 30.9
-06:14:16.157 frames: worst gap 46 ms, 0 over 50 ms in 10 s; update 12.4 ms, worst 37.7, 661 times
-06:14:21.055 view: worst upload 102 KB a frame, now 575 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:14:21.055 climb cost: sim 0.10 ms, writing 0.59 ms, uploads 11.27 ms (means), worst together 37.6
-06:14:26.162 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 11.2 ms, worst 27.8, 685 times
-06:14:31.049 view: worst upload 102 KB a frame, now 565 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:14:31.049 climb cost: sim 0.09 ms, writing 0.59 ms, uploads 10.61 ms (means), worst together 25.8
-06:14:36.162 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 11.5 ms, worst 29.2, 682 times
-06:14:41.073 view: worst upload 100 KB a frame, now 550 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:14:41.073 climb cost: sim 0.08 ms, writing 0.56 ms, uploads 11.05 ms (means), worst together 29.1
-06:14:46.165 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 12.2 ms, worst 28.8, 671 times
-06:14:51.063 view: worst upload 100 KB a frame, now 570 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:14:51.063 climb cost: sim 0.08 ms, writing 0.58 ms, uploads 11.43 ms (means), worst together 28.7
-06:14:56.496 frames: worst gap 329 ms, 3 over 50 ms in 10 s; update 12.1 ms, worst 326.9, 650 times
-06:15:01.396 view: worst upload 102 KB a frame, now 553 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:15:01.397 climb cost: sim 0.09 ms, writing 0.57 ms, uploads 11.49 ms (means), worst together 326.7
-06:15:06.522 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 12.2 ms, worst 29.6, 666 times
-06:15:11.398 view: worst upload 102 KB a frame, now 558 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:15:11.398 climb cost: sim 0.09 ms, writing 0.58 ms, uploads 11.36 ms (means), worst together 30.8
-06:15:16.523 frames: worst gap 37 ms, 0 over 50 ms in 10 s; update 11.8 ms, worst 35.7, 668 times
-06:15:21.407 view: worst upload 101 KB a frame, now 548 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:15:21.408 climb cost: sim 0.09 ms, writing 0.58 ms, uploads 11.25 ms (means), worst together 35.6
-06:15:26.529 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 25.3, 670 times
-06:15:31.408 view: worst upload 114 KB a frame, now 665 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:15:31.408 climb cost: sim 0.09 ms, writing 0.59 ms, uploads 10.91 ms (means), worst together 26.8
-06:15:36.541 frames: worst gap 52 ms, 1 over 50 ms in 10 s; update 11.4 ms, worst 28.4, 677 times
-06:15:41.421 view: worst upload 118 KB a frame, now 677 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
-06:15:41.421 climb cost: sim 0.04 ms, writing 0.60 ms, uploads 10.82 ms (means), worst together 29.3
-06:15:46.552 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 29.4, 682 times
-06:15:51.427 view: worst upload 117 KB a frame, now 681 moving and 584 still quads, 0 lost; 6 ledges
-06:15:51.427 climb cost: sim 0.04 ms, writing 0.58 ms, uploads 11.02 ms (means), worst together 27.4
-06:15:56.558 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 11.6 ms, worst 27.5, 684 times
-06:16:01.441 view: worst upload 117 KB a frame, now 678 moving and 584 still quads, 0 lost; 6 ledges
-06:16:01.441 climb cost: sim 0.04 ms, writing 0.55 ms, uploads 10.76 ms (means), worst together 29.7
+# emulator run r7-full, app code at commit 7b9cc57; lines matching: view:|climb cost|frames:|title view
+06:32:25.314 title view: 4 mesh entities, largest upload 171 KB
+06:32:30.127 view: 45 mesh entities made, at most 24 drawn at once; largest upload 195 KB a frame (and 55 KB for the autoplay's hands)
+06:32:34.983 frames: worst gap 178 ms, 18 over 50 ms in 10 s; update 9.8 ms, worst 120.6, 585 times
+06:32:40.249 view: worst upload 195 KB a frame, now 939 moving and 0 still quads, 0 lost; 2 ledges; autoplay's hands 55 KB more
+06:32:40.249 climb cost: sim 0.13 ms, writing 0.83 ms, uploads 11.42 ms (means), worst together 180.4
+06:32:45.152 frames: worst gap 184 ms, 5 over 50 ms in 10 s; update 12.8 ms, worst 180.6, 629 times
+06:32:50.232 view: worst upload 174 KB a frame, now 756 moving and 481 still quads, 0 lost; 4 ledges; autoplay's hands 15 KB more
+06:32:50.232 climb cost: sim 0.14 ms, writing 1.00 ms, uploads 11.77 ms (means), worst together 41.4
+06:32:55.163 frames: worst gap 46 ms, 0 over 50 ms in 10 s; update 11.7 ms, worst 41.5, 669 times
+06:33:00.233 view: worst upload 151 KB a frame, now 836 moving and 238 still quads, 0 lost; 4 ledges; autoplay's hands 14 KB more
+06:33:00.233 climb cost: sim 0.12 ms, writing 0.84 ms, uploads 10.06 ms (means), worst together 39.0
+06:33:05.166 frames: worst gap 51 ms, 1 over 50 ms in 10 s; update 11.3 ms, worst 37.6, 681 times
+06:33:10.235 view: worst upload 174 KB a frame, now 879 moving and 0 still quads, 0 lost; 4 ledges; autoplay's hands 15 KB more
+06:33:10.235 climb cost: sim 0.10 ms, writing 0.82 ms, uploads 10.64 ms (means), worst together 37.5
+06:33:15.188 frames: worst gap 38 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 32.2, 661 times
+06:33:20.250 view: worst upload 182 KB a frame, now 798 moving and 411 still quads, 0 lost; 6 ledges; autoplay's hands 15 KB more
+06:33:20.250 climb cost: sim 0.11 ms, writing 0.84 ms, uploads 10.98 ms (means), worst together 29.6
+06:33:25.185 frames: worst gap 29 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 27.7, 677 times
+06:33:30.258 view: worst upload 151 KB a frame, now 862 moving and 411 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:33:30.259 climb cost: sim 0.10 ms, writing 0.77 ms, uploads 10.83 ms (means), worst together 29.4
+06:33:35.189 frames: worst gap 33 ms, 0 over 50 ms in 10 s; update 11.6 ms, worst 32.5, 683 times
+06:33:40.270 view: worst upload 186 KB a frame, now 1080 moving and 411 still quads, 0 lost; 6 ledges; autoplay's hands 15 KB more
+06:33:40.270 climb cost: sim 0.10 ms, writing 0.87 ms, uploads 10.83 ms (means), worst together 34.1
+06:33:45.200 frames: worst gap 35 ms, 0 over 50 ms in 10 s; update 12.3 ms, worst 34.2, 661 times
+06:33:50.273 view: worst upload 188 KB a frame, now 839 moving and 877 still quads, 0 lost; 6 ledges; autoplay's hands 15 KB more
+06:33:50.273 climb cost: sim 0.13 ms, writing 0.99 ms, uploads 11.13 ms (means), worst together 28.3
+06:33:55.199 frames: worst gap 37 ms, 0 over 50 ms in 10 s; update 11.7 ms, worst 34.6, 673 times
+06:34:00.263 view: worst upload 177 KB a frame, now 1020 moving and 346 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:34:00.263 climb cost: sim 0.08 ms, writing 0.93 ms, uploads 10.66 ms (means), worst together 34.6
+06:34:05.192 frames: worst gap 33 ms, 0 over 50 ms in 10 s; update 12.1 ms, worst 32.2, 455 times
+06:34:15.210 frames: worst gap 41 ms, 0 over 50 ms in 10 s; update 11.8 ms, worst 39.8, 400 times
+06:34:17.433 view: worst upload 188 KB a frame, now 736 moving and 877 still quads, 0 lost; 6 ledges; autoplay's hands 29 KB more
+06:34:17.434 climb cost: sim 0.11 ms, writing 0.81 ms, uploads 10.86 ms (means), worst together 39.6
+06:34:25.216 frames: worst gap 27 ms, 0 over 50 ms in 10 s; update 12.4 ms, worst 26.1, 665 times
+06:34:27.437 view: worst upload 188 KB a frame, now 577 moving and 1095 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:34:27.437 climb cost: sim 0.08 ms, writing 0.84 ms, uploads 11.55 ms (means), worst together 26.0
+06:34:35.233 frames: worst gap 38 ms, 0 over 50 ms in 10 s; update 12.1 ms, worst 26.9, 667 times
+06:34:36.830 view: 45 mesh entities made, at most 24 drawn at once; largest upload 195 KB a frame (and 55 KB for the autoplay's hands)
+06:34:45.252 frames: worst gap 115 ms, 7 over 50 ms in 10 s; update 11.5 ms, worst 23.5, 656 times
+06:34:46.768 view: worst upload 195 KB a frame, now 859 moving and 0 still quads, 0 lost; 2 ledges; autoplay's hands 55 KB more
+06:34:46.768 climb cost: sim 0.04 ms, writing 0.51 ms, uploads 11.40 ms (means), worst together 27.4
+06:34:55.267 frames: worst gap 42 ms, 0 over 50 ms in 10 s; update 12.5 ms, worst 41.1, 670 times
+06:34:56.833 view: worst upload 148 KB a frame, now 847 moving and 0 still quads, 0 lost; 2 ledges
+06:34:56.833 climb cost: sim 0.04 ms, writing 0.65 ms, uploads 11.97 ms (means), worst together 83.3
+# emulator run r7-wind, app code at commit 7b9cc57; lines matching: view:|climb cost|frames:|title view
+06:35:01.443 title view: 4 mesh entities, largest upload 171 KB
+06:35:06.114 view: 45 mesh entities made, at most 24 drawn at once; largest upload 195 KB a frame (and 55 KB for the autoplay's hands)
+06:35:11.113 frames: worst gap 160 ms, 11 over 50 ms in 10 s; update 8.8 ms, worst 65.0, 643 times
+06:35:16.035 view: worst upload 195 KB a frame, now 1061 moving and 346 still quads, 0 lost; 6 ledges; autoplay's hands 55 KB more
+06:35:16.035 climb cost: sim 0.21 ms, writing 1.26 ms, uploads 10.44 ms (means), worst together 32.0
+06:35:21.125 frames: worst gap 35 ms, 0 over 50 ms in 10 s; update 12.3 ms, worst 33.8, 661 times
+06:35:26.050 view: worst upload 188 KB a frame, now 585 moving and 1095 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:35:26.050 climb cost: sim 0.15 ms, writing 0.94 ms, uploads 10.63 ms (means), worst together 33.7
+06:35:31.139 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 23.6, 674 times
+06:35:36.050 view: worst upload 188 KB a frame, now 648 moving and 1095 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:35:36.050 climb cost: sim 0.14 ms, writing 0.95 ms, uploads 10.33 ms (means), worst together 24.3
+06:35:41.149 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 11.2 ms, worst 27.0, 687 times
+06:35:46.051 view: worst upload 188 KB a frame, now 1028 moving and 877 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:35:46.051 climb cost: sim 0.13 ms, writing 0.96 ms, uploads 10.61 ms (means), worst together 26.8
+06:35:51.149 frames: worst gap 30 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 27.0, 674 times
+06:35:56.066 view: worst upload 177 KB a frame, now 885 moving and 652 still quads, 0 lost; 7 ledges; autoplay's hands 15 KB more
+06:35:56.066 climb cost: sim 0.11 ms, writing 0.92 ms, uploads 11.01 ms (means), worst together 37.9
+06:36:01.168 frames: worst gap 40 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 38.0, 678 times
+06:36:06.068 view: worst upload 185 KB a frame, now 686 moving and 1078 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
+06:36:06.068 climb cost: sim 0.13 ms, writing 0.82 ms, uploads 10.96 ms (means), worst together 27.4
+06:36:11.156 frames: worst gap 35 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 27.5, 468 times
+06:36:20.234 view: worst upload 185 KB a frame, now 690 moving and 1078 still quads, 0 lost; 7 ledges; autoplay's hands 29 KB more
+06:36:20.234 climb cost: sim 0.15 ms, writing 0.93 ms, uploads 10.70 ms (means), worst together 29.2
+06:36:21.170 frames: worst gap 42 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 29.3, 594 times
+06:36:30.229 view: worst upload 185 KB a frame, now 981 moving and 652 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
+06:36:30.229 climb cost: sim 0.13 ms, writing 0.82 ms, uploads 10.70 ms (means), worst together 28.6
+06:36:31.190 frames: worst gap 36 ms, 0 over 50 ms in 10 s; update 11.5 ms, worst 28.7, 682 times
+06:36:40.251 view: worst upload 185 KB a frame, now 668 moving and 1078 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
+06:36:40.251 climb cost: sim 0.12 ms, writing 0.69 ms, uploads 10.72 ms (means), worst together 34.6
+06:36:41.199 frames: worst gap 36 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 34.8, 676 times
+06:36:50.254 view: worst upload 185 KB a frame, now 591 moving and 1078 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
+06:36:50.254 climb cost: sim 0.12 ms, writing 0.79 ms, uploads 10.79 ms (means), worst together 39.8
+06:36:51.205 frames: worst gap 41 ms, 0 over 50 ms in 10 s; update 11.8 ms, worst 39.9, 686 times
+06:37:00.396 view: worst upload 185 KB a frame, now 593 moving and 1078 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
+06:37:00.396 climb cost: sim 0.08 ms, writing 0.83 ms, uploads 11.40 ms (means), worst together 155.4
+06:37:01.353 frames: worst gap 178 ms, 6 over 50 ms in 10 s; update 12.5 ms, worst 155.6, 636 times
+06:37:10.402 view: worst upload 185 KB a frame, now 950 moving and 652 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
+06:37:10.402 climb cost: sim 0.10 ms, writing 0.72 ms, uploads 11.10 ms (means), worst together 34.1
+06:37:11.369 frames: worst gap 52 ms, 1 over 50 ms in 10 s; update 12.0 ms, worst 34.2, 661 times
+06:37:20.400 view: worst upload 185 KB a frame, now 648 moving and 1078 still quads, 0 lost; 7 ledges; autoplay's hands 14 KB more
+06:37:20.400 climb cost: sim 0.06 ms, writing 0.73 ms, uploads 11.03 ms (means), worst together 32.7
+06:37:21.373 frames: worst gap 58 ms, 2 over 50 ms in 10 s; update 11.8 ms, worst 35.6, 664 times
+06:37:30.390 view: worst upload 112 KB a frame, now 648 moving and 1078 still quads, 0 lost; 7 ledges
+06:37:30.390 climb cost: sim 0.04 ms, writing 0.56 ms, uploads 10.82 ms (means), worst together 35.5
+06:37:31.383 frames: worst gap 37 ms, 0 over 50 ms in 10 s; update 11.4 ms, worst 31.8, 683 times
+06:37:40.389 view: worst upload 112 KB a frame, now 653 moving and 1078 still quads, 0 lost; 7 ledges
+06:37:40.389 climb cost: sim 0.04 ms, writing 0.55 ms, uploads 11.70 ms (means), worst together 28.8
+06:37:41.389 frames: worst gap 34 ms, 0 over 50 ms in 10 s; update 12.5 ms, worst 28.9, 659 times
+06:37:50.402 view: worst upload 113 KB a frame, now 649 moving and 1078 still quads, 0 lost; 7 ledges
+06:37:50.402 climb cost: sim 0.04 ms, writing 0.55 ms, uploads 11.06 ms (means), worst together 29.7
+06:37:51.400 frames: worst gap 34 ms, 0 over 50 ms in 10 s; update 11.7 ms, worst 29.8, 681 times
+06:38:00.417 view: worst upload 112 KB a frame, now 652 moving and 1078 still quads, 0 lost; 7 ledges
+06:38:00.417 climb cost: sim 0.03 ms, writing 0.55 ms, uploads 11.31 ms (means), worst together 21.8
+06:38:01.405 frames: worst gap 33 ms, 0 over 50 ms in 10 s; update 11.8 ms, worst 21.9, 679 times
+06:38:10.436 view: worst upload 112 KB a frame, now 649 moving and 1078 still quads, 0 lost; 7 ledges
+06:38:10.436 climb cost: sim 0.03 ms, writing 0.57 ms, uploads 11.21 ms (means), worst together 28.0
+06:38:11.421 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 28.1, 672 times
+06:38:20.452 view: worst upload 112 KB a frame, now 650 moving and 1078 still quads, 0 lost; 7 ledges
+06:38:20.452 climb cost: sim 0.03 ms, writing 0.55 ms, uploads 11.42 ms (means), worst together 25.1
+06:38:21.422 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 25.1, 674 times
+# emulator run r7-wide, app code at commit 7b9cc57; lines matching: view:|climb cost|frames:|title view
+06:40:15.905 title view: 4 mesh entities, largest upload 171 KB
+06:40:20.545 view: 45 mesh entities made, at most 24 drawn at once; largest upload 195 KB a frame (and 55 KB for the autoplay's hands)
+06:40:25.515 frames: worst gap 166 ms, 14 over 50 ms in 10 s; update 10.9 ms, worst 164.3, 560 times
+06:40:31.071 view: worst upload 195 KB a frame, now 772 moving and 0 still quads, 0 lost; 2 ledges; autoplay's hands 55 KB more
+06:40:31.071 climb cost: sim 0.14 ms, writing 0.80 ms, uploads 14.15 ms (means), worst together 389.8
+06:40:36.022 frames: worst gap 391 ms, 6 over 50 ms in 10 s; update 13.8 ms, worst 389.9, 604 times
+06:40:41.075 view: worst upload 141 KB a frame, now 638 moving and 481 still quads, 0 lost; 4 ledges; autoplay's hands 14 KB more
+06:40:41.076 climb cost: sim 0.14 ms, writing 0.90 ms, uploads 11.30 ms (means), worst together 61.8
+06:40:46.022 frames: worst gap 34 ms, 0 over 50 ms in 10 s; update 12.3 ms, worst 32.2, 665 times
+06:40:51.087 view: worst upload 127 KB a frame, now 711 moving and 238 still quads, 0 lost; 4 ledges; autoplay's hands 14 KB more
+06:40:51.087 climb cost: sim 0.12 ms, writing 0.79 ms, uploads 11.11 ms (means), worst together 40.7
+06:40:56.028 frames: worst gap 42 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 41.0, 669 times
+06:41:01.095 view: worst upload 127 KB a frame, now 610 moving and 238 still quads, 0 lost; 4 ledges; autoplay's hands 14 KB more
+06:41:01.095 climb cost: sim 0.11 ms, writing 0.71 ms, uploads 10.68 ms (means), worst together 28.9
+06:41:06.028 frames: worst gap 33 ms, 0 over 50 ms in 10 s; update 11.6 ms, worst 31.8, 676 times
+06:41:11.108 view: worst upload 138 KB a frame, now 584 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:41:11.108 climb cost: sim 0.11 ms, writing 0.78 ms, uploads 10.55 ms (means), worst together 31.7
+06:41:16.039 frames: worst gap 43 ms, 0 over 50 ms in 10 s; update 11.6 ms, worst 31.5, 677 times
+06:41:21.095 view: worst upload 130 KB a frame, now 756 moving and 411 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:41:21.095 climb cost: sim 0.11 ms, writing 0.74 ms, uploads 11.13 ms (means), worst together 31.4
+06:41:26.042 frames: worst gap 34 ms, 0 over 50 ms in 10 s; update 12.1 ms, worst 33.2, 674 times
+06:41:31.126 view: worst upload 167 KB a frame, now 676 moving and 877 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:41:31.126 climb cost: sim 0.11 ms, writing 0.79 ms, uploads 11.48 ms (means), worst together 33.1
+06:41:36.048 frames: worst gap 37 ms, 0 over 50 ms in 10 s; update 12.4 ms, worst 31.0, 659 times
+06:41:41.122 view: worst upload 188 KB a frame, now 587 moving and 1095 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:41:41.122 climb cost: sim 0.12 ms, writing 0.90 ms, uploads 10.90 ms (means), worst together 29.0
+06:41:46.058 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 11.7 ms, worst 25.9, 677 times
+06:41:51.143 view: worst upload 188 KB a frame, now 569 moving and 1095 still quads, 0 lost; 6 ledges; autoplay's hands 28 KB more
+06:41:51.143 climb cost: sim 0.09 ms, writing 0.96 ms, uploads 10.53 ms (means), worst together 37.5
+06:41:56.053 frames: worst gap 39 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 37.7, 430 times
+06:42:06.070 frames: worst gap 32 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 28.1, 405 times
+06:42:08.607 view: worst upload 188 KB a frame, now 1008 moving and 346 still quads, 0 lost; 6 ledges; autoplay's hands 28 KB more
+06:42:08.607 climb cost: sim 0.11 ms, writing 0.82 ms, uploads 11.02 ms (means), worst together 33.6
+06:42:16.076 frames: worst gap 41 ms, 0 over 50 ms in 10 s; update 11.8 ms, worst 39.6, 681 times
+06:42:18.611 view: worst upload 188 KB a frame, now 599 moving and 1095 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:42:18.611 climb cost: sim 0.10 ms, writing 0.83 ms, uploads 10.57 ms (means), worst together 39.5
+06:42:26.075 frames: worst gap 50 ms, 0 over 50 ms in 10 s; update 11.7 ms, worst 25.9, 676 times
+06:42:27.536 view: 45 mesh entities made, at most 24 drawn at once; largest upload 195 KB a frame (and 55 KB for the autoplay's hands)
+06:42:36.087 frames: worst gap 98 ms, 7 over 50 ms in 10 s; update 11.9 ms, worst 34.4, 632 times
+06:42:37.492 view: worst upload 195 KB a frame, now 859 moving and 0 still quads, 0 lost; 2 ledges; autoplay's hands 55 KB more
+06:42:37.493 climb cost: sim 0.04 ms, writing 0.54 ms, uploads 11.51 ms (means), worst together 35.5
+06:42:46.091 frames: worst gap 37 ms, 0 over 50 ms in 10 s; update 12.3 ms, worst 36.4, 670 times
+06:42:47.500 view: worst upload 148 KB a frame, now 847 moving and 0 still quads, 0 lost; 2 ledges
+06:42:47.500 climb cost: sim 0.04 ms, writing 0.68 ms, uploads 11.97 ms (means), worst together 103.3
+# emulator run r7-dusk, app code at commit 7b9cc57; lines matching: view:|climb cost|frames:|title view
+06:42:54.197 title view: 4 mesh entities, largest upload 171 KB
+06:42:58.823 view: 45 mesh entities made, at most 24 drawn at once; largest upload 195 KB a frame (and 55 KB for the autoplay's hands)
+06:43:03.742 frames: worst gap 130 ms, 11 over 50 ms in 10 s; update 8.3 ms, worst 52.9, 544 times
+06:43:13.750 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 10.1 ms, worst 22.6, 182 times
+06:43:17.848 view: worst upload 195 KB a frame, now 573 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 55 KB more
+06:43:17.849 climb cost: sim 0.23 ms, writing 0.90 ms, uploads 10.28 ms (means), worst together 30.8
+06:43:23.775 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 12.1 ms, worst 22.8, 657 times
+06:43:27.858 view: worst upload 100 KB a frame, now 555 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:43:27.858 climb cost: sim 0.13 ms, writing 0.66 ms, uploads 11.17 ms (means), worst together 31.9
+06:43:33.781 frames: worst gap 35 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 32.0, 668 times
+06:43:37.863 view: worst upload 102 KB a frame, now 563 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:43:37.863 climb cost: sim 0.12 ms, writing 0.63 ms, uploads 10.94 ms (means), worst together 30.5
+06:43:43.793 frames: worst gap 36 ms, 0 over 50 ms in 10 s; update 11.5 ms, worst 34.5, 676 times
+06:43:47.880 view: worst upload 101 KB a frame, now 573 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:43:47.880 climb cost: sim 0.11 ms, writing 0.62 ms, uploads 11.02 ms (means), worst together 34.4
+06:43:53.811 frames: worst gap 35 ms, 0 over 50 ms in 10 s; update 12.1 ms, worst 34.4, 663 times
+06:43:57.870 view: worst upload 100 KB a frame, now 577 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:43:57.870 climb cost: sim 0.10 ms, writing 0.59 ms, uploads 11.19 ms (means), worst together 23.6
+06:44:03.808 frames: worst gap 34 ms, 0 over 50 ms in 10 s; update 11.8 ms, worst 29.8, 676 times
+06:44:07.882 view: worst upload 105 KB a frame, now 612 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:44:07.882 climb cost: sim 0.10 ms, writing 0.61 ms, uploads 11.36 ms (means), worst together 39.5
+06:44:13.817 frames: worst gap 41 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 39.6, 666 times
+06:44:17.893 view: worst upload 105 KB a frame, now 580 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:44:17.893 climb cost: sim 0.10 ms, writing 0.62 ms, uploads 10.99 ms (means), worst together 30.5
+06:44:23.825 frames: worst gap 37 ms, 0 over 50 ms in 10 s; update 11.9 ms, worst 30.6, 668 times
+06:44:27.892 view: worst upload 103 KB a frame, now 573 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:44:27.892 climb cost: sim 0.10 ms, writing 0.60 ms, uploads 11.24 ms (means), worst together 29.5
+06:44:33.838 frames: worst gap 37 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 31.5, 672 times
+06:44:37.912 view: worst upload 102 KB a frame, now 564 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:44:37.912 climb cost: sim 0.09 ms, writing 0.61 ms, uploads 11.34 ms (means), worst together 31.4
+06:44:43.836 frames: worst gap 31 ms, 0 over 50 ms in 10 s; update 11.6 ms, worst 29.2, 683 times
+06:44:47.925 view: worst upload 100 KB a frame, now 553 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:44:47.925 climb cost: sim 0.09 ms, writing 0.60 ms, uploads 10.44 ms (means), worst together 29.2
+06:44:54.122 frames: worst gap 336 ms, 5 over 50 ms in 10 s; update 11.9 ms, worst 334.7, 640 times
+06:44:58.219 view: worst upload 99 KB a frame, now 570 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:44:58.220 climb cost: sim 0.09 ms, writing 0.60 ms, uploads 11.59 ms (means), worst together 334.6
+06:45:04.129 frames: worst gap 42 ms, 0 over 50 ms in 10 s; update 12.2 ms, worst 40.9, 655 times
+06:45:08.246 view: worst upload 102 KB a frame, now 556 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:45:08.246 climb cost: sim 0.09 ms, writing 0.58 ms, uploads 11.53 ms (means), worst together 40.8
+06:45:14.150 frames: worst gap 37 ms, 0 over 50 ms in 10 s; update 12.5 ms, worst 36.1, 655 times
+06:45:18.244 view: worst upload 102 KB a frame, now 557 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:45:18.244 climb cost: sim 0.09 ms, writing 0.60 ms, uploads 11.71 ms (means), worst together 36.0
+06:45:24.146 frames: worst gap 41 ms, 0 over 50 ms in 10 s; update 12.0 ms, worst 37.3, 661 times
+06:45:28.259 view: worst upload 101 KB a frame, now 552 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:45:28.259 climb cost: sim 0.08 ms, writing 0.57 ms, uploads 10.94 ms (means), worst together 37.2
+06:45:34.152 frames: worst gap 34 ms, 0 over 50 ms in 10 s; update 11.5 ms, worst 30.5, 676 times
+06:45:38.254 view: worst upload 114 KB a frame, now 662 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:45:38.254 climb cost: sim 0.09 ms, writing 0.60 ms, uploads 10.76 ms (means), worst together 34.5
+06:45:44.160 frames: worst gap 58 ms, 1 over 50 ms in 10 s; update 11.4 ms, worst 34.6, 676 times
+06:45:48.277 view: worst upload 118 KB a frame, now 680 moving and 584 still quads, 0 lost; 6 ledges; autoplay's hands 14 KB more
+06:45:48.277 climb cost: sim 0.04 ms, writing 0.63 ms, uploads 10.94 ms (means), worst together 30.4
+06:45:54.162 frames: worst gap 34 ms, 0 over 50 ms in 10 s; update 12.1 ms, worst 30.4, 668 times
+06:45:58.279 view: worst upload 118 KB a frame, now 683 moving and 584 still quads, 0 lost; 6 ledges
+06:45:58.279 climb cost: sim 0.04 ms, writing 0.57 ms, uploads 11.44 ms (means), worst together 31.7
