@@ -3,6 +3,7 @@ package com.jamesashley.expedition.play
 import android.util.Log
 import com.jamesashley.expedition.TheGame
 import com.jamesashley.expedition.kit.Kit
+import com.jamesashley.expedition.kit.MENU_SCALE
 import com.jamesashley.expedition.kit.Press
 import com.jamesashley.expedition.kit.platform.FakeHand
 import com.jamesashley.expedition.kit.platform.FakePose
@@ -498,7 +499,7 @@ class Autoplay(private val game: TheGame) {
             val day = wasDay; val at = wasAt.copyOf(); val t0 = clock; val time = run.time
             pause(secs)
             for (go in 0..2) {
-                press(left, "menu/Resume", Boards.on(ctx, Boards.menu(ctx), 0f, 94f * 0.8f * dp))
+                press(left, "menu/Resume", Boards.on(ctx, Boards.menu(ctx), 0f, 94f * MENU_SCALE * dp))
                 if (await(3f) { !Kit.paused }) break
                 note("the menu did not close")
             }

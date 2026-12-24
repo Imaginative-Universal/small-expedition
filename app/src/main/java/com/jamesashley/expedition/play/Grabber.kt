@@ -2,6 +2,7 @@ package com.jamesashley.expedition.play
 
 import android.util.Log
 import com.jamesashley.expedition.kit.Kit
+import com.jamesashley.expedition.kit.MENU_AHEAD
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.kit.platform.Hands.Pinch
 import com.jamesashley.expedition.sim.Hands
@@ -108,7 +109,7 @@ internal object Boards {
     fun title(ctx: SceneContext) = ctx.ahead(0.75f, ctx.eyeHeight - 0.12f)
     fun result(ctx: SceneContext) = ctx.ahead(0.72f, ctx.eyeHeight - 0.05f, -0.50f)
     /** Where the menu opens for a face turned as now. */
-    fun menu(ctx: SceneContext) = Vector3(ctx.eye.x - sin(ctx.yaw) * 0.62f, ctx.eyeHeight - 0.08f, ctx.eye.z - cos(ctx.yaw) * 0.62f)
+    fun menu(ctx: SceneContext) = Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
 
     /** The point of the panel at [c] that is [right] and [up] metres from its middle. */
     fun on(ctx: SceneContext, c: Vector3, right: Float, up: Float): P3 {

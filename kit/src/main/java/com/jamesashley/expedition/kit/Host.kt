@@ -206,6 +206,11 @@ fun fuiApp(scope: SpatialAppScope, make: () -> FuiScene) {
 private const val MENU_BTN = "kit.menubtn"
 private const val MENU = "kit.menu"
 
+/** How far ahead of the face the menu opens, m: nearer than anything of the game, or that would stick through it. */
+const val MENU_AHEAD = 0.46f
+/** The menu's size there: as large to the eye as 0.8 at 0.62 m, where a ledge at 0.56 m came through it. */
+const val MENU_SCALE = 0.6f
+
 @Composable
 private fun Host(make: () -> FuiScene) {
     val context = LocalContext.current
@@ -364,8 +369,8 @@ private fun Host(make: () -> FuiScene) {
                     // The menu button stands low on the left, in the room (not head-locked), where the player faced at launch.
                     ctx.show(MENU_BTN, if (menuOpen) null else Vector3(-0.74f, ctx.eyeHeight - 0.55f, -0.58f))
                     // The menu opens ahead of the face, nearer than anything a game shows, and stays where it opened.
-                    if (menuOpen && !ctx.away) menuAt = Vector3(ctx.eye.x - sin(ctx.yaw) * 0.62f, ctx.eyeHeight - 0.08f, ctx.eye.z - cos(ctx.yaw) * 0.62f)
-                    for (what in listOf("", "restart", "quit")) ctx.show(if (what == "") MENU else "$MENU.$what", if (menuOpen && ask == what) menuAt else null, 0.8f)
+                    if (menuOpen && !ctx.away) menuAt = Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
+                    for (what in listOf("", "restart", "quit")) ctx.show(if (what == "") MENU else "$MENU.$what", if (menuOpen && ask == what) menuAt else null, MENU_SCALE)
                     ctx.away = menuOpen
                     if (Kit.paused != menuOpen) { if (menuOpen) sfx.pauseAll() else sfx.resumeAll() } // loops would play on under the menu
                     if (menuOpen && !Kit.paused) runCatching { scene.paused() }.onFailure { Log.e(Kit.TAG, "paused failed", it) }

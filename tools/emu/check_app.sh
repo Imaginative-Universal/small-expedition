@@ -4,6 +4,7 @@
 #   bash tools/emu/check_app.sh <name for shots/> [record seconds, default 30]
 #   ALSO="<name>:<seconds>:<flag file>" ... runs the app a second time in the same emulator session (one boot, not two),
 #   with one more flag file set, into shots/<name>/. FLAG=<flag file> sets one for the first run.
+#   WIDE="0.5 0.1" steps the camera back (m) and up (m) once the climb has started; ALSO_WIDE does so for the second run.
 set -u
 export MSYS_NO_PATHCONV=1
 APP=$1; SECS=${2:-30}
@@ -29,23 +30,32 @@ $A install -r -g "$(cygpath -w "$APK")" | tail -1
 $A shell mkdir -p /sdcard/Android/data/$PKG/files
 $A shell touch /sdcard/Android/data/$PKG/files/autoplay
 $A logcat -G 16M
-play() { # <name> <seconds> <flag file or nothing>
-  local APP=$1 SECS=$2 OUT=$ROOT/shots/$1; mkdir -p "$OUT"
+play() { # <name> <seconds> <flag file or nothing> <WIDE or nothing>
+  local APP=$1 SECS=$2 OUT=$ROOT/shots/$1 WIDE=${4:-}; mkdir -p "$OUT"
   [ -n "${3:-}" ] && $A shell touch /sdcard/Android/data/$PKG/files/$3
   $A logcat -c
   $A shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
   sleep 2
+  # WIDE="<metres back> <metres up>": once the mountain stands, step the camera back so that the camp is in the picture
+  # (after arcana-lab's film_wide.sh). The layout is placed round the head where the climb began, so it stays put.
+  if [ -n "${WIDE:-}" ]; then (
+    read -r BACK UP <<< "$WIDE"
+    for i in $(seq 1 60); do $A logcat -d | grep -q "climb: from" && break; sleep 0.5; done
+    PLAN="{\"version\":1,\"steps\":[{\"kind\":\"move\",\"direction\":\"backward\",\"distanceMeters\":$BACK},{\"kind\":\"move\",\"direction\":\"up\",\"distanceMeters\":$UP}]}"
+    pico-cli capture camera move -d emulator-5554 --intent-json "$PLAN" --format json > "$OUT/camera.json" 2>&1
+  ) & fi
   pico-cli capture record -d emulator-5554 -o "$(cygpath -w "$OUT/raw.mp4")" --replace -t $SECS 2>&1 | tail -3
   [ -f "$OUT/raw.mp4" ] || { sleep 3; pico-cli capture record -d emulator-5554 -o "$(cygpath -w "$OUT/raw.mp4")" --replace -t $SECS 2>&1 | tail -3; }
   $A logcat -d > "$OUT/logcat.txt"
+  [ -n "$WIDE" ] && pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1
   local PID=$($A shell pidof $PKG | tr -d '\r')
   grep -E "^[0-9-]+ [0-9:.]+ +${PID:-x} +${PID:-x} I " "$OUT/logcat.txt" | grep -E "built|frames|autoplay|did not|failed" | cut -c1-160 | head -60
   grep -E "FATAL EXCEPTION|AndroidRuntime: (java|Caused|	at com.jamesashley)" "$OUT/logcat.txt" | head -20
   $A shell am force-stop $PKG >/dev/null 2>&1
   [ -n "${3:-}" ] && $A shell rm -f /sdcard/Android/data/$PKG/files/$3
 }
-play "$APP" "$SECS" "${FLAG:-}"
-if [ -n "${ALSO:-}" ]; then IFS=: read -r N2 S2 F2 <<< "$ALSO"; play "$N2" "$S2" "$F2"; fi
+play "$APP" "$SECS" "${FLAG:-}" "${WIDE:-}"
+if [ -n "${ALSO:-}" ]; then IFS=: read -r N2 S2 F2 <<< "$ALSO"; play "$N2" "$S2" "$F2" "${ALSO_WIDE:-}"; fi
 trap - EXIT; release  # the emulator and the lock go free before the clips are cut
 bash tools/emu/clip.sh "$APP"; echo "clip: $OUT/$APP.mp4"
 [ -n "${ALSO:-}" ] && { bash tools/emu/clip.sh "$N2"; echo "clip: $ROOT/shots/$N2/$N2.mp4"; }
