@@ -210,6 +210,12 @@ private const val MENU = "kit.menu"
 const val MENU_AHEAD = 0.46f
 /** The menu's size there: as large to the eye as 0.8 at 0.62 m, where a ledge at 0.56 m came through it. */
 const val MENU_SCALE = 0.6f
+/**
+ * How long after a launch or a Restart the bar takes no press, s. A panel's surface stands at the scene's zero point for a
+ * moment before it goes to its place, and hands that are not tracked are fingertips at that point: both poke its middle,
+ * and the bar's middle is Restart (10 of 37 starts on the emulator had such a poke, up to 0.9 s after the build, 2 on the bar).
+ */
+const val BAR_WAKES = 2f
 
 @Composable
 private fun Host(make: () -> FuiScene) {
@@ -235,6 +241,11 @@ private fun Host(make: () -> FuiScene) {
     val fakeJoints = remember { arrayOfNulls<Vector3>(52) }
     val fakeClosed = remember { booleanArrayOf(false, false) }
 
+    fun awake(name: String): Boolean {
+        val t = ctxHolder[0]?.time ?: 0f
+        if (t < BAR_WAKES) Log.i(Kit.TAG, "bar: '$name' pressed %.2f s after the build, ignored".format(t))
+        return t >= BAR_WAKES
+    }
     fun quit() {
         Log.i(Kit.TAG, "quit")
         runCatching { scene.dispose() }
@@ -270,12 +281,13 @@ private fun Host(make: () -> FuiScene) {
         attachments = {
             // A scene's panels draw only once its context exists (they may read ctx while composing).
             for (p in scene.panels) AttachmentPanel(p.id, size = p.hDp?.let { px(p.wDp, it) }) { Press.Panel(p.id); KitTheme { if (ready) p.content() } }
-            AttachmentPanel(MENU_BTN, size = px(640, 80)) { KitTheme { if (!menuOpen) MenuButton({ menuOpen = true }, { ask = "restart"; menuOpen = true }, { ask = "quit"; menuOpen = true }) } }
+            AttachmentPanel(MENU_BTN, size = px(640, 80)) { KitTheme { if (!menuOpen) MenuButton({ if (awake("menu")) menuOpen = true }, { if (awake("restart")) { ask = "restart"; menuOpen = true } }, { if (awake("quit")) { ask = "quit"; menuOpen = true } }) } }
             // Three panels, always composed and parked out of sight: one made or changed as it opened came up a second late.
             AttachmentPanel(MENU, size = px(560, 300)) { KitTheme { MenuPanel(scene, close = { menuOpen = false }, restart = { ask = "restart" }, quit = { ask = "quit" }) } }
             for (what in listOf("restart", "quit")) AttachmentPanel("$MENU.$what", size = px(560, 420)) {
                 KitTheme {
                     AskPanel(what, no = { ask = ""; menuOpen = false }, yes = {
+                        if (!menuOpen || ask != what) return@AskPanel // parked: not asked, so not answered
                         Log.i(Kit.TAG, "menu: $what")
                         if (what == "quit") quit() else { Save.reset(); Kit.generation++ }
                     })

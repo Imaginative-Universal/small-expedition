@@ -3,6 +3,7 @@ package com.jamesashley.expedition.play
 import android.util.Log
 import com.jamesashley.expedition.TheGame
 import com.jamesashley.expedition.kit.Kit
+import com.jamesashley.expedition.kit.BAR_WAKES
 import com.jamesashley.expedition.kit.MENU_SCALE
 import com.jamesashley.expedition.kit.Press
 import com.jamesashley.expedition.kit.platform.FakeHand
@@ -519,9 +520,21 @@ class Autoplay(private val game: TheGame) {
         left.park(); right.park(); pause(1f)
     }
 
+    /** 33: a press on the bar right after the launch, as untracked hands make one, opens nothing (Host.BAR_WAKES). */
+    private suspend fun earlyPressStep() {
+        val what = "Restart pressed right after the launch opened nothing"
+        await(1f) { Press.has("restart") }
+        val t = ctx.time
+        if (t > BAR_WAKES - 0.2f || !Press.button("restart")) { note("33 not tried: %.2f s after the build".format(t)); return }
+        // Opened, the menu stops this script: then the step is missing and the run ends paused.
+        pause(1f)
+        if (!Kit.paused) pass(33, "$what: %.2f s after the build".format(t)) else stuck(33, what)
+    }
+
     /** 0: the title's Begin. */
     private suspend fun begin() {
         yaw0 = 0f // panels stand by the launch frame
+        earlyPressStep()
         for (go in 0..1) {
             look = { Boards.on(ctx, Boards.title(ctx), 0f, 0f) }
             await(5f) { Press.has("begin") }; pause(1.5f)
