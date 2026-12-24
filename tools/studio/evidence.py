@@ -45,7 +45,7 @@ STORIES = {
         [(F, "title: ready", 2.6, "title"), (F, "'menu' at", 3.0, "menu"), (F, "autoplay: step 13 ", 1.5, "result"),
          (F, "autoplay: step 14 ", 2.0, "camp-again-after-restart")]),
     "story-008-sound": (
-        ["audio/Sounds.kt", "audio/Snd.kt", "audio/Tape.kt"], r"sounds?:|wind:|'menu|step 12 ",
+        ["audio/Sounds.kt", "audio/Snd.kt", "audio/Tape.kt"], r"sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26) ",
         [(F, "GustWarn", 1.5, "wind-warning"), (F, "'menu' at", 3.0, "menu-open")]),
     "story-009-figures": (
         ["view/Paint.kt", "view/Puppet.kt", "view/Props.kt", "view/ClimbView.kt", "view/TitleView.kt"],

@@ -372,7 +372,7 @@ private fun Host(make: () -> FuiScene) {
                     if (menuOpen && !ctx.away) menuAt = Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
                     for (what in listOf("", "restart", "quit")) ctx.show(if (what == "") MENU else "$MENU.$what", if (menuOpen && ask == what) menuAt else null, MENU_SCALE)
                     ctx.away = menuOpen
-                    if (Kit.paused != menuOpen) { if (menuOpen) sfx.pauseAll() else sfx.resumeAll() } // loops would play on under the menu
+                    if (Kit.paused != menuOpen) { if (menuOpen) sfx.pauseAll() else sfx.resumeAll(); Log.i(Kit.TAG, if (menuOpen) "menu: open, all sounds paused" else "menu: closed, sounds go on") } // loops would play on under the menu
                     if (menuOpen && !Kit.paused) runCatching { scene.paused() }.onFailure { Log.e(Kit.TAG, "paused failed", it) }
                     Kit.paused = menuOpen
                     if (!menuOpen) {

@@ -677,7 +677,7 @@ class Autoplay(private val game: TheGame) {
         }
     }
 
-    /** 20 to 24, from flag 2 with the ways before it strung: what [slice] does not show. */
+    /** 20 to 26, from flag 2 with the ways before it strung: what [slice] does not show. */
     private suspend fun outcomes() {
         await(5f) { shown(3) }
         if (!shown(3)) { stuck(20, "flag 3 shown"); return }
@@ -694,7 +694,36 @@ class Autoplay(private val game: TheGame) {
         right.park(); watch()
         fallStep()
         shortenStep(ways.first().first, ways.first().second)
+        recoilStep(ways.first().first)
+        windMenuStep()
         endStep(24, carry(170f) { run.result != null })
+    }
+
+    /** 25: a rope let go of where it began springs back to the coil (rule 3); its sound is heard nowhere else in the script. */
+    private suspend fun recoilStep(from: Anchor) {
+        val what = "a rope let go of at its start sprang back"
+        for (go in 0..1) {
+            if (!carry(40f) { run.gust.stage == GustStage.None && !dangling() }) { stuck(25, "$what: never calm"); if (run.result != null) return; continue }
+            val m = mark(); val had = run.meter; val ropes = run.ropes.size
+            if (take(right, from, true)) { pause(0.4f); letGo(right) }
+            if (await(1f) { find<Event.Recoiled>(m) { true } != null } && run.ropes.size == ropes && abs(run.meter - had) < 0.001f) {
+                pass(25, "$what: meter %.3f, was %.3f".format(run.meter, had)); right.park(); return
+            }
+            stuck(25, "$what: ${state()}")
+        }
+    }
+
+    /** 26: the menu opened while the wind blows or rises. The kit pauses every sound with it; the gust waits. */
+    private suspend fun windMenuStep() {
+        val what = "menu opened in the wind, the gust waited"
+        for (go in 0..1) {
+            if (!nextWarning(20f)) { stuck(26, "$what: no warning came"); continue }
+            val said = menu(2f)
+            // menu() returns before the run's next step: the gust is as it was when the menu opened.
+            val g = run.gust
+            if (said != null && said.startsWith("same") && g.stage != GustStage.None) { pass(26, "$what: ${g.stage}, %.2f s in; $said".format(g.clock)); return }
+            stuck(26, "$what: ${g.stage}, ${said ?: "it did not open"}")
+        }
     }
 
     /** 22: nobody holds, nobody lifts (AC8, second run). */
