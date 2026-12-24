@@ -205,10 +205,10 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
      * A slip behind a stone would leave a ring with nobody in it: they skid along the rope to the nearest place in the open,
      * clear of anyone who hangs already.
      * Where a rope has no such place, to the one that shows most of them once the wind is over. A rope nearly all behind a
-     * stone is searched again with less room to spare, so that the few open centimetres are found.
+     * stone is searched again against the rock as it is drawn, so that the few open centimetres are found.
      */
     private fun skid(c: Walker) {
-        c.slipT = c.ropeT; spare = 1f; if (search(c) < WAIST) { spare = SPARE; search(c); spare = 1f }
+        c.slipT = c.ropeT; if (search(c) < WAIST) { tight = true; squeeze(c); tight = false }
     }
     /** Slides [c] to the best place on their rope and returns what [seen] says of it. */
     private fun search(c: Walker): Int {
@@ -220,8 +220,19 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
         }
         if (to != was) slide(c, to); return most
     }
-    /** Share of a stone's outline that [hides] counts: 1 is half a body more than is drawn, all round and below; less is about as drawn. */
-    private var spare = 1f
+    /** The same for a small opening: the nearest of the best places on the rope, best of all one with its like on both sides. */
+    private fun squeeze(c: Walker) {
+        val r = c.on!!; for (i in 0..SKIDS) sights[i] = seen(r, i / SKIDS.toFloat(), c)
+        var most = seen(r, c.ropeT, c) * 2; var to = c.ropeT; var near = 0f
+        for (i in 0..SKIDS) {
+            val n = sights[i]; val worth = n * 2 + if (i in 1 until SKIDS && sights[i - 1] >= n && sights[i + 1] >= n) 1 else 0
+            val t = i / SKIDS.toFloat(); val far = abs(t - c.slipT); if (worth > most || worth == most && far < near) { most = worth; to = t; near = far }
+        }
+        if (to != c.ropeT) slide(c, to)
+    }
+    private val sights = IntArray(SKIDS + 1)
+    /** Whether [hides] goes by the stones about as drawn ([ring]) and not by half a body more all round ([outline]). */
+    private var tight = false
     /** Moves [c] along their rope to [t]; the way there is shown as a quick slide. */
     private fun slide(c: Walker, t: Float) {
         val r = c.on!!; r.point(t, f); c.ox = c.at.x - f[0]; c.oy = c.at.y - f[1]; c.oz = c.at.z - f[2]
@@ -258,7 +269,7 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
      * against its outline as view/Props.kt draws it (widest at the snow's rim, then narrower down the rock) and half a body more.
      */
     private fun hides(a: Ledge, x: Float, y: Float, z: Float): Boolean {
-        val eye = eye; val k = (if (a.kind == AnchorKind.Camp) CAMP_K else 1f) * spare; val wall = along(a); val rx = f2[0]; val rz = f2[1]
+        val eye = eye; val k = if (a.kind == AnchorKind.Camp) CAMP_K else 1f; val wall = along(a); val rx = f2[0]; val rz = f2[1]
         val ex = eye.x - a.at.x; val ez = eye.z - a.at.z; val dx = x - eye.x; val dy = y - eye.y; val dz = z - eye.z
         val eu = (ex * rx + ez * rz) / (ROCK_W * k); val ev = (ez * rx - ex * rz) / (ROCK_D * k)
         val du = (dx * rx + dz * rz) / (ROCK_W * k); val dv = (dz * rx - dx * rz) / (ROCK_D * k); val q = du * du + dv * dv
@@ -269,7 +280,7 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
         for (i in 0..STEPS) {
             val s = from + (to - from) * i / STEPS; val u = eu + du * s; val v = ev + dv * s
             // The rock under a ledge on a wall leans back to the wall.
-            val down = a.at.y - (eye.y + dy * s); val out = outline(if (spare < 1f) down * SHALLOW else down); val b = if (wall) v + LEAN * down.coerceIn(0f, 0.044f) / (ROCK_D * k) else v
+            val down = a.at.y - (eye.y + dy * s); val out = if (!tight) outline(down) else if (wall) ring(down, WALL_RINGS) else if (a.real) (if (down > 0f) RIM else 0f) else ring(down, AIR_RINGS); val b = if (wall) v + LEAN * down.coerceIn(0f, 0.044f) / (ROCK_D * k) else v
             if (u * u + b * b < out * out) return true
         }
         return false
@@ -280,6 +291,18 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
         down < 0.006f -> 1f
         down < 0.013f -> 1f - 0.18f * (down - 0.006f) / 0.007f
         else -> 0.82f - 0.62f * (down - 0.013f) / 0.036f
+    }
+
+    /**
+     * The same as the rings of view/Props.kt draw it, at their roughest: [rings] is metres down, then width, ring by ring.
+     * On a table all below the rim counts as the table.
+     */
+    private fun ring(down: Float, rings: FloatArray): Float {
+        if (down < -0.002f) return 0f
+        for (i in 2 until rings.size step 2) if (down <= rings[i]) {
+            val s = (down - rings[i - 2]) / (rings[i] - rings[i - 2]); return RIM * (rings[i - 1] + (rings[i + 1] - rings[i - 1]) * s.coerceIn(0f, 1f))
+        }
+        return 0f
     }
 
     /** Back on the rope where they slipped: a slip gains no ground. */
@@ -337,7 +360,11 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
         /** Looks only: how fast a step from ledge to rope settles; the fall's shares of `respawn`, depth and curl in metres. */
         const val GLIDE = 9f; const val LANDED = 0.35f; const val DUSTED = 0.65f; const val DROP = 0.30f; const val CURL = 0.04f
         /** Half sizes of a stone's rim as view/Props.kt draws it, with half a body more; the camp's against the others'. */
-        const val ROCK_W = 0.085f; const val ROCK_D = 0.060f; const val CAMP_K = 1.6f; const val SKIDS = 50; const val STEPS = 24; const val LEAN = 0.86f; const val ALL = 33; const val WAIST = 20; const val SPARE = 0.9f; const val SHALLOW = 1.25f
+        const val ROCK_W = 0.085f; const val ROCK_D = 0.060f; const val CAMP_K = 1.6f; const val SKIDS = 50; const val STEPS = 24; const val LEAN = 0.86f; const val ALL = 33; const val WAIST = 20
+        /** The drawn rim against [ROCK_W] and [ROCK_D], and the rings of a ledge in the air and on a wall: the lowest each can reach, its width. */
+        const val RIM = 0.84f
+        val AIR_RINGS = floatArrayOf(0f, 1f, 0.007f, 1.02f, 0.015f, 0.72f, 0.025f, 0.4f, 0.040f, 0.08f)
+        val WALL_RINGS = floatArrayOf(0f, 1f, 0.007f, 1.02f, 0.016f, 0.8f, 0.028f, 0.5f, 0.048f, 0.14f)
         /** Head, waist and boots of a hanging body, metres below the rope. */
         val HANGS = floatArrayOf(0f, 0.022f, 0.045f)
     }
