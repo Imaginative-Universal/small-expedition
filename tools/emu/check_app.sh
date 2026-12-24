@@ -2,6 +2,8 @@
 # Emulator check of one app: takes the shared lock, starts a fresh eyrie_62, installs, launches with autoplay,
 # saves screenshots and a clip under shots/<app>/, then stops the emulator and empties the lock.
 #   bash tools/emu/check_app.sh <name for shots/> [record seconds, default 30]
+#   ALSO="<name>:<seconds>:<flag file>" ... runs the app a second time in the same emulator session (one boot, not two),
+#   with one more flag file set, into shots/<name>/. FLAG=<flag file> sets one for the first run.
 set -u
 export MSYS_NO_PATHCONV=1
 APP=$1; SECS=${2:-30}
@@ -25,14 +27,25 @@ $A uninstall $PKG >/dev/null 2>&1  # a fresh start: the game resumes at its save
 $A install -r -g "$(cygpath -w "$APK")" | tail -1
 $A shell mkdir -p /sdcard/Android/data/$PKG/files
 $A shell touch /sdcard/Android/data/$PKG/files/autoplay
-$A logcat -G 16M; $A logcat -c
-$A shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-sleep 2
-pico-cli capture record -d emulator-5554 -o "$(cygpath -w "$OUT/raw.mp4")" --replace -t $SECS 2>&1 | tail -3
-[ -f "$OUT/raw.mp4" ] || { sleep 3; pico-cli capture record -d emulator-5554 -o "$(cygpath -w "$OUT/raw.mp4")" --replace -t $SECS 2>&1 | tail -3; }
-$A logcat -d > "$OUT/logcat.txt"
-PID=$($A shell pidof $PKG | tr -d '\r')
-grep -E "^[0-9-]+ [0-9:.]+ +${PID:-x} +${PID:-x} I " "$OUT/logcat.txt" | grep -E "built|frames|autoplay: step [0-9]+$|did not|failed" | cut -c1-160 | head -30
-grep -E "FATAL EXCEPTION|AndroidRuntime: (java|Caused|	at com.jamesashley)" "$OUT/logcat.txt" | head -20
-bash tools/emu/clip.sh "$APP"
-echo "clip: $OUT/$APP.mp4"
+$A logcat -G 16M
+play() { # <name> <seconds> <flag file or nothing>
+  local APP=$1 SECS=$2 OUT=$ROOT/shots/$1; mkdir -p "$OUT"
+  [ -n "${3:-}" ] && $A shell touch /sdcard/Android/data/$PKG/files/$3
+  $A logcat -c
+  $A shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 2
+  pico-cli capture record -d emulator-5554 -o "$(cygpath -w "$OUT/raw.mp4")" --replace -t $SECS 2>&1 | tail -3
+  [ -f "$OUT/raw.mp4" ] || { sleep 3; pico-cli capture record -d emulator-5554 -o "$(cygpath -w "$OUT/raw.mp4")" --replace -t $SECS 2>&1 | tail -3; }
+  $A logcat -d > "$OUT/logcat.txt"
+  local PID=$($A shell pidof $PKG | tr -d '\r')
+  grep -E "^[0-9-]+ [0-9:.]+ +${PID:-x} +${PID:-x} I " "$OUT/logcat.txt" | grep -E "built|frames|autoplay|did not|failed" | cut -c1-160 | head -60
+  grep -E "FATAL EXCEPTION|AndroidRuntime: (java|Caused|	at com.jamesashley)" "$OUT/logcat.txt" | head -20
+  $A shell am force-stop $PKG >/dev/null 2>&1
+  [ -n "${3:-}" ] && $A shell rm -f /sdcard/Android/data/$PKG/files/$3
+}
+play "$APP" "$SECS" "${FLAG:-}"
+if [ -n "${ALSO:-}" ]; then IFS=: read -r N2 S2 F2 <<< "$ALSO"; play "$N2" "$S2" "$F2"; fi
+trap - EXIT; release  # the emulator and the lock go free before the clips are cut
+bash tools/emu/clip.sh "$APP"; echo "clip: $OUT/$APP.mp4"
+[ -n "${ALSO:-}" ] && { bash tools/emu/clip.sh "$N2"; echo "clip: $ROOT/shots/$N2/$N2.mp4"; }
+exit 0
