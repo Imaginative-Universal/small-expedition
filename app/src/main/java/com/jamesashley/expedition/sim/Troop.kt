@@ -52,7 +52,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         val to = if (w.connected(p, g)) g else trek.gather
         c.stray = if (to === p || w.connected(p, to)) 0f else c.stray + dt
         if (trek.carry.busy) c.stray = minOf(c.stray, tu.strayPulse)
-        if (c.stray >= (if (trek.carry.on) tu.palmStrand else tu.trekStrand)) { c.ledge = null; c.state = ClimberState.Tent; c.out = tu.respawn; return }
+        if (c.stray >= (if (trek.carry.on && !trek.over) tu.palmStrand else tu.trekStrand)) { c.ledge = null; c.state = ClimberState.Tent; c.out = tu.respawn; return }
         if (to !== p) { w.reach(to).via[p.ix]?.let { if (it.zip && it.top === p) toRide(c, it, p) else if (mayGo(c, it, p)) { setOff(c, it, p); stepOut(c) } }; if (c.stray == 0f) return }
         if (!firstAt(c, p)) return
         for (r in w.ropes) if ((r.a === p || r.b === p) && trek.barred(r, p)) { goTug(c, r, p); stepOut(c); return }
@@ -66,14 +66,21 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
 
     // ---- zip lines ----
 
-    /** Nobody but [c] is at [p], on the way to it, or on the way from it to the rim. */
-    private fun alone(c: Walker, p: Ledge): Boolean {
-        for (o in all) if (o !== c && (o.ledge === p || o.on.let { it != null && (o.last === p && (o.state == ClimberState.Tug || o.state == ClimberState.Walk && it.zip && it.top === p && o.gone == 0f) || o.last !== p && o.state != ClimberState.Tug && it.other(o.last!!) === p) })) return false
+    /** Nobody but [c] still has to come over [r] from [p]: not one there, nor on the way there from however far. */
+    private fun alone(c: Walker, r: Cord, p: Ledge): Boolean {
+        val g = w.goal; val to = if (g != null && w.connected(p, g)) g else trek.gather; val q = w.reach(to)
+        for (o in all) if (o !== c && !(o.on === r && o.last === p && (o.state == ClimberState.Zip || o.gone > 0f))) {
+            if (o.on === r && o.last === p) return false
+            var at = trek.spot(o) ?: if (o.state == ClimberState.Tent) o.back?.takeIf { it in w.anchors } ?: home else continue
+            if (q.dist[at.ix] >= FAR) continue
+            while (at !== p && at !== to) at = q.via[at.ix]!!.other(at)
+            if (at === p) return false
+        }
         return true
     }
     /** To the rim of [p] where the zip line [r] begins. Evan lets everybody else go first. */
     private fun toRide(c: Walker, r: Cord, p: Ledge) {
-        if (c.id == EVAN && !alone(c, p) || !mayGo(c, r, p)) return
+        if (c.id == EVAN && !alone(c, r, p) || !mayGo(c, r, p)) return
         head(c, r, p); c.state = ClimberState.Walk; stepOut(c)
     }
     override fun walk(c: Walker, dt: Float) {
@@ -82,7 +89,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         // At the rim: lets go a gap behind the one before.
         if (r.leaving) { comeTo(c, p); return }
         for (o in all) if (o !== c && o.on === r && o.last === p && o.state == ClimberState.Zip && o.gone < tu.zipGap) return
-        c.state = ClimberState.Zip; c.speed = tu.zipLeast; c.wild = alone(c, p); w.events.add(Event.Zipped(p.at, c.id, c.wild))
+        c.state = ClimberState.Zip; c.speed = tu.zipLeast; c.wild = alone(c, r, p); w.events.add(Event.Zipped(p.at, c.id, c.wild))
     }
     override fun act(c: Walker, dt: Float) {
         when (c.state) {

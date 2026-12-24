@@ -8,8 +8,11 @@ import com.jamesashley.expedition.kit.MENU_SCALE
 import com.jamesashley.expedition.kit.Press
 import com.jamesashley.expedition.sim.Anchor
 import com.jamesashley.expedition.sim.AnchorKind
+import com.jamesashley.expedition.sim.ClimberState
 import com.jamesashley.expedition.sim.Event
 import com.jamesashley.expedition.sim.GustStage
+import com.jamesashley.expedition.sim.Hang
+import com.jamesashley.expedition.sim.Idea
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Phase
 import com.jamesashley.expedition.sim.Rope
@@ -163,7 +166,8 @@ class Autoplay(game: TheGame) : Actor(game) {
                 dangling() -> { rescue(); ready() }
                 clock < idle -> frame()
                 else -> {
-                    val did = nextRope()
+                    val load = run.level!!.legs[run.leg].basket && (run.basket?.up ?: 1f) < 1f
+                    val did = nextRope() || load && haul()
                     if (did) { if (firstTie < 0f) firstTie = run.time - start; tries = 0 } else if (++tries > 6) { idle = clock + 1f; tries = 0 }
                     if (!did) { watch(); idle = maxOf(idle, clock + 0.4f) } else ready()
                 }
@@ -190,12 +194,56 @@ class Autoplay(game: TheGame) : Actor(game) {
     private suspend fun nextRope(): Boolean {
         val hop = hops(legWay()).firstOrNull { (a, b) -> joined(a, b) == null && !passed(b) } ?: return false
         val (a, b) = hop
+        if (Idea.Palm in run.level!!.ideas && !Hang.climbable(a.at, b.at, tun) && !zips(a, b)) {
+            // The way goes over the player's hand; it waits until those who are coming have come.
+            if (here(a) == 0 || run.climbers.any { it.rope >= 0 || it.state == ClimberState.Walk }) return false
+            return carry(a, b)
+        }
         val need = a.at.to(b.at) * SLACK
         if (run.meter < need) { val r = behind(a) ?: return false; takeBack(r.id, gaze || !inReach(r.at(0.5f))); return false }
         val ok = if (gaze) tieFar(a, b) else tie(a, b)
         if (!ok) note("the rope ${a.key} to ${b.key} did not hold: ${state()}")
         return ok
     }
+    private fun zips(a: Anchor, b: Anchor) = Idea.Zip in run.level!!.ideas && a.at.y - b.at.y >= tun.zipFall * Hang.run(a.at, b.at, tun)
+    private fun here(a: Anchor) = run.climbers.count { it.rope < 0 && it.state != ClimberState.Ride && it.at.to(a.at) < 0.09f }
+    /** Before the ledge, on the player's side. */
+    private fun beside(a: Anchor): P3 { val e = eye(); return a.at + P3(e.x - a.at.x, 0f, e.z - a.at.z).unit() * 0.085f }
+
+    /** An open palm at [a], over to [b] when all are aboard, and still until they are off. By gaze: the carved hand, called by a look and a pinch. */
+    private suspend fun carry(a: Anchor, b: Anchor): Boolean {
+        val aboard = { run.palm?.aboard ?: 0 }; val from = mark(); val wait = here(a)
+        look = { a.at }
+        if (gaze) call(a) else { left.park(); right.flat = true; right.send { beside(a) + P3(0f, -0.12f, 0.15f) }; arrive(right); right.send(0.6f) { beside(a) }; arrive(right) }
+        await(10f) { aboard() > 0 && here(a) == 0 }
+        val got = aboard(); if (got == 0) { note("nobody steps on the palm at ${a.key} ($wait there): ${state()}"); right.park(); return false }
+        look = { b.at }
+        if (gaze) call(b) else { right.send(a.at.to(b.at) / CARRY + 0.4f) { beside(b) }; arrive(right) }
+        val off = await(10f) { aboard() == 0 }
+        note("palm ${a.key} to ${b.key}: $got of $wait carried, ${count<Event.SteppedOffPalm>(from)} stepped off" + if (off) "" else ", ${aboard()} still on it")
+        right.park()
+        return off
+    }
+    /** A look at [a] and a short pinch: the carved hand goes there. */
+    private suspend fun call(a: Anchor) { look = { a.at }; right.send { freeSpot(1) }; arrive(right); looked(); pause(0.25f); shut(right); pause(0.12f); loosen(right) }
+
+    /** Pulls the basket's handle down, hand over hand (by gaze with the one hand, in strokes). */
+    private suspend fun haul(): Boolean {
+        val was = run.basket?.up ?: return false; var h = right; var n = 0
+        while ((run.basket?.up ?: 1f) < 1f && n++ < 16 && run.result == null) {
+            look = { run.basket?.handle ?: eye() }
+            h.want = 0f; h.send { if (gaze) freeSpot(h.k) else run.basket?.handle ?: rest(h.k) }; arrive(h); looked(); shut(h)
+            val top = h.at; h.send(0.6f) { top + P3(0f, -0.24f, 0.03f) }; arrive(h)
+            if (gaze) loosen(h) else {
+                val o = if (h === right) left else right
+                o.want = 0f; o.send(0.4f) { run.basket?.handle ?: rest(o.k) }; arrive(o); shut(o); loosen(h); h = o
+            }
+        }
+        left.park(); right.park()
+        val now = run.basket?.up ?: 1f; note("hauled in $n strokes: %.2f to %.2f".format(was, now))
+        return now > was + 0.01f
+    }
+
     /** Everyone is at [b] or beyond it: no rope to it is needed any more. */
     private fun passed(b: Anchor): Boolean {
         val way = legWay(); val i = way.indexOfFirst { it.id == b.id }
@@ -281,7 +329,9 @@ class Autoplay(game: TheGame) : Actor(game) {
     private companion object {
         const val SOAK = 40
         /** The last expedition a full run plays. */
-        const val PLAYED = 1
+        /** Metres a second at which the palm carries them. */
+        const val CARRY = 0.22f
+        const val PLAYED = 2
         const val LEG_SECONDS = 150f
         /** A rope's sag, on top of the straight line. */
         const val SLACK = 1.06f

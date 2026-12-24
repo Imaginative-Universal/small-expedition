@@ -162,6 +162,15 @@ class CampsTest {
         assertEquals("only looked at: its ledges would be out of reach", Base.Cloud, Camps.near(g, standing, t, false).stand.on)
     }
 
+    @Test fun test_near_an_arm_held_out_means_the_table_beyond_it() {
+        // Its edge is 0.85 m away, further than an arm; the emulator's shelf was such a one.
+        val g = ground(seated, room { box(0f, 0f, -1.1f, 0.5f, 0.72f, 0.25f) })
+        val out = Camps.near(g, seated, P3(0f, 0.85f, -0.6f), true).stand
+        assertEquals("${CampPlacer.say(out)}", Base.Top, out.on); check("beyond the hand", seated, out)
+        assertEquals("the arm drawn in: right there", Base.Cloud, Camps.near(g, seated, P3(0f, 0.85f, -0.4f), true).stand.on)
+        assertEquals("aside of it", Base.Cloud, Camps.near(g, seated, P3(-0.6f, 0.85f, 0f), true).stand.on)
+    }
+
     @Test fun test_near_does_not_shiver() {
         val g = ground(seated, room { box(0f, 0f, -0.85f, 0.7f, 0.72f, 0.4f) }); val rnd = Random(5)
         var was: Stand? = null; var hops = 0

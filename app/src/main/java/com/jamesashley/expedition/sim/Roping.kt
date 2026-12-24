@@ -456,4 +456,6 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         const val REST = 0.04f
         /** A climber's height, metres. */
         const val BODY = 0.03f
-        internal val NOTHING = Plan(Tie.Recoil, null, nu
+        internal val NOTHING = Plan(Tie.Recoil, null, null)
+    }
+}

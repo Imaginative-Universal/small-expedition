@@ -21,6 +21,11 @@ class IdeasTest {
         assertTrue("${p.run.time - t}", p.run.time - t in 4f..6f); assertTrue("$far", far in .1f..0.3f); assertTrue("slow enough to catch: $fast", fast < .15f)
         assertTrue("he trots back", p.until(4f) { p.allAt("meadow") }); assertTrue(p.until(1f) { p.run.result != null }); assertEquals(0, p.all<Event.Caught>().size)
     }
+    @Test fun evan_isTheOnlyLastOne_andDoesNotWaitForThoseWhoHavePassed() {
+        // From the crown they could walk back to the meadow, but nobody means to; and nobody is "the last" while another is still coming.
+        val p = trek(level(ledges("camp -32 9 18", "perch 0 30 22", "meadow 34 10 22", "rib 4 26 -2"), listOf(Leg("meadow", 2f, listOf("perch", "meadow")), Leg("rib", 1f, listOf("rib"))), setOf(Idea.Zip)))
+        p.hand("camp", "perch"); p.hand("perch", "meadow"); assertTrue(p.until(20f) { p.run.leg == 1 }); p.hand("meadow", "rib"); assertTrue(p.until(40f) { p.run.result != null }); assertEquals(listOf(4), p.all<Event.Zipped>().filter { it.last }.map { it.climber }); assertEquals(6, p.all<Event.Zipped>().size)
+    }
     @Test fun flier_isCaught_byAPinch_byGaze_andByAPalm() {
         for (way in 0..2) {
             val p = down(); p.hand("perch", "meadow"); assertTrue(p.until(15f) { p.state(ClimberState.Fly).any { it.clock > 1f } }); val c = p.state(ClimberState.Fly).single()
@@ -77,6 +82,13 @@ class IdeasTest {
     @Test fun byGaze_theCarvedHandDoesTheSame() {
         val p = gap(); fun tap(k: String) { p.lookAt(p.on(k).at); p.frame(); p.grab(1); p.wait(.15f); p.release(1); p.frame() }
         tap("camp"); assertTrue(p.until(9f) { p.run.palm?.aboard == 6 }); assertTrue(p.run.palm!!.wooden); tap("turret"); assertTrue(p.until(9f) { p.allAt("turret") }); p.wait(.3f); tap("turret"); assertTrue(p.until(9f) { p.run.palm?.aboard == 6 }); tap("bell"); assertTrue(p.until(12f) { p.run.result != null })
+    }
+    @Test fun ropeTiedWhileTheyStandOnTheHand_theyStepOffAndTakeIt() {
+        val hill = ledges("camp -32 12 20", "turret 6 18 22", "knob 34 24 18", "bell 4 60 14")
+        for (gaze in listOf(true, false)) {
+            val p = trek(level(hill, listOf(Leg("turret", .05f, listOf("turret")), Leg("bell", .45f, listOf("knob", "bell"))), setOf(Idea.Palm)), leg = 1); fun tap(k: String) { p.lookAt(p.on(k).at); p.frame(); p.grab(1); p.wait(.15f); p.release(1); p.frame() }
+            if (gaze) tap("turret") else p.bring(beside(p.on("turret"))); assertTrue(p.until(9f) { p.run.palm?.aboard == 6 }); assertNotNull(p.tie(p.on("turret").at, p.on("knob").at, 0)); assertTrue("gaze $gaze", p.until(15f) { p.allAt("knob") })
+        }
     }
     @Test fun tiltedOrFastHand_theySit_andNobodySteps() {
         val p = gap(); p.bring(beside(p.on("camp"))); p.until(6f) { p.run.palm?.aboard == 6 }; p.flat = .05f; p.wait(.6f); assertTrue(p.run.palm!!.steady < .1f); p.bring(beside(p.on("turret"))); p.wait(2f); assertEquals(6, p.run.palm!!.aboard)

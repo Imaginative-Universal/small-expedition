@@ -137,6 +137,7 @@ internal class Bot(val run: Run, private val hands: Hands, private val step: (Fl
     // ---- while they climb ----
 
     /** Nothing to string: catch who flies, pull up who hangs, steady a rope in the wind, light whoever has stopped in the dark; else look on. */
+    private var strayed = 0f
     private val missed = HashSet<Pair<Int, Int>>()
     private fun watch() {
         val f = run.climbers.firstOrNull { it.state == ClimberState.Fly && it.clock > skill.think * 0.4f }
@@ -154,6 +155,11 @@ internal class Bot(val run: Run, private val hands: Hands, private val step: (Fl
             aim = r.at(.5f); wait(0.25f); if (!gaze) go(1, r.at(.5f)); pinch(1); until(8f) { run.gust.stage == GustStage.None }; open(1); if (!gaze) go(1, rest[1]); return
         }
         val dark = run.climbers.firstOrNull { it.state == ClimberState.Freeze }
+        // The carved hand has taken them up again though nobody asked: whoever sees it sends them back to the ledge.
+        val p = run.palm; if (p == null || !p.wooden || p.aboard == 0) strayed = run.time else if (run.time - strayed > skill.think + 3f) {
+            val b = run.anchors.minByOrNull { it.at.to(p.at) }!!; note("the carved hand has taken ${p.aboard} along unasked; player sends it back to ${name(b)}"); refused.merge("carved hand took them unasked", 1, Int::plus)
+            tap(b); until(6f) { (run.palm?.aboard ?: 0) == 0 }; strayed = run.time; return
+        }
         val g = dark ?: run.climbers.firstOrNull { it.front } ?: run.climbers[0]; aim = g.at + P3(0f, 0.02f, 0f); wait(0.1f)
     }
 
@@ -187,8 +193,10 @@ internal class Bot(val run: Run, private val hands: Hands, private val step: (Fl
             if (ice && long > run.meter + 0.002f) {
                 // The rope behind them is the one to use again.
                 val q = run.ropes.firstOrNull { r -> run.climbers.none { it.rope == r.id } && max(path.lastIndexOf(r.a.key), path.lastIndexOf(r.b.key)).let { it in 0..far } }
-                if (q == null || failed >= 6) { if (failed >= 6) { stopped = "no rope comes back from behind"; break }; watch(); continue }
-                val n = run.ropes.size; take(q); until(1f) { run.ropes.size < n }; if (run.ropes.size == n) { failed++; refused.merge("take back ${name(q.a)}-${name(q.b)}", 1, Int::plus) }; continue
+                if (failed >= 6) { stopped = "no rope comes back from behind"; break }
+                if (q != null) { val n = run.ropes.size; take(q); until(1f) { run.ropes.size < n }; if (run.ropes.size == n) { failed++; refused.merge("take back ${name(q.a)}-${name(q.b)}", 1, Int::plus) }; continue }
+                // The rope is short and none lies behind them: they look on for a while, then wait for the hint.
+                if (run.time - busy < 6f) { watch(); continue }; failed = 2
             }
             val way = path.subList(s, path.size)
             val lure = if (skill.fooled) page.red.firstOrNull { it !in tried && it.first == hop.first && it.second in way && !joined(it.first, it.second) && way.indexOf(it.second) > way.indexOf(it.first) + 1 } else null
@@ -198,6 +206,8 @@ internal class Bot(val run: Run, private val hands: Hands, private val step: (Fl
                 until(14f) { run.cue?.let { it.kind == CueKind.GhostHand && it.to != null } == true }; if (run.result != null) break
                 val q = run.cue?.takeIf { it.kind == CueKind.GhostHand && it.to != null }; if (q == null) { note("NO HINT in 14 s (cue: ${run.cue?.kind})"); if (++unhelped >= 3) { stopped = "stuck, and no hint three times"; break }; continue }
                 val x = run.anchors.minByOrNull { it.at.to(q.at) }!!; val y = run.anchors.minByOrNull { it.at.to(q.to!!) }!!
+                // A pinch now would catch whoever is still in the air.
+                until(6f) { run.climbers.none { it.state == ClimberState.Fly || it.state == ClimberState.Held } }
                 note("the ghost hand shows ${name(x)} to ${name(y)}, after %.0f s".format(run.time - from))
                 if (!(if (q.flat) carry(x, y) else tie(x, y, false))) { note("the hint did not work"); if (++unhelped >= 3) { stopped = "stuck, and the hint failed three times"; break } }; thought = false; continue
             }

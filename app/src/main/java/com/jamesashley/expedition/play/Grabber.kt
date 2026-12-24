@@ -11,11 +11,13 @@ import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Run
 import com.jamesashley.expedition.ui.PanelSize
 import com.pico.spatial.core.math.Vector3
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * The one grab path (ADR-0002): the kit's pinch and gaze, real or fake, turned into the simulation's commands; and the
@@ -195,6 +197,8 @@ internal object Boards {
     const val BAR_W = 640; const val BAR_H = 80; const val RESULT_SCALE = 1f
     /** The foot of the mountain that stands now: the result panel goes beside it. */
     var mountain: P3? = null
+    /** Its ledges and peaks, which no panel may stand among. */
+    var outline: List<P3> = emptyList()
     /** How near a panel's face a pinch must be to be on it, and the slack round its edge, metres. */
     private const val TOUCH = 0.06f; private const val EDGE = 0.01f
 
@@ -203,13 +207,23 @@ internal object Boards {
     /** To the left of the mountain and near: a panel hides what is behind it. */
     fun result(ctx: SceneContext): Vector3 {
         val m = mountain ?: return ctx.ahead(0.72f, ctx.eyeHeight - 0.05f, -0.50f)
-        val a = atan2(-(m.x - home.x), -(m.z - home.z)) + 0.80f
+        val mid = atan2(-(m.x - home.x), -(m.z - home.z))
+        // Past the leftmost ledge, its rim and half the panel; but never so far that the head must turn right round.
+        val edge = outline.maxOfOrNull { p -> var d = atan2(-(p.x - home.x), -(p.z - home.z)) - mid; while (d > PI) d -= 2 * PI.toFloat(); while (d < -PI) d += 2 * PI.toFloat(); d } ?: 0f
+        val a = mid + (edge + 0.48f).coerceIn(0.80f, 1.45f)
         return Vector3(home.x - sin(a) * 0.68f, ctx.eyeHeight - 0.08f, home.z - cos(a) * 0.68f)
     }
     /** Where the player's head was when the result came up. */
     var home = P3.ZERO
-    /** Where the menu opens for a face turned as now. */
-    fun menu(ctx: SceneContext) = Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
+    /** Where the menu opens while a mountain stands: beside it, on the result panel's side; null when none does. For FuiScene.menuSpot. */
+    fun menuSpot(ctx: SceneContext): Vector3? = mountain?.let { m ->
+        val x = m.x - ctx.eye.x; val z = m.z - ctx.eye.z; val a = atan2(-x, -z) + aside(sqrt(x * x + z * z))
+        Vector3(ctx.eye.x - sin(a) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(a) * MENU_AHEAD)
+    }
+    /** How far to the side of a mountain [d] metres away the menu must turn so that no rock is in or before it (MenuSpotTest: all the levels). */
+    internal fun aside(d: Float) = (1.2f - (d - 0.60f) * 2f).coerceIn(0.8f, 1.2f)
+    /** Where the menu opens now, for autoplay's hand: [menuSpot], else ahead of the face as the kit does it. */
+    fun menu(ctx: SceneContext) = menuSpot(ctx) ?: Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
 
     /** The point of the panel at [c] that is [right] and [up] metres from its middle. */
     fun on(ctx: SceneContext, c: Vector3, right: Float, up: Float): P3 {

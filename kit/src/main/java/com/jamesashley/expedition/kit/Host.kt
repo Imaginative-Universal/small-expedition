@@ -87,6 +87,8 @@ abstract class FuiScene {
     open val palette = com.jamesashley.expedition.kit.ui.Palette()
     /** The scene's own panels. The host adds the menu's two. */
     open val panels: List<Panel> = emptyList()
+    /** The game's own settings card, 560 x 480 dp: with it the menu gets a Settings button. Its `done` goes back to the menu. */
+    open val settings: (@Composable (done: () -> Unit) -> Unit)? = null
     lateinit var ctx: SceneContext
 
     /** Makes the scene. Runs on the main thread: put a `delay(30)` between heavy parts so the frame is not held. */
@@ -106,6 +108,11 @@ abstract class FuiScene {
     open fun hand(i: Int, p: Hands.Pinch?) {}
     /** Called each frame instead of waiting for input when the `autoplay` flag file is present. */
     open fun autoplay(t: Float, dt: Float) {}
+    /**
+     * Where the menu, its questions and [settings] stand (root frame), turned to the eye: asked when the menu opens, and for a moment after
+     * the player comes back, while it follows the head. Null: [MENU_AHEAD] ahead of the face.
+     */
+    open fun menuSpot(): Vector3? = null
     /** The menu opened: update, hand and autoplay stop until it closes. Let go of anything held. */
     open fun paused() {}
     /** The scene is about to be thrown away (restart or quit). */
@@ -159,6 +166,9 @@ class SceneContext(val context: Context, val root: Entity, val sfx: Sfx, val wal
      * pinch made from it, so the scene runs one code path. Null: the hand comes from the tracker. Set it in autoplay().
      */
     val fake: Array<com.jamesashley.expedition.kit.platform.FakePose?> = arrayOf(null, null)
+    /** A whole pose that wins over [fake], for a check that needs more than a pinching hand. Whoever sets it clears it. */
+    val fakeHold: Array<com.jamesashley.expedition.kit.platform.FakePose?> = arrayOf(null, null)
+    internal fun faked(k: Int) = fakeHold[k] ?: fake[k]
     /** True while either hand is faked this frame. */
     var faking = false
         internal set
@@ -224,6 +234,9 @@ private const val MENU = "kit.menu"
 const val MENU_AHEAD = 0.46f
 /** The menu's size there: as large to the eye as 0.8 at 0.62 m, where a ledge at 0.56 m came through it. */
 const val MENU_SCALE = 0.6f
+/** The settings card's scale and size, dp: [FuiScene.settings]. */
+const val SETTINGS_SCALE = 0.75f
+private const val SETTINGS_W = 560; private const val SETTINGS_H = 480
 /**
  * How long after a launch or a Restart the bar takes no press, s. A panel's surface stands at the scene's zero point for a
  * moment before it goes to its place, and hands that are not tracked are fingertips at that point: both poke its middle,
@@ -259,7 +272,7 @@ private fun Host(make: () -> FuiScene) {
     /** The system sent a pinch to the Stage since the last frame: it is in front, whatever the focus says. */
     val touched = remember { booleanArrayOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
-    var ask by remember { mutableStateOf("") } // "restart" or "quit": asked before it is done, a pinch can land on the wrong button
+    var ask by remember { mutableStateOf("") } // "restart" or "quit" (or "settings"): asked before it is done, a pinch can land on the wrong button
     var ready by remember { mutableStateOf(false) }
     val ctxHolder = remember { arrayOfNulls<SceneContext>(1) }
     val fakeJoints = remember { arrayOfNulls<Vector3>(52) }
@@ -355,7 +368,16 @@ private fun Host(make: () -> FuiScene) {
             for (p in scene.panels) AttachmentPanel(p.id, size = p.hDp?.let { px(p.wDp, it) }) { Press.Panel(p.id); KitTheme { if (ready) p.content() } }
             AttachmentPanel(MENU_BTN, size = px(640, 80)) { KitTheme { if (!menuOpen) MenuButton({ if (awake("menu")) { ask = ""; menuOpen = true } }, { if (awake("restart")) { ask = "restart"; menuOpen = true } }, { if (awake("quit")) { ask = "quit"; menuOpen = true } }) } }
             // Three panels, always composed and parked out of sight: one made or changed as it opened came up a second late.
-            AttachmentPanel(MENU, size = px(560, 300)) { KitTheme { MenuPanel(scene, close = { if (menuAwake("resume")) menuOpen = false }, restart = { if (menuOpen && menuAwake("restart")) ask = "restart" }, quit = { if (menuOpen && menuAwake("quit")) ask = "quit" }) } }
+            AttachmentPanel(MENU, size = px(560, if (scene.settings == null) 300 else 382)) {
+                fun ask(what: String) { if (menuOpen && menuAwake(what)) ask = what }
+                KitTheme { MenuPanel(scene, close = { if (menuAwake("resume")) menuOpen = false }, settings = if (scene.settings == null) null else ({ ask("settings") }), restart = { ask("restart") }, quit = { ask("quit") }) }
+            }
+            scene.settings?.let { card ->
+                AttachmentPanel("$MENU.settings", size = px(SETTINGS_W, SETTINGS_H)) {
+                    // Back to the menu, not to the game: the player says there when to go on.
+                    KitTheme { if (ready) card { if (menuOpen && ask == "settings" && menuAwake("done")) ask = "" } }
+                }
+            }
             for (what in listOf("restart", "quit")) AttachmentPanel("$MENU.$what", size = px(560, 420)) {
                 KitTheme {
                     AskPanel(what, no = { if (menuAwake("keep playing")) { ask = ""; menuOpen = false } }, yes = {
@@ -388,7 +410,7 @@ private fun Host(make: () -> FuiScene) {
                     stageYaw[0] = launchHead.yaw
                 }
                 ctx.eye = Vector3(0f, ctx.eyeHeight, 0f)
-                for (id in scene.panels.map { it.id } + listOf(MENU_BTN, MENU, "$MENU.restart", "$MENU.quit")) {
+                for (id in scene.panels.map { it.id } + listOf(MENU_BTN, MENU, "$MENU.settings", "$MENU.restart", "$MENU.quit")) {
                     attachments.entity(id)?.let { e -> root.addChild(e.place(PARKED)); panels[id] = e }
                 }
                 ctx.autoplay = ctx.flag("autoplay")
@@ -433,20 +455,20 @@ private fun Host(make: () -> FuiScene) {
                     ctx.tips[0] = hands.tips[0]; ctx.tips[1] = hands.tips[1]
                     val pinches = ctx.pinches
                     pinches[0] = real[0]; pinches[1] = real[1]
-                    ctx.faking = ctx.fake[0] != null || ctx.fake[1] != null
+                    ctx.faking = ctx.faked(0) != null || ctx.faked(1) != null
                     if (ctx.faking || real[0] != null || real[1] != null) { handsAt = ctx.time; if (!ctx.handsLive) { ctx.handsLive = true; Log.i(Kit.TAG, "hands: seen") } }
                     else if (ctx.handsLive && ctx.time - handsAt > HANDS_LAPSE) { ctx.handsLive = false; Log.i(Kit.TAG, "hands: none for %.0f s, look and pinch plays".format(HANDS_LAPSE)) }
                     if (ctx.faking) {
                         val n = com.jamesashley.expedition.kit.platform.Joint.N
                         for (k in 0..1) {
-                            val fp = ctx.fake[k]
+                            val fp = ctx.faked(k)
                             if (fp != null) com.jamesashley.expedition.kit.platform.FakeHand.write(fp, fakeJoints, k * n, k == 0)
                             else for (j in 0 until n) fakeJoints[k * n + j] = hands.jointPos[k * n + j]
                         }
                         ctx.jointPos = fakeJoints
                     }
                     if (ctx.skeleton || ctx.faking) for (k in 0..1) ctx.poses[k].update(ctx.jointPos, dt)
-                    if (ctx.faking) for (k in 0..1) if (ctx.fake[k] != null) {
+                    if (ctx.faking) for (k in 0..1) if (ctx.faked(k) != null) {
                         val ps = ctx.poses[k]
                         val tip = ps.indexTip; val th = ps.thumbTip
                         ctx.tips[k] = tip
@@ -460,8 +482,10 @@ private fun Host(make: () -> FuiScene) {
                     ctx.show(MENU_BTN, if (menuOpen) null else Vector3(-0.74f, ctx.eyeHeight - 0.55f, -0.58f))
                     // The menu opens ahead of the face, nearer than anything a game shows, and stays where it opened.
                     follow = if (Kit.away) BACK_FOLLOWS else (follow - dt).coerceAtLeast(0f)
-                    if (menuOpen && (!ctx.away || follow > 0f)) menuAt = Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
-                    for (what in listOf("", "restart", "quit")) ctx.show(if (what == "") MENU else "$MENU.$what", if (menuOpen && ask == what) menuAt else null, MENU_SCALE)
+                    if (menuOpen && (!ctx.away || follow > 0f)) menuAt = runCatching { scene.menuSpot() }.getOrNull() ?: Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
+                    for (what in listOf("", "settings", "restart", "quit")) ctx.show(if (what == "") MENU else "$MENU.$what", if (menuOpen && ask == what) menuAt else null, if (what == "settings") SETTINGS_SCALE else MENU_SCALE)
+                    val shows = if (!menuOpen) "" else ask.ifEmpty { "menu" }
+                    if (Kit.menu != shows) { Kit.menu = shows; Log.i(Kit.TAG, "menu: shows ${shows.ifEmpty { "nothing" }}") }
                     ctx.away = menuOpen
                     val focused = container.isFocused.value
                     if (focused != focusSaid) { focusSaid = focused; Log.i(Kit.TAG, "app: focus $focused (on stage ${container.isOnstage.value}, sighted ${container.isSighted.value})") }
@@ -517,11 +541,12 @@ private fun MenuButton(open: () -> Unit, restart: () -> Unit, quit: () -> Unit) 
 }
 
 @Composable
-private fun MenuPanel(scene: FuiScene, close: () -> Unit, restart: () -> Unit, quit: () -> Unit) {
+private fun MenuPanel(scene: FuiScene, close: () -> Unit, settings: (() -> Unit)?, restart: () -> Unit, quit: () -> Unit) {
     Plate(Modifier.fillMaxSize(), opens = false) {
         Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
             Heading(t(scene.title, scene.titleZh).uppercase())
             Choice(t("Resume", "继续"), true, Modifier.width(480.dp)) { close() }
+            settings?.let { Choice("Settings", false, Modifier.width(480.dp), act = it) }
             // English only: this is a contest entry, judged in English (owner, 2026-12-20). No language choice.
             Row(Modifier.width(480.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Choice(t("Restart", "重新开始"), false, Modifier.weight(1f)) { restart() }

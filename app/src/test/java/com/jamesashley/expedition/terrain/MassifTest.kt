@@ -40,12 +40,44 @@ class MassifTest {
 
     @Test fun test_ropes_of_way_miss_rock() = each { m ->
         for ((a, b) in ways(m.level)) {
-            val d = hypot(b.at.x - a.at.x, b.at.z - a.at.z)
-            for (i in 1..49) { val t = i / 50f; val p = P3(a.at.x + (b.at.x - a.at.x) * t, a.at.y + (b.at.y - a.at.y) * t - d * d * t * (1 - t), a.at.z + (b.at.z - a.at.z) * t)
-                fun over(l: LedgeSpec) = p.to(l.at) < if (l === m.level.camp) 0.115f else 0.090f  // still over the ledge it is tied to
-                if (over(a) || over(b) || d < 0.05f) continue
-                assertTrue("${m.name("${a.key}-${b.key}")} at $t: ${m.depth(p)}", m.depth(p) > 0f) }
+            if (hypot(b.at.x - a.at.x, b.at.z - a.at.z) < 0.05f) continue
+            val c = m.level.rope(a.key, b.key); val e0 = c.at(0f); val e1 = c.at(1f); val free = Tuning().rimRock
+            for (i in 1..99) { val p = c.at(i / 100f); if (p.to(e0) < free || p.to(e1) < free) continue
+                assertTrue("${m.name("${a.key}-${b.key}")} at $i%: ${m.parts(p)}", m.depth(p) > 0f) }
         }
+    }
+
+    /** Where a rope of the way leaves a ledge its end is over the lip, clear of rock, and there is no ledge left beyond it. */
+    @Test fun test_rims_clean_where_ropes_leave() = each { m ->
+        for ((a, b) in ways(m.level)) if (hypot(b.at.x - a.at.x, b.at.z - a.at.z) >= 0.20f) for ((l, o) in listOf(a to b, b to a)) {
+            val e = m.level.rope(l.key, o.key).at(0f); val way = P3(o.at.x - e.x, 0f, o.at.z - e.z).unit(); val d = m.depth(e)
+            assertTrue("${m.name("${l.key} to ${o.key}")}: ${m.parts(e)}", d > 0.0025f)
+            for (h in 0..3) { val p = e + P3(0f, 0.01f * h, 0f) + way * 0.01f; assertTrue("${m.name("${l.key} to ${o.key}")} $h cm up: ${m.parts(p)}", m.depth(p) > 0.002f) }
+        }
+    }
+
+    /** Every level's shape can be made at all, and those of Free Climb. */
+    @Test fun test_every_shape_builds() { for (v in levels + (1..20).map { Levels.free(it * 7, 1 + it % 10) }) assertEquals(v.ledges.size, Shape(v).shelves.size) }
+
+    /** Other skies: the same facets, other light. */
+    @Test fun test_bands_for_every_sky() = each { m ->
+        for (s in Sky.values()) for (sunk in listOf(false, true)) { val q = if (sunk) m.cloud else m.mesh; val b = m.bands(s, sunk); assertEquals(m.name("$s"), q.count, b.size)
+            if (s == m.level.sky) assertArrayEquals(q.band, b) else assertFalse(m.name("$s"), q.band.contentEquals(b))
+            }
+    }
+
+    /** On a wall the foot is seen from below: whatever is met first from there faces down. */
+    @Test fun test_underside_closed() = each { m ->
+        val q = m.mesh; val r = Random(5); var met = 0; var open = 0
+        repeat(1500) {
+            val x = -0.45f + 0.9f * r.nextFloat(); val z = -0.3f + 0.65f * r.nextFloat(); var y = 9.0; var n = 0f
+            for (f in 0 until q.count) { val o = f * 9; val ax = q.pos[o].toDouble(); val az = q.pos[o + 2].toDouble(); val bx = q.pos[o + 3].toDouble(); val bz = q.pos[o + 5].toDouble(); val cx = q.pos[o + 6].toDouble(); val cz = q.pos[o + 8].toDouble()
+                val s = (bx - ax) * (cz - az) - (bz - az) * (cx - ax); if (abs(s) < 1e-12) continue
+                val u = ((bx - x) * (cz - z) - (bz - z) * (cx - x)) / s; val v = ((cx - x) * (az - z) - (cz - z) * (ax - x)) / s; val w = 1 - u - v; if (u < 0 || v < 0 || w < 0) continue
+                val h = q.pos[o + 1] * u + q.pos[o + 4] * v + q.pos[o + 7] * w; if (h < y) { y = h; n = q.normal[f * 3 + 1] } }
+            if (y < 9.0) { met++; if (n > 0f) open++ }
+        }
+        println("level ${m.level.id} from below: $met met, $open open"); assertTrue(m.name("open from below: $open of $met"), open * 200 <= met)
     }
 
     @Test fun test_skin_closed_one_piece() = each { m ->

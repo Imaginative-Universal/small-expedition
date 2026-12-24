@@ -2,6 +2,7 @@ package com.jamesashley.expedition.terrain
 
 import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
+import com.jamesashley.expedition.sim.Sky
 import com.jamesashley.expedition.sim.Spot
 import com.jamesashley.expedition.sim.Stand
 import com.jamesashley.expedition.sim.Surfaces
@@ -44,14 +45,21 @@ class Massif(val level: Level) {
         var c = born; fun lap(s: String) { val n = System.nanoTime(); log.append("$s ${(n - c) / 1000000} ms; "); c = n }
         // A ledge whose arm was cut through somewhere gets another, and at last a column of its own.
         val ban = HashSet<String>(); var sh = Shape(level); var sk = Skinner(sh); var loose = sk.hanging(); var n = 0
-        while (loose.isNotEmpty() && n++ < 4) { for (k in loose) ban += if (n < 3) sh.picks[k]!! else "$k column"; sh = Shape(level, ban); sk = Skinner(sh); loose = sk.hanging() }
+        while (loose.isNotEmpty() && n++ < 3) { for (k in loose) ban += if (n < 3) sh.picks[k]!! else "$k column"; sh = Shape(level, ban); sk = Skinner(sh); loose = sk.hanging() }
         shape = sh; lap("shape, $n again")
-         val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}")
+        val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}")
         skin = Thin(fine) { x, y, z -> shape.shelves.any { abs(y - it.c.y - Shape.TOP) < 0.002f && it.c.to(P3(x, y, z)) < 0.12f } }.to(ROCK); lap("thin ${skin.tris}")
         near = Near(skin); lap("near")
         lips = shape.shelves
         val t = Trim(this, shape); mesh = t.mesh(); solid = t.solid; lap("trim ${mesh.count}")
     }
+
+    /**
+     * The bands of light of [mesh] (or of [cloud], if [sunk]) under another [sky], facet for facet: for a level whose light changes.
+     * Everything else of the mesh stays. As slow as painting it (some 0.1 s): once per sky, off the main thread.
+     */
+    fun bands(sky: Sky, sunk: Boolean = false): ByteArray =
+        if (sky == level.sky) (if (sunk) cloud else mesh).band else Trim(this, shape, sky).let { if (sunk) it.cloud() else it.mesh() }.band
 
     /** Metres to the rock, negative inside. */
     fun depth(p: P3): Float = depth(p.x, p.y, p.z)

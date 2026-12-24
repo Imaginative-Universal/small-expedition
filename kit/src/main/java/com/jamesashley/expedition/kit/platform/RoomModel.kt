@@ -299,31 +299,49 @@ class RoomSource(private val ctx: com.jamesashley.expedition.kit.SceneContext, p
         private set
     var version = 0
         private set
-    private class Next(val room: RoomData, val ground: Ground, val near: Float, val ms: Float)
+    private class Next(val room: RoomData, val ground: Ground, val near: Float)
     private val scan = RoomScan(ctx.context)
     @Volatile private var pending: Next? = null
     @Volatile private var building = false
     @Volatile private var same = false
     private var clock = 0f; private var wait = FIRST; private var fewer = 0
     private var scans = 0; private var planes = 0
-    private var near = 0f; private var longest = 0L; private var polls = 0; private var polled = 0f
+    private var near = 0f; private var polls = 0; private var polled = 0f
+    /** The slowest look since the last report: all of it, what of that this thread was really running, and its slowest part. */
+    private var longest = 0L; private var ran = 0L; private var slowest = ""
+    /** One worker for all rooms: starting a thread for each cost the frame it was started in. */
+    private var worker: java.util.concurrent.ExecutorService? = null
 
-    fun start() = scan.start()
-    fun stop() = scan.stop()
+    fun start() {
+        if (worker == null) worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "room").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
+        // Loads the classes a look needs before the first frame that needs them.
+        worker?.execute { runCatching { RoomScan.triangles(emptyList(), Rigid(Vector3(0f, 0f, 0f), Vector3(1f, 0f, 0f), Vector3(0f, 1f, 0f), Vector3(0f, 0f, 1f))) } }
+        scan.start()
+    }
+    fun stop() { scan.stop(); worker?.shutdownNow(); worker = null }
 
     /** True on the frame a better room is taken. */
     fun poll(dt: Float): Boolean {
-        val t0 = System.nanoTime()
-        val r = look(dt)
-        longest = maxOf(longest, System.nanoTime() - t0); polls++; polled += dt
-        if (polled >= 30f) { Log.i(TAG, "room: worst look %.2f ms on the main thread in $polls frames".format(longest / 1e6)); longest = 0; polls = 0; polled = 0f }
+        val c0 = android.os.Debug.threadCpuTimeNanos(); val t0 = System.nanoTime(); lapAt = t0; lapMost = 0
+        val r = look(dt); lap("the rest")
+        val all = System.nanoTime() - t0
+        if (all > longest) { longest = all; ran = android.os.Debug.threadCpuTimeNanos() - c0; slowest = lapOf }
+        polls++; polled += dt
+        // Written by the worker: putting such a line together costs more than the look it tells of.
+        if (polled >= 30f) {
+            val l = longest; val c = ran; val w = slowest; val n = polls; longest = 0; polls = 0; polled = 0f
+            worker?.execute { Log.i(TAG, "room: worst look %.2f ms on the main thread in $n frames, %.2f of it running, most in $w".format(l / 1e6, c / 1e6)) }
+        }
         return r
     }
+
+    private var lapAt = 0L; private var lapMost = 0L; private var lapOf = ""
+    private fun lap(what: String) { val t = System.nanoTime(); if (t - lapAt >= lapMost) { lapMost = t - lapAt; lapOf = what }; lapAt = t }
 
     private fun look(dt: Float): Boolean {
         pending?.let { p ->
             pending = null; room = p.room; ground = p.ground; near = p.near; version++; wait = FIRST; fewer = 0
-            Log.i(TAG, "room: now from ${p.room.source} (${p.room.triangleCount} triangles, ${p.room.n} samples, %.1f m2 near, floor %.2f, ceiling %.2f; level in reach %.2f m2, ${p.ground.faces.size} flat walls near), made in %.0f ms".format(p.near, p.room.floorY, p.room.ceilY, p.ground.levelArea, p.ms))
+            lap("taking the new room")
             return true
         }
         clock += dt
@@ -335,12 +353,14 @@ class RoomSource(private val ctx: com.jamesashley.expedition.kit.SceneContext, p
         val sc = scan.changes; val wc = ctx.walls.changes
         if (sc == scans && wc == planes && !moved) return false
         clock = 0f; scans = sc; planes = wc
-        val pieces = scan.pieces(); val flats = ctx.walls.planes()
+        val pieces = scan.pieces(); val flats = ctx.walls.planes(); lap("listing the pieces")
         if (pieces.isEmpty() && flats.isEmpty()) return false
         val frame = runCatching { Rigid.of(ctx.root) }.getOrNull() ?: return false
+        lap("asking where the root is")
+        val work = worker ?: return false
         building = true
         val had = near; val old = room?.source; val level = g?.levelArea ?: 0f; val flat = g?.faces?.size ?: 0
-        Thread {
+        work.execute {
             try {
                 val t0 = System.nanoTime()
                 val mesh = RoomScan.triangles(pieces, frame); val sheets = Walls.triangles(flats, frame)
@@ -353,9 +373,14 @@ class RoomSource(private val ctx: com.jamesashley.expedition.kit.SceneContext, p
                 // Much less than before is a scan in the middle of being redone, unless it stays so.
                 val less = source == old && now < 0.6f * had && ++fewer < 4
                 if (tris.size < 9 || (!moved && (alike || less))) same = true
-                else { val r = RoomData(tris, source, samples, e); pending = Next(r, gr, now, (System.nanoTime() - t0) / 1e6f) }
+                else {
+                    val r = RoomData(tris, source, samples, e)
+                    Log.i(TAG, "room: now from $source (${r.triangleCount} triangles, ${r.n} samples, %.1f m2 near, floor %.2f, ceiling %.2f; level in reach %.2f m2, ${gr.faces.size} flat walls near), made in %.0f ms".format(now, r.floorY, r.ceilY, gr.levelArea, (System.nanoTime() - t0) / 1e6))
+                    pending = Next(r, gr, now)
+                }
             } catch (t: Throwable) { Log.w(TAG, "room: unusable ($t)"); same = true } finally { building = false }
-        }.apply { priority = Thread.MIN_PRIORITY; name = "room" }.start()
+        }
+        lap("handing it to the worker")
         return false
     }
 

@@ -221,8 +221,8 @@ data class Tuning(
     val palmPause: Float = 2.5f,
     /** How far apart two ledges may be for the solver to count on the palm. Safe: 0.6-1. */
     val palmFar: Float = 0.75f,
-    /** Seconds a climber cut off from the others waits for a hand before coming to them alone. Safe: 10-20. */
-    val palmStrand: Float = 15f,
+    /** Seconds a climber cut off from the others waits for a hand before coming to them alone. Once the last flag is planted, `trekStrand`. Safe: 8-20. */
+    val palmStrand: Float = 10f,
     /** The carved hand: metres a second, how far off a ledge's middle it lies, seconds until it leaves unused. Safe: 0.15-0.3, 0.07-0.1, 4-10. */
     val woodSpeed: Float = 0.24f,
     val woodOff: Float = 0.085f,

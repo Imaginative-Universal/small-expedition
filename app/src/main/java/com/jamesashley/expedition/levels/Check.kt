@@ -86,7 +86,7 @@ class Fault(val text: String, val by: Float) { override fun toString() = text }
 
 class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
             /** Leave the palm out when looking for dead ends, except where a leg's own way uses it. */ private val handsOff: Boolean = false,
-            /** Whether a rope between two places hangs clear of the rock; heavy to know, so only the tests ask. */ private val clear: (P3, P3) -> Boolean = { _, _ -> true }) {
+            /** Whether a rope between two ledges, by name, hangs clear of the rock; heavy to know, so only the tests ask. */ private val clear: (String, String) -> Boolean = { _, _ -> true }) {
     /** Everything wrong with [page]'s level; empty when it stands. */
     fun faults(page: Page): List<Fault> {
         val out = ArrayList<Fault>()
@@ -159,7 +159,7 @@ class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
             if (hop in page.palms) { val d = b.carry.miss(p.to(q)); if (d > 0) out += Fault("$n: $from-$to is ${p.to(q).s} for a palm", d * 100) }
             else {
                 ropes += Hang.length(p, q, tu)
-                if (!clear(p, q)) out += Fault("$n: $from-$to goes through rock", 10f)
+                if (!clear(from, to)) out += Fault("$n: $from-$to goes through rock", 10f)
                 val low = lowest(p, q); if (low < b.clear) out += Fault("$n: $from-$to hangs down to ${low.s}", (b.clear - low) * 100)
                 if (v.ledge(to).ground == Ground.Snow) out += Fault("$n: $to is snow and takes no rope", 100f)
                 if (hop in page.zips) {
@@ -181,7 +181,7 @@ class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
         for (w in s.ways(start, l.goal, l.coil, l.way.size - 1, ice)) if (Other(i, w) !in page.pays) out += Fault("$n: a way with fewer ropes: $start-${w.joinToString("-")}", 5f)
         for (o in page.pays) if (o.leg == i) other(v, start, o.way) { m, len, most ->
             if (m > tu.climbLimit * b.otherShare) out += Fault("$n: by ${o.way} is ${m.s} steep and should work", (m - tu.climbLimit * b.otherShare) * 50)
-            (listOf(start) + o.way).zipWithNext().firstOrNull { (a, z) -> !clear(v.ledge(a).at, v.ledge(z).at) }?.let { (a, z) -> out += Fault("$n: by ${o.way}, $a-$z goes through rock", 10f) }
+            (listOf(start) + o.way).zipWithNext().firstOrNull { (a, z) -> !clear(a, z) }?.let { (a, z) -> out += Fault("$n: by ${o.way}, $a-$z goes through rock", 10f) }
             val r = if (ice) most else len; if (r > l.coil) out += Fault("$n: by ${o.way} costs ${r.s} and should be paid for by ${l.coil.s}", (r - l.coil) * 100)
         }
         for (o in page.dear) if (o.leg == i) other(v, start, o.way) { _, len, most ->
@@ -228,7 +228,7 @@ fun Level.iceOn(i: Int) = legs[i].way.any { ledge(it).ground == Ground.Ice }
  * [Idea.Palm]; ice that has fallen comes back. Of the older ropes only this is sure: where ropes stay, the party can go again the way it came,
  * from one flag to the next. Pegs only help and are left out.
  */
-internal class Search(page: Page, private val tu: Tuning, private val b: Bounds, private val clear: (P3, P3) -> Boolean) {
+internal class Search(page: Page, private val tu: Tuning, private val b: Bounds, private val clear: (String, String) -> Boolean) {
     private val v = page.level; private val n = v.ledges.size; private val ix = v.ledges.indices.associateBy { v.ledges[it].key }
     /** Every rope can be taken back, the old ones too. */
     private val again = Idea.Ice in v.ideas
@@ -239,7 +239,7 @@ internal class Search(page: Page, private val tu: Tuning, private val b: Bounds,
         val p = v.ledges[i]; val q = v.ledges[j]
         if (i == j || p.ground == Ground.Snow || q.ground == Ground.Snow) return NO
         val zip = p.at.y - q.at.y >= b.zipFall * Hang.run(p.at, q.at, tu)
-        return if ((zip || Hang.climbable(p.at, q.at, tu)) && clear(p.at, q.at)) Hang.length(p.at, q.at, tu) else NO
+        return if ((zip || Hang.climbable(p.at, q.at, tu)) && clear(p.key, q.key)) Hang.length(p.at, q.at, tu) else NO
     }
 
     /** Rope from i to j in leg [leg]: nothing where the party has gone before. */

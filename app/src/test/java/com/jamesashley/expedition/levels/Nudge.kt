@@ -37,7 +37,7 @@ private fun cost(from: Page, p: Page): Float =
         from.level.legs.zip(p.level.legs).sumOf { (a, b) -> abs(a.coil - b.coil) * 40.0 }.toFloat()
 
 private fun nudge(from: Page, r: Random): Page {
-    var now = from; var c = cost(from, now); var best = now; var bc = c; val steps = if (rock) 7000 else 9000
+    var now = from; var c = cost(from, now); var best = now; var bc = c; val steps = if (rock) 2500 else 9000
     for (s in 0 until steps) {
         val heat = (if (rock) 5f else 12f) * (1 - s / steps.toFloat()); val v = now.level
         val next = if (r.nextInt(6) == 0) { val i = r.nextInt(v.legs.size); now.with(v.ledges, v.legs.mapIndexed { j, l -> if (j != i) l else Leg(l.goal, Math.round(l.coil * 100 + r.nextInt(-5, 6)) / 100f, l.way, l.flag, l.basket, l.sky) }, v.peaks) }

@@ -27,10 +27,13 @@ compile() {
   local ok=$?; [ $ok = 0 ] && { rm -rf ${MADE:?}; mv $new $MADE; } || grep -E 'error:' $new.txt | head -12
   rm -rf $new $new.txt $src; ls -dt $OUT/$name-* | tail -n +5 | xargs -r rm -rf; return $ok
 }
-# One compiles, the others wait; the lock of a run that was cut off is taken away, and what it left half made.
-unlock() { rm -f $OUT/lock/pid; rmdir $OUT/lock 2>/dev/null; }
-until mkdir $OUT/lock 2>/dev/null; do sleep 0.5; W=$(cat $OUT/lock/pid 2>/dev/null); if [ -n "$W" ]; then kill -0 $W 2>/dev/null || unlock; elif [ -n "$(find $OUT/lock -maxdepth 0 -mmin +3 2>/dev/null)" ]; then unlock; fi; done
-echo $$ > $OUT/lock/pid; trap unlock EXIT; rm -rf $OUT/new-* $OUT/src-*
+# One compiles, the others wait. The lock is one file with its owner's number; that of a run that was cut off is taken away.
+L=$OUT/lock.pid; unlock() { [ "$(cat $L 2>/dev/null)" = $$ ] && rm -f $L; }
+while :; do
+  if (set -C; echo $$ > $L) 2>/dev/null; then sleep 0.2; [ "$(cat $L 2>/dev/null)" = $$ ] && break; fi
+  W=$(cat $L 2>/dev/null); [ -n "$W" ] && ! kill -0 $W 2>/dev/null && [ "$(cat $L 2>/dev/null)" = "$W" ] && rm -f $L; sleep 0.5
+done
+trap unlock EXIT; rm -rf $OUT/new-* $OUT/src-*
 if [ -n "${KEEP:-}" ]; then MADE=$OUT/$KEEP; [ -d $MADE ] || { echo "FILM: no $MADE"; exit 1; }; touch $MADE
 elif ! compile game "" $(find $P/sim $P/levels $P/terrain $P/figure -name '*.kt' -not -path '*/sdk/*'); then
   MADE=$(ls -dt $OUT/game-* 2>/dev/null | head -1); [ -n "$MADE" ] || { echo "FILM: THE GAME DOES NOT COMPILE"; exit 1; }

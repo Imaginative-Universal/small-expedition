@@ -31,6 +31,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.startCoroutine
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.abs
+import kotlin.math.PI
 import kotlin.math.acos
 import kotlin.math.asin
 import kotlin.math.atan2
@@ -129,6 +130,8 @@ abstract class Actor(internal val game: TheGame) {
         var grip = 0f
         var want = 0f
         var shown = false
+        /** An open hand, palm up: [at] is then the middle of the palm. */
+        var flat = false
         internal var hide = false
         internal var from = P3.ZERO
         internal var goal: () -> P3 = { P3.ZERO }
@@ -145,7 +148,7 @@ abstract class Actor(internal val game: TheGame) {
             this.secs = secs ?: (0.35f + PACE * at.to(target()))
         }
         /** Down to the side, open; the left hand then leaves the view, which the game reads as a lost hand. */
-        fun park() { if (!shown) return; want = 0f; send { rest(k) }; hide = k == 0 }
+        fun park() { flat = false; if (!shown) return; want = 0f; send { rest(k) }; hide = k == 0 }
 
         fun show(dt: Float) {
             if (!shown) { ctx.fake[k] = null; return }
@@ -162,6 +165,12 @@ abstract class Actor(internal val game: TheGame) {
             fake.yaw = atan2(-d.x, -d.z); fake.pitch = asin(d.y.coerceIn(-1f, 1f)) * 0.6f; fake.roll = 0f
             // The wrist only shifts the hand, so writing it at the origin gives how far the pinch point is from the wrist.
             fake.wrist = Vector3(0f, 0f, 0f)
+            if (flat) {
+                fake.set(0.03f, 0f); fake.touch = -1; fake.touchK = 0f; fake.pitch = 0f; fake.roll = PI.toFloat()
+                FakeHand.write(fake, joints, 0, k == 0)
+                joints[Joint.PALM]?.let { fake.wrist = Vector3(at.x - it.x, at.y - it.y, at.z - it.z) }
+                ctx.fake[k] = fake; return
+            }
             FakeHand.write(fake, joints, 0, k == 0)
             val i = joints[Joint.tip(0)]; val th = joints[Joint.THUMB_TIP]
             if (i != null && th != null) fake.wrist = Vector3(at.x - (i.x + th.x) / 2, at.y - (i.y + th.y) / 2, at.z - (i.z + th.z) / 2)

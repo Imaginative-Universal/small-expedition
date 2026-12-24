@@ -47,9 +47,9 @@ internal class Scene(private val m: Massif, private val level: Level, private va
             h <= .014f && h >= -.0165f && u <= wide && v in back..(.064f) && (white && (n > .98f && abs(h) < .001f || h < .001f && h > -.012f && abs(n) < .35f) || p == RockMesh.STONE && g.band[f].toInt() == Tones.DEEP && h < -.003f && g.shade[f * 3] == 1f)
         }.toIntArray() }
     private val peak = rock[0].let { g -> (0 until g.count * 3).maxOf { g.pos[it * 3 + 1] } }
-    /** From [eye] at the whole mountain, camp to summit, in a picture [aspect] wide for its height; [mark] draws the look a little toward it. */
-    fun chair(eye: P3, aspect: Float, mark: P3? = null): Eye {
-        val e = eye - FOOT; val lo = atan2(-.05f - e.y, e.z - .24f); val hi = atan2(peak + .02f - e.y, e.z + .10f); val mid = (lo + hi) / 2; val half = (hi - lo) / 2 + .03f
+    /** From [eye] at the whole mountain, camp to summit and [also], in a picture [aspect] wide for its height; [mark] draws the look a little toward it. */
+    fun chair(eye: P3, aspect: Float, mark: P3? = null, also: P3? = null): Eye {
+        val e = eye - FOOT; val lo = atan2(-.05f - e.y, e.z - .24f); val hi = max(atan2(peak + .02f - e.y, e.z + .10f), also?.let { val a = it - eye; atan2(a.y + .06f, -a.z) } ?: -9f); val mid = (lo + hi) / 2; val half = (hi - lo) / 2 + .03f
         val at = FOOT + P3(0f, e.y + e.z * kotlin.math.tan(mid), 0f); return Eye(eye, if (mark == null) at else at + (mark - at) * .12f, (2 * Math.toDegrees(kotlin.math.atan(kotlin.math.tan(half) * aspect).toDouble())).toFloat().coerceIn(70f, 112f))
     }
     private val top = level.ledges.maxOf { it.at.y } - FOOT.y

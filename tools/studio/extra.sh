@@ -22,7 +22,7 @@ wait_for() { for i in $(seq 1 $(( $2 * 2 ))); do says "$1" && return 0; sleep 0.
 front() { $A shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
 begin() { # <apk> <flag>
   $A shell am force-stop $PKG; $A install -r -g "$(cygpath -w "$1")" | tail -1
-  $A shell "mkdir -p $FILES; rm -f $FILES/soak $FILES/cards $FILES/leave $FILES/start3 $FILES/dusk; touch $FILES/autoplay $FILES/$2"
+  $A shell "mkdir -p $FILES; rm -f $FILES/soak $FILES/cards $FILES/leave $FILES/start3 $FILES/dusk $FILES/survey $FILES/offers; touch $FILES/autoplay $FILES/$2"
   $A logcat -G 16M; $A logcat -c; front; }
 memory() { echo "== round $1"; $A shell dumpsys meminfo $PKG | grep -E "^ *(Native Heap|Dalvik Heap|Gfx dev|EGL mtrack|GL mtrack|Unknown|TOTAL)  |TOTAL PSS|Graphics:|Native Heap:"
   $A shell "ps -A -o RSS,NAME --sort=-RSS" | head -9
@@ -57,28 +57,42 @@ cards() {
     [ "$c" = "cards: done" ] && break
     if [ -n "$c" ]; then sleep 1.5; $A exec-out screencap -p > "$OUT/card-$(printf %02d $n)-${c##* }.png"; n=$((n + 1)); W=0; else W=$((${W:-0} + 1)); [ $W -gt 160 ] && { echo "TIMED OUT at card $n"; break; }; sleep 0.5; fi; done
   $A shell rm -f $FILES/cards; $A logcat -d > "$OUT/$N-cards.log"; echo "$n cards"; grep -E "FATAL EXCEPTION|SmallExpedition: .*failed" "$OUT/$N-cards.log" | head; }
-# The camp put down from five standing places in the emulator's room, one launch each: where the mountain stood and on what,
-# with a picture of the climb and one from 30 degrees above: shots/<name>/stand-<n>-*.png.
+# Where the mountain would stand, asked of the game itself: one launch with the flag file `survey` tries 90 places in the emulator's room, each
+# with the eye as at launch and seated, each facing four ways (play/RoomSurfaces.kt), and names the best place of each kind. Then one launch at the
+# launch place and at each of those: the camp put down, with a picture of the climb, one from above, and the checks of play/Checks.kt that the
+# flag file `offers` asks for. Writes <n>-survey-map.txt (every place) and stand-<n>-<place>.log, -offer-<on>.png, -climb.png, -down.png.
+steps() { # <right> <forward> <down> <turned right> -> the camera's plan
+  awk -v r="$1" -v f="$2" -v d="$3" -v t="$4" 'function m(w,v){ if (v<0) { v=-v; w=o[w] } if (v>0.005) s=s (s?",":"") sprintf("{\"kind\":\"move\",\"direction\":\"%s\",\"distanceMeters\":%.2f}",w,v) }
+    BEGIN { o["right"]="left"; o["forward"]="backward"; o["down"]="up"; m("right",r); m("forward",f); m("down",d)
+      if (t!=0) s=s (s?",":"") sprintf("{\"kind\":\"in-place\",\"horizontalDegrees\":%d,\"verticalDegrees\":0,\"durationMs\":300}",t); print s }'; }
+camera() { # <plan> <where to log>; the pose stream is sometimes not up yet: once more, then say so
+  local i; for i in 1 2; do pico-cli capture camera move -d emulator-5554 --intent-json "{\"version\":1,\"steps\":[$1]}" --format json > "$2" 2>&1 < /dev/null && return 0; sleep 3; done; echo "CAMERA DID NOT MOVE: $(head -c 200 "$2")"; return 1; }
 survey() {
-  local n=0 plan
-  $A install -r -g "$(cygpath -w "$1")" | tail -1
-  while IFS='|' read -r what plan; do
-    n=$((n + 1)); $A shell am force-stop $PKG < /dev/null; pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1 < /dev/null
-    [ -n "$plan" ] && pico-cli capture camera move -d emulator-5554 --intent-json "{\"version\":1,\"steps\":[$plan]}" --format json > "$OUT/stand-$n.json" 2>&1 < /dev/null
-    $A shell "mkdir -p $FILES; rm -f $FILES/soak $FILES/cards $FILES/leave $FILES/gaze $FILES/suggest; touch $FILES/autoplay $FILES/only1" < /dev/null
-    $A logcat -c < /dev/null; front < /dev/null
-    echo "== $n $what"; wait_for "climb: from leg" 90 < /dev/null; sleep 9
-    $A exec-out screencap -p > "$OUT/stand-$n-climb.png" < /dev/null
-    pico-cli capture camera move -d emulator-5554 --intent-json '{"version":1,"steps":[{"kind":"in-place","horizontalDegrees":0,"verticalDegrees":-25,"durationMs":300}]}' --format json >/dev/null 2>&1 < /dev/null; sleep 1
-    $A exec-out screencap -p > "$OUT/stand-$n-down.png" < /dev/null
-    $A logcat -d > "$OUT/stand-$n.log" < /dev/null; grep -E "SmallExpedition: (place: put|climb: from|camp: (suggests|placed)|autoplay: (step 1 |STUCK))|FATAL EXCEPTION" "$OUT/stand-$n.log" | cut -c30-330
-  done <<'PLACES'
-as launched|
-turned left|{"kind":"in-place","horizontalDegrees":-80,"verticalDegrees":0,"durationMs":300}
-turned round|{"kind":"in-place","horizontalDegrees":170,"verticalDegrees":0,"durationMs":300}
-a metre back|{"kind":"move","direction":"backward","distanceMeters":1.0}
-seated|{"kind":"move","direction":"down","distanceMeters":0.45}
-PLACES
-  $A shell rm -f $FILES/only1; pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1; }
+  local n=0 name plan expect map="$OUT/$N-survey-map.txt" i on
+  begin "$1" survey; $A shell rm -f $FILES/autoplay
+  $A shell am force-stop $PKG; $A logcat -c; front
+  wait_for "survey: all done" 600 || { $A logcat -d > "$OUT/$N-survey.log"; $A shell rm -f $FILES/survey; return 1; }
+  $A logcat -d > "$OUT/$N-survey.log"; $A shell rm -f $FILES/survey
+  grep -F SmallExpedition "$OUT/$N-survey.log" | grep -oE "survey: .*" > "$map"; grep -E "done|survey: go" "$map"
+  { echo "launch|"; sed -nE 's/^survey: go ([a-z-]+) right (-?[0-9.]+) forward (-?[0-9.]+) down (-?[0-9.]+) turned (-?[0-9]+) expect (.*)$/\1|\2 \3 \4 \5|\6/p' "$map" | tr -d '\r'; } > "$OUT/$N-places.txt"
+  while IFS='|' read -r name plan expect <&3; do
+    n=$((n + 1)); $A shell am force-stop $PKG; pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1; sleep 1
+    echo "== $n $name ($plan) expected: ${expect:-whatever is there}"
+    [ -z "$plan" ] || camera "$(steps $plan)" "$OUT/stand-$n-$name.json" || continue
+    $A shell "rm -f $FILES/soak $FILES/cards $FILES/leave $FILES/gaze $FILES/suggest $FILES/survey; touch $FILES/autoplay $FILES/only1 $FILES/offers"
+    $A logcat -c; front
+    # The offers stand 2.5 s each: a picture of each as its line comes.
+    local shot=""; for i in $(seq 1 240); do
+      on=$($A logcat -d | grep -F SmallExpedition | grep -oE "check: offer (Top|Wall)" | tail -1); on=${on##* }
+      [ -n "$on" ] && [ "$on" != "$shot" ] && { $A exec-out screencap -p > "$OUT/stand-$n-$name-offer-$on.png"; shot=$on; }
+      says "climb: from leg" && break; sleep 0.5; done
+    says "climb: from leg" || echo "TIMED OUT waiting for the climb"
+    sleep 9; $A exec-out screencap -p > "$OUT/stand-$n-$name-climb.png"
+    camera '{"kind":"in-place","horizontalDegrees":0,"verticalDegrees":-25,"durationMs":300}' "$OUT/down.json"; sleep 1
+    $A exec-out screencap -p > "$OUT/stand-$n-$name-down.png"
+    $A logcat -d > "$OUT/stand-$n-$name.log"; grep -F SmallExpedition "$OUT/stand-$n-$name.log" | grep -E "place: put|climb: from|camp: (suggests|placed)|autoplay: (step|STUCK|4)|room: worst" | cut -c30-330
+    grep -F "FATAL EXCEPTION" "$OUT/stand-$n-$name.log"
+  done 3< "$OUT/$N-places.txt"
+  $A shell rm -f $FILES/only1 $FILES/offers $FILES/autoplay; pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1; }
 N=0
 for job in "$@"; do N=$((N + 1)); K=${job%%:*}; echo "--- $N $job"; $K "${job#*:}" 2>&1 | tee "$OUT/$N-$K.txt"; done

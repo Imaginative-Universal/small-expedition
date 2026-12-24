@@ -240,6 +240,8 @@ internal object Camps {
     private const val WALL = 0.45f; private const val CLOUD = 3f
     /** How far a let-go tent looks for a surface: aside, down, up. */
     const val ASIDE = 0.25f; const val DOWN = 0.40f; const val UP = 0.12f; const val TO_WALL = 0.30f
+    /** From here on an arm counts as held out, and how much further on is looked at then. */
+    const val HELD_OUT = 0.45f; private val BEYOND = floatArrayOf(0.20f, 0.40f)
     private val SHIFTS = floatArrayOf(0f, -0.10f, 0.10f)
 
     private fun height(below: Float) = if (below > IDEAL) (below - IDEAL) / 0.30f else (IDEAL - below) / 0.20f
@@ -327,7 +329,8 @@ internal object Camps {
     /**
      * Where the mountain would stand for a tent held at [tent]: the nearest top, a wall close by, or a cloud right there.
      * [reached]: the hand itself is there, so a low surface it has come down to is in reach. [was]: the last answer, kept
-     * unless another is clearly better.
+     * unless another is clearly better. An arm held out that finds nothing there means what lies beyond the hand: an arm is shorter
+     * than the way to many a table, so that is looked at before a cloud is offered.
      */
     fun near(g: Ground?, eye: P3, tent: P3, reached: Boolean, was: Stand? = null): Pick {
         // Held too near or too far, the mountain stands as near to it as it may.
@@ -335,45 +338,55 @@ internal object Camps {
         if (d < 0.05f) { dx = 0f; dz = -0.05f }
         val k = d.coerceIn(NEAR + 0.01f, FAR) / max(d, 0.05f); val wx = eye.x + dx * k; val wz = eye.z + dz * k
         if (g != null) {
-            val mean = FloatArray(1); val found = ArrayList<Pick>()
-            // Held far off, a tent means the place it is at, not one an arm nearer.
-            val far = max(0f, d - FAR)
-            if (far < 0.3f) {
-                for (j in -5..5) for (i in -5..5) {
-                    val ax = i * ASIDE / 5; val az = j * ASIDE / 5; val aside = hypot(ax, az); if (aside > ASIDE + 0.001f) continue
-                    val x = wx + ax; val z = wz + az
-                    g.eachLevel(x, z) { y ->
-                        val drop = tent.y - y
-                        if (drop < DOWN && drop > -UP) {
-                            val low = if (reached && drop < 0.25f) LOW_HAND else LOW
-                            if (eye.y - y in HIGH..low) {
-                                // Cheap first: only what could still be the best is looked at closely below.
-                                found += Pick(Stand(P3(x, y, z), 0f, Base.Top), aside + abs(drop) * 0.3f, "")
-                            }
+            real(g, eye, tent, wx, wz, d, reached, was)?.let { return it }
+            if (reached && d > HELD_OUT) for (more in BEYOND) {
+                val out = d + more; if (out > FAR) break
+                val x = eye.x + dx / d * out; val z = eye.z + dz / d * out
+                real(g, eye, P3(x, tent.y, z), x, z, out, false, was)?.let { return it }
+            }
+        }
+        return keep(cloud(g, eye, wx, wz, tent.y.coerceIn(eye.y - 0.60f, eye.y - 0.35f), 0f), was)
+    }
+
+    /** The nearest top or a wall for a tent at [tent], [d] from the eye, that puts the mountain at [wx], [wz]; null when there is neither. */
+    private fun real(g: Ground, eye: P3, tent: P3, wx: Float, wz: Float, d: Float, reached: Boolean, was: Stand?): Pick? {
+        val mean = FloatArray(1); val found = ArrayList<Pick>()
+        // Held far off, a tent means the place it is at, not one an arm nearer.
+        val far = max(0f, d - FAR)
+        if (far < 0.3f) {
+            for (j in -5..5) for (i in -5..5) {
+                val ax = i * ASIDE / 5; val az = j * ASIDE / 5; val aside = hypot(ax, az); if (aside > ASIDE + 0.001f) continue
+                val x = wx + ax; val z = wz + az
+                g.eachLevel(x, z) { y ->
+                    val drop = tent.y - y
+                    if (drop < DOWN && drop > -UP) {
+                        val low = if (reached && drop < 0.25f) LOW_HAND else LOW
+                        if (eye.y - y in HIGH..low) {
+                            // Cheap first: only what could still be the best is looked at closely below.
+                            found += Pick(Stand(P3(x, y, z), 0f, Base.Top), aside + abs(drop) * 0.3f, "")
                         }
                     }
                 }
-                found.sortBy { it.cost }
             }
-            var best: Pick? = null; var tried = 0
-            for (p in found) {
-                if (++tried > 40 || (best != null && p.cost > best.cost)) break
-                val f = p.stand.foot; val t = top(g, eye, f.x, f.z, f.y, LOW_HAND, mean) ?: continue
-                val c = clear(g, t) ?: continue
-                val stay = if (was != null && was.on == Base.Top && abs(was.foot.y - f.y) < 0.05f && hypot(was.foot.x - f.x, was.foot.z - f.z) < 0.03f) 0.03f else 0f
-                val cost = p.cost + 0.25f * t.cost - stay; if (best == null || cost < best.cost) best = Pick(c.stand, cost, c.why)
-            }
-            best?.let { return keep(it, was) }
-            for (f in g.faces) {
-                val rx = tent.x - g.ex; val rz = tent.z - g.ez; val gap = f.away + rx * f.nx + rz * f.nz; val u = rx * f.nz - rz * f.nx
-                if (gap > BACK + TO_WALL || u < f.u0 - 0.15f || u > f.u1 + 0.15f) continue
-                val y = tent.y.coerceIn(eye.y - 0.60f, eye.y - 0.35f)
-                val c = wall(g, f, eye, u, y)?.let { clear(g, it) } ?: continue
-                val cost = c.cost + abs(gap); if (best == null || cost < best!!.cost) best = Pick(c.stand, cost, c.why)
-            }
-            best?.let { return keep(it, was) }
+            found.sortBy { it.cost }
         }
-        return keep(cloud(g, eye, wx, wz, tent.y.coerceIn(eye.y - 0.60f, eye.y - 0.35f), 0f), was)
+        var best: Pick? = null; var tried = 0
+        for (p in found) {
+            if (++tried > 40 || (best != null && p.cost > best.cost)) break
+            val f = p.stand.foot; val t = top(g, eye, f.x, f.z, f.y, LOW_HAND, mean) ?: continue
+            val c = clear(g, t) ?: continue
+            val stay = if (was != null && was.on == Base.Top && abs(was.foot.y - f.y) < 0.05f && hypot(was.foot.x - f.x, was.foot.z - f.z) < 0.03f) 0.03f else 0f
+            val cost = p.cost + 0.25f * t.cost - stay; if (best == null || cost < best.cost) best = Pick(c.stand, cost, c.why)
+        }
+        best?.let { return keep(it, was) }
+        for (f in g.faces) {
+            val rx = tent.x - g.ex; val rz = tent.z - g.ez; val gap = f.away + rx * f.nx + rz * f.nz; val u = rx * f.nz - rz * f.nx
+            if (gap > BACK + TO_WALL || u < f.u0 - 0.15f || u > f.u1 + 0.15f) continue
+            val y = tent.y.coerceIn(eye.y - 0.60f, eye.y - 0.35f)
+            val c = wall(g, f, eye, u, y)?.let { clear(g, it) } ?: continue
+            val cost = c.cost + abs(gap); if (best == null || cost < best!!.cost) best = Pick(c.stand, cost, c.why)
+        }
+        return best?.let { keep(it, was) }
     }
 
     /** The last answer again when the new one is the same place but for a centimetre: the footprint does not shiver. */

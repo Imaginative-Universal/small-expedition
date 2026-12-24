@@ -38,35 +38,42 @@ class Trip(context: Context) {
     init { choose(next()) }
 
     val level: Level get() = if (id == 0) Levels.free(seed, stage) else Levels.of(id)
+    /** Expedition [e]'s level when it is climbed next: for Free Climb the next mountain of the row, if one is being climbed. */
+    fun levelOf(e: Int): Level = if (e == 0) Levels.free(seed, stageOf(0)) else Levels.of(e)
+    /** Set once a Free Climb's summit is reached: what is made ready is then the mountain after it. */
+    private var up = false
+    fun stageOf(e: Int) = if (e != 0 || id != 0) 0 else if (up) stage + 1 else stage
+    /** Which expedition comes after this one: 0 for Free Climb. */
+    val after get() = if (id == 0 || id == LAST) 0 else id + 1
     fun done(expedition: Int) = kept.getBoolean("done$expedition", false)
     val begun get() = (1..LAST).any { done(it) }
     /** The first expedition not yet climbed, or 0 when all are. */
     fun next(): Int = (1..LAST).firstOrNull { !done(it) } ?: 0
-    fun choose(expedition: Int, seed: Int = kept.getInt("row", 1)) { id = expedition; stage = 0; this.seed = seed }
+    fun choose(expedition: Int, seed: Int = kept.getInt("row", 1)) { id = expedition; stage = 0; up = false; this.seed = seed }
 
     /** A run has ended: true when it was won. */
     fun over(r: Result): Boolean {
         if (r.dusk) { if (id == 0) kept.edit().putInt("row", seed + 1).apply(); return false }
         if (id > 0) kept.edit().putBoolean("done$id", true).apply()
-        else if (stage + 1 > best) { best = stage + 1; kept.edit().putInt("best", best).apply() }
+        else { up = true; if (stage + 1 > best) { best = stage + 1; kept.edit().putInt("best", best).apply() } }
         return true
     }
 
     /** On to the next expedition, or the next mountain of a Free Climb. */
-    fun onward() { if (id == 0) stage++ else if (id == LAST) choose(0) else choose(id + 1) }
+    fun onward() { if (id == 0) { stage++; up = false } else if (id == LAST) choose(0) else choose(id + 1) }
 
     fun entries(): List<JournalEntry> = Levels.all.map { JournalEntry(it.id, it.name, done(it.id), diary = it.diary) }
 
     // ---- The rock, heavy to make: begun as soon as it is known which one is next, and kept for a Restart.
 
-    private var rock: Deferred<Massif>? = null
-    private var rockOf = ""
-    fun rock(scope: CoroutineScope): Deferred<Massif> {
-        val which = "$id/$seed/$stage"
-        rock?.let { if (which == rockOf && !it.isCancelled) return it }
-        val plan = level
-        rockOf = which
-        return scope.async(Dispatchers.Default) { Massif(plan) }.also { rock = it }
+    private val rocks = LinkedHashMap<String, Deferred<Massif>>()
+    fun rock(scope: CoroutineScope, e: Int = id): Deferred<Massif> {
+        val which = "$e/$seed/${stageOf(e)}"
+        rocks[which]?.let { if (!it.isCancelled) return it }
+        val plan = levelOf(e)
+        // This one and the one before it: the one being climbed stays for a Restart.
+        while (rocks.size > 1) rocks.remove(rocks.keys.first())
+        return scope.async(Dispatchers.Default) { Massif(plan) }.also { rocks[which] = it }
     }
 
     // ---- The settings, in steps 0..5.

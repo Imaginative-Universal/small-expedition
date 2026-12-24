@@ -43,7 +43,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
         shyFor += dt; val s = shy; if (s != null && (at.to(s.at) > tu.palmTouch + LEAVE || shyFor >= tu.palmPause && trek.leg != shyLeg && trek.helped)) shy = null
         if (t == null || steady < STAND || !still()) { touchFor = 0f; return }
         touchFor += dt; beat -= dt; if (touchFor < tu.palmDwell || beat > 0f) return
-        if (aboard.isNotEmpty() && (t !== from || away)) off(t) else if (aboard.size < SEATS && (t !== shy || news(t))) { shy = null; aboard(t) }
+        if (aboard.isNotEmpty() && (t !== from || away || leads(t))) off(t) else if (aboard.size < SEATS && (t !== shy || news(t))) { shy = null; aboard(t) }
     }
 
     /** Which hand it is: the one they are on; else one near the mountain, before the carved one. */
@@ -74,7 +74,11 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     }
     /** Somebody at [l] would step on: not at the goal, nor where a rope already leads on. */
     private fun boarders(l: Ledge): Boolean { for (c in trek.party.all) if (steps(c, l)) return true; return false }
-    private fun steps(c: Walker, l: Ledge): Boolean = c.ledge === l && c.onLedge && l !== w.goal && !(w.goal != null && w.connected(l, w.goal!!)) && (trek.gather === l || !w.connected(l, trek.gather))
+    private fun steps(c: Walker, l: Ledge): Boolean = c.ledge === l && c.onLedge && l !== w.goal && !leads(l)
+    /** A rope leads on from [l]: they take that, also those who stand on the palm already. */
+    private fun leads(l: Ledge): Boolean { val g = w.goal; return g != null && g !== l && w.connected(l, g) || trek.gather !== l && w.connected(l, trek.gather) || rope(l) }
+    /** One tied in this stretch goes from [l] to where the climb can go on. */
+    private fun rope(l: Ledge): Boolean { for (r in w.ropes) if (!r.fixed && !r.waste && r.opens(l) && (r.a === l || r.b === l) && r.to.let { it != null && it !== l }) return true; return false }
 
     /** Somebody waits at [l] who has not just come there on this hand: then all of them step on. */
     private fun news(l: Ledge): Boolean { for (c in trek.party.all) if (!c.rode && steps(c, l)) return true; return false }

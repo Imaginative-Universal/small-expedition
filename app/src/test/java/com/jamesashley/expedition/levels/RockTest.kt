@@ -11,10 +11,10 @@ class RockTest {
     /** What a rope must keep in hand of [Tuning.rockDip], metres. */
     private val spare = 0.008f
 
-    private class Rock(p: Page, private val tu: Tuning) {
-        private val rock = Massif(p.level).placed(Stand(P3.ZERO, 0f, Base.Cloud), NoSurfaces); private val known = HashMap<Pair<P3, P3>, Float>()
+    private class Rock(private val p: Page, private val tu: Tuning) {
+        private val rock = Massif(p.level).placed(Stand(P3.ZERO, 0f, Base.Cloud), NoSurfaces); private val known = HashMap<Pair<String, String>, Float>()
         /** Metres left of the dip the rules allow; below 0 the rope recoils. */
-        fun left(a: P3, b: P3) = known.getOrPut(if (a.x <= b.x) a to b else b to a) { tu.rockDip - deepest(rock, a, b, tu) }
+        fun left(a: String, b: String) = known.getOrPut(if (a <= b) a to b else b to a) { tu.rockDip - deepest(rock, p.level.rope(a, b, tu), tu) }
         fun faults(p: Page) = Check(clear = { a, b -> left(a, b) >= 0f }).faults(p)
     }
 
@@ -22,7 +22,7 @@ class RockTest {
         val bad = ArrayList<String>()
         for (p in Pages.all) {
             val v = p.level; val r = Rock(p, tu); val f = r.faults(p); f.forEach { println("rock ${v.id}: $it") }; f.forEach { bad += "${v.id}: $it" }
-            val left = p.ropes.map { (a, b) -> "$a-$b" to r.left(v.ledge(a).at, v.ledge(b).at) }.sortedBy { it.second }
+            val left = p.ropes.map { (a, b) -> "$a-$b" to r.left(a, b) }.sortedBy { it.second }
             println("rock ${v.id}: least room %.1f mm (%s); of 15".format(left[0].second * 1000, left[0].first))
             for ((n, m) in left) if (m < spare) { println("rock ${v.id}: $n has %.1f mm".format(m * 1000)); bad += "${v.id}: $n" }
         }

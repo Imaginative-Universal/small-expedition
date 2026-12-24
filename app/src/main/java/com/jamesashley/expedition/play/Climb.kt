@@ -23,6 +23,8 @@ class Climb(private val the: TheGame) : Chapter() {
     override val name get() = "climb"
     private lateinit var run: Trek
     private lateinit var view: PeakView
+    private var mountain: Mountain? = null
+    private var since = 0f
     private lateinit var grabber: Grabber
     private lateinit var palms: Palms
     private val events = ArrayList<Event>()
@@ -34,18 +36,14 @@ class Climb(private val the: TheGame) : Chapter() {
         the.result.value = null
         val stand: Stand = the.trip.stand ?: CampPlacer(ctx, the.surfaces).suggest().also { the.trip.stand = it }
         val which = "${the.trip.id}/${the.trip.stage}"
-        val t0 = System.nanoTime()
-        val rock = the.trip.rock(ctx.scope).await()
-        val waited = (System.nanoTime() - t0) / 1e6
-        val e = ctx.eye; val leg = (0..3).lastOrNull { ctx.flag("leg$it") } ?: 0
-        run = Trek(the.trip.level.placed(stand.foot, stand.yaw), rock.placed(stand, the.surfaces), P3(e.x, e.y, e.z), startLeg = leg)
+        val m = the.mountains.take(the.trip.id, stand, the.trip.seen == which).also { mountain = it }
+        run = m.run; view = m.view
         Boards.mountain = stand.foot
+        Boards.outline = run.level?.let { l -> l.ledges.map { it.at } + l.peaks.map { it.tip } } ?: emptyList()
         grabber = Grabber(ctx); palms = Palms(ctx)
-        view = PeakView(ctx, root)
-        view.quick = the.trip.seen == which
-        view.build(run, rock, stand)
         the.trip.seen = which
-        Log.i(Kit.TAG, "climb: from leg $leg of expedition ${the.trip.id} ${Place.said(stand)}, eye %.2f %.2f %.2f, room from ${the.surfaces.source}, waited %.0f ms for the rock".format(e.x, e.y, e.z, waited))
+        m.appear()
+        Log.i(Kit.TAG, "climb: expedition ${the.trip.id} ${Place.said(stand)}")
     }
 
     override fun hand(i: Int, p: Pinch?) = grabber.pinch(i, p)
@@ -64,7 +62,12 @@ class Climb(private val the: TheGame) : Chapter() {
         the.sounds.climb(run, events, dt)
         if (ctx.autoplay) the.auto.saw(run, events)
         if (view.risen) hint(dt)
-        run.result?.let { if (it !== shown) { shown = it; the.showResult(run, it) } }
+        run.result?.let {
+            if (it !== shown) { shown = it; since = 0f; the.showResult(run, it) }
+            // The next mountain is made while they cheer.
+            val was = since; since += dt
+            if (was < NEXT_AFTER && since >= NEXT_AFTER && !it.dusk) the.mountains.prepare(the.trip.after, the.trip.stand!!)
+        }
         simNs += t1 - t0; drawNs += t2 - t1; frames++; worstNs = maxOf(worstNs, t2 - t0); clock += dt
         if (clock >= 10f) {
             Log.i(Kit.TAG, "climb cost: sim %.2f ms, writing %.2f ms, uploads %.2f ms (means), worst together %.1f".format(simNs / 1e6 / frames, (drawNs - view.uploadNs) / 1e6 / frames, view.uploadNs / 1e6 / frames, worstNs / 1e6)); view.uploadNs = 0L
@@ -112,10 +115,9 @@ class Climb(private val the: TheGame) : Chapter() {
     }
 
     override fun dispose() {
-        the.hideHint(); the.sounds.quiet(); if (::view.isInitialized) view.dispose(); the.hideResult()
+        the.hideHint(); the.sounds.quiet(); mountain?.dispose(); the.hideResult()
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 
-
-    private companion object { const val HINT_AFTER = 12f }
+    private companion object { const val HINT_AFTER = 12f; const val NEXT_AFTER = 2.5f }
 }

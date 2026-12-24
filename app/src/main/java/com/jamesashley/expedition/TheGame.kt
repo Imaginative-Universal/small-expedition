@@ -57,6 +57,8 @@ class TheGame : Game() {
         private set
     lateinit var trip: Trip
         private set
+    /** Mountains made ready before they are needed. */
+    internal val mountains = com.jamesashley.expedition.play.Mountains(this)
     val auto = Autoplay(this)
     val result = mutableStateOf<ResultCard?>(null)
     private val hint = mutableStateOf<Hint?>(null)
@@ -98,7 +100,7 @@ class TheGame : Game() {
     private fun openJournal() { pages.value = trip.entries(); ctx.show(TITLE, null); ctx.show(JOURNAL, Boards.title(ctx)) }
     private fun closeJournal() { ctx.show(JOURNAL, null); ctx.show(TITLE, Boards.title(ctx)) }
 
-    override fun dispose() { super.dispose(); surfaces.stop(); sounds.release() }
+    override fun dispose() { super.dispose(); mountains.drop(); surfaces.stop(); sounds.release() }
 
     companion object {
         const val TITLE = "title"; const val RESULT = "result"; const val CARDS = "cards"; const val JOURNAL = "journal"; const val HINT = "hint"; const val PLACE = 1; const val CLIMB = 2

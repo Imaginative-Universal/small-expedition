@@ -9,11 +9,11 @@ import com.jamesashley.expedition.terrain.Shape
  * Massif's answer, so ask for some to spare.
  */
 internal fun dips(p: Page, tu: Tuning = Tuning()): Map<Pair<String, String>, Float> {
-    val s = Shape(p.level); val out = LinkedHashMap<Pair<String, String>, Float>(); val ends = tu.rockEnds - 0.005f; val f = FloatArray(3)
+    val s = Shape(p.level); val out = LinkedHashMap<Pair<String, String>, Float>(); val f = FloatArray(3)
     for (r in p.ropes) {
-        val a = p.level.ledge(r.first).at; val b = p.level.ledge(r.second).at; val c = Curve(tu); c.set(a, b); val n = (c.length / 0.02f).toInt(); var worst = -1f
+        val c = p.level.rope(r.first, r.second, tu); val a = c.at(0f); val b = c.at(1f); val n = (c.span / 0.015f).toInt().coerceIn(8, 60); var worst = -1f
         for (i in 1 until n) {
-            c.point(i / n.toFloat(), f); val q = P3(f[0], f[1], f[2]); if (q.to(a) < ends || q.to(b) < ends) continue
+            c.point(i / n.toFloat(), f); val q = P3(f[0], f[1], f[2]); if (q.to(a) < tu.rimRock || q.to(b) < tu.rimRock) continue
             val far = s.focus(q.x, q.y, q.z, 0.03f); worst = maxOf(worst, -(if (far != 0f) far else s.at(q.x, q.y, q.z)))
         }
         out[r] = worst

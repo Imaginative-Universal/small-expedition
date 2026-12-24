@@ -6,6 +6,7 @@ import com.jamesashley.expedition.kit.Chapter
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.sim.Stand
 import com.jamesashley.expedition.view.CampView
+import kotlinx.coroutines.launch
 
 /** The folded tent in front of the player: carried to a real surface and let go, it says where the mountain stands. */
 class Place(private val the: TheGame) : Chapter() {
@@ -30,7 +31,11 @@ class Place(private val the: TheGame) : Chapter() {
         view.draw(placer.tent, placer.held, placer.hot, placer.offer, dt, game.fade)
         the.sounds.title(dt)
         val s = placer.placed ?: return
-        if (!went) { went = true; the.trip.stand = s; Log.i(Kit.TAG, "place: put down, ${said(s)}"); game.go(TheGame.CLIMB) }
+        if (!went) {
+            went = true; the.trip.stand = s; Log.i(Kit.TAG, "place: put down, ${said(s)}")
+            // The tent stands and waits until its mountain can rise.
+            the.mountains.prepare(the.trip.id, s).invokeOnCompletion { if (it == null) ctx.scope.launch { game.go(TheGame.CLIMB) } else Log.w(Kit.TAG, "place: no mountain", it) }
+        }
     }
 
     override fun dispose() { if (::view.isInitialized) view.dispose(); ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }

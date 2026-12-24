@@ -57,7 +57,7 @@ class TrekTest {
     }
     @Test fun letGoNearBareRock_makesAPeg_thatCosts() {
         val p = trek(FIRST, leg = 1); val a = p.on("knee").at; val to = P3(a.x + .1f, a.y + .12f, FOOT.z - .12f)
-        val r = p.tie(a, to + P3(0f, 0f, .06f))!!; assertEquals(AnchorKind.Peg, r.b.kind); assertFalse(r.b.real); assertEquals(to.z + tu.ledgeD / 2, r.b.at.z, 1e-4f); assertEquals(1f - r.length - tu.pegCost, p.run.meter, 1e-4f); assertEquals(Tie.Peg, p.all<Event.Tied>().last().tie)
+        val r = p.tie(a, to + P3(0f, 0f, .05f))!!; assertEquals(AnchorKind.Peg, r.b.kind); assertFalse(r.b.real); assertEquals(to.z + tu.ledgeD / 2, r.b.at.z, 1e-4f); assertEquals(1f - r.length - tu.pegCost, p.run.meter, 1e-4f); assertEquals(Tie.Peg, p.all<Event.Tied>().last().tie)
     }
     @Test fun letGoNearTheRealRoom_makesAHold_free() {
         val k = FIRST.ledge("knee").at; val shelf = k + P3(.05f, .02f, .3f); val p = trek(FIRST, Rocks(FOOT.z - .12f, shelf = Shelf(shelf, .05f)), 1)

@@ -21,7 +21,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     /** The ledge this leg starts from: the last goal, or the camp. */
     private val start get() = w.flags[leg]!!
     /** The last goal is reached: they gather there. */
-    private var over = false
+    internal var over = false; private set
 
     init {
         w.zips = Idea.Zip in level.ideas
@@ -165,7 +165,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         return best
     }
     /** Where [c] stands or is on the way to. */
-    private fun spot(c: Walker): Ledge? = c.ledge ?: c.on?.let { r -> if (c.state == ClimberState.Tug) c.last else r.other(c.last!!) }
+    internal fun spot(c: Walker): Ledge? = c.ledge ?: c.on?.let { r -> if (c.state == ClimberState.Tug) c.last else r.other(c.last!!) }
     /** What this leg's ropes and pegs would give back. */
     private fun strung(): Float { var s = 0f; for (r in w.ropes) if (!r.fixed && !r.leaving && r.coil == w.serial) s += r.length; return s }
 

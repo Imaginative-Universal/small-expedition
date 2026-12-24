@@ -53,4 +53,6 @@ class EndsTest {
         }
     }
     @Test fun byHand_aPegNeedsTheRockAtTheFingers() {
-        val p 
+        val p = trek(FIRST, leg = 1); val n = p.run.ropes.size; p.tie(p.on("knee").at, wall(.10f, .27f) + P3(0f, 0f, tu.pegNear + .02f)); assertEquals(n, p.run.ropes.size); p.tie(p.on("knee").at, wall(.10f, .27f) + P3(0f, 0f, tu.pegNear - .02f)); assertEquals(n + 1, p.run.ropes.size)
+    }
+}

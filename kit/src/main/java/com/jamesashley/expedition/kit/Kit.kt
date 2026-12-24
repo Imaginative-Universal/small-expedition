@@ -21,4 +21,6 @@ object Kit {
     @Volatile var paused = false
     /** True while the app is not in front: the player went home, took the headset off, or the system asks something. */
     @Volatile var away = false
+    /** What the host shows over the scene: "" nothing, "menu", "settings", "restart" or "quit" (the last two ask). */
+    @Volatile var menu = ""
 }

@@ -21,20 +21,21 @@ import kotlin.math.sqrt
 class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
     private var from: RoomSource? = null
     private var waited = 0f
-    private var surveyed = false
+    /** The flag file is there and the survey has not been made. Asked once: looking for a file does not belong in a frame. */
+    private var toSurvey = false
     /** Samples within reach of [several]'s question, and their squared distances. */
     private var ids = IntArray(4096)
     private var far = FloatArray(4096)
 
     /** Starts the scan (again, once the player has given the permission). Costs nothing: nothing is known yet. */
     fun start() {
-        val r = RoomSource(ctx); waited = 0f
+        val r = RoomSource(ctx); waited = 0f; toSurvey = ctx.flag("survey")
         runCatching { r.start() }.onSuccess { from = r }.onFailure { Log.w(Kit.TAG, "surfaces: no room ($it)"); runCatching { r.stop() } }
     }
     /** Takes a better room when one has been made (on the kit's worker thread). Not called while the game is held. */
     fun poll(dt: Float) {
         val r = from ?: return; waited += dt
-        if (r.poll(dt) && !surveyed && source.startsWith(SCAN) && ctx.flag("survey")) { surveyed = true; survey(r.room!!) }
+        if (r.poll(dt) && toSurvey && source.startsWith(SCAN)) { toSurvey = false; survey(r.room!!) }
     }
     /** Waits for the scan mesh, for no more than [WAIT] s of play. Only the slice's climb needs it: [CampPlacer] takes what comes. */
     suspend fun settle() {
@@ -50,28 +51,38 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
     private fun real(): RoomData? = from?.room
 
     /**
-     * What [Camps.suggest] would find had the player been elsewhere in this room, at 90 places, standing and seated (flag
-     * file "survey"; the other build's idea). Off the main thread; the log is the result.
+     * What [Camps.suggest] would find had the player been elsewhere in this room: 90 places, each with the eye as at launch and
+     * seated, each facing all four ways (flag file "survey"; the other build's idea). Off the main thread; the log is the
+     * result. It ends with up to six "survey: go" lines, the best place of each kind as moves from the launch, for
+     * tools/studio/extra.sh to stand there and take pictures, and "survey: all done".
      */
     private fun survey(room: RoomData) {
-        val stand = ctx.eyeHeight; val sit = ctx.floor + 1.06f
+        class Way(val eye: Float, val x: Float, val z: Float, val quarter: Int, val pick: Camps.Pick)
+        val now = ctx.eyeHeight; val low = room.floorY + SEATED
         Thread {
-            for (eye in listOf(stand, sit)) {
+            val go = ArrayList<Pair<String, Way>>()
+            for ((name, eye) in listOf("launch" to now, "seated" to low)) {
                 val n = IntArray(Base.entries.size); var ahead = 0; var full = 0; var ms = 0L; var worst = 0L
+                val best = arrayOfNulls<Way>(Base.entries.size)
                 for (iz in 0..8) for (ix in -4..5) {
                     val x = ix * 0.5f; val z = -iz * 0.4f; val t0 = System.nanoTime()
                     val g = Ground(room.tris, x, eye, z); val t1 = System.nanoTime()
                     if (g.filled(x, eye - 0.35f, z, 0f, -0.12f, 0.12f, -0.2f, 0.2f, -0.12f, 0.12f) > 0.1f) { full++; continue }
                     // Facing ahead, and the best of facing all four ways: a player sits down facing something.
-                    val at = P3(x, eye, z); val here = Camps.suggest(g, at, 0f)
-                    val best = (0..3).map { Camps.suggest(g, at, it * 1.5708f) }.minBy { it.cost }
+                    val at = P3(x, eye, z); val ways = (0..3).map { Way(eye, x, z, it, Camps.suggest(g, at, it * 1.5708f)) }
+                    val b = ways.minBy { it.pick.cost }; val on = b.pick.stand.on.ordinal
                     ms += t1 - t0; worst = maxOf(worst, t1 - t0)
-                    n[best.stand.on.ordinal]++; if (here.stand.on != Base.Cloud) ahead++
-                    Log.i(Kit.TAG, "survey: eye %.2f right %.1f forward %.1f: ahead ${here.stand.on}, level %.2f m2, ${g.faces.size} walls; best ".format(eye, x, -z, g.levelArea) + best)
+                    n[on]++; if (ways[0].pick.stand.on != Base.Cloud) ahead++
+                    if (b.pick.cost < (best[on]?.pick?.cost ?: 99f)) best[on] = b
+                    Log.i(Kit.TAG, "survey: eye %.2f right %.1f forward %.1f: ahead ${ways[0].pick.stand.on}, level %.2f m2, ${g.faces.size} walls; best facing ${b.quarter * 90} ".format(eye, x, -z, g.levelArea) + b.pick)
                 }
                 val all = n.sum()
-                Log.i(Kit.TAG, "survey: eye %.2f done: of $all places ($full more are inside furniture) ${n[0]} on a top, ${n[1]} on a wall, ${n[2]} on cloud; $ahead real without turning round; map %.0f ms, worst %.0f".format(eye, ms / 1e6 / all.coerceAtLeast(1), worst / 1e6))
+                Log.i(Kit.TAG, "survey: $name eye %.2f (%.2f over the floor) done: of $all places ($full more are inside furniture) ${n[0]} on a top, ${n[1]} on a wall, ${n[2]} on cloud; $ahead real without turning round; map %.0f ms, worst %.0f".format(eye, eye - room.floorY, ms / 1e6 / all.coerceAtLeast(1), worst / 1e6))
+                for (w in best) if (w != null) go += "$name-${w.pick.stand.on.name.lowercase()}" to w
             }
+            // Turned: degrees to the right, as the emulator's camera counts them.
+            for ((name, w) in go) Log.i(Kit.TAG, "survey: go $name right %.1f forward %.1f down %.2f turned ${(if (w.quarter > 2) 4 - w.quarter else -w.quarter) * 90} expect ".format(w.x, -w.z, now - w.eye) + w.pick)
+            Log.i(Kit.TAG, "survey: all done, ${go.size} places to stand")
         }.apply { priority = Thread.MIN_PRIORITY; name = "survey" }.start()
     }
 
@@ -175,6 +186,8 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
 
     private companion object {
         const val SCAN = "scan mesh"; const val WAIT = 5f
+        /** A seated player's eye over the floor, metres (the owner's, 2026-12). */
+        const val SEATED = 1.06f
         /** Samples lie about 2 cm apart within 1.6 m of the player, some 5 cm further off. */
         const val ASIDE = 0.06f
         /** [several]: spots this share of the radius apart. */

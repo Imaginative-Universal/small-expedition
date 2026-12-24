@@ -2,6 +2,7 @@ package com.jamesashley.expedition.terrain
 
 import com.jamesashley.expedition.sim.Ground
 import com.jamesashley.expedition.sim.P3
+import com.jamesashley.expedition.sim.Sky
 import com.jamesashley.expedition.sim.Spot
 import java.util.Random
 import kotlin.math.PI
@@ -13,10 +14,10 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Paints the rock's facets and adds what is too fine for the skin: ledge lips, shadow lines, icicles, pines, loose stones. */
-internal class Trim(private val m: Massif, private val shape: Shape) {
+internal class Trim(private val m: Massif, private val shape: Shape, sky: Sky = m.level.sky) {
     private val level = m.level; private val rnd = Random(level.seed * 101L + 5)
     private fun r(a: Float, b: Float) = a + (b - a) * rnd.nextFloat()
-    private val sun = Tones.toward(level.sky)
+    private val sun = Tones.toward(sky)
     private var pos = FloatArray(9 * 14000); private var nor = FloatArray(3 * 14000); private var paint = ByteArray(14000); private var band = ByteArray(14000); private var shade = FloatArray(3 * 14000); private var n = 0
     var solid = 0; private set
     private val top = max(level.peaks.maxOf { it.tip.y }, level.ledges.maxOf { it.at.y })

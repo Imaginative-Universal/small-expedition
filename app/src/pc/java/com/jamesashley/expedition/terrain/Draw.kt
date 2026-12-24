@@ -39,7 +39,7 @@ internal class Draw(private val eye: P3, look: P3, private val w: Int = 1200, pr
     }
     /** Six 3 cm stand-ins on a ledge. */
     fun party(s: Shelf) { val col = intArrayOf(0xD62B1F, 0x1F6FC0, 0xFFC914, 0x8A4FB0, 0x1E9E5A, 0xF0629A); for (i in 0 until 6) { val b = s.world(-0.045f + 0.018f * i, if (i % 2 == 0) 0.018f else -0.012f, 0f); ball(b + P3(0f, 0.009f, 0f), 0.0065f, col[i], 1.4f); ball(b + P3(0f, 0.022f, 0f), 0.0075f, col[i]) } }
-    fun rope(a: P3, b: P3) { val d = hypot(b.x - a.x, b.z - a.z); var q = a; for (i in 1..40) { val t = i / 40f; val p = P3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - d * d * t * (1 - t) + 0.002f, a.z + (b.z - a.z) * t); rod(q, p, 0.002f, 0xFF7A00); q = p } }
+    fun rope(c: Line) { var q = c.at(0f); for (i in 1..40) { val p = c.at(i / 40f); rod(q, p, 0.002f, 0xFF7A00); q = p } }
     private fun rod(a: P3, b: P3, r: Float, rgb: Int) { val d = (b - a).unit(); val u = d.cross(if (abs(d.y) < 0.9f) P3.UP else P3(1f, 0f, 0f)).unit(); val v = d.cross(u); for (i in 0 until 6) { fun o(j: Int) = u * (cos(j * 1.0472f) * r) + v * (sin(j * 1.0472f) * r)
         val l = 0.7f + 0.3f * (o(i).y / r); tri(a + o(i), a + o(i + 1), b + o(i + 1), srgb(rgb shr 16) * l, srgb(rgb shr 8) * l, srgb(rgb) * l); tri(a + o(i), b + o(i + 1), b + o(i), srgb(rgb shr 16) * l, srgb(rgb shr 8) * l, srgb(rgb) * l) } }
 
@@ -58,7 +58,7 @@ internal class Draw(private val eye: P3, look: P3, private val w: Int = 1200, pr
             val d = Draw(eye, at, fov = fov); if (!cloud) d.table(); d.mesh(if (cloud) m.cloud else m.mesh, m.level.sky)
             val sh = Shape(m.level).shelves
             if (extras) for ((i, s) in sh.withIndex()) { d.ball(s.c + P3(0f, 0.003f, 0f), 0.003f, 0xFF2090); if (i == 0 || i == sh.size / 2 || i == sh.size - 1) d.party(s) }
-            if (ropes) { var a = m.level.camp; for (l in m.level.legs) for (k in l.way) { val b = m.level.ledge(k); d.rope(a.at, b.at); a = b } }
+            if (ropes) { var a = m.level.camp; for (l in m.level.legs) for (k in l.way) { val b = m.level.ledge(k); d.rope(m.level.rope(a.key, b.key)); a = b } }
             d.save(name)
         }
         fun front(m: Massif, name: String, cloud: Boolean = false, ropes: Boolean = false, extras: Boolean = true) = view(m, name, P3(0f, 0.45f, 0.80f), P3(0f, 0.29f, 0f), cloud, ropes, fov = 82f, extras = extras)

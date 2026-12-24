@@ -3,6 +3,7 @@ package com.jamesashley.expedition.terrain
 import com.jamesashley.expedition.sim.LedgeSpec
 import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
+import com.jamesashley.expedition.sim.rope
 import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
@@ -104,16 +105,18 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
 
     init {
         shelves = level.ledges.mapIndexed { i, l ->
-            if (i == 0) Shelf(l, 0.084f, 0.052f, 0.072f) else Shelf(l, r(0.066f, 0.072f), r(0.044f, 0.048f), r(0.046f, 0.052f))
+            if (i == 0) Shelf(l, 0.080f, 0.050f, 0.072f) else Shelf(l, r(0.064f, 0.068f), r(0.042f, 0.045f), r(0.046f, 0.052f))
         }
         // The air first: what is built after it can keep out of it, so that no half-cut horn is left hanging over a ledge.
         for (s in shelves) clear(s)
         for (l in level.legs.indices) {
             var a = if (l == 0) level.camp else level.ledge(level.legs[l - 1].goal)
-            for (k in level.legs[l].way) { val b = level.ledge(k); corridor(a.at, b.at); a = b }
+            for (k in level.legs[l].way) { val b = level.ledge(k); corridor(a, b); a = b }
         }
         for (s in shelves) repeat(9) { beads += s.world(0.04f * (it / 3 - 1), 0f, 0.03f) }
         for (k in level.peaks) peak(k.tip, k.footX, k.footZ, k.radius)
+        // All the walls before any support, so that an arm finds the rock right behind its own ledge.
+        for (s in shelves) wall(s)
         for (s in shelves) support(s)
         // Broken ridges tie every ledge's horn to the peak it leans on: one mountain, not a row of towers.
         for (s in shelves) level.peaks.minByOrNull { val x = it.footX - s.c.x; val z = it.footZ - s.c.z; x * x + z * z - 0.02f * it.tip.y }?.let {
@@ -224,7 +227,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             // Rock that goes on for a while, not the edge of some other horn.
             while (d < 0.6f && (solid(s.c + a * d) > -0.030f || solid(s.c + a * (d + 0.03f)) > -0.030f || solid(s.c + a * (d + 0.06f)) > -0.025f)) d += 0.01f
             if ("${s.spec.key} column" in ban || "${s.spec.key} $way $t" in ban || d >= 0.6f || s.c.y + a.y * d < 0.02f) continue
-            val bad = (4..(d * 100).toInt()).count { airy(s.c + a * (it * 0.01f), 0.015f) }; val far = d + bad * 0.02f + 0.05f * ((way + 1) / 2) + (if ((3..(d * 100).toInt()).any { val q = s.c + a * (it * 0.01f) + P3(0f, -0.02f, 0f); bores.any { b -> b.at(q.x, q.y, q.z) < 0.02f } }) 0.6f else 0f); if (far >= best) continue
+            val bad = (4..(d * 100).toInt()).count { airy(s.c + a * (it * 0.01f), 0.015f) }; val far = d + max(d - 0.24f, 0f) * 4f + bad * 0.02f + 0.07f * ((way + 1) / 2) + (if ((3..(d * 100).toInt()).any { val q = s.c + a * (it * 0.01f) + P3(0f, -0.02f, 0f); bores.any { b -> b.at(q.x, q.y, q.z) < 0.02f } }) 0.6f else 0f); if (far >= best) continue
             val c = Cut(); val g = 1f / t; val f1 = z.front - 0.016f; z.cut(c, 0f, 0f, 1f, TOP - 0.004f)
             z.cut(c, skew, 1f, -g, f1); z.cut(c, 0.8f, 1f, -g, f1 + 0.55f * z.halfW); z.cut(c, -0.8f, 1f, -g, f1 + 0.55f * z.halfW); z.cut(c, 1f, 0.45f, 0f, z.halfW); z.cut(c, -1f, 0.45f, 0f, z.halfW)
             z.cut(c, 0f, -1f, 1.1f, hb + 0.03f); z.cut(c, 0f, -1f, 0f, max(d / sqrt(1 + t * t) + 0.02f, hb + 0.02f)); c.through(a, s.c + a * (d + 0.07f)); c.plane(0f, 0f, -1f, BACK)
@@ -233,8 +236,25 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         picks[s.spec.key] = "${s.spec.key} $note"
         // One that must go through such air is left whole; only the rope's own bore goes through it.
         if (cut && !column || "${s.spec.key} " in ban || column && ban.any { it.startsWith(s.spec.key + " ") }) ribs += pick else arms += pick
-        // The wall behind is a horn of its own, off the middle.
- 
+
+        // The outline of the ledge itself, for the lip.
+        // It bites in and juts out between the room to stand and the rim where the rules let ropes leave ([rim] in sim), never past it.
+        val rear = hb + 0.02f; val uMax = if (s.spec === level.camp) 0.0870f else 0.0730f; val vMax = if (s.spec === level.camp) 0.0560f else 0.0510f
+        fun jut(least: Float, most: Float, out: Boolean) = if (out) most - (most - least) * r(0f, 0.25f) else least + (most - least) * r(0f, 0.3f)
+        val odd = rnd.nextBoolean(); val p = ArrayList<Float>(); fun add(u: Float, v: Float) { p += u; p += v }
+        add(-w, -rear); add(w, -rear)
+        add(jut(w - 0.001f, uMax, odd), -hb * r(0.35f, 0.6f)); add(jut(w - 0.001f, uMax, !odd), hf * r(-0.1f, 0.2f)); add(jut(w - 0.001f, uMax, odd), hf * r(0.55f, 0.75f))
+        add(max(w - r(0.002f, 0.007f), 0.0615f), hf + r(0f, 0.003f))
+        for (i in 0..4) add(w * (0.66f - 0.33f * i + r(-0.09f, 0.09f)), jut(hf - 0.0005f, vMax, (i % 2 == 0) == odd))
+        add(-max(w - r(0.002f, 0.007f), 0.0615f), hf + r(0f, 0.003f))
+        add(-jut(w - 0.001f, uMax, !odd), hf * r(0.45f, 0.7f)); add(-jut(w - 0.001f, uMax, odd), hf * r(-0.2f, 0.1f)); add(-jut(w - 0.001f, uMax, !odd), -hb * r(0.4f, 0.65f))
+        s.rim = p.toFloatArray()
+        s.lip = FloatArray(s.rim.size / 2) { if ((it % 3 == 0) == odd) r(0.0070f, 0.0105f) else r(0.0028f, 0.0055f) }
+    }
+
+    /** The wall behind a ledge: a horn of its own, off the middle. */
+    private fun wall(s: Shelf) {
+        val hb = s.back
         val high = shelves.all { it.c.y <= s.c.y + 0.03f }
         val side = r(-0.03f, 0.03f); val back = -hb - r(0.045f, 0.065f); val lx = r(0.025f, 0.05f)
         // As high as the air of the other ledges allows.
@@ -242,13 +262,6 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         while (h > 0.045f && (0..3).any { val w = h * (1f - it * 0.22f); airy(s.world(side, back, w), 0.012f) || airy(s.world(side - lx, back, w), 0.006f) || airy(s.world(side + lx, back, w), 0.006f) }) h -= 0.012f
         val tip = s.world(side, back, h); val far = max(tip.y * r(0.34f, 0.44f), 0.10f)
         horn(tip, s.world(side * 1.5f, back - far * 0.30f, -s.c.y), far, 7, 7, if (high) 1.5f else 1f, s.r, lx)
-
-        // The outline of the ledge itself, for the lip.
-        fun e(a: Float, b: Float) = r(a, b)
-        val rear = hb + 0.02f; val wide = w + e(0f, 0.008f)
-        s.rim = floatArrayOf(-w, -rear, w, -rear, wide, -hb * 0.35f, w + e(-0.003f, 0.007f), hf * e(0.25f, 0.45f), w + e(-0.001f, 0.003f), hf - e(0.0005f, 0.003f), w - e(0.008f, 0.013f), hf + e(0.002f, 0.007f), w * e(0.45f, 0.6f), hf + e(-0.002f, 0.003f),
-            w * e(0.10f, 0.25f), hf + e(0.003f, 0.010f), -w * e(0.15f, 0.35f), hf + e(-0.002f, 0.006f), -w * e(0.55f, 0.75f), hf + e(0.001f, 0.009f), -w + e(-0.002f, 0.002f), hf - e(0.0005f, 0.004f), -w - e(-0.002f, 0.008f), hf * e(0.1f, 0.3f), -w - e(-0.003f, 0.005f), -hb * 0.4f)
-        s.lip = FloatArray(s.rim.size / 2) { e(0.0055f, 0.0115f) }
     }
 
     /** Takes away what is over a ledge, what hides it, and what a rope from it would run into. */
@@ -266,17 +279,24 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         s.cut(b, 1f, -0.3f, 0f, w); s.cut(b, -1f, -0.3f, 0f, w)
         air += b.block()
         val t = Cut()
-        s.cut(t, 0f, 0f, -1f, -TOP); s.cut(t, 0f, 0f, 1f, 0.071f); s.cut(t, 1f, 0f, 0f, 0.069f); s.cut(t, -1f, 0f, 0f, 0.069f)
+        s.cut(t, 0f, 0f, -1f, -TOP); s.cut(t, 0f, 0f, 1f, 0.071f); val rimmed = if (s.spec === level.camp) 0.098f else 0.084f; s.cut(t, 1f, 0f, 0f, rimmed); s.cut(t, -1f, 0f, 0f, rimmed)
         s.cut(t, 0f, -1f, 0f, 0.048f); s.cut(t, 0f, 1f, 0f, 0.135f)
         tight += t.block()
     }
 
     /** Room for a rope and those on it between two ledges of the way. */
-    private fun corridor(a: P3, b: P3) {
-        val d = sqrt((b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z)); if (d < 0.05f) return
+    private fun corridor(from: LedgeSpec, to: LedgeSpec) {
+        val a = from.at; val b = to.at; val d = sqrt((b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z)); if (d < 0.05f) return
+        val line = level.rope(from.key, to.key)  // from rim to rim, as the rules hang it
         val n = 4
-        fun pt(t: Float) = P3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - d * d * t * (1 - t), a.z + (b.z - a.z) * t)
-        val whole = sqrt(d * d + (b.y - a.y) * (b.y - a.y)); val t0 = 0.074f / whole; val t1 = 1f - t0; if (t1 < t0 + 0.05f) return
+        fun pt(t: Float) = line.at(t)
+        // At each rim the rope's first steps, level and upward, are free of any rock.
+        for ((e, o) in listOf(pt(0f) to b, pt(1f) to a)) {
+            val go = P3(o.x - e.x, 0f, o.z - e.z).unit(); val side = P3(go.z, 0f, -go.x); val k = Cut()
+            k.through(go, e + go * 0.035f); k.through(go * -1f, e - go * 0.010f); k.through(side, e + side * 0.014f); k.through(side * -1f, e - side * 0.014f); k.through(P3(0f, -1f, 0f), e + P3(0f, -0.006f, 0f)); k.through(P3.UP, e + P3(0f, 0.050f, 0f))
+            tight += k.block(); air += k.block()
+        }
+        val t0 = 0.020f / line.span; val t1 = 1f - t0; if (t1 < t0 + 0.05f) return
         for (i in 0..12) { val p = pt(t0 + (t1 - t0) * i / 12); beads += p }
         for (i in 0 until n) {
             val p = pt(t0 + (t1 - t0) * i / n); val q = pt(t0 + (t1 - t0) * (i + 1) / n); val m = (p + q) * 0.5f
@@ -286,8 +306,10 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             k.through(side + up * -0.35f, m + side * 0.024f); k.through(side * -1f + up * -0.35f, m - side * 0.024f)
             k.through(up * -1f, m - up * 0.023f); k.through(up, m + up * 0.055f)
             air += k.block()
-            if (shelves.none { val c = it.c + P3(0f, -0.03f, 0f); val e = q - p; it.c != a && it.c != b && c.to(p + e * (((c - p) dot e) / (e dot e)).coerceIn(0f, 1f)) < 0.07f }) { tight += k.block(); bores += k.block() }
-            else {
+            // How near it comes to the bracket of a ledge it does not belong to.
+            val e0 = q - p; val by = shelves.filter { it.c != a && it.c != b }.minOfOrNull { val c = it.c + P3(0f, -0.03f, 0f); c.to(p + e0 * (((c - p) dot e0) / (e0 dot e0)).coerceIn(0f, 1f)) } ?: 9f
+            if (by >= 0.07f) { tight += k.block(); bores += k.block() }
+            else if (by >= 0.045f) {
                 // Close by another ledge only the rope itself gets through, so that the ledge keeps its bracket.
                 val o = Cut(); o.through(run, m + run * h); o.through(run * -1f, m - run * h); o.through(side, m + side * 0.012f); o.through(side * -1f, m - side * 0.012f); o.through(up * -1f, m - up * 0.012f); o.through(up, m + up * 0.03f)
                 tight += o.block()
