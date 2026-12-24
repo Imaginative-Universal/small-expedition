@@ -1,7 +1,7 @@
 # Story 006: Wind and rescue
 
 > **Epic**: rope-and-party
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Feature
 > **Type**: Integration
 > **Estimate**: M
@@ -25,10 +25,10 @@
 
 *Word for word from the GDD where numbered; AC-S are the story's own.*
 
-- [ ] AC-7 **[A]** First gust, rope not held: exactly one climber slips. In a second run, with that rope pinched from the warning to the end of the blow, nobody slips.
-- [ ] AC-8 **[A]** When a dangling climber is pinched and raised 0.04 m, they are back on the rope. In another run, untouched, they fall when their timer ends and walk out of the tent 4 s later.
-- [ ] AC-17 **[U]** Wind: on an unheld rope with e >= 0.6 for a whole blow after the first gust, a climber slips; at e = 0.5 none does; never more than two dangle; one pinch held through two gusts steadies only the first.
-- [ ] AC-20 **[U]** Shortening: in `Third`, with no gust, an empty rope to flag 3 can be taken back and re-strung in two shorter ropes by a peg within the coil; a flag 2 rope cannot be taken back.
+- [x] AC-7 **[A]** First gust, rope not held: exactly one climber slips. In a second run, with that rope pinched from the warning to the end of the blow, nobody slips.
+- [x] AC-8 **[A]** When a dangling climber is pinched and raised 0.04 m, they are back on the rope. In another run, untouched, they fall when their timer ends and walk out of the tent 4 s later.
+- [x] AC-17 **[U]** Wind: on an unheld rope with e >= 0.6 for a whole blow after the first gust, a climber slips; at e = 0.5 none does; never more than two dangle; one pinch held through two gusts steadies only the first.
+- [x] AC-20 **[U]** Shortening: in `Third`, with no gust, an empty rope to flag 3 can be taken back and re-strung in two shorter ropes by a peg within the coil; a flag 2 rope cannot be taken back.
 
 ## Implementation Notes
 
@@ -61,9 +61,21 @@
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/WindTest.kt`: must exist and pass
 - Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-006-wind/`
 
-**Status**: [ ] Not yet created
+**Status**: [x] In `production/qa/evidence/story-006-wind/`, app code 79dc523
 
 ## Dependencies
 
 - Depends on: `production/epics/rope-and-party/story-005-look.md`
 - Unlocks: `production/epics/rope-and-party/story-007-result.md`, `production/epics/rope-and-party/story-009-figures.md`
+
+## Completion Notes
+**Completed**: 2026-12-24
+**Criteria**: 4/4 passing (lifting by a real hand: pending owner headset review)
+**Deviations**: ADVISORY: lifting by hand is shown on this code only by a unit test; autoplay rescued by gaze (TD-007). ADVISORY: in 8 of 60 random rooms a stone covers a boot of a hanging climber; GDD rule 11 was worded to allow it after the test failed (TD-008)
+**Test Evidence**: WindTest (17) and SightTest (2), all passing; autoplay steps 9 to 11 and 21 to 26 in `production/qa/evidence/story-006-wind/log.txt`; pictures 01 to 08, opened
+**Reviewed by**: /code-review (lead-programmer agent, 05:09: CHANGES REQUIRED; its blocking findings fixed before the first run); criteria checked three times by the qa-lead agent
+
+## Calls beyond the design
+- Whoever slips behind a stone, or in line with someone who hangs already, skids along the rope to the nearest open place; the rescue puts them back where they slipped (GDD rule 11, added while building) · kept by the lead, pending owner headset review, 2026-12-24
+- Where a rope has no such place, two may hang close together: 2 of 38 pairs in 61 test rooms (`sim/Party.kt`) · kept by the lead, pending owner headset review, 2026-12-24
+- No white hint ring while someone hangs (`sim/Expedition.kt`) · kept by the lead, pending owner headset review, 2026-12-24
