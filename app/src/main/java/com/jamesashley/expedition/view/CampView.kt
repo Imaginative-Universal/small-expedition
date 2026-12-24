@@ -2,6 +2,7 @@ package com.jamesashley.expedition.view
 
 import android.util.Log
 import com.jamesashley.expedition.figure.Crew
+import com.jamesashley.expedition.figure.Deed
 import com.jamesashley.expedition.figure.sdk.Models
 import com.jamesashley.expedition.figure.sdk.OneMesh
 import com.jamesashley.expedition.kit.Kit
@@ -28,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -84,7 +86,7 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         val face = yawQuat(atan2(ctx.eye.x - tent.x, ctx.eye.z - tent.z)); val bob = if (held) 0f else 0.004f * sin(t * 2.2f)
         // Put down, it stays whole whatever the chapters do, until its mountain has taken over ([stay], [leave]).
         if (placed != null) { last = placed; lastCamp = camp; stand(tent, placed, camp, dt, 1f); return }
-        last = null; lastCamp = null; left = 0f; gone = 0
+        last = null; lastCamp = null; left = 0f; gone = 0; waited = 0f
         down = 0f; tentOpen.hide(); lamp.hide()
         follow(offer, dt); spot(camp, size); val low = tent.y - (if (open < 0.5f) 0.014f else 0.020f) + bob; six(P3(tent.x, low, tent.z), held, hot, if (size > 0.3f) ground else null, -1f, dt, k)
         val up = Crew.TILT * (crew?.heave ?: 0f)
@@ -136,11 +138,32 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         ground = P3(x + lx * s, y + if (on == Base.Cloud) Bank.CAMP * s else 0f, z + lz * s)
     }
     /** The six, on by [dt]. */
+    /** Told each frame what the six do, for their voices: seconds, the party, whether the tent is held, seconds since it was put down. */
+    var heard: ((Float, Crew, Boolean, Float) -> Unit)? = null
     private fun six(tent: P3, held: Boolean, hot: Boolean, spot: P3?, down: Float, dt: Float, k: Float, send: Boolean = true) {
         val c = crew ?: return; val d = people ?: return; val e = ctx.eye
-        c.step(dt, tent, held, hot, spot, groundTurn, down, e.x, e.y, e.z, k)
+        if (last != null && left == 0f && down > OUT) outside(c, dt) else c.step(dt, tent, held, hot, spot, groundTurn, if (left > 0f) Crew.IN_AT + 2f * left else down, e.x, e.y, e.z, k)
         if (send) { d.begin(e); for (f in c.figures) if (f.visible) { f.tintR = tint[0]; f.tintG = tint[1]; f.tintB = tint[2]; d.add(f) }; d.end() }
+        heard?.invoke(dt, c, held, down)
     }
+
+    /**
+     * The tent stands and the mountain is not ready: they wait outside, stamp their feet and look at the place where it will be, each in a time of
+     * their own, with a glance at the player between. They go in when it comes ([leave]). The crew's own step rests meanwhile.
+     */
+    private fun outside(c: Crew, dt: Float) {
+        waited += dt; val e = ctx.eye; if (abs(there.x - x) + abs(there.y - y - LOOK) + abs(there.z - z) > 0.001f) there = P3(x, y + LOOK, z)
+        for (i in c.figures.indices) { val f = c.figures[i]
+            f.clock += dt; f.cheer = 0f; f.wave = 0f; f.pointing = null; f.mateX = there.x; f.mateZ = there.z
+            val p = (waited + i * 0.83f) % 5.0f; val at = p % 0.62f; val stamps = p < 2.48f
+            f.deed = if (stamps) Deed.Stamp else null; f.deedT = at; f.deedN = i
+            // Now and then at the player: is it coming?
+            val asks = p > 4.0f; f.gazing = if (asks) null else there
+            f.faceX = if (asks) e.x - f.x else there.x - f.x + 0.5f * (e.x - f.x); f.faceZ = if (asks) e.z - f.z else there.z - f.z + 0.5f * (e.z - f.z)
+            f.step(dt, e.x, e.y, e.z)
+        }
+    }
+    private var waited = 0f; private var there = P3.ZERO
 
     /** Seconds since it was put down, and where from. */
     private var down = 0f; private var fromX = 0f; private var fromY = 0f; private var fromZ = 0f
@@ -266,6 +289,7 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     private companion object {
         const val CAP = 800; const val PEOPLE = 2800; const val OFFER = 0.72f; const val BIG = 1.55f; const val GONE = 2.6f
         /** Put down: when it has landed, and when the poles are up, seconds. */
+        /** From then on they wait for the mountain, seconds after it was put down; how high they look for it, metres. */ const val OUT = 1.5f; const val LOOK = 0.24f
         const val HOP = 0.40f; const val UP = 0.75f; const val LAMP_U = 0.004f; const val LAMP_V = 0.008f
         /** Half the foot's width and depth, metres (full-game.md: 0.9 by 0.5). */
         const val WIDE = 0.44f; const val DEEP = 0.25f

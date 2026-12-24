@@ -5,6 +5,7 @@ import com.jamesashley.expedition.figure.Cast
 import com.jamesashley.expedition.figure.Crew
 import com.jamesashley.expedition.figure.Deed
 import com.jamesashley.expedition.figure.Figure
+import com.jamesashley.expedition.figure.Tales
 import com.jamesashley.expedition.sim.P3
 
 /** A [Cast] as the [Director] sees it. */
@@ -34,6 +35,30 @@ internal class Watch : Show {
     override val onHandT get() = cast?.aboardT ?: 0f
     override fun trick(who: Int): Trick? = if (onHand == null) null else when (cast?.figures?.getOrNull(who)?.deed) { Deed.Toe -> Trick.Toe; Deed.Kiss -> Trick.Kiss; Deed.Handstand -> Trick.Handstand; else -> null }
     override fun trickT(who: Int) = idleT(who)
+    /** For what is a state of the figure and not a [Deed]: since when, and of whom. */
+    private val since = FloatArray(Tales.N)
+    /** Once a frame, before the [Director] reads it. */
+    fun step(dt: Float) { for (i in since.indices) if (state(i) == null) since[i] = 0f else since[i] += dt }
+    private fun state(who: Int): Tale? { val f = cast?.figures?.getOrNull(who) ?: return null; return if (f.wild) Tale.Wild else if (f.boxed && f.slips) Tale.Slips else null }
+    override fun tale(who: Int): Tale? = state(who) ?: when (cast?.tale(who)) {
+        Deed.Down -> Tale.Down
+        Deed.Push -> Tale.Push
+        Deed.Pushed -> Tale.Pushed
+        Deed.Brink -> Tale.Brink
+        Deed.Post -> Tale.Post
+        Deed.Stamp -> Tale.Stamp
+        Deed.Ear -> Tale.Ear
+        Deed.Alarm -> Tale.Alarm
+        Deed.Gape -> Tale.Gape
+        Deed.Phew -> Tale.Phew
+        Deed.King -> Tale.King
+        Deed.Heft -> Tale.Heft
+        Deed.Eek -> Tale.Eek
+        else -> null
+    }
+    override fun taleT(who: Int) = if (state(who) != null) since[who] else cast?.taleT(who) ?: 0f
+    override val capFlies get() = cast?.capFlies ?: false
+    override val capOn get() = cast?.capOn ?: -1
     override val touches get() = cast?.touches ?: 0
     override val touched get() = cast?.touched ?: -1
     override val answers get() = cast?.answers ?: 0

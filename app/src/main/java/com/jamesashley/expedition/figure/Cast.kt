@@ -68,7 +68,7 @@ class Cast(rigs: List<Rig>) {
         hand(all)
         lean.begin(P3(eyeX, eyeY, eyeZ)); for (i in all.indices) if (all[i].state != ClimberState.Tent) lean.near(all[i].at); lean.end(dt)
         val won = run.result?.takeIf { !it.dusk }; party = if (won != null) party + dt else 0f; val load = run.basket
-        tales.step(run, dt, eyeX, eyeZ, figures, player, meeting.away, arriving); idle(run, dt, eyeX, eyeZ); if (!spotted) spot(run, eyeX, eyeZ); meeting.step(run, dt, eyeX, eyeZ, figures); if (won != null) end(run, won, dt, eyeX, eyeZ) else finale = null
+        tales.step(run, dt, eyeX, eyeZ, figures, player, meeting.away, helper, helped, arriving); visit(run, dt, eyeX, eyeZ); idle(run, dt, eyeX, eyeZ); if (!spotted) spot(run, eyeX, eyeZ); meeting.step(run, dt, eyeX, eyeZ, figures); if (won != null) end(run, won, dt, eyeX, eyeZ) else finale = null
         ride(run, dt, eyeX, eyeY, eyeZ); greet(run, dt, eyeX, eyeY, eyeZ)
         for (i in all.indices) {
             val c = all[i]; val f = figures.getOrNull(c.id) ?: continue
@@ -99,6 +99,17 @@ class Cast(rigs: List<Rig>) {
         for (f in figures) { var there = false; for (i in all.indices) if (all[i].id == f.id) there = true; if (!there) { f.state = ClimberState.Tent; f.step(dt, eyeX, eyeY, eyeZ) } }
     }
 
+    private val guest = Guest(rigs[0].toys)
+    /** What this mountain of Free Climb has to tell, null on an expedition; and whether the rare one lets itself be seen just now. For logs, pictures and sound. */
+    val lark: Lark? get() = tales.larks.kind
+    val guestSeen: Boolean get() = guest.visible
+    private fun visit(run: Run, dt: Float, ex: Float, ez: Float) {
+        val on = tales.larks.kind == Lark.Guest; if (!on && !guest.visible) { for (f in figures) f.guest = null; return }
+        val o = run.level?.ledges?.firstOrNull()?.out; val r = if (o == null) 1f else kotlin.math.sqrt(o.x * o.x + o.z * o.z).coerceAtLeast(0.01f)
+        guest.step(run, dt, on, run.anchors.firstOrNull(), (o?.x ?: 0f) / r, (o?.z ?: 1f) / r, ex, ez); var first = true; for (f in figures) { f.guest = if (first && f.visible) guest else null; if (f.visible) first = false }
+        // Whoever stands nearest turns round, too late; and nobody believes it.
+        if (guest.seen < 1.7f) tales.spot(run.climbers, guest.x, guest.z, dt)
+    }
     /** Seconds into the warning at which the wind is seen on [c]: it comes across the mountain, one after the other, and the scarves are out before anybody ducks. */
     private fun feels(c: Climber, from: Int, ex: Float, ez: Float): Float {
         val x = midRow(c, ex, ez); return 0.75f + (0.25f - x * from).coerceIn(0f, 0.5f) * 1.8f
@@ -114,7 +125,7 @@ class Cast(rigs: List<Rig>) {
         if (t.offX[n] != 0f || t.offZ[n] != 0f || t.offY[n] != 0f) { f.shift(t.offX[n], t.offY[n], t.offZ[n]); f.walked += t.walked[n] }
         if (won) return
         f.dread = t.dread[n]; f.thumb = t.thumb[n]; f.softly = c.state == ClimberState.Walk && under(c) in 0.01f..0.99f
-        if (t.relief[n] > 0f && !f.windy && f.crack <= 0f && (c.state == ClimberState.Wait || c.state == ClimberState.Walk || c.state == ClimberState.Cheer)) { f.cheer = 1f; f.wild = true }
+        if (t.relief[n] > 0f && !f.windy && f.crack <= 0f && (c.state == ClimberState.Wait || c.state == ClimberState.Walk || c.state == ClimberState.Cheer)) { f.cheer = 1f; f.wave = 0f; f.wild = true; f.faceX = eyeX - c.at.x; f.faceZ = eyeZ - c.at.z } // to the player, and no small thank-you wave before his face now
         if (t.turned[n]) { f.faceX = t.faceX[n]; f.faceZ = t.faceZ[n] }
         if (t.wearer == n && t.caught < 0.9f && (c.state == ClimberState.Wait || c.state == ClimberState.Walk)) f.cheer = 1f
         if (!t.on[n]) return

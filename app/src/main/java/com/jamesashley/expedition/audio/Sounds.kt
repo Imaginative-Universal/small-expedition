@@ -33,7 +33,7 @@ class Sounds(private val ctx: SceneContext) {
      *
      * Example: `the.sounds.climb(run, events, dt, view.cast)`
      */
-    fun climb(run: Run, events: List<Event>, dt: Float, cast: Cast? = null) { watch.cast = cast; director.climb(run, events, dt, watch) }
+    fun climb(run: Run, events: List<Event>, dt: Float, cast: Cast? = null) { watch.cast = cast; watch.step(dt); director.climb(run, events, dt, watch) }
 
     /** The result card is shown, now. */
     fun card() = director.card()

@@ -124,7 +124,8 @@ abstract class MassifChecks(private val all: List<Massif>, private val long: Boo
         for (f in 0 until q.count) { r[root(id[f * 3])] = root(id[f * 3 + 1]); r[root(id[f * 3 + 1])] = root(id[f * 3 + 2]) }
         val least = HashMap<Int, Float>(); for ((p, i) in up) { val d = m.depth(p); val k = root(i); least[k] = minOf(least[k] ?: 9f, d) }
         // Pine tiers hang on their trunk, a millimetre or two off its corners.
-        assertTrue("${m.name("trimming")}: ${least.values.max()}", least.values.max() < 0.035f)
+        val loose = least.maxBy { it.value }; val where = (0 until q.count).filter { root(id[it * 3]) == loose.key }
+        assertTrue("${m.name("trimming")}: ${loose.value}, facets $where, paint ${where.map { q.paint[it] }.toSet()}, at ${up.filter { root(it.value) == loose.key }.keys}", loose.value < 0.035f)
     }
 
     @Test fun test_depth_agrees_with_mesh() = each { m ->

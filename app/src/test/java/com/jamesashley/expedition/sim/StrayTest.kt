@@ -11,6 +11,14 @@ class StrayTest {
         assumeTrue(try { Class.forName("com.jamesashley.expedition.levels.Levels"); Class.forName("com.jamesashley.expedition.terrain.Massif"); true } catch (_: ClassNotFoundException) { false })
         val l = Real.levels.first { it.id == level }; return trek(l.placed(FOOT, 0f), Real.rock(l, Stand(FOOT, 0f, Base.Top)), leg)
     }
+    private fun cm(x: Int, y: Int, z: Int, footX: Int, footZ: Int, radius: Int) = Peak(P3(x / 100f, y / 100f, z / 100f), footX / 100f, footZ / 100f, radius / 100f)
+    /** The way home as expedition 8 had it on 2026-12-24 at 14:33: kept here, for the page is drawn anew and this is about the rules. */
+    private val old = Level(8, "test", setOf(*Idea.values()), Sky.Storm, 206, ledges("camp -30 6 20", "rib -4 19 10", "hut 22 28 13", "ice -7 35 24 Ice", "nook -32 25 11", "ridge 5 48 14", "cornice 34 44 19 Snow", "summit 21 56 4"), listOf(cm(-1, 52, -14, -1, -10, 38), cm(-26, 62, -10, -24, -8, 18), cm(36, 68, -10, 30, -8, 22)),
+        listOf(Leg("hut", .65f, listOf("hut")), Leg("nook", .35f, listOf("ice", "nook")), Leg("summit", .74f, listOf("ridge", "summit"), basket = true), Leg("camp", 1.04f, listOf("camp"), flag = false)), 0f, null, Haul("ridge", "nook"))
+    private fun wayHome(): Player {
+        assumeTrue(try { Class.forName("com.jamesashley.expedition.terrain.Massif"); true } catch (_: ClassNotFoundException) { false })
+        return trek(old.placed(FOOT, 0f), Real.rock(old, Stand(FOOT, 0f, Base.Top)), 3)
+    }
     private fun Player.pegs() = trek.w.anchors.filter { it.kind == AnchorKind.Peg }
     /** Never more on a peg than fit, and who hangs in the row before it keeps apart. */
     private fun Player.guardPegs() { each = { p ->
@@ -30,7 +38,7 @@ class StrayTest {
     }
 
     @Test fun level8_aSteepRopeRiddenDown_isNotTuggedOff_nobodyStandsInAnother_andAllSevenComeHome() {
-        val p = at(8, 3); assertEquals(7, p.run.climbers.size); p.guardPegs(); val r = p.pegDown("summit", "camp"); val peg = p.pegs().single()
+        val p = wayHome(); assertEquals(7, p.run.climbers.size); p.guardPegs(); val r = p.pegDown("summit", "camp"); val peg = p.pegs().single()
         // Nobody ties on: three stand on the peg, four hang in a row on the rope.
         if (!p.until(20f) { p.trek.party.all.count { it.on === r && it.state == ClimberState.Zip && it.speed < .01f } == 4 }) fail(p.state(r)); assertEquals(3, p.trek.party.all.count { it.ledge === peg })
         p.wait(8f); assertTrue(r in p.run.ropes); assertEquals(4, p.trek.party.all.count { it.on === r })
@@ -48,7 +56,7 @@ class StrayTest {
     }
     @Test fun aRowCutOffWithItsPeg_comesBackTogether() {
         // The coil gets them on from the summit, not from the peg: nobody may wait three by three for a place to be lost from.
-        val p = at(8, 3); p.guardPegs(); val r = p.pegDown("summit", "camp"); if (!p.until(20f) { p.trek.party.all.count { it.on === r && it.state == ClimberState.Zip && it.speed < .01f } == 4 }) fail(p.state(r))
+        val p = wayHome(); p.guardPegs(); val r = p.pegDown("summit", "camp"); if (!p.until(20f) { p.trek.party.all.count { it.on === r && it.state == ClimberState.Zip && it.speed < .01f } == 4 }) fail(p.state(r))
         p.trek.w.coil -= p.trek.w.left; p.trek.w.age++; val t0 = p.run.time; while (p.run.result == null && p.run.time - t0 < 150f) p.goOn()
         assertEquals("${p.trek.todo?.first?.key}-${p.trek.todo?.second?.key} ${p.trek.party.all.map { "${it.state}@${it.ledge?.key}" }}", 7, p.run.result?.count)
     }

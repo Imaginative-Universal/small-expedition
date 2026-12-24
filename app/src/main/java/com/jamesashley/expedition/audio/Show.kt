@@ -15,6 +15,11 @@ internal interface Show {
     /** What climber [who] does there that can be heard, else null; [trickT]: seconds into it. */
     fun trick(who: Int): Trick? = null
     fun trickT(who: Int): Float = 0f
+    /** Their part in a small story of this expedition, else null; [taleT]: seconds into it. The cap of 4: in the air; whose head it is on, or was. */
+    fun tale(who: Int): Tale? = null
+    fun taleT(who: Int): Float = 0f
+    val capFlies: Boolean get() = false
+    val capOn: Int get() = -1
     /** How often a mitten has met the player's fingertip, and whose it was, -1 nobody's; how often a long look was answered, and by whom. */
     val touches: Int get() = 0
     val touched: Int get() = -1

@@ -5,59 +5,47 @@ Sky: Storm. Time: 150 s. Ideas: Wind, Night, Ice, Haul, Zip, Palm. Three flags a
 ## The one idea
 **All of it, one after another. Then bring seven home.**
 
-No new verb. First 20 seconds: the long first rope, a gust, hold it. The player already knows. That is the point.
+No new verb. First 20 seconds: a rope in the storm, and the sky closing in. The player already knows. That is the point.
 
 ## Silhouette and peaks
 The great mountain: three heads, the tallest of all, with a torn cornice.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| body | -1, 52, -14 | -1, -10 | 38 |
-| left head | -26, 62, -10 | -24, -8 | 18 |
-| right head | 36, 68, -10 | 30, -8 | 22 |
+| the summit | -22, 76, -11 | -22, -9 | 26 |
+| right head | 29, 61, -6 | 29, -4 | 22 |
+| middle head | 4, 58, -13 | 4, -11 | 22 |
 
-```
- y
- 68 |                                              [summit F3]
- 58 |                        (ridge)
- 50 |                                           ~cornice~
- 46 |     [nook F2: Hob]
- 38 |                         *ice
- 30 |                                     [hut F1]
- 20 |                     (rib)
-  6 | (camp)  <-------- the long zip home from the summit
-    +------------------------------------------------------ x
-     -30  -26             -8 -6 -4        20     30  34
-```
+The way as the player sees it from the chair: `production/qa/evidence/m5/ways-from-the-seat.jpg`.
 
 ## Ledges
-Final numbers, proven in the real rock on 2026-12-24; the drawing above shows the first sketch.
+Final numbers, proven in the real rock on 2026-12-24.
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -30 | 6 | 20 | Rock | start and home |
-| rib | -4 | 19 | 10 | Rock | calm two-rope way |
-| hut | 22 | 28 | 13 | Rock | flag 1 |
-| ice | -7 | 35 | 24 | Ice | crossing |
-| nook | -32 | 25 | 11 | Rock | flag 2, Hob |
-| ridge | 5 | 48 | 14 | Rock | pulley |
-| cornice | 34 | 44 | 19 | Snow | wrong way |
-| summit | 21 | 56 | 4 | Rock | flag 3, top of the zip |
+| camp | -9 | 12 | 17 | Rock | start and home, low in the middle |
+| hut | 26 | 17 | 19 | Rock | flag 1 |
+| ice | 14 | 29 | 8 | Ice | crossing, in the dark |
+| nook | -6 | 32 | 16 | Rock | flag 2, Hob, in the middle of the view |
+| ridge | 27 | 50 | 8 | Rock | pulley |
+| summit | -26 | 55 | 8 | Rock | flag 3, top of the line home |
 
 ## Legs
-| Leg | goal | coil (m) | way | rope | mix |
+| Leg | goal | coil (m) | way | rope used | note |
 |---|---|---|---|---|---|
-| 1 | hut | 0.65 | camp, hut | 0.59 (or 0.59 by rib) | wind |
-| 2 | nook | 0.35 | hut, ice, nook | 0.62 | ice, night |
-| 3 | summit | 0.74 | nook, ridge, summit | 0.65 | haul, wind |
-| 4 | camp | 1.04 | summit, camp | 0.74 | zip; no new flag |
+| 1 | hut | 0.44 | camp, hut | 0.36 | short, in the storm |
+| 2 | nook | 0.27 | hut, ice, nook | 0.42 | ice, night |
+| 3 | summit | 1.18 | nook, ridge, summit | 0.94 | haul, wind |
+| 4 | camp | 0.62 | summit, camp | 0.47 | the line home; no new flag |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-hut 0.94. hut-ice 0.54. ice-nook 0.64. nook-ridge 0.99. ridge-summit 0.61. summit-camp zip, falls 50 over 53. also in leg 1: camp-rib-hut, 0.59 m. too dear in leg 2: hut-nook, 0.57 m.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-hut 0.49. hut-ice 0.90. ice-nook 0.35. nook-ridge 0.87. ridge-summit 0.62. summit-camp zip, falls 43 over 19. too dear in leg 2: hut-nook, 0.36 m.
 
-- Wrong way: the cornice under the summit. It is snow. No tie.
-- Short cut: leg 1, one long rope held in the gust instead of two calm ones.
+- The nook, where Hob is found, is in the middle of the view; the tent is low in the middle, with room before it for the hand and all seven at the end.
+- The line home runs down in front, left of the middle, from the highest ledge to the tent, before all rock, in sight from the chair and standing (`Check`, "runs behind rock").
 
 ## Beats
+The table is the first sketch, kept for its jokes; places and order are those of the tables above.
+
 | s | What happens | Hands / eyes | |
 |---|---|---|---|
 | 0 | Storm. Snow blows. Music is thin: one instrument. | string | |

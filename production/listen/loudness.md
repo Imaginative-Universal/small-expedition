@@ -6,11 +6,11 @@ the volume is as in the game with both settings at full, so turn the PC up rathe
 | File | | Peak, dBFS | Average, LUFS |
 |---|---|---|---|
 | First expedition, 90 s | `first.m4a` | -8.1 | -25.7 |
-| Storm, 60 s | `storm.m4a` | -6.1 | -23.5 |
-| Expedition 8: the storm stops, dawn comes down | `dawn.m4a` | -7.5 | -22.7 |
+| Storm, 60 s | `storm.m4a` | -6.4 | -23.6 |
+| Expedition 8: the storm stops, dawn comes down | `dawn.m4a` | -7.2 | -22.7 |
 | What they do while they wait, one by one | `pastimes.m4a` | -16.0 | -30.2 |
 | The first minute from the start | `launch.m4a` | -8.5 | -25.1 |
-| Expedition 8, whole | `expedition8.m4a` | -7.3 | -24.2 |
+| Expedition 8, whole | `expedition8.m4a` | -6.3 | -24.2 |
 | Next: one mountain goes, the next comes | `change.m4a` | -11.5 | -26.1 |
 | On the open palm, one by one | `palm.m4a` | -15.5 | -30.6 |
 | Summit 1: the mitten | `summit1.m4a` | -9.2 | -24.3 |
@@ -20,7 +20,7 @@ the volume is as in the game with both settings at full, so turn the PC up rathe
 | Summit 5: the lantern | `summit5.m4a` | -8.6 | -25.2 |
 | Summit 6: half a ski | `summit6.m4a` | -8.2 | -28.0 |
 | Summit 7: the warm fire | `summit7.m4a` | -7.8 | -24.5 |
-| Summit 8: seven for tea, all of them sing | `summit8.m4a` | -8.5 | -25.8 |
+| Summit 8: seven for tea, all of them sing | `summit8.m4a` | -8.3 | -25.8 |
 
 **What is masked.** Best moment of each call or word against what sounds at the same time, 200 Hz to 4 kHz, dB. Above 0 it is the louder one.
 
@@ -28,14 +28,14 @@ the volume is as in the game with both settings at full, so turn the PC up rathe
 |---|---|---|---|---|
 | launch | voices over the music | 13 | +8.8 | +3.5 at 6 s |
 | launch | voices over the wind and the rest | 13 | +10.8 | +5.3 at 34 s |
-| storm | calls for help over all else | 1 | +5.5 | +5.5 at 46 s |
-| storm | voices over the music | 18 | +12.5 | +3.7 at 49 s |
-| storm | voices over the wind and the rest | 18 | +8.8 | +3.4 at 15 s |
+| storm | calls for help over all else | 1 | +6.5 | +6.5 at 46 s |
+| storm | voices over the music | 18 | +12.8 | +3.6 at 49 s |
+| storm | voices over the wind and the rest | 18 | +8.6 | +4.2 at 14 s |
 | trouble | calls for help over all else | 17 | +9.4 | +3.9 at 19 s |
 | trouble | voices over the music | 18 | +13.7 | +2.6 at 3 s |
 | trouble | voices over the wind and the rest | 18 | +7.4 | -4.8 at 45 s |
-| expedition8 | voices over the music | 19 | +14.1 | +1.8 at 52 s |
-| expedition8 | voices over the wind and the rest | 19 | +9.5 | -0.3 at 52 s |
+| expedition8 | voices over the music | 21 | +13.3 | +4.0 at 60 s |
+| expedition8 | voices over the wind and the rest | 21 | +8.6 | +0.8 at 53 s |
 | change | voices over the music | 4 | +8.4 | +4.8 at 12 s |
 | change | voices over the wind and the rest | 4 | +10.4 | +7.4 at 16 s |
 

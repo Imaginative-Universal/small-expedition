@@ -34,7 +34,7 @@ internal const val PW = 796; internal const val PH = 560
 fun main(a: Array<String>) {
     val out = a[0]; val id = a[1].toInt(); val on = Base.valueOf(a.getOrElse(2) { "Top" }); val page = Pages.all.first { it.level.id == id }; val rock = Massif(page.level); val st = Stage(page, rock, on); val run = st.run; val level = st.level
     val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = (FOOT + P3(0f, .45f, .75f)).let { Vector3(it.x, it.y, it.z) }
-    val view = PeakView(ctx, root); runBlocking { view.build(run, rock, Stand(FOOT, 0f, on)) }
+    val view = PeakView(ctx, root); runBlocking { view.build(run, rock, Stand(FOOT, 0f, on)); view.finish() }
     repeat(200) { view.draw(run, emptyList(), 1 / 60f, 1f) }
     val pics = ArrayList<Pair<String, BufferedImage>>(); val done = HashSet<String>(); val r = Raster(PW, PH); val crack = HashMap<String, Float>(); var legAt = 0f; var leg = 0; var over = -1f; var hobAt = -1f; var zips = 0f; var lastZip = -9f
     st.play(false, Skill.careful, 1) { b ->

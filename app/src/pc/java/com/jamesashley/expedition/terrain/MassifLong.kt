@@ -11,6 +11,13 @@ import kotlin.math.sqrt
 
 /** [MassifChecks] on all eight expeditions, the random ones, the threads and the times: SIM_OUT=long bash tools/studio/simtest.sh terrain.MassifLong */
 class MassifLong : MassifChecks(all, long = true) {
+    /** In a Free Climb no two of fifteen mountains in a row wear the same, and no two neighbours share a mark. */
+    @Test fun test_free_climb_never_looks_the_same_twice_running() {
+        val r = Guise.ROUND; assertEquals(15, r.map { "$it" }.toSet().size)
+        for (i in r.indices) { val n = r[(i + 1) % r.size]; assertTrue("${r[i]} then $n", (listOfNotNull(r[i].a, r[i].b).toSet() intersect listOfNotNull(n.a, n.b).toSet()).isEmpty()) }
+        val row = (1..10).map { "${Guise.of(Levels.free(5, it))}" }; assertEquals("$row", 10, row.toSet().size)
+    }
+
     /** Every tooth of the ridge is whole to its tip, wherever the ledges and the skin's grid lie: they have been bitten off before. */
     @Test fun test_teeth_whole() {
         assertTrue("the ridge has teeth", all.sumOf { it.teeth.size } >= 5)

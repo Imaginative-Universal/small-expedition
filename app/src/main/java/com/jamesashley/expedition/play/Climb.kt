@@ -31,6 +31,8 @@ class Climb(private val the: TheGame) : Chapter() {
     private lateinit var palms: Palms
     private val events = ArrayList<Event>()
     private var drawn = false
+    /** Seconds since the mountain stood, and whether the rock of the next one has been begun. */
+    private var up = 0f; private var early = false
     /** The card is up, or a pinch has asked for it before its time. */
     private var carded = false; private var hasty = false; private val closed = BooleanArray(2)
     private var shown: com.jamesashley.expedition.sim.Result? = null
@@ -68,7 +70,7 @@ class Climb(private val the: TheGame) : Chapter() {
         val t2 = System.nanoTime()
         the.sounds.climb(run, events, dt, view.cast)
         if (ctx.autoplay) the.auto.saw(run, events)
-        if (view.risen) hint(dt)
+        if (view.risen) { hint(dt); up += dt; if (!early && up > EARLY) { early = true; the.trip.ahead(ctx.scope, the.trip.stand!!.on) } }
         run.result?.let {
             if (it !== shown) { shown = it; since = 0f; the.over(it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
             // The next mountain is made while they cheer.
@@ -138,7 +140,7 @@ class Climb(private val the: TheGame) : Chapter() {
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 
-    private companion object { const val HINT_AFTER = 9f; const val WIND_SHOWS = 7f; const val NEXT_AFTER = 2.5f
+    private companion object { const val EARLY = 5f; const val HINT_AFTER = 9f; const val WIND_SHOWS = 7f; const val NEXT_AFTER = 2.5f
         /** Seconds from the last flag to the card. The scenes at the summit begin at once, their parts at 1.4, and have told their story by 5 (figure/Finale.kt). */
         const val CARD_AFTER = 5.6f; const val CARD_DUSK = 1.2f; const val CARD_SOONEST = 2f }
 }

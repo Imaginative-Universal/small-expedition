@@ -105,7 +105,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     private fun r(a: Float, b: Float) = a + (b - a) * rnd.nextFloat()
 
     val shelves: List<Shelf>
-    val mark = Mark.of(level); private var marks: Marks? = null
+    val guise = Guise.of(level); private val mark = guise.a; private var marks: Marks? = null
     /** The highest place of the mountain, metres. */
     val summit get() = max(high, marks?.tips?.maxOf { it.y } ?: 0f)
     val beaks get() = marks?.beaks.orEmpty()
@@ -160,7 +160,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             k.through(e, p + e * 0.34f); k.through(e * -1f, p); k.through(side, p + side * 0.021f); k.through(side * -1f, p - side * 0.021f); k.through(up, p + up * 0.021f); k.through(up * -1f, p - up * 0.021f)
             tight += k.block(); air += k.block()
         }
-        val marks = mark?.let { Marks(level, it, shelves) { p, room -> airy(p, room) } }; this.marks = marks
+        val marks = mark?.let { Marks(level, guise, shelves) { p, room -> airy(p, room) } }; this.marks = marks
         for (k in level.peaks) { val was = body.size; val top = roof; peak(k.tip, k.footX, k.footZ, k.radius); if (marks != null && marks.replaces(k.tip)) { while (body.size > was) body.removeAt(body.size - 1); roof = top } }
         if (marks != null) { body += marks.blocks; open += marks.voids; roof = max(roof, marks.tips.maxOf { it.y } + 0.02f) }
         // All the walls before any support, so that an arm finds the rock right behind its own ledge.
@@ -241,13 +241,13 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     private fun hides(b: Block): Int {
         val eye = P3(0f, 0.45f, 0.78f)
         // A ledge out of sight is worse than a piece of rope.
-        fun over(p: P3): Boolean { val e = (eye - p).unit(); return (1..16).any { val q = p + e * (it * 0.02f); b.at(q.x, q.y, q.z) < 0.004f } }
+        fun over(p: P3): Boolean { val e = (eye - p).unit(); return (1..16).any { val q = p + e * (it * 0.02f); b.at(q.x, q.y, q.z, 0.004f) < 0.004f } }
         return beads.count { over(it) } + 2 * heads.count { over(it) }
     }
 
     /** Whether the climb needs this place free: ropes, the air of ledges. */
-    fun needed(x: Float, y: Float, z: Float) = air.any { it.at(x, y, z) < 0.010f } || tight.any { it.at(x, y, z) < 0.010f }
-    private fun airy(p: P3, room: Float) = air.any { it.at(p.x, p.y, p.z) < room }
+    fun needed(x: Float, y: Float, z: Float) = air.any { it.at(x, y, z, 0.010f) < 0.010f } || tight.any { it.at(x, y, z, 0.010f) < 0.010f }
+    private fun airy(p: P3, room: Float) = air.any { it.at(p.x, p.y, p.z, room) < room }
 
     /** A ridge from [a] to [b], falling steeply to both sides; lower where it would run into the air of the climb. */
     private fun arete(a0: P3, b0: P3) {
@@ -262,7 +262,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     }
 
     private fun solid(p: P3): Float {
-        var m = 1e9f; for (b in body) m = min(m, b.at(p.x, p.y, p.z)); for (b in open) m = max(m, -b.at(p.x, p.y, p.z)); for (b in air) m = max(m, -b.at(p.x, p.y, p.z)); return m
+        var m = 1e9f; for (b in body) m = min(m, b.at(p.x, p.y, p.z, m)); for (b in open) m = max(m, -b.at(p.x, p.y, p.z, -m)); for (b in air) m = max(m, -b.at(p.x, p.y, p.z, -m)); return m
     }
 
     /**
@@ -327,6 +327,12 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         for (i in 0..4) add(w * (0.66f - 0.33f * i + r(-0.09f, 0.09f)), jut(hf - 0.0005f, vMax, (i % 2 == 0) == odd))
         add(-max(w - r(0.002f, 0.007f), 0.0615f), hf + r(0f, 0.003f))
         add(-jut(w - 0.001f, uMax, !odd), hf * r(0.45f, 0.7f)); add(-jut(w - 0.001f, uMax, odd), hf * r(-0.2f, 0.1f)); add(-jut(w - 0.001f, uMax, !odd), -hb * r(0.4f, 0.65f))
+        // Toward a near ledge a rope ends short of the rim: there the snow keeps back too, but for the room to stand.
+        for ((a, b, l) in lines) for ((at, end) in listOf(a to l.first(), b to l.last())) if (at == s.c) {
+            val u = s.u(end); val v = s.v(end); val d = sqrt(u * u + v * v); if (d < 1e-3f) continue
+            val gu = u / d; val gv = v / d; val most = max(d + 0.033f, 0.0605f * abs(gu) + 0.0405f * abs(gv))
+            for (i in 0 until p.size / 2) { val over = p[i * 2] * gu + p[i * 2 + 1] * gv - most; if (over > 0f) { p[i * 2] -= gu * over; p[i * 2 + 1] -= gv * over } }
+        }
         s.rim = p.toFloatArray()
         s.lip = FloatArray(s.rim.size / 2) { if ((it % 3 == 0) == odd) r(0.0070f, 0.0105f) else r(0.0028f, 0.0055f) }
     }

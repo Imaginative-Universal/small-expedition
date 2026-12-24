@@ -1,9 +1,11 @@
 package com.jamesashley.expedition.levels
 
 import com.jamesashley.expedition.sim.*
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import kotlin.math.tan
 import kotlin.random.Random
 
 /** How hard a stage of Free Climb is (design/levels/09-free-climb.md, "Getting harder"). */
@@ -17,12 +19,12 @@ class Stage(val ideas: Int, val flags: Int, val slack: Float, val decoys: Int, /
  */
 internal object Free {
     /** Tries before a designed mountain, mirrored, stands in. */
-    const val TRIES = 60
+    const val TRIES = 120
 
-    fun page(seed: Int, stage: Int): Page { val n = max(1, stage); for (k in 0 until TRIES) attempt(seed, n, k)?.let { return it }; return standIn(seed) }
+    fun page(seed: Int, stage: Int): Page { val n = max(1, stage); for (k in 0 until TRIES) attempt(seed, n, k)?.let { return it }; return standIn(seed + n) }
 
     /** One throw; null when it does not stand. */
-    fun attempt(seed: Int, stage: Int, k: Int): Page? = Maker(seed, stage, Random(seed * 7919L + stage * 104729L + k * 1299709L), Random(seed * 6151L + stage * 15013L + k / SAME * 3571L)).make()
+    fun attempt(seed: Int, stage: Int, k: Int): Page? = Maker(seed, stage, Random(seed * 7919L + stage * 104729L + k * 1299709L), Random(seed * 6151L + stage * 15013L + k / SAME * 3571L), k / EASIER).make()
 
     /** One of the expeditions left to right, as far as its highest ledge, as a mountain of Free Climb. */
     fun standIn(seed: Int): Page {
@@ -33,7 +35,9 @@ internal object Free {
         return Page(w, p.red, p.wrong, p.shut, p.windy, p.zips, p.palms, p.far, p.pays.filter { it.leg < n }, p.dear.filter { it.leg < n }, p.slack)
     }
     /** Throws that keep to the ideas the seed drew first: or those easy to place would crowd out the others. */
-    private const val SAME = 30
+    private const val SAME = 15
+    /** After so many throws one idea is left out, after twice as many another and a flag: before a stand-in is taken. */
+    private const val EASIER = 30
     const val NAME = "Free Climb"
     /** How far a peak goes up over the ledge before it, metres. */
     const val PEAK = 0.12f
@@ -44,7 +48,7 @@ internal object Free {
 /** The shape of one piece's rope, metres: how far it runs and rises, and how deep in the face it may end. */
 private class Piece(val run: ClosedFloatingPointRange<Float>, val rise: ClosedFloatingPointRange<Float>, val z: ClosedFloatingPointRange<Float> = 0.02f..0.23f)
 
-private class Maker(private val seed: Int, private val stage: Int, private val r: Random, /** Draws the ideas only. */ private val mix: Random) {
+private class Maker(private val seed: Int, private val stage: Int, private val r: Random, /** Draws the ideas only. */ private val mix: Random, /** How much is left out. */ private val less: Int = 0) {
     private val tu = Tuning(); private val b = Bounds(); private val s = Stage.of(stage)
     private val part = Check(tu, b, whole = false)
     private val ledges = ArrayList<LedgeSpec>(); private val legs = ArrayList<Leg>()
@@ -65,7 +69,7 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
 
     fun make(): Page? {
         val ideas = ideas(); this.ideas = ideas.toSet(); val order = order(ideas)
-        ledges += spec("camp", P3(-side * pick(.24f..0.32f), pick(.06f..0.10f), pick(.18f..0.22f)))
+        ledges += spec("camp", P3(-side * pick(.22f..0.30f), pick(.09f..0.12f), pick(.14f..0.18f)))
         if (!legs(order, 0)) return null
         val all = ideas.toSet(); val sky = when { Idea.Night in all -> Sky.Night; stage >= STORM && r.nextBoolean() -> Sky.Storm; else -> DAY[Math.floorMod(seed + stage, DAY.size)] }
         fun page() = page(all, sky, day())
@@ -77,7 +81,32 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
         return page()
     }
 
+    /** Leg [i], just made, passes; where somebody led astray would lack rope for the way on, its coil grows a little. */
+    private fun stands(i: Int): Boolean {
+        for (k in 0..MORE) {
+            val f = part.faults(page(ideas, Sky.Noon, 0f)); if (f.isEmpty()) return true
+            val l = legs[i]; if (k == MORE || l.coil <= STUB || f.any { "no way on" !in it.text }) return false
+            legs[i] = Leg(l.goal, cm(l.coil * GROW), l.way, l.flag, l.basket, l.sky)
+        }
+        return false
+    }
     private var steps = 0
+    /** The ropes so far, as the player sees them from each of [Bounds.eyes] in turn. */
+    private val drawn = ArrayList<Seen>()
+    /** Hangs a rope from the last ledge to [l] in the picture; false, and nothing hung, when it would cross another there, run behind a ledge, or [l] would hide one. */
+    private fun draw(l: LedgeSpec, rope: Boolean): Boolean {
+        val v = Level(0, Free.NAME, emptySet(), Sky.Noon, 0, ledges + l, emptyList(), emptyList(), 0f, null, null)
+        val c = if (rope) v.rope(ledges.last().key, l.key, tu) else null; val new = ArrayList<Seen>()
+        val eyes = b.eyes
+        for ((n, e) in eyes.withIndex()) {
+            if (c != null) {
+                val s = Seen(ledges.last().key to l.key, c, e); for (i in n until drawn.size step eyes.size) if (s.crosses(drawn[i])) return false
+                if (gone(s.points) { h -> v.over(s.rope, h, e, tu) } > DIPPED) return false; new += s
+            }
+            for (i in n until drawn.size step eyes.size) if (gone(drawn[i].points) { h -> v.over(drawn[i].rope, h, e, tu, listOf(l)) } > DIPPED) return false
+        }
+        drawn += new; return true
+    }
     /** The legs from [i] on. One that finds no room is thrown again; if that does not help, the one before it is. */
     private fun legs(order: List<Idea?>, i: Int): Boolean {
         if (i == order.size) return true
@@ -85,19 +114,19 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
         repeat(LEG_TRIES) {
             if (++steps > STEPS) return false
             cap = TOP - order.drop(i + 1).sumOf { rise(it).toDouble() }.toFloat()
-            if (leg(i, order[i], i == order.size - 1) && part.faults(page(ideas, Sky.Noon, 0f)).isEmpty() && legs(order, i + 1)) return true
-            while (ledges.size > n) ledges.removeAt(ledges.size - 1); while (legs.size > i) legs.removeAt(legs.size - 1); while (red.size > redWas) red.removeAt(red.size - 1)
+            if (leg(i, order[i], i == order.size - 1) && stands(i) && legs(order, i + 1)) return true
+            while (ledges.size > n) ledges.removeAt(ledges.size - 1); drawn.removeAll { d -> ledges.none { it.key == d.rope.second } }; while (legs.size > i) legs.removeAt(legs.size - 1); while (red.size > redWas) red.removeAt(red.size - 1)
             zips.clear(); zips += zipWas; palms.clear(); palms += palmWas; haul = haulWas; side = was
         }
         return false
     }
 
     /** Every rope of the way hangs clear of the rock, and whoever cheers at the end is seen. One that is too steep may meet it: it springs back, which says the same. */
-    private fun clear(p: Page) = dips(p, tu, p.ropes - p.red.toSet()).values.all { it < SPARE } && listOf(b.eye, b.fitted(p.level)).all { hidden(p, it, listOf(p.level.summit.key)).isEmpty() }
+    private fun clear(p: Page) = dips(p, tu, p.ropes - p.red.toSet()).values.all { it < SPARE } && buried(p, tu, b).isEmpty() && listOf(b.eye, b.fitted(p.level)).all { hidden(p, it, listOf(p.level.summit.key)).isEmpty() }
 
     private fun ideas(): List<Idea> {
         val out = ArrayList<Idea>()
-        for (i in Idea.entries.shuffled(mix)) if (out.size < s.ideas) {
+        for (i in Idea.entries.shuffled(mix)) if (out.size < max(1, s.ideas - less)) {
             val clash = stage < NIGHT_ICE && (i == Idea.Night && Idea.Ice in out || i == Idea.Ice && Idea.Night in out)
             if (!clash) out += i
         }
@@ -107,7 +136,7 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
     /** Which idea each leg teaches: the haul at the camp, the ride down before the last climb, which ends on top. */
     private fun order(ideas: List<Idea>): List<Idea?> {
         val mid = ArrayList<Idea?>(ideas.filter { it != Idea.Haul && it != Idea.Zip }); val ends = ideas.count { it == Idea.Haul || it == Idea.Zip }
-        while (mid.size + ends < s.flags) mid += null
+        while (mid.size + ends < s.flags - max(0, less - 1)) mid += null
         mid.shuffle(r); if (Idea.Zip in ideas) mid.add(r.nextInt(mid.size), Idea.Zip)
         return (if (Idea.Haul in ideas) listOf(Idea.Haul) else emptyList()) + mid
     }
@@ -155,24 +184,25 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
         val a = ledges.last().at
         for (t in 0 until HOP_TRIES) {
             val run = pick(p.run); val z = pick(p.z); val dz = z - a.z; if (run * run <= dz * dz) continue
-            val dx = sqrt(run * run - dz * dz); var x = cm(a.x + side * dx)
-            if (x < -EDGE || x > EDGE) { x = cm(a.x - side * dx); if (x < -EDGE || x > EDGE) continue }
+            val dx = sqrt(run * run - dz * dz); val edge = tan(Math.toRadians((if (key.startsWith("flag")) b.aside else b.wide).toDouble())).toFloat() * (b.eye.z - z)
+            var x = cm(a.x + side * dx); if (abs(x) > edge) { x = cm(a.x - side * dx); if (abs(x) > edge) continue }
             val at = P3(x, cm(a.y + pick(p.rise)), z)
-            if (at.y < LOW || at.y > cap || key == top && at.y < ledges.maxOf { it.at.y } + b.over || !fits(at, true) || !and(at)) continue
+            if (at.y < LOW || at.y > cap || key == top && at.y < ledges.maxOf { it.at.y } + b.over || !fits(at, true, key) || !and(at)) continue
             if (p !== ZIP && p !== LIFT && p !== RIDE && steep(a, at) > tu.climbLimit * b.climbShare) continue
-            side = if (x > a.x) 1 else -1; if (x * side > TURN) side = -side
+            if (!draw(spec(key, at, ground), p !== LIFT && p !== RIDE)) continue
+            side = if (x > a.x) 1 else -1; if (x * side > edge * TURN) side = -side
             ledges += spec(key, at, ground); return true
         }
         return false
     }
-    private fun fits(at: P3, needed: Boolean): Boolean {
-        if (needed && (b.eye.to(at) > b.reach || b.hides(spec("", at), false, tu) > b.lip)) return false
+    private fun fits(at: P3, needed: Boolean, key: String = ""): Boolean {
+        if (needed && (b.eye.to(at) > b.reach || b.away(at) > (if (key.startsWith("flag")) b.aside else b.wide) || b.under(at) > b.low || b.hides(spec("", at), false, tu) > b.lip)) return false
         val look = (at - b.eye).unit(); return ledges.all { it.at.to(at) >= b.apart && angle(b.eye, look, it.at) >= b.look }
     }
 
     /** Snow where a step would be welcome, or a high ledge that no rope leaves for the last flag. */
     private fun decoy(key: String): LedgeSpec? {
-        val goal = ledges.first { it.key == legs.last().goal }; val most = goal.at.y - b.over; if (most <= .25f) return null
+        val goal = ledges.first { it.key == legs.last().goal }; val most = goal.at.y - LESS; if (most <= .25f) return null
         val at = P3(pick(-EDGE..EDGE), pick(.25f..most), pick(.05f..0.22f)); if (!fits(at, false)) return null
         return if (r.nextBoolean()) spec(key, at, Ground.Snow) else if (steep(at, goal.at) > tu.climbLimit * b.steepBy) spec(key, at) else null
     }
@@ -198,14 +228,18 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
         val DAY = listOf(Sky.Dawn, Sky.Noon, Sky.Dusk)
         /** Stages from which the storm comes, and from which night and ice meet. */
         const val STORM = 8; const val NIGHT_ICE = 8
-        const val EDGE = 0.40f; const val TURN = 0.25f; const val LOW = 0.05f; const val TOP = 0.62f
+        const val EDGE = 0.36f; /** From this share of the way to the edge of the view it turns back. */ const val TURN = 0.7f; const val LOW = 0.05f; const val TOP = 0.62f
         /** How far a rope may dip into the rock's shape: Tuning.rockDip less what the facets may add. */
         const val SPARE = 0.004f
         /** How far behind the middle of a ledge its peak stands. */
         const val BEHIND = 0.14f
+        /** A decoy stays this far under the last flag: a ledge as high as the end and without a flag reads as "why do they stop here?". */
+        const val LESS = 0.10f
         /** Two hops, the direct rope too steep, climb this much. */
         const val STONE = 0.20f
-        const val HOP_TRIES = 40; const val LEG_TRIES = 4; const val STEPS = 120; const val DECOY_TRIES = 12
+        /** A coil grows so many times at most, by this much. */
+        const val MORE = 4; const val GROW = 1.1f
+        const val HOP_TRIES = 60; const val LEG_TRIES = 4; const val STEPS = 120; const val DECOY_TRIES = 12
         /** A palm's leg: rope for nothing, not even a peg. An ice stair: rope for part of the way. */
         const val STUB = 0.05f; const val ICE_SHARE = 0.68f
         val HOP = Piece(.20f..0.32f, .07f..0.14f); val DARK = Piece(.22f..0.34f, .08f..0.16f, .01f..0.06f); val BRIDGE = Piece(.46f..0.55f, 0f..0.10f, .10f..0.23f)

@@ -1,0 +1,30 @@
+## 1-idle
+== round 0 (nothing restarted)
+           TOTAL PSS:   318226            TOTAL RSS:   712164      TOTAL SWAP (KB):   185592
+runtime process:  TOTAL PSS: 629092 TOTAL RSS: 448300 TOTAL SWAP PSS: 450432
+== round 20 (nothing restarted)
+           TOTAL PSS:   278688            TOTAL RSS:   535424       TOTAL SWAP PSS:   140068
+runtime process:  TOTAL PSS: 871389 TOTAL RSS: 740544 TOTAL SWAP PSS: 404224
+== round 40 (nothing restarted)
+           TOTAL PSS:   281227            TOTAL RSS:   549808       TOTAL SWAP PSS:   130176
+runtime process:  TOTAL PSS: 917897 TOTAL RSS: 799500 TOTAL SWAP PSS: 396312
+## 2-soak
+== round 0
+           TOTAL PSS:   327174            TOTAL RSS:   728968      TOTAL SWAP (KB):        0
+runtime process:  TOTAL PSS: 986140 TOTAL RSS: 917588 TOTAL SWAP PSS: 345188
+== round 20
+           TOTAL PSS:   330387            TOTAL RSS:   733848      TOTAL SWAP (KB):        0
+runtime process:  TOTAL PSS: 1009685 TOTAL RSS: 949652 TOTAL SWAP PSS: 340636
+== round 40
+           TOTAL PSS:   332919            TOTAL RSS:   737320      TOTAL SWAP (KB):        0
+runtime process:  TOTAL PSS: 1045871 TOTAL RSS: 987688 TOTAL SWAP PSS: 339588
+## 3-idle
+== round 0 (nothing restarted)
+           TOTAL PSS:   320475            TOTAL RSS:   715036      TOTAL SWAP (KB):        0
+runtime process:  TOTAL PSS: 1041293 TOTAL RSS: 973860 TOTAL SWAP PSS: 337684
+== round 20 (nothing restarted)
+           TOTAL PSS:   276741            TOTAL RSS:   506788       TOTAL SWAP PSS:   168076
+runtime process:  TOTAL PSS: 993987 TOTAL RSS: 643748 TOTAL SWAP PSS: 627480
+== round 40 (nothing restarted)
+           TOTAL PSS:   281833            TOTAL RSS:   546868       TOTAL SWAP PSS:   134112
+runtime process:  TOTAL PSS: 1081226 TOTAL RSS: 774960 TOTAL SWAP PSS: 584392

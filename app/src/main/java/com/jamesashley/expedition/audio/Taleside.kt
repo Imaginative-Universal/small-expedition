@@ -1,0 +1,55 @@
+package com.jamesashley.expedition.audio
+
+/**
+ * One moment that can be heard in the small stories of single expeditions (figure/Tales.kt, poses in Plays.kt): seconds into a climber's [Tale], when it is seen;
+ * [snd] of the figure itself, or [word] in their own voice; [one]: a crowd does it together, and one of them is enough.
+ */
+internal enum class Tale(vararg val beats: Beat) {
+    /** 2: Dot looks down the zip line, and cannot wait; Bram pushes, Evan digs in his heels; at the edge; round the pole; safe again. */
+    Down(Beat(1.75f, word = Word.JOY, gain = 0.7f)),
+    Push(Beat(0.10f, Snd.HEAVE)),
+    Pushed(Beat(0.15f, Snd.SCUFF)),
+    Brink(Beat(0.05f, word = Word.WORRY)),
+    Post(Beat(0.45f, Snd.CHATTER)),
+    Wild(Beat(0.15f, word = Word.JOY, gain = 0.8f)),
+    /** 6: the boot lands; what she hears with an ear on it; up as if stung; the ledge is gone; and all the air out. */
+    Stamp(Beat(0.46f, Snd.STAMP)),
+    Ear(Beat(0.55f, Snd.ICE_GROAN, 1.25f, 0.30f)),
+    Alarm(Beat(0.08f, word = Word.WORRY)),
+    Gape(Beat(0.12f, Snd.OH, one = true)),
+    Phew(Beat(0.45f, Snd.PHEW, one = true)),
+    /** 7: Fitz on the load drinks his tea; Bram tries to lift it, twice, and wipes his brow; it slips, and nobody can look. */
+    King(Beat(3.35f, Snd.SLURP)),
+    Heft(Beat(0.68f, Snd.HEAVE), Beat(1.48f, Snd.HEAVE, 0.92f), Beat(2.25f, Snd.PHEW, 0.9f)),
+    Eek(Beat(0.05f, Snd.OH, 1.1f, one = true)),
+    /** 8: the basket goes down under Hob. */
+    Slips(Beat(0.05f, word = Word.WHOOP, gain = 0.8f));
+
+    class Beat(val at: Float, val snd: Snd? = null, val rate: Float = 1f, val gain: Float = 1f, val word: Word? = null, val one: Boolean = false)
+}
+
+/** Hears the [Tale]s that [Show.tale] tells, and the cap that the wind takes in 4. [say]: a sound, of whom, how fast, how loud. Allocates nothing. Main thread only. */
+internal class Taleside(private val say: (Sound, Int, Float, Float) -> Unit) {
+    private val was = arrayOfNulls<Tale>(MOST); private val wasT = FloatArray(MOST); private var clock = 0f; private var cap = false
+    /** When each tale's crowd was last heard. */
+    private val last = FloatArray(Tale.values().size) { -99f }
+
+    fun reset() { was.fill(null); wasT.fill(0f); clock = 0f; cap = false; last.fill(-99f) }
+
+    /** Once a frame. [busy]: trouble, or music that ends: they go on without a sound. */
+    fun step(dt: Float, show: Show, busy: Boolean) {
+        clock += dt
+        for (i in 0 until MOST) {
+            val d = show.tale(i); val t = if (d == null) 0f else show.taleT(i); val from = if (d == was[i] && t >= wasT[i]) wasT[i] else -1f; was[i] = d; wasT[i] = t
+            if (d == null || busy) continue
+            for (b in d.beats) if (from < b.at && t >= b.at && t < b.at + 0.3f) {
+                if (b.one) { if (clock - last[d.ordinal] < TOGETHER) continue; last[d.ordinal] = clock }
+                say(b.snd ?: b.word!!.by(i), i, b.rate, b.gain)
+            }
+        }
+        val flies = show.capFlies; val on = show.capOn
+        if (flies != cap) { cap = flies; if (!busy && on >= 0) if (flies) say(Snd.FLIT, on, 1f, 1f) else { say(Snd.PAT, on, 1.3f, 0.6f); say(Word.THANKS.by(on), on, 1f, 0.6f) } }
+    }
+
+    companion object { const val MOST = 7; const val TOGETHER = 6f }
+}

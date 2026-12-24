@@ -30,7 +30,7 @@ fun main(a: Array<String>) = runBlocking<Unit> {
     while (t < 6f) { com.pico.spatial.core.ecs.resource.sentBytes = 0; between.draw(dt); val f = ((t - t0) / fadeIn).coerceAtMost(1f); val put = t >= 4.5f; val k = ((t - 3.2f) / 1.2f).coerceIn(0f, 1f); val at = from + (FOOT + P3(0f, .03f, 0f) - from) * (k * k * (3 - 2 * k))
         val out = if (t > 5.55f) (1f - (t - 5.55f) / fadeIn).coerceAtLeast(0f) else f
         camp.draw(at, !put && t > 2.9f, true, if (!put && t > 3.2f) s else null, dt, out, placed = if (put) s else null, camp = page.level.camp); if (t < 3.2f) most = maxOf(most, com.pico.spatial.core.ecs.resource.sentBytes); if (due()) shot(root); t += dt }
-    between.take(camp); val rock = Massif(page.level); val st = Stage(page, rock, Base.Top); val view = PeakView(ctx, root); view.build(st.run, rock, s); var met = false; val from2 = t
+    between.take(camp); val rock = Massif(page.level); val st = Stage(page, rock, Base.Top); val view = PeakView(ctx, root); view.build(st.run, rock, s); view.finish(); var met = false; val from2 = t
     while (n < 20) { between.draw(dt); view.draw(st.run, emptyList(), dt, ((t - from2) / fadeIn).coerceAtMost(1f)); if (!met) { met = true; between.end() }; if (due()) shot(root); t += dt }
     println("title and camp together at most ${most / 1024} KB a frame")
     javax.imageio.ImageIO.write(im, "png", File(a[0]))

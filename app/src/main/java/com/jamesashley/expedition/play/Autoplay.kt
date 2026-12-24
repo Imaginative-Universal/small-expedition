@@ -182,6 +182,7 @@ class Autoplay(game: TheGame) : Actor(game) {
             when {
                 warned() -> { holdGust(); ready() }
                 dangling() -> { rescue(); ready() }
+                !gaze && homeward() -> takeHome()
                 clock < idle -> frame()
                 else -> {
                     val load = run.level!!.legs[run.leg].basket && (run.basket?.up ?: 1f) < 1f
@@ -256,12 +257,25 @@ class Autoplay(game: TheGame) : Actor(game) {
         if (gaze) call(a) else { left.park(); right.flat = true; right.send { beside(a) + P3(0f, -0.12f, 0.15f) }; arrive(right); right.send(0.6f) { beside(a) }; arrive(right) }
         await(10f) { aboard() > 0 && here(a) == 0 }
         val got = aboard(); if (got == 0) { note("nobody steps on the palm at ${a.key} ($wait there): ${state()}"); right.park(); return false }
+        // What a person does the first time: up to the face with them, to look at them and be looked at.
+        if (!gaze && !met) { met = true; look = { right.at }; right.send(1.8f) { local(-0.03f, -0.13f, -0.27f) }; arrive(right); note("$got of them held near the face"); pause(7f) }
         look = { b.at }
         if (gaze) call(b) else { right.send(a.at.to(b.at) / CARRY + 0.4f) { beside(b) }; arrive(right) }
         val off = await(10f) { aboard() == 0 }
         note("palm ${a.key} to ${b.key}: $got of $wait carried, ${count<Event.SteppedOffPalm>(from)} stepped off" + if (off) "" else ", ${aboard()} still on it")
         right.park()
         return off
+    }
+    private var met = false
+    /** The last mountain is climbed and all stand at its goal: the game asks for a hand to carry them home on. */
+    private fun homeward() = run.leg == run.level!!.legs.lastIndex && run.cue?.flat == true && run.anchors.minBy { it.at.to(run.cue!!.at) }.let { here(it) == run.climbers.size }
+    /** An open palm at the goal until all are aboard, then up to the face with them, and held there while they say goodbye. */
+    private suspend fun takeHome() {
+        val a = run.anchors.minBy { it.at.to(run.cue!!.at) }; look = { a.at }
+        left.park(); right.flat = true; right.send { beside(a) + P3(0f, -0.12f, 0.15f) }; arrive(right); right.send(0.6f) { beside(a) }; arrive(right)
+        val all = await(20f) { run.result != null }
+        note("home on the hand: ${run.palm?.aboard ?: 0} of ${run.climbers.size} aboard, " + if (all) "the end" else "not ended")
+        if (all) { look = { right.at }; right.send(1.8f) { local(-0.03f, -0.13f, -0.27f) }; arrive(right); pause(5f) }
     }
     /** A look at [a] and a short pinch: the carved hand goes there. */
     private suspend fun call(a: Anchor) { look = { a.at }; right.send { freeSpot(1) }; arrive(right); looked(); pause(0.25f); shut(right); pause(0.12f); loosen(right) }

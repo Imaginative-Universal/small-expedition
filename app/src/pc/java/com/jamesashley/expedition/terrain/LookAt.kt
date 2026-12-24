@@ -23,6 +23,12 @@ class LookAt {
         for (i in a..b) { val m = Massif(Levels.free(100 + i, 1 + i / 2)); Draw.front(m, "free-$i"); if (System.getenv("BACKS") != null) Draw.view(m, "free-$i-back", com.jamesashley.expedition.sim.P3(-0.75f, 0.60f, -0.95f), com.jamesashley.expedition.sim.P3(0f, 0.28f, -0.05f)); println("$i: ${m.mesh.count} facets, ${m.log}") }
     }
 
+    /** ROW="seed stages": the mountains of one Free Climb as they come, in colour and black. */
+    @Test fun row() {
+        val (s, n) = (System.getenv("ROW") ?: return).split(" ").map { it.toInt() }
+        for (i in 1..n) { val v = Levels.free(s, i); val m = Massif(v); println("row $s stage $i: ${m.guise}, ${m.mesh.count} facets, ${m.log}"); Draw.front(m, "row-$i"); Draw.black(m, "row-$i-black") }
+    }
+
     /** SPILL="1 2 3": those levels on a table 1.2 x 0.6 m near its front edge and near a corner, and on a round one 0.8 m wide. */
     @Test fun tables() {
         for (id in (System.getenv("SPILL") ?: return).split(" ").map { it.toInt() }) { val m = Massif(Levels.of(id))

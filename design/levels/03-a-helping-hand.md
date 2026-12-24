@@ -5,54 +5,43 @@ Sky: Dusk (warm gold light, so the hand and the six glow by colour, not by light
 ## The one idea
 **Your open palm is a ledge.**
 
-First 20 seconds: the party walks to the edge. The next flag is across open air. The coil is a frayed stub. Bram holds it up. All six look at the player's hands. Ada points at a hand, then at the gap. A carved ghost hand slides flat beside the ledge. When the player's hand comes near and flat, Ada puts one boot on it, tests it, and steps on. The rest follow one by one.
+First 20 seconds: the next flag is across open air. The coil is a frayed stub, and no rope could span the gap. Bram holds the stub up. All six look at the player's hands. A ghost palm shows the ride.
 
 ## Silhouette and peaks
 Three thin separate spires with sky between them.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| left spire | -32, 47, 2 | -31, 3 | 13 |
-| middle spire | 0, 20, 8 | 0, 6 | 11 |
-| right spire | 22, 58, -5 | 23, -2 | 14 |
+| left spire | -29, 70, -6 | -29, -4 | 24 |
+| right spire | 24, 64, -8 | 25, -6 | 20 |
 
-```
- y
- 66 |                                 [crown F2]
- 58 |     [bell F3]
- 42 |              (bracket)
- 30 |                                       (knob)
- 18 |                      [turret F1]
- 12 | [camp]
-    +------------------------------------------------ x
-     -32  -28     -14       2            16   30
-```
+The way as the player sees it from the chair: `production/qa/evidence/m5/ways-from-the-seat.jpg`.
 
 ## Ledges
-Final numbers, proven in the real rock on 2026-12-24; the drawing above shows the first sketch.
+Final numbers, proven in the real rock on 2026-12-24.
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -32 | 12 | 20 | Rock | start, on the left spire |
-| turret | 2 | 18 | 22 | Rock | flag 1, first ride |
-| knob | 30 | 30 | 12 | Rock | one rope, before the lift |
-| crown | 16 | 56 | 11 | Rock | flag 2, too high for any rope |
-| bracket | -14 | 39 | 18 | Rock | wrong way, and a rest on the way over |
-| bell | -31 | 50 | 22 | Rock | flag 3, across the sky, close to the player |
+| camp | -31 | 12 | 20 | Rock | start, on the left spire |
+| turret | 14 | 16 | 21 | Rock | flag 1, first ride, over open air |
+| knob | 36 | 28 | 12 | Rock | one rope, before the lift |
+| crown | 22 | 51 | 11 | Rock | flag 2, too high for any rope |
+| bell | -25 | 55 | 12 | Rock | flag 3, across the sky, the highest |
 
 ## Legs
-| Leg | goal | coil (m) | way | why the hand is needed |
-|---|---|---|---|---|
-| 1 | turret | 0.05 | camp, turret | the coil cannot reach anything |
-| 2 | crown | 0.40 | turret, knob, crown | rope to knob (0.32). Knob to crown rises 26 over 14: too steep for a rope. No rope left for a peg. |
-| 3 | bell | 0.25 | crown, bell | 45 cm of air |
+| Leg | goal | coil (m) | way | rope used | note |
+|---|---|---|---|---|---|
+| 1 | turret | 0.05 | camp, turret | 0.00 | by hand: the coil is a stub and there is nothing between |
+| 2 | crown | 0.40 | turret, knob, crown | 0.27 | a rope to the knob; from there too steep for any rope |
+| 3 | bell | 0.25 | crown, bell | 0.00 | by hand |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): turret-knob 0.70. turret-bracket 1.44 (red). knob-crown 1.99 (too steep to walk). turret-crown 2.31 (too steep to walk).
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): turret-knob 0.74. knob-crown 1.78 (too steep to walk). turret-crown 2.86 (too steep to walk).
 
-- Wrong way: turret to bracket. It looks like a stepping stone. The rope is red. It comes back.
-- Short cut: skip the knob. Lift them from the turret straight to the crown on the palm (42 cm). One big brave ride.
+- The rides are the only way where they are asked for: over open air with a stub of rope, straight up from the knob, and across the sky.
 
 ## Beats
+The table is the first sketch, kept for its jokes; places and order are those of the tables above.
+
 | s | What happens | Hands | |
 |---|---|---|---|
 | 0 | Six step out onto a spire top with nothing around it. Fitz sits down fast. | watch, try the coil | |
@@ -79,5 +68,6 @@ Look at a ledge and pinch: the carved wooden hand goes there. They step on. Look
 Diary: "His other mitten. His hands will be freezing. Best hurry."
 
 ## For the programmer
+- Terrain: nothing but air between the camp and the turret, so that the gap is seen as one no rope can span.
 - The dead-end check must count the palm as a way, or it will flag legs 1 and 3.
 - Keep the peaks thin so there is no bare rock between spires for pegs or short ropes.

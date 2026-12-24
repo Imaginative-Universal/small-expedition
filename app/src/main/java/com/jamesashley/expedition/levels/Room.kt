@@ -38,10 +38,27 @@ private fun Shape.free(h: P3, eye: P3): Boolean {
     while (t < d - 0.2f) { val q = h + u * t; val far = focus(q.x, q.y, q.z, 0.03f); val g = if (far != 0f) far else at(q.x, q.y, q.z); if (g < -0.001f) return false; t += maxOf(g * 0.7f, 0.004f) }
     return true
 }
+/** What of the ledges' slabs is between [h], on the rope [r], and [eye]: the shape knows nothing of ice, which is laid on it. */
+internal fun Level.over(r: Pair<String, String>, h: P3, eye: P3, tu: Tuning, of: List<LedgeSpec> = ledges): Veil {
+    var rim = false
+    for (l in of) {
+        val wide = if (l.ground == Ground.Ice) 1.2f else 1.05f; val w = (if (l === camp) tu.campW else tu.rimW) * wide; val d = (if (l === camp) tu.campD else tu.rimD) * wide
+        for (deep in SLAB) {
+            val t = (l.at.y - deep - h.y) / (eye.y - h.y); if (t <= 0.01f || t >= 1f) continue
+            val x = h.x + (eye.x - h.x) * t - l.at.x; val z = h.z + (eye.z - h.z) * t - l.at.z
+            val out = (x * l.out.x + z * l.out.z) / d; val side = (x * l.out.z - z * l.out.x) / w
+            if (out * out * out * out + side * side * side * side < 1f) { if (l.key != r.first && l.key != r.second) return Veil.Other; rim = true }
+        }
+    }
+    return if (rim) Veil.Rim else Veil.None
+}
+/** How far under a ledge's top its slab is asked for, metres. */
+private val SLAB = floatArrayOf(0.002f, 0.010f, 0.018f)
 /** The ropes of the ways of which the rock's shape hides more than [DIPPED] from a seated or a standing player, and by what share. */
 internal fun buried(p: Page, tu: Tuning = Tuning(), b: Bounds = Bounds()): Map<Pair<String, String>, Float> {
     val s = Shape(p.level); val out = HashMap<Pair<String, String>, Float>()
-    for (e in b.eyes) for ((r, share) in covered(p, tu) { h -> s.free(h, e) }) if (share > DIPPED) out[r] = maxOf(out[r] ?: 0f, share)
+    // Slabs first, they are cheap.
+    for (e in b.eyes) for ((r, share) in covered(p, tu) { r, h -> p.level.over(r, h, e, tu).let { if (it == Veil.None && !s.free(h, e)) Veil.Rim else it } }) if (share > DIPPED) out[r] = maxOf(out[r] ?: 0f, share)
     return out
 }
 /** A head and a middle over the ledge's top, metres. */

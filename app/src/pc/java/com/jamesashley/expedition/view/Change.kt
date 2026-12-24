@@ -31,7 +31,7 @@ fun main(a: Array<String>) {
         val rim = floatArrayOf(-.6f, -.45f, .27f, -.45f, .27f, .17f, -.6f, .17f); val im = BufferedImage(w * 3, h * 2, 1); var n = 0; val page = Pages.all.first { it.level.id == id }; val rock = Massif(page.level); val st = Stage(page, rock, Base.Top); val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = Vector3(eye.x, eye.y, eye.z)
         val board = com.jamesashley.expedition.view.bake("table") { p -> p.shade = false; p.frame(0f, 0f, 0f, 0f, 1f, 1f); p.color(.10f, .07f, .05f); val t = FOOT; p.quad(t.x - .6f, t.y - .002f, t.z - .45f, t.x + .27f, t.y - .002f, t.z - .45f, t.x + .27f, t.y - .002f, t.z + .17f, t.x - .6f, t.y - .002f, t.z + .17f, 0f, 1f, 0f); p.color(.05f, .035f, .025f); p.quad(t.x - .6f, t.y - .03f, t.z + .17f, t.x + .27f, t.y - .03f, t.z + .17f, t.x + .27f, t.y - .002f, t.z + .17f, t.x - .6f, t.y - .002f, t.z + .17f, 0f, 0f, 1f); p.quad(t.x + .27f, t.y - .03f, t.z + .17f, t.x + .27f, t.y - .03f, t.z - .45f, t.x + .27f, t.y - .002f, t.z - .45f, t.x + .27f, t.y - .002f, t.z + .17f, 1f, 0f, 0f) }
         root.addChild(ModelEntity(board, com.jamesashley.expedition.kit.scene.flat()))
-        val view = PeakView(ctx, root); runBlocking { view.build(st.run, rock, Stand(FOOT, 0f, Base.Top), rock.standing(com.jamesashley.expedition.terrain.Tabletop(rim))) }; var t = 0f
+        val view = PeakView(ctx, root); runBlocking { view.build(st.run, rock, Stand(FOOT, 0f, Base.Top), rock.standing(com.jamesashley.expedition.terrain.Tabletop(rim))); view.finish() }; var t = 0f
         fun shot(e: P3) { r.start(Eye(e, FOOT + P3(0f, .17f, 0f), 66f), 0xA7A096); paintAll(root, r); r.into(im, n % 3 * w, n / 3 * h); n++ }
         for (at in listOf(.3f, .9f, 3.4f)) { while (t < at) { t += dt; view.draw(st.run, emptyList(), dt, (t / .45f).coerceAtMost(1f)) }; shot(eye) }
         shot(FOOT + P3(.5f, .02f, .8f)); var fade = 1f; repeat(14) { fade -= dt / .45f; view.draw(st.run, emptyList(), dt, fade) }; shot(eye); repeat(7) { fade -= dt / .45f; view.draw(st.run, emptyList(), dt, fade) }; shot(eye)
@@ -40,7 +40,7 @@ fun main(a: Array<String>) {
     val on = Base.valueOf(a.getOrElse(3) { "Top" }); val im = BufferedImage(w * 5, h * 2, 1); var n = 0
     fun shot(root: Entity) { r.start(Eye(eye, FOOT + P3(0f, .27f, 0f), 66f), 0xA7A096); paintAll(root, r); r.into(im, n % 5 * w, n / 5 * h); n++ }
     val page = Pages.all.first { it.level.id == id }; val rock = Massif(page.level); val st = Stage(page, rock, on); val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = Vector3(eye.x, eye.y, eye.z)
-    val view = PeakView(ctx, root); runBlocking { view.build(st.run, rock, Stand(FOOT, 0f, on)) }; var t = 0f
+    val view = PeakView(ctx, root); runBlocking { view.build(st.run, rock, Stand(FOOT, 0f, on)); view.finish() }; var t = 0f
     for (at in listOf(.4f, .8f, 1.3f, 1.8f, 2.4f)) { while (t < at) { t += dt; view.draw(st.run, emptyList(), dt, (t / .45f).coerceAtMost(1f)) }; shot(root) }
     repeat(120) { view.draw(st.run, emptyList(), dt, 1f) }
     st.play(false, Skill.careful, 1) { b -> ctx.eye = Vector3(b.eye.x, b.eye.y, b.eye.z); view.draw(st.run, b.fresh, b.dt, 1f) }

@@ -12,7 +12,7 @@ AS="C:/Program Files/Android/Android Studio"; J=$(git rev-parse --show-toplevel)
 JU=$(cygpath -m "$(find ~/.gradle/caches/modules-2/files-2.1/junit/junit -name 'junit-4.13.2.jar' | head -1)")
 HA=$(cygpath -m "$(find ~/.gradle/caches/modules-2/files-2.1/org.hamcrest/hamcrest-core -name 'hamcrest-core-1.3.jar' | head -1)")
 MODE=${1:-}
-if [ "$MODE" = check ] || [ "$MODE" = listen ]; then
+if [ "$MODE" = check ] || [ "$MODE" = listen ] || [ "$MODE" = game ]; then
   P=com/jamesashley/expedition; OUT=build/audiolisten; mkdir -p $OUT/classes; find $OUT/classes -name '*.class' -delete
   bash tools/studio/film.sh compile || exit 1
   GAME=$(ls -dt build/film/game-* | head -1); FILM=$(ls -dt build/film/film-* | head -1)
@@ -20,7 +20,7 @@ if [ "$MODE" = check ] || [ "$MODE" = listen ]; then
     org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -module-name expedition "-Xfriend-paths=$GAME,$FILM" -cp "$K/kotlin-stdlib.jar;$GAME;$FILM" -d $OUT/classes \
     $(grep -LE '^import (android|com.pico|com.jamesashley.expedition.kit)' app/src/main/java/$P/audio/*.kt) tools/studio/audio_listen.kt || { echo "AUDIO: DOES NOT COMPILE"; exit 1; }
   RUN() { "$J" -Xmx1500m -Djava.awt.headless=true -cp "$OUT/classes;$FILM;$GAME;$K/kotlin-stdlib.jar" com.jamesashley.expedition.audio.Audio_listenKt "$@"; }
-  shift; [ "$MODE" = check ] && { RUN check "$@"; exit $?; }
+  shift; [ "$MODE" = check ] && { RUN check "$@"; exit $?; }; [ "$MODE" = game ] && { RUN game "$@"; exit $?; }
   RUN mix shots/audio/listen && python tools/studio/audio_table.py shots/audio production/listen; exit $?
 fi
 OUT=build/audiotest; mkdir -p $OUT/classes shots/audio; find $OUT/classes -name '*.class' -delete

@@ -59,6 +59,8 @@ class Figure(val rig: Rig) {
     var slips = false
     /** A cap: 0 none, 1 on the head, 2 in the air at ([capX], [capY], [capZ]), metres, turned by [capSpin]. */
     var cap = 0; var capX = 0f; var capY = 0f; var capZ = 0f; var capSpin = 0f
+    /** Drawn with this one, wherever it is: see [Guest]. */
+    internal var guest: Guest? = null
     /** Swells while a pinch would grab them. */
     var hover = false
     /** A gust has been announced or blows; [windX], [windZ] its way and strength, m/s. */
@@ -189,6 +191,7 @@ class Figure(val rig: Rig) {
         for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) if (f.bone == Bone.Head.ordinal || f.bone == Bone.Tip.ordinal) b.add(f, m, f.bone * 12, hr, hg, hb) else b.add(f, m, f.bone * 12, tintR * k, tintG * k, tintB * k) }
         if (toys > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)
+        guest?.write(b, tintR, tintG, tintB)
         b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, hr, hg, hb)
         if (own > 0.02f) { m.copyInto(beam, 0, Bone.Head.ordinal * 12, Bone.Head.ordinal * 12 + 12); mat.shift(beam, 0, 0f, rig.crown + 0.8f, 2.4f * rig.size); val r = LAMP_BIG * own; mat.scale(beam, 0, r, r, r); b.add(rig.toys.lamp, beam, 0, 1f, 1f, 1f) }
     }
@@ -408,7 +411,7 @@ class Figure(val rig: Rig) {
             else -> { val f = cos(a); base.hand(false, man.wide - 0.8f * abs(f), 6.8f + 1.9f * abs(f), 1.4f - man.swing * f); base.hand(true, -man.wide + 0.8f * abs(f), 6.8f + 1.9f * abs(f), 1.4f + man.swing * f) }
         }
         // They have seen the gust before it is there: small, a mitten on the hat, the shoulder into it.
-        if (windy && !dread) { base[Pose.HIP] -= 1.1f; base[Pose.LEAN] += 0.16f; hat(id != FITZ && id != CORA, 3.4f) }
+        if (windy && !dread) { base[Pose.HIP] -= 1.1f; base[Pose.LEAN] += 0.16f; if (!thumb) hat(id != FITZ && id != CORA, 3.4f) }
         // Over the ice as over a sleeping dog.
         if (softly) { base[Pose.HOP] += 1.6f; base[Pose.LEAN] += 0.14f; base.hands(9.6f, 15.5f + 1.5f * s, 5.5f); base[Pose.NOD] -= 0.35f }
         // Whoever cannot look need not see where they go.

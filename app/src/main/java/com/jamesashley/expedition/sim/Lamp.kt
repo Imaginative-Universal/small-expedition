@@ -7,7 +7,8 @@ internal class Lamp(private val trek: Trek) {
     private val w = trek.w; private val tu = trek.tu
     /** It is night, and the rule applies. */
     val on get() = Idea.Night in trek.level.ideas && trek.sky == Sky.Night && w.phase == Phase.Climb
-    val shown: Lantern? get() { val l = trek.look; return if (on && l != null) Lantern(trek.eye, l, tu.lampWide) else null }
+    private val wide get() = if (trek.byEyes) tu.lampWide else tu.lampFace
+    val shown: Lantern? get() { val l = trek.look; return if (on && l != null) Lantern(trek.eye, l, wide) else null }
 
     /** Somebody has stood in the dark and been found by the light: until then the mark comes sooner. */
     var taught = false; private set
@@ -19,7 +20,7 @@ internal class Lamp(private val trek: Trek) {
     }
     /** 1 in the light, 0 in the dark, less toward the edge. */
     private fun light(p: P3): Float {
-        var most = trek.look?.let { edge(angle(trek.eye, it, p), tu.lampWide, tu.lampWide * SOFT) } ?: 0f
+        var most = trek.look?.let { edge(angle(trek.eye, it, p), wide, wide * SOFT) } ?: 0f
         for (a in w.anchors) if (most < 1f && (a.planted || a.kind == AnchorKind.Camp)) most = maxOf(most, edge(a.at.to(p), tu.lampPool, tu.lampPool * SOFT))
         return most
     }

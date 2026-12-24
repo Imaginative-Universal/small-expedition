@@ -5,54 +5,46 @@ Sky: Noon. Time: 75 s. Ideas: Zip. Four flags. Positions in cm, mountain frame.
 ## The one idea
 **A rope that runs downhill is a zip line.**
 
-First 20 seconds: one short rope up to the perch. The next flag is below, on the right. There is only one thing to do: string it down. Ada looks, jumps on, and whoops past. The last one, Evan, shuts his eyes and does not brake.
+First 20 seconds: the tent stands high on the left and the first flag flies low on the right. One rope down, and it is a slide: Ada looks, jumps on, and whoops past. Nothing else is going on.
 
 ## Silhouette and peaks
 Two peaks with a deep saddle: a tall one on the right, a low one on the left.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| right horn | 34, 59, -10 | 30, -8 | 24 |
-| left stump | -31, 27, -10 | -33, -8 | 24 |
+| the summit | -3, 71, -10 | -3, -8 | 26 |
+| right horn | 33, 58, -10 | 31, -8 | 22 |
+| left stump, behind the tent | -33, 46, -8 | -33, -6 | 22 |
 
-```
- y
- 45 |                                        (crown)
- 30 |                  [perch F1]
- 26 |                              (rib)
- 22 | [hollow F3]
- 10 |                                    [meadow F2]
-  8 | [camp]
-    +------------------------------------------------ x
-     -36 -32         0             16     32   40
-```
+The way as the player sees it from the chair: `production/qa/evidence/m5/ways-from-the-seat.jpg`.
 
 ## Ledges
-Final numbers, proven in the real rock on 2026-12-24; the drawing above shows the first sketch.
+Final numbers, proven in the real rock on 2026-12-24.
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -30 | 11 | 17 | Rock | start |
-| perch | 15 | 32 | 23 | Rock | flag 1, top of the first zip |
-| meadow | 37 | 10 | 22 | Rock | flag 2, a grassy shelf |
-| rib | 5 | 33 | 3 | Rock | step up, back toward the middle |
-| crown | 26 | 50 | 12 | Rock | flag 3, launch of the long zip |
-| hollow | -39 | 33 | 23 | Rock | flag 4, end of the long zip |
+| camp | -34 | 36 | 15 | Rock | start, high on the left: the first rope is a slide |
+| meadow | 25 | 13 | 21 | Rock | flag 1, end of the slide |
+| rib | 2 | 31 | 8 | Rock | flag 2 |
+| crown | 30 | 46 | 9 | Rock | flag 3 |
+| top | -3 | 59 | 4 | Rock | flag 4, the highest |
 
 ## Legs
 | Leg | goal | coil (m) | way | rope used | note |
 |---|---|---|---|---|---|
-| 1 | perch | 0.68 | camp, perch | 0.51 |  |
-| 2 | meadow | 0.49 | perch, meadow | 0.31 | zip |
-| 3 | crown | 0.83 | meadow, rib, crown | 0.73 | two ropes up |
-| 4 | hollow | 0.84 | crown, hollow | 0.72 | the long zip, strung when they stand there |
+| 1 | meadow | 0.88 | camp, meadow | 0.66 | the slide |
+| 2 | rib | 0.48 | meadow, rib | 0.32 |  |
+| 3 | crown | 0.45 | rib, crown | 0.32 |  |
+| 4 | top | 0.52 | crown, top | 0.36 |  |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-perch 0.92. perch-meadow zip, falls 22 over 22. meadow-rib 0.99. rib-crown 0.97. crown-hollow zip, falls 17 over 66. perch-meadow 1.22 (too steep to walk). meadow-crown 2.84 (too steep to walk).
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-meadow zip, falls 23 over 59. meadow-rib 0.95. rib-crown 0.82. crown-top 0.72. meadow-crown 2.67 (too steep to walk). rib-top 4.44 (too steep to walk).
 
-- No wrong way is planned any more: the crown has a flag of its own, so nobody walks from the rib to the hollow and misses the ride.
-- No short cut over the perch: the first zip is too steep to walk back up.
+- One ride, at the start; from the meadow it is a climb to the highest ledge, so nobody asks why the last flag is lower than the one before.
+- No short cut: meadow to crown and rib to top are too steep.
 
 ## Beats
+The table is the first sketch, kept for its jokes; places and order are those of the tables above.
+
 The film's bot, careful: 43 s by hand, 34 s by gaze. Four flags instead of three, so that the hands string the long rope while the party climbs to the crown; the times below are the sketch's.
 
 | s | What happens | Hands | |

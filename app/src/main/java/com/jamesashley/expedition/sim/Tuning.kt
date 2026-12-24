@@ -247,6 +247,8 @@ data class Tuning(
     val gustAhead: Float = 1f,
     /** The lantern: half its angle, degrees; metres of light round a planted flag; seconds in the dark before they stop. Safe: 5-8, 0.08-0.15, 0.2-0.6. */
     val lampWide: Float = 6f,
+    /** Half its angle while only the head is known, not the eyes. Safe: 9-14. */
+    val lampFace: Float = 12f,
     val lampPool: Float = 0.11f,
     val lampGrace: Float = 0.3f,
     /** Seconds somebody stands in the dark before a mark shows where to look; the first time in a run. Safe: 2-6, 0.5-2. */

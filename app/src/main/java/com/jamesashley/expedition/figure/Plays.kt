@@ -58,7 +58,44 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             Deed.Shove -> { val s = sin(t * 11f + n); hip(0.3f, 0.6f); trunk(0.10f, 0.05f * s); p.foot(false, 3.2f, 0f, 1.8f, 0.5f); p.foot(true, -3.2f, 0f, -2.4f, 0.6f); p[Pose.LONG] = 0.3f; p.hands(5.4f, 25.4f + 1.2f * s, 5.4f); head(0.45f) }
             // A mitten over the eyes: how far is it?
             Deed.Shade -> { val s = sin(t * 1.4f + n); hip(-0.3f, -0.6f); trunk(-0.20f, 0.05f * s); feet(3.2f); p.hand(true, -4.6f, 24.0f, 8.4f); p.hand(false, 8.2f, 7.6f, 1.6f); head(0.62f, 0.1f * s) }
+            Deed.Await -> { val s = sin(t * 3f); hip(-0.8f, 0f, 0.4f * s); trunk(0.10f); feet(3f); p.hands(8.8f, 9.4f, 2.4f); head(0.05f) }
+            // Both mittens, high up, and a hop: made it.
+            Deed.Clasp -> { val h = hump(t - 0.32f, 0.05f, 0.24f) + hump(t - 0.78f, 0.02f, 0.18f); p[Pose.HOP] = 5.5f * h; p[Pose.LONG] = 0.3f * h; hip(-0.8f + 0.8f * h); trunk(0.05f + 0.10f * h); feet(2.8f + h); p.hands(4.4f, 12f + 14f * h, 5f + 4.6f * h); head(0.15f * h) }
+            Deed.Mine -> mine(t, n)
+            // From one to the other, and then he cannot watch.
+            Deed.Between -> { val k = ramp(t, 2.6f, 2.9f); val s = if (sin(t * 4.6f) > 0f) 1f else -1f; val go = s * soft(abs(sin(t * 4.6f)) * 2.5f); hip(-0.8f); trunk(0.05f + 0.10f * k); feet(3f); p.hands(8.8f, 8.2f, 2f); p.hand(true, -1.2f, 20.4f, 10.0f, k); head(0.05f - 0.15f * k, 0.95f * go * (1f - k), 0.16f * k) }
+            Deed.Warmth -> { val s = sin(t * 8f + n); hip(-1.4f); trunk(0.20f, 0.04f * sin(t * 1.7f)); feet(2.8f); p.hand(false, 3.6f, 15.6f + 0.7f * s, 9.4f); p.hand(true, -3.6f, 15.6f - 0.7f * s, 9.4f); head(0.10f, 0f, 0.10f * sin(t * 1.7f + n)) }
+            Deed.Leap -> { val h = abs(sin(t * 6.6f)); p[Pose.HOP] = 8f * h; p[Pose.LONG] = 0.35f; hip(-1f + h); trunk(-0.06f, 0.10f * sin(t * 6.6f)); feet(2.8f + 1.6f * h); p.hand(false, 6.8f + sin(t * 17f), 26.5f, 4f); p.hand(true, -6.8f + sin(t * 15f), 26.5f, 4f); head(0.42f) }
+            // Back over the head and away with it.
+            Deed.Fling -> { val k = ramp(t, 0.05f, 0.25f) * (1f - ramp(t, 0.30f, 0.42f)); val gone = ramp(t, 0.30f, 0.42f); hip(-0.6f); trunk(-0.22f * k + 0.26f * gone, 0f, -0.3f * k + 0.3f * gone); p.foot(false, 3f, 0f, 3.2f, 0f, 0.1f); p.foot(true, -3f, 0f, -2f, 0.2f, 0.2f); p[Pose.LONG] = 0.25f; p.hand(true, -7f + 3f * gone, 25.5f - 4f * gone, -4f * k + 13f * gone); p.hand(false, 9f, 14f, 4f); head(0.2f) }
+            Deed.Laugh -> { val s = sin(t * 15f + n); hip(-1.6f + 0.35f * s, -0.6f); trunk(0.34f + 0.05f * s); feet(3.2f); p.hands(4.2f, 9.6f, 7.0f); head(0.05f + 0.10f * s, 0f, 0.10f * sin(t * 3f + n)) }
+            Deed.Hooray -> { val h = abs(sin(t * 7f)); p[Pose.HOP] = 7f * h; p[Pose.LONG] = 0.3f; hip(-0.5f + 0.5f * h); trunk(-0.08f); feet(3f + h); p.hands(11.6f, 18f + 8f * h, 1.5f); head(0.25f) }
+            // Everything trembles but the grin.
+            Deed.Base -> { val w = ramp(t, 0.5f, 1f); val s = sin(t * 33f + n * 2f) * w; hip(-1.6f + 0.25f * s, 0f, 0.4f * sin(t * 5.2f)); trunk(-0.03f, 0.03f * s); feet(4.2f, 0f, 0.35f); p[Pose.LONG] = 0.3f; p.hand(false, 9.2f, 24.6f + 0.3f * s, 0.8f); p.hand(true, -9.2f, 24.6f - 0.3f * s, 0.8f); head(-0.06f) }
+            Deed.Mid -> { val s = sin(t * 29f + n * 2f); val w = sin(t * 5.2f); hip(-1.0f + 0.2f * s, 0f, 0.5f * w); trunk(-0.03f, 0.06f * w); feet(4.4f, 0f, 0.3f); p[Pose.LONG] = 0.3f; p.hand(false, 7.6f, 24.8f + 0.3f * s, 0.8f); p.hand(true, -7.6f, 24.8f - 0.3f * s, 0.8f); head(0f, 0f, 0.08f * w) }
+            // On one leg, of course.
+            Deed.Top -> { val w = sin(t * 5.2f); val k = ramp(t, 0.6f, 0.9f); hip(0f, 0f, 0.8f * w); trunk(0.05f, -0.12f * w); p.foot(false, 1.4f, 0f, 0f, 0f, 0.2f); p.foot(true, -3.2f - 1.5f * k, 6.0f * k, -4.4f * k, 0.6f * k, 0.2f); p[Pose.LONG] = 0.3f; p.hand(false, 13.4f, 17f + 4f * w, 0f); p.hand(true, -13.4f, 17f - 4f * w, 0f); head(0.18f, 0f, 0.12f * w) }
+            // On their seats, stars before the eyes; then somebody laughs.
+            Deed.Heap -> { val s = sin(t * 14f + n); val k = ramp(t, 0.7f, 1f); hip(-4.6f, -1.4f); trunk(-0.10f + 0.24f * k + 0.04f * s * k, 0.12f * sin(t * 4f + n) * (1f - k)); p.foot(false, 4.2f, 1.2f, 6.4f, -0.8f, 0.4f); p.foot(true, -4.2f, 1.2f, 6.4f, -0.8f, 0.4f); p.hand(false, 9.6f, 4.2f, -2.4f, 1f - k); p.hand(true, -9.6f, 4.2f, -2.4f, 1f - k); p.hands(4.4f, 8.4f, 7.4f, k); head(0.1f + 0.10f * s * k, 0f, 0.28f * sin(t * 5f + n) * (1f - k)) }
+            // From one boot to the other, arms about themselves.
+            Deed.Cold -> { val a = t * 8.4f + n * 1.7f; val s = sin(a); val c = abs(sin(a * 0.5f)); hip(-0.8f + 0.7f * abs(s), 0f, 0.7f * s); trunk(0.10f, 0.05f * s); p.foot(false, 2.8f, 3.8f * max(0f, -s), 0.6f, 0.1f); p.foot(true, -2.8f, 3.8f * max(0f, s), 0.6f, 0.1f); p.hand(false, 9.8f - 12.0f * c, 12.4f, 4.6f + 3.4f * c); p.hand(true, -9.8f + 12.0f * c, 11.0f, 4.0f + 3.2f * c); head(-0.05f, 0.35f * sin(t * 1.3f + n)) }
+            // Head right back, a mitten over the eyes: that high?
+            Deed.High -> { val s = sin(t * 1.4f + n); hip(-0.3f, -0.8f); trunk(-0.24f, 0.05f * s); feet(3.2f); p.hand(true, -4.6f, 24.0f, 8.4f); p.hand(false, 8.2f, 7.6f, 1.6f); head(0.62f, 0.12f * s) }
+            Deed.Boo -> { val h = hump(t - 0.17f, 0f, 0.17f); val k = ramp(t, 0f, 0.08f); p[Pose.HOP] = 11f * h; p[Pose.LONG] = 0.35f * k; hip(-1.4f + 1.4f * h); trunk(-0.20f * k); feet(3f + 2f * h); p.hands(12.6f, 23.5f + 1.5f * sin(t * 30f), 2f, k); head(0.35f * k) }
             else -> {}
+        }
+    }
+
+    /** One end of the map each, back and forth; then the second of them ([n] 1) sits down, and the first has it. */
+    private fun mine(t: Float, n: Int) {
+        val lost = ramp(t, 2.75f, 2.95f); val s = sin(t * 6.4f) * (1f - lost) * ramp(t, 0.2f, 0.5f); val own = if (n == 0) s else -s
+        if (n == 0) {
+            val up = ramp(t, 3.2f, 3.5f); hip(-1.8f * (1f - up), -2.2f * max(0f, own) - 2.6f * hump(t - 3.0f, 0.02f, 0.2f)); trunk(0.10f - 0.34f * own - 0.1f * lost); p.foot(false, 3.2f, 0f, 3.6f * (1f - up), -0.2f); p.foot(true, -3.2f, 0f, -1.4f, 0.2f, 0.2f)
+            p.hand(false, 3.4f + 3.6f * up, 12.4f + 13f * up, 8.6f - 2.4f * s - 4f * up); p.hand(true, -3.4f - 3.6f * up, 12.4f + 13f * up, 8.6f - 2.4f * s - 4f * up); p[Pose.LONG] = 0.3f * up; head(0.05f + 0.15f * up, 0.25f * sin(t * 11f) * (1f - lost))
+            box.put(toys.map, Toybox.NONE, 0f, 13.0f + 15f * up, (18f - 2.4f * s) * (1f - up) + 5f * up, 0f, 1.5708f * (1f - up), 0f, 1.1f)
+        } else {
+            hip(-1.8f - 3.0f * lost, -2.2f * max(0f, own) - 3.4f * lost); trunk(0.10f - 0.34f * own - 0.30f * lost * (1f - ramp(t, 3.1f, 3.5f))); p.foot(false, 3.2f + lost, 1.4f * lost, 3.6f + 2.8f * lost, -0.2f - 0.6f * lost); p.foot(true, -3.2f - lost, 1.4f * lost, -1.4f + 7.8f * lost, 0.2f - 1.0f * lost, 0.2f)
+            p.hands(3.4f, 12.4f, 8.6f + 2.4f * s, 1f - lost); p.hands(9.4f, 4.6f, -3.4f, lost); head(0.05f - 0.1f * lost, 0.25f * sin(t * 11f) * (1f - lost), 0.2f * lost)
         }
     }
 
@@ -79,6 +116,12 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         Deed.Post -> if (t % 3.4f in 2.4f..3.1f) Face.Fright else Face.Effort
         Deed.Ear -> Face.Blink
         Deed.Stamp, Deed.Shade -> Face.Open
+        Deed.Mine -> if (t < 2.75f) Face.Effort else if (t < 3.2f) Face.Fright else Face.Joy
+        Deed.Base, Deed.Mid -> Face.Effort
+        Deed.Leap, Deed.Between, Deed.Cold -> Face.Worry
+        Deed.Boo -> Face.Fright
+        Deed.High, Deed.Await -> Face.Open
+        Deed.Heap -> if (t < 0.7f) Face.Blink else Face.Joy
         Deed.Phew -> if (t < 1.1f) Face.Worry else Face.Joy
         Deed.Heft -> if (t < 2.1f) Face.Effort else Face.Worry
         else -> Face.Joy

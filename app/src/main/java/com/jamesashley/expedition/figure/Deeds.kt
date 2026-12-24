@@ -62,7 +62,13 @@ enum class Deed(val who: Int, val long: Float) {
     Five(-1, 3600f),
     /** The small stories of single expeditions ([Tales], [Plays]): down the zip line; pushed to the edge, and round the pole; the ice stamped on, listened to, pointed at, looked back at; the basket's king, and all who help it up. */
     Down(-1, 3600f), Push(-1, 3600f), Pushed(-1, 3600f), Brink(-1, 3600f), Post(-1, 3600f), Shrug(-1, 3600f), Stamp(-1, 3600f), Ear(-1, 3600f), Alarm(-1, 3600f), Gape(-1, 3600f), Phew(-1, 3600f),
-    King(-1, 3600f), Heft(-1, 3600f), Reach(-1, 3600f), Eek(-1, 3600f), Shove(-1, 3600f), Shade(-1, 3600f);
+    King(-1, 3600f), Heft(-1, 3600f), Reach(-1, 3600f), Eek(-1, 3600f), Shove(-1, 3600f), Shade(-1, 3600f),
+    /** On any mountain ([Larks]): waits for the helper, and mittens together; an end of the map each, and the one between them; round the lantern. */
+    Await(-1, 3600f), Clasp(-1, 3600f), Mine(-1, 3600f), Between(-1, 3600f), Warmth(-1, 3600f),
+    /** Free Climb's own: after the cap, thrown on, laughed at, had back; the tower's three storeys, and what is left of it. */
+    Leap(-1, 3600f), Fling(-1, 3600f), Laugh(-1, 3600f), Hooray(-1, 3600f), Base(-1, 3600f), Mid(-1, 3600f), Top(-1, 3600f), Heap(-1, 3600f),
+    /** Waiting for the mountain ([Crew]): cold feet; how high it will be; and there it is. */
+    Cold(-1, 3600f), High(-1, 3600f), Boo(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

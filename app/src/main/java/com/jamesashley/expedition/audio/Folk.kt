@@ -20,6 +20,10 @@ internal interface Sound {
     val seam: Float
     /** Its place in [SOUNDS]. */
     val slot: Int
+    /** So long, in seconds, it is not heard again: it asks to be noticed. 0: always there, an answer to the player's hand, or a call for help. */
+    val rest: Float get() = 0f
+    /** The sound this is another take of ([Again]); itself, if none. */
+    val of: Sound get() = this
     /** Its samples, [seconds] long. Slow: for a worker thread. */
     fun render(): FloatArray
 }
@@ -68,8 +72,28 @@ internal val FOLK = arrayOf(
 /** [FOLK] by [Word], in that order. */
 private val SPOKEN = Array(FOLK.size * Word.values().size) { Spoken(it / Word.values().size, Word.values()[it % Word.values().size], it) }
 
+/** Nothing that asks to be noticed does so twice within this many seconds. */
+internal const val REST = 20f
+
+/** How many more takes there are of what is heard more than 25 times in a game (`tools/studio/audio.sh game` counts). */
+private val OFTEN = mapOf(Snd.STEP to 5, Snd.SNAP to 3, Snd.CREAK to 3, Snd.ICESTEP to 3, Snd.GRAB to 2, Snd.CLINK to 2, Snd.PAT to 2, Snd.TICK to 1, Snd.RECOIL to 1, Snd.KNOCK to 1, Snd.FLUTTER to 2)
+
+/** Another take of a sound: the same thing done once more, never quite the same. */
+internal class Again(override val of: Sound, private val take: Int, override val slot: Int, private val made: (Int) -> FloatArray) : Sound by of {
+    override val label = "${of.label}_${take + 1}"
+    override fun render() = made(take)
+}
+private val AGAIN: List<Sound> = ArrayList<Sound>().apply {
+    val from = Snd.values().size + SPOKEN.size
+    for ((s, n) in OFTEN) for (k in 1..n) add(Again(s, k, from + size) { s.take(it) })
+    for (w in listOf(Word.HELLO, Word.JOY)) for (who in 0..5) { val s = w.by(who) as Spoken; add(Again(s, 1, from + size) { s.take(it) }) }
+}
+
 /** Every sound there is, by [Sound.slot]. */
-internal val SOUNDS: List<Sound> = Snd.values().toList<Sound>() + SPOKEN + Taste
+internal val SOUNDS: List<Sound> = Snd.values().toList<Sound>() + SPOKEN + AGAIN + Taste
+
+/** All takes of a sound, by its slot, itself first; null if there is only one. */
+internal val TAKES: Array<Array<Sound>?> = Array(SOUNDS.size) { i -> val s = SOUNDS[i]; val more = AGAIN.filter { it.of === s }; if (more.isEmpty()) null else (listOf(s) + more).toTypedArray() }
 
 /** Those of the first minute: the title's air, the six at the tent ([Tentside]), the first ropes, the first steps, the first flag. */
 private val EARLY: List<Sound> = listOf<Sound>(Snd.BED, Snd.GRAB, Snd.PAYOUT, Snd.CLINK, Snd.RECOIL, Snd.DRY, Snd.STEP, Snd.SNAP, Snd.CRUNCH) +
@@ -91,21 +115,27 @@ private class Spoken(who: Int, word: Word, at: Int) : Sound {
     override val wobble = 0.05f
     override val seam = 0f
     override val slot = Snd.values().size + at
-    override fun render(): FloatArray {
-        val tape = Tape(seconds, label.hashCode())
-        tape.utter(person, said)
+    override val rest get() = REST
+    override fun render() = take(0)
+    /** From the second on the tune is a little another one, in the same time. */
+    fun take(n: Int): FloatArray {
+        val tape = Tape(seconds, label.hashCode() + n)
+        tape.utter(person, if (n == 0) said else said.map { it.bent(tape.rnd.nextFloat() * 3f - 1f, tape.rnd.nextFloat() * 4f - 1f) })
         return tape.close(0f, peak)
     }
 }
 
 /** One syllable of a [Person.says] line. */
-internal class Syllable(line: String) {
+internal class Syllable(line: String, up: Float = 0f, on: Float = 0f) {
+    private val said = line
+    /** The same, begun [up] and ended [on] semitones higher. */
+    fun bent(up: Float, on: Float) = Syllable(said, up, on)
     val from: Vowel; val to: Vowel; val pause: Boolean; val low: Float; val high: Float; val len: Float
     init {
         val w = line.trim().split(" ")
         pause = w[0] == "_"
         from = Vowel.of(if (pause) "o" else w[0].substringBefore('-')); to = Vowel.of(if (pause) "o" else w[0].substringAfter('-'))
-        low = w[1].toFloat(); high = w[2].toFloat(); len = w[3].toFloat()
+        low = w[1].toFloat() + up; high = w[2].toFloat() + on; len = w[3].toFloat()
     }
 }
 

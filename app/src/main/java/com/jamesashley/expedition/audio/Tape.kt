@@ -23,9 +23,14 @@ internal const val HARMONICS = 9
  *
  * Example: `Tape(0.2f, 1).apply { wood(0f, 500f, 1f) }.close(0f, 0.6f)`
  */
-internal class Tape(seconds: Float, seed: Int) {
+internal class Tape(seconds: Float, seed: Int, private val loose: Float = 0f) {
     val s = FloatArray((seconds * RATE).toInt())
     val rnd = Random(seed)
+    private val hand = Random(seed * 31 + 7)
+    /** A factor near 1, another each time, if this tape is [loose] (another take of a sound); else 1. */
+    fun near(by: Float) = if (loose == 0f) 1f else 1f + loose * by * (hand.nextFloat() * 2f - 1f)
+    /** The whole take a little higher or lower. */
+    private val lean = near(0.07f)
 
     /** Adds [f] (sample number, seconds since [from]) over [len]. Inline: nothing is boxed per sample. */
     inline fun each(from: Float, len: Float, f: (Int, Float) -> Float) {
@@ -35,7 +40,8 @@ internal class Tape(seconds: Float, seed: Int) {
     }
 
     /** One struck partial, dying away in about 5 x [decay]. */
-    fun tone(from: Float, hz: Float, amp: Float, decay: Float, attack: Float = 0.002f) {
+    fun tone(from: Float, high: Float, loud: Float, long: Float, attack: Float = 0.002f) {
+        val hz = high * lean * near(0.02f); val amp = loud * near(0.45f); val decay = long * near(0.25f)
         // A point turning on a shrinking circle: no sine and no power a sample, which cost the headset's runtime seconds.
         val w = TAU64 * hz / RATE; val k = exp(-1.0 / (decay * RATE.toDouble())); val c = cos(w) * k; val d = sin(w) * k
         var x = amp.toDouble(); var y = 0.0
@@ -43,8 +49,8 @@ internal class Tape(seconds: Float, seed: Int) {
     }
 
     /** Noise between about [low] and [high] Hz; [env] gives its level at 0..1 along its length. */
-    inline fun noise(from: Float, len: Float, amp: Float, low: Float, high: Float, env: (Float) -> Float) {
-        val kh = 1f - exp(-TAU * high / RATE); val kl = 1f - exp(-TAU * low / RATE)
+    inline fun noise(from: Float, len: Float, loud: Float, low: Float, high: Float, env: (Float) -> Float) {
+        val amp = loud * near(0.35f); val kh = 1f - exp(-TAU * high * near(0.25f) / RATE); val kl = 1f - exp(-TAU * low / RATE)
         val gain = amp / sqrt(kh) // a narrower band is quieter: about the same loudness for the same amp
         var a = 0f; var b = 0f; var c = 0f
         each(from, len) { _, t ->

@@ -6,7 +6,7 @@ import org.junit.Test
 
 /** The checker itself: a sound small mountain passes, and every kind of mistake is named. */
 class CheckTest {
-    private val camp = LedgeSpec("camp", P3(-.10f, .06f, .24f))
+    private val camp = LedgeSpec("camp", P3(-.10f, .11f, .16f))
     private val step = LedgeSpec("step", P3(.16f, .20f, .20f))
     private val top = LedgeSpec("top", P3(-.08f, .38f, .10f))
 
@@ -41,6 +41,14 @@ class CheckTest {
     }
     @Test fun wayThatSkipsItsGoal_isNamed() {
         val v = level(); assertFault(Page(Level(1, "", emptySet(), Sky.Noon, 1, v.ledges, emptyList(), listOf(Leg("top", .9f, listOf("step"))))), "does not end")
+    }
+    @Test fun goalFarAside_isNamed_andSoIsAWayLowUnderTheEye() {
+        assertFault(Page(level(listOf(camp, step, LedgeSpec("top", P3(-.33f, .38f, .10f))))), "degrees aside"); assertFault(Page(level(listOf(LedgeSpec("camp", P3(-.10f, .05f, .24f)), step, top))), "under the eye")
+    }
+    /** Up to the right, over to the left and across again: the third rope runs over the first. */
+    @Test fun ropesThatCrossInThePicture_areNamed() {
+        val l = listOf(LedgeSpec("camp", P3(-.20f, .20f, .10f)), LedgeSpec("a", P3(.20f, .36f, .10f)), LedgeSpec("b", P3(.20f, .14f, .10f)), LedgeSpec("top", P3(-.20f, .44f, .10f)))
+        assertFault(Page(level(l, coil = 3f, way = listOf("a", "b", "top"))), "cross in the picture")
     }
     @Test fun longDiary_isNamed() = assertFault(Page(level(diary = "one two three four five six seven eight nine ten eleven twelve thirteen")), "twelve")
 }

@@ -83,9 +83,12 @@ internal class Trim(private val level: Level, private val m: Body, private val s
             while (top > 0) { val f = pile[--top]; all += f; sum += ups[f] * area[f]; for (k in 0..2) { val g = next[f * 3 + k]; if (g >= 0 && mean[g] == null && white[g] == white[s] && (ups[g] dot ups[s]) > 0.88f && (ups[g] dot ups[f]) > 0.88f) { mean[g] = ups[s]; pile[top++] = g } } }
             val way = if (sum.len() > 1e-12f) sum.unit() else ups[s]; for (f in all) mean[f] = way
         }
-        for (f in 0 until nt) {
+        // How free each facet lies: five times three questions a facet, by far the most of this step, so all hands help.
+        Skinner.hands(nt, 256) { f ->
             val a = p(t[f * 3]); val b = p(t[f * 3 + 1]); val c = p(t[f * 3 + 2]); val q = ups[f]
             free[f] = (open(a, q) + open(b, q) + open(c, q) + 2 * open((a + b + c) * (1f / 3), q)) / 5
+        }
+        for (f in 0 until nt) {
             var tone = Tones.band(mean[f]!! dot sun); if (calm[f]) tone = max(tone, Tones.MID); if (free[f] < NOOK && !white[f]) tone = min(tone + 1, Tones.DEEP); if (dark[f]) tone = Tones.DEEP
             tones[f] = tone
         }
@@ -256,7 +259,7 @@ internal class Trim(private val level: Level, private val m: Body, private val s
             val cx = r(shape.x0 + 0.08f, shape.x1 - 0.08f); val cz = r(-0.05f, shape.z1 - 0.05f); val group = intArrayOf(5, 3, 3, 1)[tries % 4]; var n = 0
             for (i in 0 until group * 4) {
                 if (n >= group || left <= 0) break
-                val x = cx + r(-0.045f, 0.045f); val z = cz + r(-0.035f, 0.035f); val h = r(0.026f, 0.052f) * if (n == 0) 1.1f else 0.85f
+                val x = cx + r(-0.045f, 0.045f); val z = cz + r(-0.035f, 0.035f); val h = min(0.053f, r(0.026f, 0.052f) * if (n == 0) 1.1f else 0.85f)
                 val s = m.along(P3(x, 0.22f, z), P3(0f, -1f, 0f), 0.3f) ?: continue
                 if (s.at.y < 0.002f || s.at.y > 0.25f * top || s.normal.y < 0.45f || !free(s.at, h, h * 0.23f) || all.any { it.to(s.at) < 0.017f } || n == 0 && all.any { it.to(s.at) < 0.09f }) continue
                 if (m.depth(s.at + P3(0f, h * 0.55f, 0f)) < h * 0.2f) continue

@@ -16,20 +16,23 @@ internal fun strung(p: Page): List<Pair<String, String>> {
     return out
 }
 
-/** Pairs of ropes that cross as seen from [eye]. Two that meet on a ledge may touch there. */
-internal fun crossings(p: Page, tu: Tuning, eye: P3): List<String> {
-    val ropes = strung(p); val out = ArrayList<String>()
-    val seen = ropes.map { (a, b) -> val c = p.level.rope(a, b, tu); FloatArray(2 * STEPS + 2) { k -> val q = c.at((k / 2) / STEPS.toFloat()); val z = eye.z - q.z; if (k % 2 == 0) (q.x - eye.x) / z else (q.y - eye.y) / z } }
-    for (i in ropes.indices) for (j in 0 until i) {
-        val meet = setOf(ropes[i].first, ropes[i].second).firstOrNull { it == ropes[j].first || it == ropes[j].second }
-        var hit = false
-        for (k in 0 until STEPS) for (l in 0 until STEPS) if (!hit && cross(seen[i], k * 2, seen[j], l * 2)) {
-            // Within a tenth of the rope from the ledge both start at is the knot, not a crossing.
-            val near = meet != null && (if (ropes[i].first == meet) k <= KNOT else k >= STEPS - 1 - KNOT) && (if (ropes[j].first == meet) l <= KNOT else l >= STEPS - 1 - KNOT)
-            if (!near) hit = true
-        }
-        if (hit) out += "${ropes[j].first}-${ropes[j].second} and ${ropes[i].first}-${ropes[i].second}"
+/** A rope as [eye] sees it: its two ledges, and the picture of it in [STEPS] straight bits. */
+internal class Seen(val rope: Pair<String, String>, c: Curve, eye: P3) {
+    /** The points between its ends. */
+    val points = (1 until STEPS).map { c.at(it / STEPS.toFloat()) }
+    private val at = FloatArray(2 * STEPS + 2) { k -> val q = c.at((k / 2) / STEPS.toFloat()); val z = eye.z - q.z; if (k % 2 == 0) (q.x - eye.x) / z else (q.y - eye.y) / z }
+    /** Whether the two cross. Two that meet on a ledge may touch there: within a tenth of the rope from it is the knot, not a crossing. */
+    fun crosses(o: Seen): Boolean {
+        val meet = rope.toList().firstOrNull { it == o.rope.first || it == o.rope.second }
+        for (k in 0 until STEPS) for (l in 0 until STEPS) if (cross(at, k * 2, o.at, l * 2) && !(meet != null && knot(meet, k) && o.knot(meet, l))) return true
+        return false
     }
+    private fun knot(l: String, k: Int) = if (rope.first == l) k <= KNOT else k >= STEPS - 1 - KNOT
+}
+/** Pairs of ropes that cross as seen from [eye]. */
+internal fun crossings(p: Page, tu: Tuning, eye: P3): List<String> {
+    val seen = strung(p).map { Seen(it, p.level.rope(it.first, it.second, tu), eye) }; val out = ArrayList<String>()
+    for (i in seen.indices) for (j in 0 until i) if (seen[i].crosses(seen[j])) out += "${seen[j].rope.first}-${seen[j].rope.second} and ${seen[i].rope.first}-${seen[i].rope.second}"
     return out
 }
 private fun cross(p: FloatArray, i: Int, q: FloatArray, j: Int): Boolean {
@@ -41,10 +44,15 @@ private fun cross(p: FloatArray, i: Int, q: FloatArray, j: Int): Boolean {
 
 /** Every rope of the ways, the line home as well. */
 internal fun lines(p: Page): List<Pair<String, String>> = p.level.legs.indices.flatMap { i -> (listOf(p.level.start(i)) + p.level.legs[i].way).zipWithNext() }.filter { it !in p.palms }.distinct()
-/** A rope may dip out of sight behind the rim it is tied to: this share of it. */
-internal const val DIPPED = 0.11f
-/** How much of each rope of the ways is not seen, as a share, where [free] says whether a point is. */
-internal fun covered(p: Page, tu: Tuning, free: (P3) -> Boolean): Map<Pair<String, String>, Float> = lines(p).associateWith { (a, b) ->
-    val c = p.level.rope(a, b, tu); (1 until STEPS).count { !free(c.at(it / STEPS.toFloat())) } / (STEPS - 1f)
+/** How much of a rope may be out of sight, as a share. Near its ends, for [BEHIND] of its length, it may go behind the rim of the ledge it is tied to; behind anything else nowhere. */
+internal const val DIPPED = 0.06f
+private const val BEHIND = 0.21f
+/** What hides a point of a rope from the player: nothing, perhaps a rim it is tied to, or another ledge. */
+internal enum class Veil { None, Rim, Other }
+/** How much of each rope of the ways is not seen, as a share, where [by] says what hides a point of the rope between two ledges. */
+internal fun covered(p: Page, tu: Tuning, by: (Pair<String, String>, P3) -> Veil): Map<Pair<String, String>, Float> = lines(p).associateWith { r -> val c = p.level.rope(r.first, r.second, tu); gone((1 until STEPS).map { c.at(it / STEPS.toFloat()) }) { by(r, it) } }
+internal fun gone(points: List<P3>, by: (P3) -> Veil): Float {
+    val rim = (BEHIND * STEPS).toInt()
+    return points.indices.count { i -> when (by(points[i])) { Veil.None -> false; Veil.Rim -> i in rim until points.size - rim; Veil.Other -> true } } / (STEPS - 1f)
 }
 private const val STEPS = 20; private const val KNOT = 2

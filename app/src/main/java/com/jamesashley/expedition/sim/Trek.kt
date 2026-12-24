@@ -45,6 +45,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     internal var sky = level.sky; private set
     private val lamp = Lamp(this)
     override val lantern: Lantern? get() = lamp.shown
+    override var byEyes = true
     /** Somebody stands on ice that has groaned: they hurry. */
     internal var groans = false; private set
     private val frost = Frost(this, Idea.Ice in level.ideas)

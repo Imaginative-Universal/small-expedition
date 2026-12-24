@@ -92,7 +92,7 @@ class TheGame : Game() {
         between = Between(ctx).also { it.build() }
     }
 
-    override fun always(dt: Float) { surfaces.poll(dt); between.draw(dt) }
+    override fun always(dt: Float) { surfaces.poll(dt); between.draw(dt); if (::sounds.isInitialized) sounds.whirl(dt) }
 
     /** Beside the mountain, where one stands: ahead of the face it would open inside the rock. */
     override fun menuSpot() = Boards.menuSpot(ctx)
@@ -112,7 +112,7 @@ class TheGame : Game() {
         left = false
         result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost, trip.free)
         Boards.settle(ctx, run.climbers.map { it.at })
-        ctx.show(RESULT, Boards.result(ctx), Boards.resultScale)
+        ctx.show(RESULT, Boards.result(ctx), Boards.resultScale); sounds.card()
     }
     /** One press on the card is enough: a second within the fade would skip an expedition. */
     private var left = false
@@ -126,7 +126,7 @@ class TheGame : Game() {
         }
     }
     /** The mountain that stands sinks, in the snow of its [sky] and of expedition [from], and the next one rises. */
-    private fun change(sky: Sky = trip.level.sky, from: Int = trip.id) { trip.stand?.let { between.begin(it, sky, from) }; go(CLIMB) }
+    private fun change(sky: Sky = trip.level.sky, from: Int = trip.id) { trip.stand?.let { between.begin(it, sky, from); sounds.sink() }; go(CLIMB) }
     /** From the settings: the tent again, for this mountain, or for the next one if this one is won. */
     private fun moveMountain() {
         if (!climbing.value || Kit.menu != "settings") return

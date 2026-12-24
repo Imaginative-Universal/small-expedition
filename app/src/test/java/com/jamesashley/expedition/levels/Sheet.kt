@@ -10,6 +10,7 @@ fun main() {
     for (p in Pages.all) {
         val v = p.level; val id = v.id; fun hop(a: String, b: String) = v.ledge(a).at to v.ledge(b).at
         for (l in v.ledges) println("L|$id|${l.key}|${cm(l.at.x)}|${cm(l.at.y)}|${cm(l.at.z)}")
+        for (l in v.peaks) println("P|$id|${cm(l.tip.x)}, ${cm(l.tip.y)}, ${cm(l.tip.z)}|${cm(l.footX)}, ${cm(l.footZ)}|${cm(l.radius)}")
         for ((i, l) in v.legs.withIndex()) {
             val hops = (listOf(v.start(i)) + l.way).zipWithNext().filter { it !in p.palms }
             println("G|$id|${i + 1}|${f(l.coil)}|${f(hops.map { (a, b) -> hop(a, b).let { Hang.length(it.first, it.second, tu) } }.sum())}|${if (v.iceOn(i)) "again" else ""}")

@@ -59,8 +59,8 @@ internal object Box : Speaker {
     override fun play(sound: Sound, volume: Float, pan: Float, rate: Float, gapMs: Long, loop: Boolean, priority: Int): Int {
         if (!ready(sound)) return 0
         val now = System.nanoTime() / 1_000_000
-        if (gapMs > 0 && now - last[sound.slot] < gapMs) return 0
-        last[sound.slot] = now
+        if (gapMs > 0 && now - last[sound.of.slot] < gapMs) return 0
+        last[sound.of.slot] = now
         val stream = pool.play(ids.get(sound.slot), left(volume, pan), right(volume, pan), priority, if (loop) -1 else 0, rate.coerceIn(0.5f, 2f))
         if (stream != 0) { streams[at] = stream; at = (at + 1) % streams.size }
         return stream

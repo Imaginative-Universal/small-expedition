@@ -15,7 +15,7 @@ The full game's rules where they differ from `rope-and-party.md`; everything not
 3. A leg with `flag = false` plants and shows nothing, and is done in the same way. If it is the last, everybody counts as there who stands at its goal, also who turned back before the last flag. Whoever stands on a ledge when its flag is planted has reached that flag, also who came there before it was the goal.
 4. When the last goal is reached the party gathers there; when all stand on it the run is `Done`. A level with a `day` ends at dusk as well: then everybody is brought back to a ledge first, whatever they were doing, so nobody ends in the air, on a rope or in the basket.
 5. A run may start at any leg: the ways before are strung as far as ropes go, fixed, and their flags planted.
-6. Pace: `speed` x `trekPace` (0.06 m/s) while there is something left to string. Once the way to the goal is whole they go as quickly as it takes for the last of them to be there in about `trekSoon`, never slower than that and never quicker than `speed` x `trekHurry`. Slopes slow them by `trekSlow`, less than in the slice. While the player can tie nothing until they are across, they go at that hurried pace too, and those behind the others go at `speed` x `trekBehind`, but on a rope never nearer than 1.3 `spacing` to the one before them.
+6. Pace: `speed` x `trekPace` (0.06 m/s) while there is something left to string. Once the way to the goal is whole they go as quickly as it takes for the last of them to be there in about `trekSoon`, never slower than that and never quicker than `speed` x `trekHurry`. Slopes slow them by `trekSlow`, less than in the slice. While the player can tie nothing until they are across, they hurry over the ropes by the same formula, never slower than `speed` x `trekBehind`, and those behind the others go at `speed` x `trekBehind`, but on a rope never nearer than 1.3 `spacing` to the one before them.
 7. When a flag is planted, only those cheer on the spot who have nowhere to go; whoever still has a way to it walks on at once, cheering.
 8. In the camp everybody has a place of their own, in front of the tent or beside it: clear of tent, lamp, coil and basket, and seen from the seat nobody hides another or the ring to pinch.
 
@@ -68,7 +68,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 
 ### Night (levels with `Idea.Night`, while the sky is Night)
 1. The sky is the level's, then that of the last leg begun that names one. Under any other sky nothing here applies and `Run.lantern` is null.
-2. Light is a cone of `lampWide` round the look (the head's, without eye tracking), fading to none at 1.6 times that; and a pool of `lampPool` round the camp and every planted flag.
+2. Light is a cone of `lampWide` round the look, fading to none at 1.6 times that; and a pool of `lampPool` round the camp and every planted flag. Without eye tracking it goes with the head and is `lampFace` wide, for a face points higher than its eyes (`Run.byEyes`).
 3. Whoever is in the dark for `lampGrace` stands still (`Freeze`), on a rope or before setting out, and goes on when the light is back. Nobody slips or falls for being in the dark. Riders of zip line, palm and basket do not stop.
 4. Ropes can be tied to and from dark ledges. After `lampHint`, the first time in a run after `lampFirst`, a mark shows where somebody stands in the dark. It says "look here" (`CueKind.Look`), not "hand here": the light goes with the eyes, in the same frame, whatever the hands do.
 
@@ -76,7 +76,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 1. A ledge of ice groans at the first boot, cracks after `iceCrack` and falls after `iceFall`; it is back after `iceBack` (`Anchor.crack`, `Event.Ice` 0, 1, 2). It goes in steps to be seen and heard: a groan, a crack at `iceCrack`, another half way to `iceFall`, gone; `crack` is 0.1, 0.4, 0.75 and 1. The first ice of a run cracks only while somebody stands on it and rests meanwhile. A ledge where a flag stands or is to stand does not start.
 2. While a rope leads on and somebody is still coming off it, it holds; it goes behind the last of them. So the time is for the player's rope, not for their walk.
 3. When it falls, its ropes spring back to the coil (`Event.Recoiled`). Who stands on it tumbles and comes out at the last flag; who is within 0.10 m of a rope's other end makes it there. Nothing can be tied to it, nor from it, until it is back.
-4. Ropes are used again: those of earlier legs come off by themselves once nobody needs them. When the next rope is longer than what is left, the rope behind everybody pulses, can be taken back at once, and comes off by itself after `iceWaste`. The look for dead ends therefore counts a way's longest rope, not the sum.
+4. Ropes are used again: those of earlier legs come off by themselves once nobody needs them. When the next rope is longer than what is left, the rope behind everybody pulses, can be taken back at once, and comes off by itself after `iceWaste`. Also in a gust: a rope that pulses, or that is too steep for anybody, comes back then too; any other is only held (rope-and-party.md, rule 20). The look for dead ends therefore counts a way's longest rope, not the sum.
 5. A peg has no room for all, so the rope to it does not come free: they go there only if the coil has the next rope already.
 6. On ice that has groaned they go at `iceRun`, and the ghost hand comes after `iceIdle`.
 
@@ -118,7 +118,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 | `gustAhead` | 1 | 0.5-2 | how long a gust is heard before it shows |
 | `rimW`, `rimD`, `campW`, `campD`, `rimUp` | 0.072, 0.050, 0.086, 0.055, 0.0045 | as the rock is drawn | where ropes leave a ledge |
 | `pegW`, `pegD`, `pegRoom`, `pegDwell`, `pegNear` | 0.037, 0.027, 3, 0.4, 0.06 | as drawn, 2-4, 0.3-0.6, 0.04-0.08 | a peg's little ledge; how sure a peg has to be |
-| `lampWide`, `lampPool`, `lampGrace`, `lampHint`, `lampFirst` | 6, 0.11, 0.3, 3, 1 | 5-8, 0.08-0.15, 0.2-0.6, 2-6, 0.5-2 | the lantern |
+| `lampWide`, `lampFace`, `lampPool`, `lampGrace`, `lampHint`, `lampFirst` | 6, 12, 0.11, 0.3, 3, 1 | 5-8, 9-14, 0.08-0.15, 0.2-0.6, 2-6, 0.5-2 | the lantern |
 | `iceCrack`, `iceFall`, `iceBack` | 11, 20, 8 | 6-12, 12-22, 5-10 | how long ice holds. The page's 6 and 10 left no time: six climbers need 5 s to cross and 5 s to leave |
 | `iceIdle`, `iceWaste`, `iceRun` | 3, 5, 2.4 | 1.5-5, 3-7, 1.5-3 | help and pace on ice |
 | `haulPull`, `haulNotches`, `haulSlip`, `haulGrab` | 1.3, 6, 0.10, 0.08 | 1-1.8, 4-8, 0.05-0.2, 0.06-0.10 | five to seven strokes; what letting go costs |

@@ -15,6 +15,7 @@ import com.jamesashley.expedition.ui.metres
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 
@@ -115,12 +116,30 @@ class Trip(context: Context) {
     private val rocks = LinkedHashMap<String, Deferred<Massif>>()
     fun rock(scope: CoroutineScope, e: Int = id): Deferred<Massif> {
         val which = nameOf(e)
-        rocks[which]?.let { if (!it.isCancelled) return it }
+        // Somebody waits for it now: what was begun quietly by [ahead] goes on at full speed.
+        rocks[which]?.let { if (!it.isCancelled) { maker?.priority = Thread.NORM_PRIORITY; return it } }
         val s = stageOf(e)
         // This one and the one before it: the one being climbed stays for a Restart.
         while (rocks.size > 1) rocks.remove(rocks.keys.first())
         return scope.async(Dispatchers.Default) { Massif(levelOf(e, s)) }.also { rocks[which] = it }
     }
+
+    /**
+     * The rock of the mountain after this one, begun quietly while this one is climbed: a thread of the lowest rank, whose
+     * helpers take its rank over, so that the running climb keeps the processor. [on]: what the camp stands on.
+     */
+    fun ahead(scope: CoroutineScope, on: com.jamesashley.expedition.sim.Base) {
+        val e = after; val s = if (e == 0 && id == 0) stage + 1 else stageOf(e); val which = if (e == 0) "0/$row/$s" else nameOf(e)
+        if (rocks[which]?.isCancelled == false) return
+        while (rocks.size > 1) rocks.remove(rocks.keys.first())
+        rocks[which] = scope.async(quiet) {
+            maker = Thread.currentThread().also { it.priority = Thread.MIN_PRIORITY }
+            val t0 = System.nanoTime()
+            Massif(levelOf(e, s)).also { it.mesh(on); Log.i(Kit.TAG, "rock: $which made ahead in %.0f ms".format((System.nanoTime() - t0) / 1e6)) }
+        }
+    }
+    @Volatile private var maker: Thread? = null
+    private val quiet = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "rock ahead").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }.asCoroutineDispatcher()
 
     // ---- The settings, in steps 0..5.
 

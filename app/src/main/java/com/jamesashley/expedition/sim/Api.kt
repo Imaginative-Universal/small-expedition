@@ -275,6 +275,9 @@ interface Run {
      * Not as a "hand here" pulse: whoever pinches there only puts off the ghost hand, which shows the way. */
     val home: Anchor? get() = null
     val lantern: Lantern? get() = null
+    /** Set by the caller each frame: whether the look comes from the eyes. From the head alone the lantern's light is wider ([Lantern.wide]), for a face points
+     * higher than its eyes. True until told otherwise. */
+    var byEyes: Boolean get() = true; set(_) {}
     /** The flags shown so far, in order, and the solver's stones before each: `way(2)` is [stone, flag 2]. */
     fun way(flag: Int): List<Anchor>
     /** Moves the waiting events to [to], oldest first. */

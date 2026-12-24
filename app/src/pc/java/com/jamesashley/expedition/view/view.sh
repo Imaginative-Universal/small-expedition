@@ -17,6 +17,8 @@
 #   view.sh opening                     shots/view/opening.png: the first ten seconds, two pictures a second
 #   view.sh signs                       shots/view/signs.png: look here, a rope back to the coil, the lit handle, home
 #   view.sh contrast [3,6]              every rope against what is beside it, in numbers
+#   view.sh waits                       shots/view/waits.png: the six at their tent until the mountain comes
+#   view.sh hero [hand-4 rope-4 ...]    shots/view/hero/: takes.png, or the named ones at 1920 x 1080; cameras in Hero.kt
 #   view.sh best [all]                  shots/view/best.png and best/<n>.png: a store frame per expedition, or the candidates
 #   view.sh ropes                       which ropes of the planned ways run inside the rock or out of sight
 #   view.sh long | quick                PeakLong (all expeditions) or PeakTest (one)
@@ -50,6 +52,8 @@ case ${1:-} in
   opening) run com.jamesashley.expedition.film.OpeningKt shots/view/opening.png ;;
   signs) run com.jamesashley.expedition.film.SignsPicKt shots/view/signs.png ;;
   contrast) run com.jamesashley.expedition.film.ContrastKt ${2:-} | grep -v '^peak' ;;
+  waits) run com.jamesashley.expedition.film.WaitsKt shots/view/waits.png ;;
+  hero) mkdir -p shots/view/hero; shift; run com.jamesashley.expedition.film.HeroKt shots/view/hero ${@:-small} | grep -v '^peak' ;;
   ropes) run com.jamesashley.expedition.view.RideCheckKt ;;
   long) run org.junit.runner.JUnitCore com.jamesashley.expedition.view.PeakLong ;;
   quick) run org.junit.runner.JUnitCore com.jamesashley.expedition.view.PeakTest ;;

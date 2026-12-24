@@ -62,19 +62,31 @@ How near the tips come decides everything, and no log has it yet (fingers, Exped
 Proposed to the rules lane, not built: before the first rope, a hand that comes back open within `lossGrace` and within `catchFirst` of
 a ledge has let go there, and ties. By fingers on Expedition 1: tied at the first attempt 94.8 -> 98.3 %, in time 99.6 -> 100 %.
 
-## Learned from the player (24 December, later)
+## Two kinds of people: never compare one with the other
 
-`TipLesson` (kit) learns how far apart one hand's tips read when they touch, from pinches that are certain: at the tent or a ring, from the lap with
-the eyes on it, or together with the system's. Same 1000 people on Expedition 1, but tips never nearer than **10 to 45 mm**, the tent
-first, one hand in the lap and the other relaxed in every run. In time:
+The table above was taken with **near** people: tips 8-25 mm, hands always open, no tent first. Since the lessons (`TipLesson`) the
+script's people are harder: tips 10-45 mm, the hand relaxed between pinches, the tent first. Percent in time on Expedition 1, 1000 people each,
+the same levels on every line; every file put in by itself in a scratch copy (24 December, evening):
 
-| Pinch | Nothing learned | Learned | After a player with 44 mm, tips 8-25 mm |
-|---|---|---|---|
-| fingers | 64.2% | **97.5%** | 100.0% |
-| both at once | 71.8% | **96.4%** | 99.6% |
-| look, pinch in the lap | 50.5% | **88.8%** | 97.8% |
-| system's pinch | 94.5% | 94.5% | not run again |
+| People | Pinch reading and Grabber | Rules (`sim/`) | fingers | system's | both | lap |
+|---|---|---|---|---|---|---|
+| near | old (f5af31d) | old (61a09c7) | 99.6 | 95.5 | 99.0 | 97.3 |
+| near | **today's** | old | 99.6 | 95.5 | 99.0 | 97.2 |
+| near | old | today's | 100.0 | 95.5 | 99.6 | 97.3 |
+| near | **today's** | today's | **100.0** | **95.5** | **99.6** | **97.2** |
+| harder | old | today's | 63.0 | 94.5 | 72.4 | 50.4 |
+| harder | **today's** | today's | **97.5** | **94.5** | **96.4** | **88.8** |
 
-By how near the tips come (fingers): 10-25 mm 100%; 25-30 98.6; 30-35 55.4 -> 94.6; 35-40 3.5 -> 96.5; 40-45 0 -> 93.3. The tent is taken by all
-within a few pinches, 94% within two. **Hands at rest that read closed because of a lesson: none of 1000**, in each way. After another player's 44 mm:
-1 of 1000, for 0.6 s in all. Weak: the lap at 40-45 mm (64.7%) and the lap where the app does not know the eyes (83.0%).
+The first line is the table above to the digit, so the copy is true to it. Only one of the two old files put in: 99.9 / 95.5 / 99.6 / 97.3 either way.
+The gain from the old rules to today's comes with `sim/`, most likely the rule for a lost hand (`forgives`); it was not taken out by itself.
+
+Harder people by how near the tips come (fingers), old -> today's reading: 10-25 mm 100 -> 100; 25-30 97.1 -> 98.6; 30-35 50.0 -> 94.6; 35-40 0.7 -> 96.5;
+40-45 0 -> 93.3. Which of the two kinds is nearer to real hands no log has shown yet.
+
+**Ropes nobody wanted** (people of 1000 with at least one, within 20 s of looking about with relaxed hands), old -> today's: near, fingers 47 -> 45, both
+37 -> 38; harder, fingers 36 -> 37, both 35 -> 36. Tied to a ledge not meant while trying: harder, fingers 5 -> 7, lap 3 -> 7. So the reading ties hardly any
+more of them, but there are too many with either one. A hand at rest read closed because of a lesson: nobody.
+After a player whose tips read 44 mm, near people get 100.0 / 94.5 / 99.6 / 97.8 (with the tent first); 1 of 1000 then reads closed at rest, for 0.6 s in all.
+
+**The floor.** `LEVELS=1 bash tools/studio/first-rope.sh` (about 3 minutes) plays both kinds and fails half a point under these figures, or with ropes
+nobody wanted for more than 5.5 %. With the old reading put in it fails: "1 fingers 63.0 under 97.0". No Gradle test runs it; it needs the PC stubs.

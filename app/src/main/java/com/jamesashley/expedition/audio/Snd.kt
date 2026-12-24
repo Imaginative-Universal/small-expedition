@@ -3,6 +3,7 @@ package com.jamesashley.expedition.audio
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * The sounds: how each is made and how loud it plays. A small wooden and brass world, close to the ear: soft attacks, little
@@ -215,6 +216,22 @@ internal enum class Snd(
     /** Somebody hums in their sleep. */
     DREAM(1.05f, 0.12f, gapMs = 1000, make = { utter(FOLK[2], "m 0 2 .34|m-u 2 -2 .30|m -2 -5 .38".split("|").map { Syllable(it) }) }),
 
+    // The small stories of 2, 4, 6 and 7 ([Tale]).
+    /** Bram puts his weight into it. */
+    HEAVE(0.55f, 0.17f, gapMs = 400, make = { utter(FOLK[1], "m 0 3 .20|u 3 -2 .30".split("|").map { Syllable(it) }) }),
+    /** Heels that slide through the snow, and dig in. */
+    SCUFF(0.9f, 0.18f, gapMs = 1000, make = { for (i in 0 until 5) noise(0.17f * i, 0.15f, 0.7f - 0.08f * i, 350f + 40f * i, 2100f) { x -> sin(TAU * 0.5f * x) }; tone(0.72f, 170f, 0.4f, 0.03f, 0.004f) }),
+    /** Teeth. */
+    CHATTER(0.95f, 0.13f, gapMs = 1000, make = { var t = 0f; var i = 0; while (t < 0.88f) { wood(t, 1250f + 130f * (i % 3), 0.35f + 0.25f * sin(TAU * 1.1f * t).coerceAtLeast(0f)); t += 0.052f + 0.012f * rnd.nextFloat(); i++ } }),
+    /** A boot, down on the ice with all she has. */
+    STAMP(0.45f, 0.24f, make = { tone(0f, 150f, 0.8f, 0.035f, 0.002f); wood(0f, 610f, 0.5f); brass(0.004f, 1720f, 0.14f, 0.07f); noise(0f, 0.06f, 0.4f, 300f, 2200f) { x -> (1f - x) * (1f - x) } }),
+    /** All the air out. */
+    PHEW(0.62f, 0.16f, gapMs = 1000, make = { noise(0f, 0.60f, 0.8f, 500f, 2300f) { x -> (if (x < 0.12f) x / 0.12f else (1f - x) / 0.88f).let { it * sqrt(it) } }; bend(0.02f, 0.4f, 760f, 330f, 0.14f) { x -> sin(TAU * 0.5f * x) } }),
+    /** The cap goes, turning over. */
+    FLIT(0.95f, 0.18f, gapMs = 1000, make = { for (i in 0 until 7) noise(0.02f + 0.115f * i, 0.10f, 0.65f - 0.07f * i, 420f + 60f * i, 2300f) { x -> sin(TAU * 0.5f * x) }; bend(0f, 0.55f, 420f, 1100f, 0.12f) { x -> sin(TAU * 0.5f * x) } }),
+    /** Tea, too hot. */
+    SLURP(0.62f, 0.14f, gapMs = 1000, make = { noise(0f, 0.42f, 0.6f, 900f, 3400f) { x -> x * (0.65f + 0.35f * sin(TAU * 13f * x)) }; bend(0.05f, 0.37f, 520f, 1250f, 0.12f) { x -> x }; bend(0.46f, 0.07f, 480f, 300f, 0.4f) { x -> 1f - x } }),
+
     // From one mountain to the next.
     /** The old one goes down into the snow. */
     SINK(1.8f, 0.34f, priority = 4, wobble = 0.03f, make = {
@@ -257,7 +274,10 @@ internal enum class Snd(
     });
 
     override val slot get() = ordinal
-    override fun render(): FloatArray = Tape(seconds + seam, name.hashCode()).also(make).close(seam, peak)
+    override fun render(): FloatArray = take(0)
+    /** The [n]th take: from 1 on every layer is struck a little differently. */
+    fun take(n: Int): FloatArray = Tape(seconds + seam, name.hashCode() + n, if (n == 0) 0f else 1f).also(make).close(seam, peak)
+    override val rest get() = when (this) { HORN, FLIT, OH, STAMP, PHEW, CHATTER -> REST; else -> 0f }
 
     override val label = name.lowercase()
 }

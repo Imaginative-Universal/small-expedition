@@ -107,6 +107,7 @@ class Massif(val level: Level) {
     /** What the last [standing] took, for the tests. */
     internal var spilled = ""
     internal val trims: List<Trim.Thing>
+    internal val guise get() = shape.guise
     /** The tips of the teeth of a ridge, for the tests. */
     internal val teeth: List<P3> get() = shape.beaks.map { it.first }
     /** The same mountain with its foot in a bank of cloud, for Base.Cloud: drawn instead of [mesh]. Made when first asked for (some 0.1 s). */
@@ -128,7 +129,7 @@ class Massif(val level: Level) {
         val ban = HashSet<String>(); var sh = Shape(level); lap("blocks"); var sk = Skinner(sh); var loose = sk.hanging(); var n = 0
         while (loose.isNotEmpty() && n++ < 8) { for (k in loose) { ban += sh.picks[k]!!; if (n == 3) ban += "sight $k"; if (n == 4) ban += "$k column" else ban -= "$k column" }; sh = Shape(level, ban); sk = Skinner(sh); loose = sk.hanging() }
         shape = sh; spared = ban; lap("inside, $n again")
-        val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}")
+        val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}"); log.append("(${sk.laps}); ")
         val thin = thin(fine); lap("thin ${thin.tris}")
         body = Body(thin, shape.shelves); lap("near")
         val t = Trim(level, body, shape); mesh = t.mesh(); solid = t.solid; trims = t.things; lap("trim ${mesh.count}")

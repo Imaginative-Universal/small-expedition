@@ -212,7 +212,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
          * seat (a little from the right and above). The tent has the left at the back (view/PeakView.kt, TENT_U, TENT_V), the coil
          * the right at the back; between the ring in the middle and the eye nobody stands, nor where a basket waits.
          */
-        val CAMP = arrayOf(floatArrayOf(0.036f, -0.001f), floatArrayOf(-0.036f, 0.041f), floatArrayOf(0.004f, -0.031f), floatArrayOf(0.070f, 0.001f), floatArrayOf(-0.070f, 0.041f), floatArrayOf(0.036f, -0.043f), floatArrayOf(-0.012f, 0.015f))
+        val CAMP = arrayOf(floatArrayOf(0.0301f, -0.0137f), floatArrayOf(-0.0434f, 0.0341f), floatArrayOf(0.0018f, -0.0171f), floatArrayOf(0.0614f, -0.0087f), floatArrayOf(-0.0592f, 0.0393f), floatArrayOf(0.0375f, -0.0442f), floatArrayOf(-0.0136f, 0.0165f))
         const val NO_WAY = 100f; const val BEHIND = 0.01f; const val EVAN = 4; const val HOB = 6; /** Metres over the basket's floor. */ const val ON_LOAD = 0.012f
         /** The longest walk from a rim to a place on the ledge, metres; how near those who set out come to each other, of `spacing`. */
         const val HOP = 0.2f; const val CROWD = 0.6f; /** How far behind the next one those who hurry stay, of `spacing`. */ const val ROOM = 1.3f

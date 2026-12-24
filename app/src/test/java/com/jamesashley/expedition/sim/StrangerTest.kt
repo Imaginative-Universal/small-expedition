@@ -103,7 +103,7 @@ class StrangerTest {
         val p = trek(level(wide, listOf(Leg("rock", .56f, listOf("floe", "rock"))), setOf(Idea.Ice)))
         p.hand("camp", "floe"); val t = p.run.time; var near = 9f
         assertTrue(p.until(20f) { val on = p.trek.party.all.filter { it.on != null && it.occupies && it.state == ClimberState.Walk }; for (a in on) for (b in on) if (a !== b) near = minOf(near, a.at.to(b.at)); p.all<Event.Wasted>().isNotEmpty() })
-        println("held for ${p.run.time - t} s, nearest ${near * 1000} mm"); assertTrue("${p.run.time - t} s", p.run.time - t < 8f); assertTrue("$near", near > tu.spacing * .8f)
+        println("held for ${p.run.time - t} s, nearest ${near * 1000} mm"); assertTrue("${p.run.time - t} s", p.run.time - t < 8f); assertTrue("two bodies apart, a body is 15 mm wide: $near", near > .030f)
     }
 
     // ---- the light ----
@@ -116,6 +116,16 @@ class StrangerTest {
         val was = p.run.lantern!!.look; for (i in 0..40) { p.at[1] = p.at[1] + P3(.004f, .003f, -.005f); p.frame(); assertTrue(angle(p.eye, p.run.lantern!!.look, p.eye + was) < .01f) }
         p.lookAt(p.state(ClimberState.Freeze)[0].at); p.frame(); assertTrue(angle(p.eye, p.run.lantern!!.look, p.state(ClimberState.Freeze).firstOrNull()?.at ?: p.run.climbers.first { it.rope >= 0 }.at) < 1f); p.wait(.4f); assertTrue("and they walk", p.run.climbers.any { it.state == ClimberState.Walk })
         p.look = p.away; assertTrue(p.until(8f) { p.state(ClimberState.Freeze).isNotEmpty() }); p.wait(tu.lampFirst + .5f); assertNotEquals("later it comes later", CueKind.Look, p.run.cue?.kind)
+    }
+
+    /** A face points higher than its eyes: with only the head known the light still finds them, by the eyes it is no wider than before. */
+    @Test fun withoutTheEyes_theLightIsWider_andFindsThem_tenDegreesUnderTheFace() {
+        for (byEyes in listOf(true, false)) {
+            val p = trek(level(dark, listOf(Leg("porch", .5f, listOf("porch")), Leg("well", .5f, listOf("well"))), setOf(Idea.Night), Sky.Night)); p.run.byEyes = byEyes; p.hand("camp", "porch"); p.look = p.away
+            assertTrue(p.until(8f) { p.state(ClimberState.Freeze).isNotEmpty() }); assertEquals(if (byEyes) tu.lampWide else tu.lampFace, p.run.lantern!!.wide, 0f)
+            val c = p.state(ClimberState.Freeze)[0]; val d = (c.at - p.eye).unit(); val h = kotlin.math.hypot(d.x, d.z); val a = kotlin.math.atan2(d.y, h) + Math.toRadians(10.0).toFloat(); val k = kotlin.math.cos(a) / h
+            p.look = P3(d.x * k, kotlin.math.sin(a), d.z * k); p.wait(.4f); assertEquals("by the eyes $byEyes", byEyes, c.state == ClimberState.Freeze)
+        }
     }
 
     // ---- the picture at the top ----

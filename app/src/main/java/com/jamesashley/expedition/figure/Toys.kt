@@ -59,6 +59,12 @@ class Toys(private val paints: Paints) {
     val thumb = Shape("thumb").box(INK, -1.4f, 0f, -1.4f, 1.4f, 7.2f, 1.4f).done()
     /** A knitted cap for a head 16 mm wide, its rim round the origin: red and white, a ball on top, as loud as a flag. */
     val cap = Shape("cap").drum(SNOW, -1.6f, 8.8f, 1.6f, 9.0f).drum(RED, 1.6f, 8.6f, 5.0f, 7.4f).drum(SNOW, 5.0f, 7.4f, 7.4f, 5.6f).drum(RED, 7.4f, 5.6f, 9.8f, 2.4f).box(SNOW, -2.7f, 9.0f, -2.7f, 2.7f, 14.0f, 2.7f).done()
+    /** [Guest]: all of it but the arms, standing on the origin, 43 mm: fur, a face that smiles, big feet. And one arm, hanging from the origin. */
+    val guest = Shape("guest").drum(SNOW, 2f, 11.5f, 14f, 13.0f).drum(SNOW, 14f, 13.0f, 30f, 10.5f).drum(SNOW, 30f, 10.5f, 39f, 8.4f).drum(SNOW, 39f, 8.4f, 43f, 4.0f).box(CANVAS, -6.6f, 24.6f, 6f, 6.6f, 35.6f, 11.2f)
+        .box(INK, -4.4f, 30.0f, 11.0f, -2.2f, 33.0f, 11.8f).box(INK, 2.2f, 30.0f, 11.0f, 4.4f, 33.0f, 11.8f).box(INK, -1.8f, 26.2f, 11.0f, 1.8f, 27.3f, 11.7f).box(INK, -2.9f, 27.0f, 11.0f, -1.6f, 28.3f, 11.7f).box(INK, 1.6f, 27.0f, 11.0f, 2.9f, 28.3f, 11.7f)
+        .box(RED, -6.2f, 27.4f, 11.0f, -4.4f, 29.0f, 11.5f).box(RED, 4.4f, 27.4f, 11.0f, 6.2f, 29.0f, 11.5f).box(SNOW, -7.0f, 34.4f, 8f, 7.0f, 37.4f, 12.2f)
+        .box(STONE, -10.5f, 0f, -4f, -1.2f, 4.2f, 12f).box(STONE, 1.2f, 0f, -4f, 10.5f, 4.2f, 12f).done()
+    val paw = Shape("paw").box(SNOW, -3.2f, -13f, -3.2f, 3.2f, 1.5f, 3.2f).box(STONE, -3.8f, -18f, -3.8f, 3.8f, -13f, 3.8f).done()
     /** The spout goes to +x. */
     val kettle = Shape("kettle").drum(BRASS, -2.6f, 3.9f, 1.6f, 3.1f).drum(INK, 1.6f, 1.4f, 2.8f, 1.0f).box(BRASS, 3.2f, -0.6f, -0.8f, 6.6f, 1.2f, 0.8f).box(INK, -3.2f, 4.2f, -0.7f, 3.2f, 5.6f, 0.7f).box(INK, -3.4f, 1.2f, -0.7f, -2.0f, 5.6f, 0.7f).box(INK, 2.0f, 1.2f, -0.7f, 3.4f, 5.6f, 0.7f).done()
     val cup = Shape("cup").drum(RED, -2.0f, 1.7f, 2.0f, 2.5f, WOOD).done()
@@ -85,7 +91,7 @@ class Toys(private val paints: Paints) {
     val mitten = Shape("mitten").box(SNOW, -3.2f, -1.6f, -2.2f, 3.2f, 0.8f, 2.2f).box(RED, -2.8f, 0.8f, -1.8f, 2.8f, 7.4f, 1.8f).box(RED, -2.0f, 7.4f, -1.5f, 2.0f, 8.8f, 1.5f).box(RED, 2.8f, 2.2f, -1.4f, 5.0f, 5.6f, 1.4f).done()
 
     private companion object { // view/Paint.kt's order
-        const val RED = 0; const val BLUE = 1; const val YELLOW = 2; const val PINE = 4; const val ROPE = 6; const val SNOW = 8; const val CANVAS = 9; const val BRASS = 10; const val INK = 11; const val WOOD = 14
+        const val RED = 0; const val BLUE = 1; const val YELLOW = 2; const val PINE = 4; const val ROPE = 6; const val STONE = 7; const val SNOW = 8; const val CANVAS = 9; const val BRASS = 10; const val INK = 11; const val WOOD = 14
     }
 }
 
