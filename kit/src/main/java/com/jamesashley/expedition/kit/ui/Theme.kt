@@ -16,6 +16,10 @@ data class Palette(
     val accent: Color = Color(0xFF7FF7EA), val accentDim: Color = Color(0xFF58BDB8), val text: Color = Color(0xFFF0FAFF),
     val text2: Color = Color(0xFFA9C9D0), val warm: Color = Color(0xFFFFB648), val red: Color = Color(0xFFFF7A66),
     val tintTop: Color = Color(0x8F0B2430), val tintLow: Color = Color(0xB8051318),
+    /** Washes laid over a button while looked at and while pressed. */
+    val hover: Color = Color(0.6f, 1f, 1f, 0.14f), val pressed: Color = Color(0.6f, 1f, 1f, 0.26f),
+    /** Opaque paper, not dark glass: plates take a flat edge, with no frost, light spill or marks. */
+    val paper: Boolean = false,
 )
 
 object Ink {
@@ -55,8 +59,8 @@ private fun scheme() = defaultColorScheme(
     labelSecondary = Ink.Text2,
     labelTertiary = Ink.Text2,
     labelQuaternary = Ink.Text2,
-    lightenHover = Color(0.6f, 1f, 1f, 0.14f),
-    lightenPressed = Color(0.6f, 1f, 1f, 0.26f),
+    lightenHover = Ink.palette.hover,
+    lightenPressed = Ink.palette.pressed,
     error = Ink.Red,
     alert = Ink.Amber,
     passable = Ink.Cyan,

@@ -8,6 +8,7 @@ import com.jamesashley.expedition.kit.Kit
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 
 /**
@@ -20,6 +21,14 @@ class Sfx(private val context: Context) {
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
         .build()
     private val last = HashMap<Int, Long>()
+    private val done = ConcurrentHashMap<Int, Boolean>()
+    init { pool.setOnLoadCompleteListener { _, id, status -> done[id] = status == 0 } }
+
+    /**
+     * Whether [id] can be played: null while it still loads (that goes on after [synth] and [asset] return), false if it
+     * failed. Any thread. Example: `if (sfx.loaded(wind) == true) stream = sfx.play(wind, loop = true)`
+     */
+    fun loaded(id: Int): Boolean? = if (id == 0) false else done[id]
 
     /** A sound made in code: [f] gives the sample (-1..1) at time t seconds; the Random is seeded by [name]. */
     fun synth(name: String, seconds: Float, f: (Float, Random) -> Float): Int =

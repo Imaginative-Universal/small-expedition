@@ -1,0 +1,261 @@
+package com.jamesashley.expedition.sim
+
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** The rope mathematics of rope-and-party.md, "Formulas". Doubles inside: a near-vertical rope cancels badly in floats. */
+internal object Hang {
+    fun run(a: P3, b: P3, tu: Tuning): Float { val x = b.x - a.x; val z = b.z - a.z; return max(sqrt(x * x + z * z), tu.minRun) }
+    fun steepest(a: P3, b: P3, tu: Tuning): Float { val d = run(a, b, tu); return abs(b.y - a.y) / d + 4 * tu.droop * d }
+    fun climbable(a: P3, b: P3, tu: Tuning) = steepest(a, b, tu) <= tu.climbLimit
+    fun length(a: P3, b: P3, tu: Tuning): Float { val d = run(a, b, tu); return length(d, b.y - a.y, tu) }
+    fun length(d: Float, h: Float, tu: Tuning): Float { val m = h / d; val q = 4 * tu.droop * d; return arc(m - q, m + q, tu) }
+    /** Length of the part whose slope runs from [s0] to [s1]: the droop's slope grows by 8k a metre, whatever d is. */
+    fun arc(s0: Float, s1: Float, tu: Tuning): Float = ((f(s1.toDouble()) - f(s0.toDouble())) / (8.0 * tu.droop)).toFloat()
+    private fun f(s: Double): Double { val a = abs(s); val r = sqrt(1 + a * a); val v = (a * r + ln(a + r)) / 2; return if (s < 0) -v else v }
+    fun exposure(length: Float, tu: Tuning) = ((length - tu.swayFree) / tu.swaySpan).coerceIn(0f, 1f)
+    /** The furthest point from [a] toward [b] whose rope is no longer than [limit]. */
+    fun fit(a: P3, b: P3, limit: Float, tu: Tuning): P3 {
+        if (limit <= 0f) return a
+        if (length(a, b, tu) <= limit) return b
+        var lo = 0f; var hi = 1f; val dx = b.x - a.x; val dz = b.z - a.z; val h = b.y - a.y; val d = sqrt(dx * dx + dz * dz)
+        repeat(22) { val s = (lo + hi) / 2; if (length(max(d * s, tu.minRun), h * s, tu) <= limit) lo = s else hi = s }
+        return if (lo == 0f) a else P3(a.x + dx * lo, a.y + h * lo, a.z + dz * lo)
+    }
+}
+
+/** Degrees between the unit line [look] from [eye] and the point (x, y, z). */
+internal fun angle(eye: P3, look: P3, x: Float, y: Float, z: Float): Float {
+    val dx = x - eye.x; val dy = y - eye.y; val dz = z - eye.z; val l = sqrt(dx * dx + dy * dy + dz * dz)
+    if (l < 1e-5f) return 180f
+    return Math.toDegrees(acos(((dx * look.x + dy * look.y + dz * look.z) / l).toDouble().coerceIn(-1.0, 1.0))).toFloat()
+}
+internal fun angle(eye: P3, look: P3, p: P3) = angle(eye, look, p.x, p.y, p.z)
+
+/** A drooping line between two points that may be moved ([set]); allocates nothing. */
+internal open class Curve(protected val tu: Tuning) : Line {
+    private var ax = 0f; private var ay = 0f; private var az = 0f; private var dx = 0f; private var dz = 0f
+    /** Horizontal distance (floored) and rise. */
+    var d = tu.minRun; private set
+    var h = 0f; private set
+    override var length = 0f; protected set
+    override var steepest = 0f; protected set
+    override val climbable get() = steepest <= tu.climbLimit
+
+    fun set(a: P3, b: P3) {
+        ax = a.x; ay = a.y; az = a.z; dx = b.x - a.x; dz = b.z - a.z
+        d = Hang.run(a, b, tu); h = b.y - a.y
+        length = Hang.length(d, h, tu); steepest = abs(h) / d + 4 * tu.droop * d
+    }
+    override fun point(t: Float, out: FloatArray, o: Int) {
+        out[o] = ax + dx * t; out[o + 2] = az + dz * t
+        out[o + 1] = ay + h * t - 4 * max(tu.droop * d * d, MIN_SAG) * t * (1 - t)
+    }
+    override fun slope(t: Float) = h / d + 4 * tu.droop * d * (2 * t - 1)
+    /** Part of the length that is too steep. */
+    val red: Float get() {
+        val a = slope(0f); val b = slope(1f); val m = tu.climbLimit
+        return 1f - Hang.arc(a.coerceIn(-m, m), b.coerceIn(-m, m), tu) / length
+    }
+    /** Where the red starts for someone who sets off from the start ([dir] 1) or the end (-1). */
+    fun redFrom(dir: Int): Float {
+        val m = tu.climbLimit; val q = 4 * tu.droop * d
+        return if (dir > 0) { if (abs(slope(0f)) > m) 0f else ((m - h / d + q) / (2 * q)).coerceIn(0f, 1f) }
+        else { if (abs(slope(1f)) > m) 1f else ((-m - h / d + q) / (2 * q)).coerceIn(0f, 1f) }
+    }
+    private companion object { /** Drawn only: a short rope still hangs a little. */ const val MIN_SAG = 0.005f }
+}
+
+/** A ledge. [reach] caches the shortest climbable ways from it (see [World.reach]). */
+internal class Ledge(override val id: Int, override val kind: AnchorKind, override val at: P3, override val normal: P3,
+                     override val real: Boolean, override val flag: Int) : Anchor {
+    override var planted = false
+    /** The coil that paid for this peg. */
+    var coil = 0
+    /** Its place in the world's list, and how many ropes tie here. */
+    var ix = 0
+    var ties = 0
+    var reach: Reach? = null
+    var waitAt: Ledge? = null; var waitAge = -1
+}
+
+/** Shortest climbable distances from one ledge to all, by [Ledge.ix], and the first rope to take from there back to it. */
+internal class Reach(val age: Int, n: Int) { val dist = FloatArray(n) { FAR }; val via = arrayOfNulls<Cord>(n) }
+internal const val FAR = 1e6f
+
+/** A tied rope. */
+internal class Cord(override val id: Int, override val a: Ledge, override val b: Ledge, val coil: Int, tu: Tuning, right: P3) : Curve(tu), Rope {
+    init { set(a.at, b.at) }
+    override var fixed = false
+    override var held = false
+    override var loose = false
+    override var sway = 0f
+    override var tug = 0f
+    private val e = Hang.exposure(length, tu)
+    /** The first gust may count a short rope as an exposed one (rule 11). */
+    var lent = 0f
+    override val exposure: Float get() = max(e, lent)
+    /** Held by a pinch that has not been spent on an earlier gust. */
+    var steady = false
+    /** The front climber has tried it. */
+    var tugged = false
+    /** Coming off as soon as the tugging climber is back; [recoil]: by itself (rule 13), not by hand. */
+    var leaving = false; var recoil = false
+    /** Leaves the lesson without rope: it will come off by itself, nobody steps on. */
+    var doomed = false
+    /** The party may use it. */
+    val open get() = climbable && !loose && !leaving && !doomed
+    /** Level, across the rope, toward the player's right. */
+    private val nx: Float; private val nz: Float
+    private var bx = 0f; private var by = 0f; private var bz = 0f; private var bt = 0.5f
+    private val f = FloatArray(6)
+
+    init {
+        val x = b.at.x - a.at.x; val z = b.at.z - a.at.z; val l = max(sqrt(x * x + z * z), 1e-4f)
+        val s = if (z * right.x - x * right.z < 0) -1f else 1f
+        nx = s * z / l; nz = -s * x / l
+    }
+    fun other(p: Ledge) = if (p === a) b else a
+    fun joins(p: Ledge, q: Ledge) = (a === p && b === q) || (a === q && b === p)
+
+    override fun point(t: Float, out: FloatArray, o: Int) {
+        super<Curve>.point(t, out, o)
+        val s = sway * 4 * t * (1 - t)
+        val k = if (t < bt) t / bt else (1 - t) / (1 - bt); val p = k * k * (3 - 2 * k)
+        out[o] += nx * s + bx * p; out[o + 1] += by * p; out[o + 2] += nz * s + bz * p
+    }
+
+    /** Eases the shape: toward [hand] where a pinch holds it at [t], back to rest without one; and toward [wind], signed metres. */
+    fun ease(dt: Float, hand: P3?, t: Float, most: Float, wind: Float) {
+        var x = 0f; var y = 0f; var z = 0f
+        if (hand != null) {
+            bt = t.coerceIn(0.1f, 0.9f); super<Curve>.point(bt, f, 0)
+            x = hand.x - f[0]; y = hand.y - f[1]; z = hand.z - f[2]
+            val l = sqrt(x * x + y * y + z * z); if (l > most) { val k = most / l; x *= k; y *= k; z *= k }
+        }
+        val k = 1 - exp(-dt * BEND)
+        bx += (x - bx) * k; by += (y - by) * k; bz += (z - bz) * k
+        sway += (wind - sway) * (1 - exp(-dt * SWAY)); tug = max(0f, tug - dt * TUG)
+    }
+
+    /** Nearest place on the rope to [p]: the distance; its t goes to [found]. */
+    fun near(p: P3): Float {
+        var best = Float.MAX_VALUE; point(0f, f, 0)
+        for (i in 1..PARTS) {
+            point(i / PARTS.toFloat(), f, 3)
+            val x = f[3] - f[0]; val y = f[4] - f[1]; val z = f[5] - f[2]
+            val px = p.x - f[0]; val py = p.y - f[1]; val pz = p.z - f[2]
+            val u = ((px * x + py * y + pz * z) / max(x * x + y * y + z * z, 1e-9f)).coerceIn(0f, 1f)
+            val ex = px - x * u; val ey = py - y * u; val ez = pz - z * u; val q = ex * ex + ey * ey + ez * ez
+            if (q < best) { best = q; found = (i - 1 + u) / PARTS }
+            f[0] = f[3]; f[1] = f[4]; f[2] = f[5]
+        }
+        return sqrt(best)
+    }
+    /** Smallest angle between the look line and the rope, in degrees; its t goes to [found]. */
+    fun near(eye: P3, look: P3): Float {
+        var best = 360f; var at = 0
+        for (i in 0..PARTS) { val g = ang(eye, look, i / PARTS.toFloat()); if (g < best) { best = g; at = i } }
+        var lo = max(0, at - 1) / PARTS.toFloat(); var hi = min(PARTS, at + 1) / PARTS.toFloat()
+        repeat(8) { val m = (hi - lo) / 3; if (ang(eye, look, lo + m) < ang(eye, look, hi - m)) hi -= m else lo += m }
+        found = (lo + hi) / 2; return min(best, ang(eye, look, found))
+    }
+    var found = 0.5f; private set
+    private fun ang(eye: P3, look: P3, t: Float): Float { point(t, f, 0); return angle(eye, look, f[0], f[1], f[2]) }
+
+    private companion object { const val PARTS = 16; /* How quickly the shape follows, per second: looks only. */ const val BEND = 22f; const val SWAY = 9f; const val TUG = 3f }
+}
+
+/** What the rules share: anchors, ropes, flags, the coil, waiting events. */
+internal class World(val tu: Tuning, val right: P3) {
+    val anchors = ArrayList<Ledge>(); val ropes = ArrayList<Cord>(); val events = ArrayList<Event>()
+    var phase = Phase.Camp
+    /** 0 is the camp; 1 to 3 the flags shown so far, and the solver's way to each. */
+    val flags = arrayOfNulls<Ledge>(4)
+    val ways = Array<List<Ledge>>(4) { emptyList() }
+    val camp get() = flags[0]!!
+    /** Goes up whenever a way may have opened or closed: every cached answer is then stale. */
+    var age = 0
+    var coil = 0f; var serial = 1
+    lateinit var coilOn: Ledge
+    private var anchorIds = 0; private var ropeIds = 0
+    private var leftAge = -1; private var leftWas = 0f; private val done = ArrayList<Boolean>()
+
+    /** The lowest flag not yet planted; flag 3 when all are; null before the first is shown. */
+    val goal: Ledge? get() { for (n in 1..3) { val f = flags[n] ?: return flags[n - 1].takeIf { n > 1 }; if (!f.planted) return f }; return flags[3] }
+
+    /** Rope left, without a running pull. Counted from what stands, so what comes back comes back exactly. */
+    val left: Float get() {
+        if (leftAge != age) {
+            var s = coil
+            for (r in ropes) if (r.coil == serial) s -= r.length
+            for (a in anchors) if (a.kind == AnchorKind.Peg && a.coil == serial) s -= tu.pegCost
+            leftWas = max(0f, s); leftAge = age
+        }
+        return leftWas
+    }
+
+    fun add(kind: AnchorKind, at: P3, normal: P3, real: Boolean, flag: Int = 0): Ledge {
+        val l = Ledge(anchorIds++, kind, at, normal, real, flag); l.coil = serial; l.ix = anchors.size; anchors.add(l); age++; return l
+    }
+    fun tie(a: Ledge, b: Ledge): Cord {
+        val r = Cord(ropeIds++, a, b, serial, tu, right); a.ties++; b.ties++; ropes.add(r); age++; return r
+    }
+    fun untie(r: Cord) { if (ropes.remove(r)) { r.a.ties--; r.b.ties--; age++ } }
+    fun drop(l: Ledge) { anchors.remove(l); for (i in anchors.indices) anchors[i].ix = i; age++ }
+    fun joined(a: Ledge, b: Ledge): Boolean { for (r in ropes) if (r.joins(a, b)) return true; return false }
+    fun shortest(a: Ledge): Float { var s = Float.MAX_VALUE; for (r in ropes) if (r.a === a || r.b === a) s = min(s, r.length); return s }
+
+    /** Shortest climbable ways from [from] to every ledge. */
+    fun reach(from: Ledge): Reach {
+        from.reach?.let { if (it.age == age) return it }
+        val n = anchors.size; val q = Reach(age, n); done.clear(); repeat(n) { done.add(false) }
+        q.dist[from.ix] = 0f
+        while (true) {
+            var u = -1; for (i in 0 until n) if (!done[i] && q.dist[i] < FAR && (u < 0 || q.dist[i] < q.dist[u])) u = i
+            if (u < 0) break
+            done[u] = true; val at = anchors[u]
+            for (r in ropes) if (r.open && (r.a === at || r.b === at)) {
+                val v = r.other(at).ix; val s = q.dist[u] + r.length
+                if (s < q.dist[v]) { q.dist[v] = s; q.via[v] = r }
+            }
+        }
+        from.reach = q; return q
+    }
+    fun connected(a: Ledge, b: Ledge) = reach(b).dist[a.ix] < FAR
+
+    /** Rule 8's distance left without a route: straight to a point of the solver's chain, then along the chain. */
+    fun chainLeft(p: Ledge, goal: Ledge): Float {
+        val way = ways[goal.flag]; var tail = 0f; var best = p.at.to(goal.at)
+        for (i in way.size - 2 downTo -1) {
+            val q = if (i >= 0) way[i] else flags[goal.flag - 1]!!
+            tail += q.at.to(way[i + 1].at); best = min(best, p.at.to(q.at) + tail)
+        }
+        return best
+    }
+    /** Distance left from a ledge: along the route if there is one. */
+    fun ledgeLeft(p: Ledge): Float { val g = goal ?: return 0f; val r = reach(g).dist[p.ix]; return if (r < FAR) r else chainLeft(p, g) }
+
+    /** Without a route from [p]: the ledge the party gathers at (the newest rope's, within a centimetre). */
+    fun waitAt(p: Ledge): Ledge {
+        if (p.waitAge == age) return p.waitAt!!
+        val g = goal ?: return p; val q = reach(p); var least = Float.MAX_VALUE
+        for (l in anchors) if (q.dist[l.ix] < FAR) least = min(least, chainLeft(l, g))
+        var best = p; var newest = -2
+        for (l in anchors) if (q.dist[l.ix] < FAR && chainLeft(l, g) <= least + SAME) {
+            var n = -1; for (r in ropes) if (r.open && (r.a === l || r.b === l)) n = max(n, r.id)
+            if (n > newest) { newest = n; best = l }
+        }
+        p.waitAge = age; p.waitAt = best; return best
+    }
+    private companion object { const val SAME = 0.01f }
+}
+
+/** A gentle back and forth for things in the wind, 0.5..1. */
+internal fun flutter(t: Float) = 0.75f + 0.25f * sin(t * 7f)

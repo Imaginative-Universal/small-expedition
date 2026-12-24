@@ -151,4 +151,8 @@ data class Tuning(
     val daylight: Float = 150f,
     /** Warning of dusk. Safe: 15-45. */
     val duskWarn: Float = 30f,
+    /** How long the eyes must rest on Cora before she waves (rule 16). Safe: 0.5-2. */
+    val waveDwell: Float = 1f,
+    /** Length of a wave. Safe: 1-3. */
+    val waveTime: Float = 1.5f,
 )

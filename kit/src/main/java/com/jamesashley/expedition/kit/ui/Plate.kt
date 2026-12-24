@@ -65,7 +65,9 @@ fun Plate(
     // Redraws with the scene while it opens, and only then.
     if (openK < 1f) { @Suppress("UNUSED_VARIABLE") val tick = Kit.tick }
     val shape = RoundedCornerShape(corner)
-    val bevel = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.62f), 0.18f to Ink.Line, 1f to Color.White.copy(alpha = 0.10f))
+    val paper = Ink.palette.paper
+    val bevel = if (paper) Brush.verticalGradient(listOf(Ink.Line, Ink.Line))
+    else Brush.verticalGradient(0f to Color.White.copy(alpha = 0.62f), 0.18f to Ink.Line, 1f to Color.White.copy(alpha = 0.10f))
     Box(
         modifier
             .drawWithContent {
@@ -83,9 +85,9 @@ fun Plate(
                 }
             }
             .clip(shape)
-            .then(if (frost) Modifier.backgroundMaterial(enable = true, style = Material.Regular) else Modifier)
+            .then(if (frost && !paper) Modifier.backgroundMaterial(enable = true, style = Material.Regular) else Modifier)
             .background(Brush.verticalGradient(0f to Ink.TintTop, 1f to Ink.TintLow))
-            .drawBehind { plateLight(accent, marks) }
+            .drawBehind { if (!paper) plateLight(accent, marks) }
             .border(1.5.dp, bevel, shape),
     ) { content() }
 }

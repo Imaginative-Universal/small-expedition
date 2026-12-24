@@ -18,6 +18,8 @@ enum class Paint(val srgb: Int) {
     companion object {
         /** Parkas by climber id: Ada, Bram, Cora, Dot, Evan, Fitz. */
         val parkas = arrayOf(RED, BLUE, YELLOW, PLUM, PINE, ROSE)
-        private fun linear(c: Int) = (c / 255f).pow(2.2f)
     }
 }
+
+/** Outside the enum on purpose: its companion does not exist yet while the colours are made. */
+private fun linear(c: Int) = (c / 255f).pow(2.2f)
