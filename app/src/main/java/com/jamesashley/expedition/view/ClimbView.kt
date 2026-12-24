@@ -254,7 +254,7 @@ class ClimbView(private val ctx: SceneContext, private val root: Entity) {
         val which = if (low < 0.45f) 2 else if (low < 1f) 1 else 0
         for (i in suns.indices) if (i != which) suns[i].hide()
         val arc = (8f + 112f * run.daylight) * PI.toFloat() / 180f
-        val side = 0.95f * cos(arc); val y = eye0.y + 0.02f + 0.68f * sin(arc); val c = cos(yaw0); val n = sin(yaw0)
+        val side = SUN_WIDE * cos(arc); val y = eye0.y + 0.02f + SUN_HIGH * sin(arc); val c = cos(yaw0); val n = sin(yaw0)
         val x = eye0.x + side * c - SUN_AHEAD * n; val z = eye0.z - side * n - SUN_AHEAD * c
         val dx = eye0.x - x; val dz = eye0.z - z
         suns[which].put(x, y, z, spring(sunSize) * fade * if (which == 2) 1.12f else 1f, if (suns[which].out) null else yawQuat(kotlin.math.atan2(dx, dz)))
@@ -267,5 +267,7 @@ class ClimbView(private val ctx: SceneContext, private val root: Entity) {
         /** Quads a mesh: 1136 x 176 bytes is just under 200 KB, the most any frame uploads. */
         const val CAP = 1136; const val QUAD_BYTES = 176; const val HAND_CAP = 320
         const val SENDS = 4; const val GROW = 0.3f; const val MAX_LOOPS = 16; const val SUN_AHEAD = 1.95f
+        /** Half the arc's width and its height, m: seen from the eye it passes 6.5 degrees from the summit flag at the layout table's place. */
+        const val SUN_WIDE = 1.3f; const val SUN_HIGH = 0.95f
     }
 }
