@@ -1,0 +1,104 @@
+# emulator run r4-full, app code at commit 36d29e9; lines matching: step (1|2|6) |SteppedOn|FlagPlanted
+05:40:45.731 event 7.0 SteppedOn
+05:40:45.829 autoplay: step 1 (first rope tied, meter as AC1: 0.750 to 0.311, climbable=true)
+05:40:46.580 event 7.8 SteppedOn
+05:40:47.414 event 8.7 SteppedOn
+05:40:48.256 event 9.5 SteppedOn
+05:40:49.091 event 10.3 SteppedOn
+05:40:49.949 event 11.2 SteppedOn
+05:40:54.418 event 15.6 FlagPlanted flag 1 by 0
+05:40:54.431 autoplay: step 2 (flag 1 planted: by 0, 8.6 s after the tie (AC1: 12))
+05:41:12.980 event 34.2 SteppedOn
+05:41:14.498 event 35.7 SteppedOn
+05:41:16.017 event 37.2 SteppedOn
+05:41:17.531 event 38.7 SteppedOn
+05:41:19.049 event 40.3 SteppedOn
+05:41:20.569 event 41.8 SteppedOn
+05:41:25.285 event 46.5 SteppedOn
+05:41:26.799 event 48.0 SteppedOn
+05:41:28.321 event 49.5 SteppedOn
+05:41:29.842 event 51.1 SteppedOn
+05:41:31.353 event 52.6 SteppedOn
+05:41:32.867 event 54.1 SteppedOn
+05:41:37.582 event 58.8 FlagPlanted flag 2 by 0
+05:41:37.598 autoplay: step 6 (flag 2 planted: 22.4 s after the way was tied (AC4: 35))
+05:41:40.646 event 61.9 SteppedOn
+05:41:41.870 event 63.1 SteppedOn
+05:41:43.096 event 64.3 SteppedOn
+05:41:45.410 event 66.6 SteppedOn
+05:41:47.512 event 68.7 SteppedOn
+05:41:48.741 event 70.0 SteppedOn
+05:42:00.623 event 81.8 SteppedOn
+05:42:01.884 event 83.1 SteppedOn
+05:42:10.979 event 85.0 SteppedOn
+05:42:12.193 event 86.2 SteppedOn
+05:42:13.427 event 87.5 SteppedOn
+05:42:14.652 event 88.7 SteppedOn
+05:42:25.352 event 99.4 FlagPlanted flag 3 by 0
+# emulator run r5-wind, app code at commit 36d29e9; lines matching: step (1|2|6) |SteppedOn|FlagPlanted
+05:48:23.705 event 4.4 SteppedOn
+05:48:24.936 event 5.6 SteppedOn
+05:48:26.150 event 6.8 SteppedOn
+05:48:27.721 event 8.0 SteppedOn
+05:48:28.932 event 9.3 SteppedOn
+05:48:30.148 event 10.5 SteppedOn
+05:48:43.918 event 24.2 SteppedOn
+05:48:45.255 event 25.6 SteppedOn
+05:48:46.485 event 26.8 SteppedOn
+05:48:47.692 event 28.0 SteppedOn
+05:48:54.807 event 35.1 SteppedOn
+05:48:58.335 event 38.7 SteppedOn
+05:49:03.992 event 44.3 FlagPlanted flag 3 by 0
+05:49:09.991 event 50.3 SteppedOn
+05:49:12.491 event 52.8 SteppedOn
+05:49:14.004 event 54.3 SteppedOn
+05:49:28.973 event 65.1 SteppedOn
+05:49:30.491 event 66.6 SteppedOn
+05:49:31.040 event 67.2 SteppedOn
+05:49:41.276 event 77.4 SteppedOn
+05:49:42.798 event 79.0 SteppedOn
+05:49:43.340 event 79.5 SteppedOn
+05:49:49.393 event 85.5 SteppedOn
+05:49:50.905 event 87.1 SteppedOn
+05:49:55.646 event 91.8 SteppedOn
+05:49:57.505 event 93.7 SteppedOn
+05:49:59.271 event 95.4 SteppedOn
+05:50:03.756 event 99.9 SteppedOn
+05:50:11.862 event 108.0 SteppedOn
+# emulator run r4-wide, app code at commit 36d29e9; lines matching: step (1|2|6) |SteppedOn|FlagPlanted
+05:43:11.465 event 7.0 SteppedOn
+05:43:11.580 autoplay: step 1 (first rope tied, meter as AC1: 0.750 to 0.311, climbable=true)
+05:43:12.304 event 7.9 SteppedOn
+05:43:13.148 event 8.7 SteppedOn
+05:43:13.996 event 9.6 SteppedOn
+05:43:14.831 event 10.4 SteppedOn
+05:43:15.668 event 11.2 SteppedOn
+05:43:20.098 event 15.7 FlagPlanted flag 1 by 0
+05:43:20.110 autoplay: step 2 (flag 1 planted: by 0, 8.6 s after the tie (AC1: 12))
+05:43:37.047 event 32.6 SteppedOn
+05:43:38.565 event 34.1 SteppedOn
+05:43:40.083 event 35.6 SteppedOn
+05:43:41.601 event 37.2 SteppedOn
+05:43:43.113 event 38.7 SteppedOn
+05:43:44.627 event 40.2 SteppedOn
+05:43:49.342 event 44.9 SteppedOn
+05:43:50.864 event 46.4 SteppedOn
+05:43:52.397 event 48.0 SteppedOn
+05:43:53.917 event 49.5 SteppedOn
+05:43:55.433 event 51.0 SteppedOn
+05:43:56.947 event 52.5 SteppedOn
+05:44:01.647 event 57.2 FlagPlanted flag 2 by 0
+05:44:01.661 autoplay: step 6 (flag 2 planted: 22.8 s after the way was tied (AC4: 35))
+05:44:05.182 event 60.7 SteppedOn
+05:44:06.410 event 62.0 SteppedOn
+05:44:07.629 event 63.2 SteppedOn
+05:44:09.947 event 65.5 SteppedOn
+05:44:12.044 event 67.6 SteppedOn
+05:44:13.615 event 69.2 SteppedOn
+05:44:25.148 event 80.7 SteppedOn
+05:44:26.416 event 82.0 SteppedOn
+05:44:35.841 event 83.9 SteppedOn
+05:44:37.065 event 85.1 SteppedOn
+05:44:38.293 event 86.4 SteppedOn
+05:44:39.514 event 87.6 SteppedOn
+05:44:50.217 event 98.3 FlagPlanted flag 3 by 0

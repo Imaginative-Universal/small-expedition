@@ -1,0 +1,2 @@
+Reviewed-Content-Hash: app/src/main/java/com/jamesashley/expedition/sim/Party.kt 8d38aaf75943c41b6af1506fd633c154a4100415
+Reviewed-Content-Hash: app/src/main/java/com/jamesashley/expedition/view/Puppet.kt 0bbbc12b7534751c4ac7c16fa1b21b38f526c192

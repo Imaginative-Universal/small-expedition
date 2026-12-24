@@ -1,0 +1,98 @@
+# emulator run r4-full, app code at commit 36d29e9; lines matching: step (9|10|11|21|22|23|24) |Gust|Slipped|Rescued|Fell|lifted|wind:|Dusk
+05:41:40.646 event 61.9 GustWarn
+05:41:40.649 wind: rises from the left, pan -0.80
+05:41:43.159 event 64.4 GustBlow
+05:41:45.399 event 66.6 Slipped 2
+05:41:46.662 event 67.9 GustEnd
+05:41:46.679 autoplay: step 9 (first gust not held, exactly one slipped)
+05:41:48.769 event 70.0 Rescued 2
+05:41:49.038 autoplay: climber 2 lifted back by hand
+05:41:49.038 autoplay: step 10 (that climber pinched, lifted and back on the rope: climber 2 Walk)
+05:41:54.656 event 75.9 GustWarn
+05:41:54.668 wind: rises from the right, pan 0.80
+05:41:57.159 event 78.4 GustBlow
+05:42:00.678 event 81.9 GustEnd
+05:42:00.935 autoplay: step 11 (a gust held from its warning to its end, nobody slipped on that rope: ropes [4], 0 slipped elsewhere)
+05:42:15.826 event 89.9 GustWarn
+05:42:15.835 wind: rises from the left, pan -0.80
+05:42:18.334 event 92.4 GustBlow
+05:42:21.836 event 95.9 GustEnd
+05:42:29.834 event 103.9 GustWarn
+05:42:29.843 wind: rises from the right, pan 0.80
+05:42:32.180 event 106.2 GustEnd
+# emulator run r5-wind, app code at commit 36d29e9; lines matching: step (9|10|11|21|22|23|24) |Gust|Slipped|Rescued|Fell|lifted|wind:|Dusk
+05:48:23.705 event 4.4 GustWarn
+05:48:23.720 wind: rises from the left, pan -0.80
+05:48:26.208 event 6.9 GustBlow
+05:48:30.044 event 10.4 GustEnd
+05:48:30.305 autoplay: step 21 (first gust held from its warning, nobody slipped: ropes [4])
+05:48:38.042 event 18.4 GustWarn
+05:48:38.061 wind: rises from the right, pan 0.80
+05:48:40.542 event 20.9 GustBlow
+05:48:42.773 event 23.1 Slipped 5
+05:48:42.773 event 23.1 Slipped 4
+05:48:44.057 event 24.4 GustEnd
+05:48:50.797 event 31.1 Fell 4
+05:48:50.797 event 31.1 Fell 5
+05:48:52.048 event 32.4 GustWarn
+05:48:52.052 wind: rises from the left, pan -0.80
+05:48:54.557 event 34.9 GustBlow
+05:48:54.819 autoplay: step 22 (a gust not held, a climber left dangling fell and walked out of the tent: climber 5, fell 8.0 s after the slip, out 4.0 s after the fall)
+05:48:56.790 event 37.1 Slipped 3
+05:48:56.790 event 37.1 Slipped 2
+05:48:57.740 event 38.1 Rescued 2
+05:48:57.957 event 38.3 Slipped 1
+05:48:58.007 autoplay: climber 2 lifted back by gaze
+05:48:58.058 event 38.4 GustEnd
+05:48:59.009 event 39.3 Rescued 3
+05:48:59.273 autoplay: climber 3 lifted back by gaze
+05:49:05.969 event 46.3 Fell 1
+05:49:06.056 event 46.4 GustWarn
+05:49:06.070 wind: rises from the right, pan 0.80
+05:49:07.871 autoplay: step 23 (an empty rope to flag 3 taken back and strung shorter by a peg: 0.54 m is now 0.26 and 0.26 by a Peg, e 0.00 and 0.00, meter 0.026)
+05:49:08.565 event 48.9 GustBlow
+05:49:12.075 event 52.4 GustEnd
+05:49:20.070 event 60.4 GustWarn
+05:49:20.080 wind: rises from the left, pan -0.80
+05:49:26.756 event 62.9 GustBlow
+05:49:30.258 event 66.4 GustEnd
+05:49:38.259 event 74.4 GustWarn
+05:49:38.272 wind: rises from the right, pan 0.80
+05:49:40.767 event 76.9 GustBlow
+05:49:44.279 event 80.4 GustEnd
+05:49:52.272 event 88.4 GustWarn
+05:49:52.282 wind: rises from the left, pan -0.80
+05:49:54.780 event 90.9 GustBlow
+05:49:58.286 event 94.4 GustEnd
+05:50:06.273 event 102.4 GustWarn
+05:50:06.287 wind: rises from the right, pan 0.80
+05:50:08.776 event 104.9 GustBlow
+05:50:12.284 event 108.4 GustEnd
+05:50:20.274 event 116.4 GustWarn
+05:50:20.287 wind: rises from the left, pan -0.80
+05:50:22.784 event 118.9 GustBlow
+05:50:23.848 event 120.0 DuskWarn
+05:50:26.288 event 122.4 GustEnd
+05:50:29.429 autoplay: step 24 (result shown: flag 3, 6 there, rope left 0.03, 126 s, dusk=false)
+# emulator run r4-wide, app code at commit 36d29e9; lines matching: step (9|10|11|21|22|23|24) |Gust|Slipped|Rescued|Fell|lifted|wind:|Dusk
+05:44:05.182 event 60.7 GustWarn
+05:44:05.192 wind: rises from the left, pan -0.80
+05:44:07.695 event 63.2 GustBlow
+05:44:09.946 event 65.5 Slipped 2
+05:44:11.197 event 66.8 GustEnd
+05:44:11.213 autoplay: step 9 (first gust not held, exactly one slipped)
+05:44:12.480 event 68.0 Rescued 2
+05:44:12.743 autoplay: climber 2 lifted back by gaze
+05:44:12.743 autoplay: step 10 (that climber pinched, lifted and back on the rope: climber 2 Walk)
+05:44:19.198 event 74.8 GustWarn
+05:44:19.212 wind: rises from the right, pan 0.80
+05:44:21.704 event 77.3 GustBlow
+05:44:25.234 event 80.8 GustEnd
+05:44:25.512 autoplay: step 11 (a gust held from its warning to its end, nobody slipped on that rope: ropes [4], 0 slipped elsewhere)
+05:44:40.697 event 88.8 GustWarn
+05:44:40.701 wind: rises from the left, pan -0.80
+05:44:43.197 event 91.3 GustBlow
+05:44:46.698 event 94.8 GustEnd
+05:44:54.709 event 102.8 GustWarn
+05:44:54.718 wind: rises from the right, pan 0.80
+05:44:57.039 event 105.1 GustEnd

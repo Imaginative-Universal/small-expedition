@@ -14,7 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CODE = "app/src/main/java/com/jamesashley/expedition/"
 F, W, B = 0, 1, 2
-# story: (code it covers, log lines to keep, stills as (run, log text to find, seconds after it, name))
+# story: (code it covers, log lines to keep, stills as (run, log text to find, seconds after it, name, and for a
+# close-up the part of the 2160 px frame, as ffmpeg's crop))
 STORIES = {
     "story-001-rope": (
         ["sim/Ropes.kt", "sim/Expedition.kt", "play/Grabber.kt", "view/Live.kt"], r"step (0|1|23) |event .*(Tied|Peg)|payout",
@@ -33,7 +34,7 @@ STORIES = {
          (F, "autoplay: step 5 ", 1.2, "both-hops-and-flag-3")]),
     "story-005-look": (
         ["sim/Expedition.kt", "play/Grabber.kt", "view/ClimbView.kt"], r"step (7|8) ",
-        [(B, "autoplay: step 7 ", -0.35, "ghost-rope"), (F, "autoplay: step 8 ", -0.4, "gaze-pull-to-flag-3"),
+        [(B, "autoplay: step 7 ", -0.5, "ghost-rope", "620:620:850:820"), (F, "autoplay: step 8 ", -0.4, "gaze-pull-to-flag-3"),
          (F, "autoplay: step 8 ", 0.6, "tied-by-gaze")]),
     "story-006-wind": (
         ["sim/Weather.kt", "view/Live.kt", "view/ClimbView.kt"],
@@ -46,12 +47,13 @@ STORIES = {
          (F, "autoplay: step 14 ", 2.0, "camp-again-after-restart")]),
     "story-008-sound": (
         ["audio/Sounds.kt", "audio/Snd.kt", "audio/Tape.kt"], r"sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26) ",
-        [(F, "GustWarn", 1.5, "wind-warning"), (F, "'menu' at", 3.0, "menu-open")]),
+        [(F, "GustWarn", 1.5, "wind-warning"), (F, "'menu' at", 3.0, "menu-open"), (W, "'menu' at", 1.5, "menu-open-in-the-wind")]),
     "story-009-figures": (
         ["view/Paint.kt", "view/Puppet.kt", "view/Props.kt", "view/ClimbView.kt", "view/TitleView.kt"],
         r"view:|climb cost|frames:|title view",
-        [(F, "title: ready", 2.6, "six-at-the-title"), (F, "FlagPlanted flag 1", 1.2, "six-at-flag-1"),
-         (F, "autoplay: step 6 ", 1.5, "six-near-flag-2")]),
+        [(F, "title: ready", 2.6, "six-at-the-title"), (F, "TooSteep", -0.6, "six-at-flag-1", "760:760:1240:1400"),
+         (F, "autoplay: step 6 ", 0.4, "six-near-flag-2", "760:760:640:640"),
+         (B, "autoplay: step 5 ", 3.0, "camp-rope-and-flags-at-a-glance")]),
 }
 LINE = re.compile(r"^\d\d-\d\d (\d\d):(\d\d):([\d.]+)\s+\d+\s+\d+ [IWE] SmallExpedition: (.*)")
 
@@ -76,7 +78,7 @@ def main():
         out = ROOT / "production/qa/evidence" / story
         out.mkdir(parents=True, exist_ok=True)
         jobs = []
-        for i, (r, find, after, name) in enumerate(stills, 1):
+        for i, (r, find, after, name, *part) in enumerate(stills, 1):
             at = next((t for t, s in logs[r] if re.search(find, s)), None)
             if at is None:
                 print("MISSING in the log:", story, find)
@@ -84,7 +86,8 @@ def main():
             to = out / f"{i:02d}-{name}.png"
             sec = at + after - start[r] + off[r]
             cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{sec:.2f}", "-i",
-                   str(ROOT / "shots" / runs[r] / "raw.mp4"), "-frames:v", "1", "-vf", "scale=1080:1080", str(to)]
+                   str(ROOT / "shots" / runs[r] / "raw.mp4"), "-frames:v", "1", "-vf",
+                   f"crop={part[0]},scale=1080:1080" if part else "scale=1080:1080", str(to)]
             jobs.append((to, subprocess.Popen(cmd)))
         for to, job in jobs:
             job.wait()

@@ -1,0 +1,131 @@
+# emulator run r4-full, app code at commit 36d29e9; lines matching: sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26) 
+05:40:34.037 sound: bed
+05:40:35.916 sound: tune
+05:40:39.524 sounds: 26 ready, 0 failed (39.1 s of audio, made in 6269 ms)
+05:40:41.413 sound: hm
+05:40:42.753 sound: flutter
+05:40:44.112 sound: grab
+05:40:44.432 sound: payout
+05:40:45.746 sound: clink
+05:40:45.746 sound: snap
+05:40:46.019 sound: step
+05:40:54.429 sound: horn
+05:40:54.896 sound: cheer
+05:40:57.533 sound: creak
+05:41:06.069 sound: groan
+05:41:10.727 sound: takeback
+05:41:40.646 event 61.9 GustWarn
+05:41:40.649 wind: rises from the left, pan -0.80
+05:41:40.649 sound: wind
+05:41:43.159 event 64.4 GustBlow
+05:41:43.173 sound: gust
+05:41:45.405 sound: yelp
+05:41:46.106 sound: call
+05:41:48.780 sound: sigh
+05:41:54.656 event 75.9 GustWarn
+05:41:54.668 wind: rises from the right, pan 0.80
+05:41:57.159 event 78.4 GustBlow
+05:42:02.663 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
+05:42:09.839 press: 'menu/Resume' at Rect.fromLTRB(80.0, 161.0, 1040.0, 297.0)
+05:42:09.909 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.2 s, daylight 0.5446 then 0.5446, climbers moved 0.00000 m, the presses took 0 things in the scene)
+05:42:15.826 event 89.9 GustWarn
+05:42:15.835 wind: rises from the left, pan -0.80
+05:42:18.334 event 92.4 GustBlow
+05:42:29.834 event 103.9 GustWarn
+05:42:29.843 wind: rises from the right, pan 0.80
+05:42:33.395 sound: warm
+# emulator run r5-wind, app code at commit 36d29e9; lines matching: sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26) 
+05:48:15.005 sound: bed
+05:48:17.122 sound: tune
+05:48:19.445 sound: flutter
+05:48:20.652 sounds: 26 ready, 0 failed (39.1 s of audio, made in 6462 ms)
+05:48:21.143 sound: grab
+05:48:21.322 sound: payout
+05:48:21.965 sound: clink
+05:48:23.123 sound: hm
+05:48:23.705 event 4.4 GustWarn
+05:48:23.720 sound: snap
+05:48:23.720 wind: rises from the left, pan -0.80
+05:48:23.720 sound: wind
+05:48:24.099 sound: step
+05:48:26.208 event 6.9 GustBlow
+05:48:26.220 sound: gust
+05:48:26.601 sound: creak
+05:48:38.042 event 18.4 GustWarn
+05:48:38.061 wind: rises from the right, pan 0.80
+05:48:40.542 event 20.9 GustBlow
+05:48:42.785 sound: yelp
+05:48:43.491 sound: call
+05:48:50.814 sound: tumble
+05:48:52.048 event 32.4 GustWarn
+05:48:52.052 wind: rises from the left, pan -0.80
+05:48:54.557 event 34.9 GustBlow
+05:48:57.756 sound: sigh
+05:48:58.510 sound: cheer
+05:49:01.170 sound: takeback
+05:49:04.001 sound: horn
+05:49:04.901 sound: knock
+05:49:06.056 event 46.4 GustWarn
+05:49:06.070 wind: rises from the right, pan 0.80
+05:49:08.565 event 48.9 GustBlow
+05:49:13.925 sound: recoil
+05:49:14.038 autoplay: step 25 (a rope let go of at its start sprang back: meter 0.026, was 0.026)
+05:49:20.070 event 60.4 GustWarn
+05:49:20.080 wind: rises from the left, pan -0.80
+05:49:21.799 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
+05:49:21.869 menu: open, all sounds paused
+05:49:25.963 press: 'menu/Resume' at Rect.fromLTRB(80.0, 161.0, 1040.0, 297.0)
+05:49:26.028 menu: closed, sounds go on
+05:49:26.029 autoplay: step 26 (menu opened in the wind, the gust waited: Warn, 1.77 s in; same: open 4.1 s, daylight 0.5855 then 0.5855, climbers moved 0.00000 m, the presses took 0 things in the scene)
+05:49:26.756 event 62.9 GustBlow
+05:49:38.259 event 74.4 GustWarn
+05:49:38.272 wind: rises from the right, pan 0.80
+05:49:40.767 event 76.9 GustBlow
+05:49:52.272 event 88.4 GustWarn
+05:49:52.282 wind: rises from the left, pan -0.80
+05:49:54.780 event 90.9 GustBlow
+05:50:06.273 event 102.4 GustWarn
+05:50:06.287 wind: rises from the right, pan 0.80
+05:50:08.776 event 104.9 GustBlow
+05:50:20.274 event 116.4 GustWarn
+05:50:20.287 wind: rises from the left, pan -0.80
+05:50:22.784 event 118.9 GustBlow
+05:50:23.862 sound: bell
+05:50:30.592 sound: warm
+# emulator run r4-wide, app code at commit 36d29e9; lines matching: sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26) 
+05:42:59.734 sound: bed
+05:43:01.045 sound: tune
+05:43:05.403 sounds: 26 ready, 0 failed (39.1 s of audio, made in 6065 ms)
+05:43:07.130 sound: hm
+05:43:08.474 sound: flutter
+05:43:09.826 sound: grab
+05:43:10.142 sound: payout
+05:43:11.480 sound: clink
+05:43:11.480 sound: snap
+05:43:11.740 sound: step
+05:43:20.108 sound: horn
+05:43:20.577 sound: cheer
+05:43:22.429 sound: creak
+05:43:30.953 sound: groan
+05:43:35.133 sound: takeback
+05:44:05.182 event 60.7 GustWarn
+05:44:05.192 wind: rises from the left, pan -0.80
+05:44:05.192 sound: wind
+05:44:07.695 event 63.2 GustBlow
+05:44:07.712 sound: gust
+05:44:09.949 sound: yelp
+05:44:10.635 sound: call
+05:44:12.494 sound: sigh
+05:44:19.198 event 74.8 GustWarn
+05:44:19.212 wind: rises from the right, pan 0.80
+05:44:21.704 event 77.3 GustBlow
+05:44:27.828 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
+05:44:35.313 press: 'menu/Resume' at Rect.fromLTRB(80.0, 161.0, 1040.0, 297.0)
+05:44:35.398 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.5 s, daylight 0.5480 then 0.5480, climbers moved 0.00000 m, the presses took 0 things in the scene)
+05:44:40.697 event 88.8 GustWarn
+05:44:40.701 wind: rises from the left, pan -0.80
+05:44:43.197 event 91.3 GustBlow
+05:44:54.709 event 102.8 GustWarn
+05:44:54.718 wind: rises from the right, pan 0.80
+05:44:58.261 sound: warm
+05:45:02.852 sound: dry
