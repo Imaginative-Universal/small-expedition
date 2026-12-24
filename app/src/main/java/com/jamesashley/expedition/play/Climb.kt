@@ -47,7 +47,7 @@ class Climb(private val the: TheGame) : Chapter() {
         Boards.outline = run.level?.let { l -> l.ledges.map { it.at } + l.peaks.map { it.tip } } ?: emptyList()
         grabber = Grabber(ctx); palms = Palms(ctx)
         the.trip.seen = which
-        m.appear()
+        m.appear(); the.climbing.value = true
         Log.i(Kit.TAG, "climb: expedition ${the.trip.id} ${Place.said(stand)}")
     }
 
@@ -65,7 +65,7 @@ class Climb(private val the: TheGame) : Chapter() {
         view.draw(run, events, dt, game.fade)
         if (!drawn) { drawn = true; the.between.end() }
         val t2 = System.nanoTime()
-        the.sounds.climb(run, events, dt)
+        the.sounds.climb(run, events, dt, view.cast)
         if (ctx.autoplay) the.auto.saw(run, events)
         if (view.risen) hint(dt)
         run.result?.let {
@@ -128,7 +128,7 @@ class Climb(private val the: TheGame) : Chapter() {
     }
 
     override fun dispose() {
-        the.hideHint(); the.sounds.quiet(); mountain?.let { the.mountains.keep(it) }; the.hideResult()
+        the.climbing.value = false; the.hideHint(); the.sounds.quiet(); mountain?.let { the.mountains.keep(it) }; the.hideResult()
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 

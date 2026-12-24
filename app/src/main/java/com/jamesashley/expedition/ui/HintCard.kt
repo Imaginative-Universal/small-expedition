@@ -17,8 +17,9 @@ import com.jamesashley.expedition.kit.ui.Ink
 import com.jamesashley.expedition.kit.ui.Plate
 import kotlinx.coroutines.delay
 
-/** How long a frame stays, ms. */
-private const val FRAME_MS = 1600L
+/** How long a frame stays, ms: the three have been seen in two seconds, and the last, the effect, stays a little. */
+private const val FRAME_MS = 700L
+private const val LAST_MS = 1300L
 
 /**
  * One small wordless card, [PanelSize.HINT_W] x [PanelSize.HINT_H] dp, for a player who has done nothing for a while:
@@ -30,7 +31,7 @@ fun HintCard(idea: Hint, gaze: Boolean) {
     val frames = remember(idea, gaze) { HintArt.frames(idea, gaze) }
     var frame by remember(idea, gaze) { mutableIntStateOf(0) }
     // By the clock, not Compose's frame clock: see the kit's Plate on panels that were parked.
-    LaunchedEffect(idea, gaze) { while (true) { delay(FRAME_MS); frame = (frame + 1) % frames.size } }
+    LaunchedEffect(idea, gaze) { while (true) { delay(if (frame == frames.size - 1) LAST_MS else FRAME_MS); frame = (frame + 1) % frames.size } }
     Plate(Modifier.fillMaxSize(), corner = 12.dp, opens = false) {
         Box(Modifier.fillMaxSize().padding(6.dp)) {
             Cuts(frames[frame], HintArt.W, HintArt.H, Modifier.fillMaxSize())

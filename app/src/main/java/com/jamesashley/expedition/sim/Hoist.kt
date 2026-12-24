@@ -30,7 +30,7 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
     val at get() = way(up, swing)
     val shown get() = Basket(up, at, pulley, handle, notch / tu.haulNotches.toFloat(), hand >= 0)
     /** It can be pulled now: from the start where it stands in the camp, else once its load is there. */
-    val open get() = !done && w.phase == Phase.Climb && (bottom === w.camp || trek.level.legs[trek.leg].basket)
+    val open get() = !done && trek.still <= 0f && w.phase == Phase.Climb && (bottom === w.camp || trek.level.legs[trek.leg].basket)
 
     /** A pinch on the handle or the rope over it. */
     fun take(h: Int, p: P3, eye: P3, look: P3): Boolean {

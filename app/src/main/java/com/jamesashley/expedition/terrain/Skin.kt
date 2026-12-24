@@ -138,7 +138,7 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
         for (o in big until f.size - big) core[o] = f[o] < 0 && f[o - 1] < 0 && f[o + 1] < 0 && f[o - nx] < 0 && f[o + nx] < 0 && f[o - big] < 0 && f[o + big] < 0
         for (k in 1 until nz - 1) for (j in 1 until ny - 1) for (i in 1 until nx - 1) { val o = ix(i, j, k); if (core[o]) for (c in -1..1) for (b in -1..1) for (a in -1..1) if (a * a + b * b + c * c <= 2) keep[o + a + b * nx + c * big] = true }
         for (k in 1 until nz - 1) if (zs[k] < -0.05f) for (j in 1 until ny - 1) if (ys[j] > 0.05f || hung) for (i in 1 until nx - 1) { val o = ix(i, j, k); if (f[o] >= 0f || keep[o]) continue
-            val x = xs[i]; val y = ys[j]; if ((shape as Shape).level.peaks.any { y > it.tip.y - 0.07f && abs(x - it.tip.x) < 0.07f }) continue; f[o] = 1e-4f; mended++ }
+            val x = xs[i]; val y = ys[j]; if ((shape as Shape).fine(x, y)) continue; f[o] = 1e-4f; mended++ }
     }
 
     /** What one thread needs: a shape of its own, and the crossings it finds: place and slope of the surface on every grid edge it cuts. */

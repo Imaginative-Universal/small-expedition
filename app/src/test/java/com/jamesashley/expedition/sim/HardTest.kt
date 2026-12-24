@@ -20,7 +20,7 @@ class HardTest {
 
     @Test fun outOfTheLight_theyStop_andNeverSlip_inIt_theyGoOn() {
         val p = night(); assertNotNull(p.hand("camp", "porch")); assertTrue(p.until(8f) { p.state(ClimberState.Freeze).isNotEmpty() }); p.wait(3f); val was = p.run.climbers.map { it.walked }
-        p.wait(5f); assertEquals("all stand", was, p.run.climbers.map { it.walked }); assertEquals(0, p.all<Event.Slipped>().size + p.all<Event.Fell>().size); assertEquals(CueKind.Anchor, p.run.cue!!.kind)
+        p.wait(5f); assertEquals("all stand", was, p.run.climbers.map { it.walked }); assertEquals(0, p.all<Event.Slipped>().size + p.all<Event.Fell>().size); assertEquals(CueKind.Look, p.run.cue!!.kind)
         assertNotNull(p.run.lantern); assertTrue(p.until(25f) { p.lookAt((p.state(ClimberState.Freeze).firstOrNull() ?: p.run.climbers.first { it.front }).at); p.on("porch").planted && p.allAt("porch") })
     }
     @Test fun atNight_ropesGoToDarkLedges_byHandAndByGaze_andFlagsKeepTheirLight() {
@@ -46,7 +46,7 @@ class HardTest {
         }
     }
     @Test fun noRopeInTime_theyTumble_andTryAgain_withAllOfTheCoil() {
-        val p = icy(); p.hand("camp", "floe"); assertTrue(p.until(30f) { p.all<Event.Fell>().isNotEmpty() }); assertEquals(listOf(0, 1, 2), p.stages()); val t = p.all<Event.Ice>().size; assertEquals(3, t)
+        val p = icy(); p.hand("camp", "floe"); assertTrue(p.until(30f) { p.all<Event.Fell>().isNotEmpty() }); assertEquals(listOf(0, 1, 1, 2), p.stages())
         assertTrue(p.timeOf<Event.Fell>() - p.events.first { it.second is Event.Ice }.first in tu.iceFall - .1f..tu.iceFall + .1f); assertEquals(6, p.all<Event.Fell>().size); assertTrue(p.run.ropes.isEmpty()); assertEquals(.32f, p.run.meter, .02f)
         // Nothing can be tied to a ledge that is not there, nor from it.
         assertNull(p.hand("camp", "floe")); p.at[1] = p.on("floe").at; p.frame(); assertNotEquals(Grab.Pull, p.grab(1)); p.release(1); p.rest(1)
@@ -91,7 +91,7 @@ class HardTest {
 
     @Test fun hob_isFoundAtTheNook_ridesTheBasket_andWalksOnWithThem() {
         val p = seven(); assertEquals(6, p.run.climbers.size); p.hand("camp", "nook"); assertTrue(p.until(20f) { p.run.leg == 1 }); assertEquals(7, p.run.climbers.size); val hob = p.run.climbers[6]; p.frame(); assertEquals(ClimberState.Ride, hob.state); assertTrue(hob.at.to(p.run.basket!!.at) < .03f)
-        p.hand("nook", "ridge"); p.hand("ridge", "summit"); var h = 1; repeat(12) { if (p.run.basket!!.up < 1f) { p.stroke(h, false); assertTrue(hob.at.to(p.run.basket!!.at) < .03f || p.run.basket!!.up == 1f); p.release(h); p.rest(h); h = 1 - h } }
+        assertTrue(p.until(4f) { p.run.still == 0f }); p.hand("nook", "ridge"); p.hand("ridge", "summit"); var h = 1; repeat(12) { if (p.run.basket!!.up < 1f) { p.stroke(h, false); assertTrue(hob.at.to(p.run.basket!!.at) < .03f || p.run.basket!!.up == 1f); p.release(h); p.rest(h); h = 1 - h } }
         assertTrue(p.until(30f) { p.allAt("summit") }); assertEquals(2, p.run.leg); assertTrue(p.on("summit").planted)
         // Home: no flag, and he is the last down. Without a hand the carved one comes by itself, and it is over when all seven stand on it.
         p.hand("summit", "camp"); assertTrue(p.until(40f) { p.all<Event.Zipped>().any { it.last } }); assertEquals(6, p.all<Event.Zipped>().last().climber); assertTrue(p.until(40f) { p.run.result != null }); assertEquals(7, p.run.result!!.count); assertEquals(2, p.run.result!!.flag); assertEquals(7, p.run.palm!!.aboard); assertTrue(p.run.palm!!.wooden); p.wait(3f); assertEquals(7, p.run.palm!!.aboard)

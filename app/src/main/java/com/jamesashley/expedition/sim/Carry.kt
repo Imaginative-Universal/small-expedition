@@ -61,7 +61,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     /** Which hand it is: the one they are on; else one near the mountain, before the carved one. */
     private fun choose(dt: Float) {
         if (aboard.isNotEmpty() && who != WOOD) {
-            if (open[who].at == null) { lost += dt; if (lost > tu.lossGrace) { setBack(); who = -1 } else return }
+            if (open[who].at == null) { lost += dt; if (lost > tu.lossGrace) { if (w.phase == Phase.Done) underneath() else { setBack(); who = -1 } } else return }
         }
         lost = 0f
         if (aboard.isEmpty()) {
@@ -136,6 +136,10 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
         else if (woodTo === l) { if (woodWay >= 1f) shy = null }
         else { next = l; nextFor = 0f }
     }
+    /** The end, and the hand that held them has gone: the carved one is there in its place, so that nobody falls out of the last scene. */
+    private fun underneath() { who = WOOD; wood = at; woodTo = w.goal; woodWay = 1f; next = null }
+    /** An open hand of the player's own is to be seen. */
+    val offered get() = open[0].at != null || open[1].at != null
     private fun toward(l: Ledge) = P3(trek.eye.x - l.at.x, 0f, trek.eye.z - l.at.z).unit()
     private fun beside(l: Ledge): P3 { val n = P3(l.normal.x, 0f, l.normal.z); return l.at + (if (n.len() > 0.3f) (n.unit() + toward(l)).unit() else toward(l)) * tu.woodOff }
     private fun go(l: Ledge) { woodFrom = wood!!; woodTo = l; woodWay = 0f; woodRest = 0f }

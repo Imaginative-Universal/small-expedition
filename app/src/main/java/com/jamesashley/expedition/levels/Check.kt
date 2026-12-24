@@ -62,6 +62,8 @@ data class Bounds(
     /** The seated player's eye over a table top, and how far a hand goes from it. */
     val eye: P3 = P3(0f, 0.45f, 0.75f),
     val reach: Float = 0.75f,
+    /** How much higher the eye is when the player stands up at the same mountain. */
+    val rise: Float = 0.35f,
     /** Ledges a player must pick by eye are this far apart, seen from [eye] (rope-and-party.md, `gazeWide`). */
     val look: Float = 11f,
     /** A hop of a way is no steeper than this share of what they can climb; of another way, [otherShare]. */

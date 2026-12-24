@@ -9,10 +9,13 @@ internal class Lamp(private val trek: Trek) {
     val on get() = Idea.Night in trek.level.ideas && trek.sky == Sky.Night && w.phase == Phase.Climb
     val shown: Lantern? get() { val l = trek.look; return if (on && l != null) Lantern(trek.eye, l, tu.lampWide) else null }
 
+    /** Somebody has stood in the dark and been found by the light: until then the mark comes sooner. */
+    var taught = false; private set
+
     fun step(dt: Float) {
         val night = on; val k = 1 - exp(-dt / EASE)
         for (a in w.anchors) a.lit += ((if (night) light(a.at) else 1f) - a.lit) * k
-        for (c in trek.party.all) { if (!night || light(c.at) >= HALF) c.shade = 0f else c.shade += dt; c.dark = c.shade >= tu.lampGrace }
+        for (c in trek.party.all) { if (!night || light(c.at) >= HALF) { if (c.shade >= tu.lampFirst) taught = true; c.shade = 0f } else c.shade += dt; c.dark = c.shade >= tu.lampGrace }
     }
     /** 1 in the light, 0 in the dark, less toward the edge. */
     private fun light(p: P3): Float {

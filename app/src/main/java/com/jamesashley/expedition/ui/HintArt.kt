@@ -192,23 +192,24 @@ object HintArt {
             if (gaze) { eye(17f, 17f, if (f == 2) x + 2f else x - 8f, y - 2f); pinch(70f, 49f, closed = f != 1) }
         }
 
-        // ---- Gust: hold the rope still; lift back whoever slips.
+        // ---- Gust: the wind swings the rope; a pinch holds it still. One cause, one effect; getting somebody back is not told here.
         fun gust() {
             sky(0xFFE2AE7E.toInt())
-            fun streak(x: Float, y: Float, l: Float) = s.poly(Paint.SNOW, x, y, x + l * .8f, y - 1.2f, x + l, y, x + l * .8f, y + 1.2f)
-            streak(4f, 14f, 34f); streak(52f, 18f, 26f); streak(16f, 62f, 28f)
-            ledge(-6f, 30f, 18f); ledge(88f, 34f, 18f)
-            rope(8f, 29f, 92f, 33f, 9f)
-            fun hand(x: Float, y: Float, mirrored: Boolean = false) = if (gaze) { eye(17f, 52f, x, y); pinch(66f, 49f) } else pinch(x, y, mirrored = mirrored)
-            when (f) {
-                0 -> { climber(Paint.YELLOW, 38f, 39f); arrow(60f, 52f, 82f, 52f); streak(20f, 46f, 14f) }
-                1 -> { climber(Paint.YELLOW, 38f, 39f); hand(58f, 40f) }
-                else -> {
-                    s.line(ink, 1f, 46f, 40f, 46f, 45f)
-                    s.climber(Paint.YELLOW, 46f, 46f, 2.6f)
-                    arrow(60f, 56f, 60f, 40f)
-                    hand(43.6f, 45f, mirrored = true)
-                }
+            fun streak(x: Float, y: Float, l: Float) = s.poly(Paint.SNOW, x, y, x + l * .8f, y - 2f, x + l, y, x + l * .8f, y + 2f)
+            val drift = f * 9f
+            streak(2f + drift, 15f, 40f); streak(40f + drift, 24f, 34f); streak(6f + drift, 60f, 36f); streak(48f + drift, 68f, 32f)
+            arrow(8f, 33f, 34f, 33f)
+            ledge(-6f, 36f, 18f); ledge(88f, 38f, 18f)
+            if (f == 0) {
+                // Swinging: where it was a moment ago, and where it is now, with whoever is on it thrown off their feet.
+                rope(8f, 35f, 92f, 37f, 4f)
+                rope(8f, 35f, 92f, 37f, 22f)
+                s.line(ink, 1f, 52f, 51f, 56f, 55f)
+                climber(Paint.YELLOW, 58f, 64f)
+            } else {
+                rope(8f, 35f, 92f, 37f, 9f)
+                climber(Paint.YELLOW, if (f == 1) 42f else 56f, 44f)
+                if (gaze) { eye(17f, 62f, 70f, 43f); pinch(66f, 56f) } else pinch(70f, 43f)
             }
         }
 
@@ -226,35 +227,32 @@ object HintArt {
             eye(if (f == 2) 22f else 80f, 64f, x + if (f == 2) -8f else 8f, y + 6f)
         }
 
-        // ---- Ice: take the rope from behind them and use it ahead.
+        // ---- Ice: it cracks under them and falls, so the next rope has to be there.
         fun ice() {
             sky(Paint.CANVAS.hex())
-            disc3()
-            ledge(2f, 56f, 22f, Paint.ICE); ledge(38f, 42f, 24f, Paint.ICE); ledge(74f, 28f, 22f, Paint.ICE)
-            s.line(ink, 1f, 6f, 55f, 10f, 59f, 9f, 62f, 14f, 66f)
-            s.line(ink, 1f, 17f, 55f, 15f, 58f, 18f, 61f)
-            climber(Paint.YELLOW, 49f, 41f)
-            val behindA = 17f to 54f; val behindB = 43f to 40f
-            val ahead = 57f to 40f; val top = 82f to 26f
-            when (f) {
-                0 -> {
-                    rope(behindA.first, behindA.second, behindB.first, behindB.second, 5f)
-                    ring(30f, 52f)
-                    if (gaze) { eye(17f, 18f, 30f, 52f); pinch(68f, 50f) } else pinch(30f, 52f)
+            fun crack(vararg at: Float) = s.line(ink, 1.8f, *at)
+            ledge(64f, 34f, 30f)
+            val a = 26f to 46f; val b = 70f to 32f
+            if (f < 2) {
+                ledge(8f, 48f, 34f, Paint.ICE)
+                climber(Paint.YELLOW, 18f, 47f)
+                if (f == 0) { crack(30f, 47f, 33f, 52f, 29f, 57f) }
+                else {
+                    crack(30f, 47f, 33f, 52f, 27f, 56f, 30f, 62f); crack(12f, 49f, 17f, 54f, 14f, 59f); crack(40f, 49f, 36f, 53f)
+                    rope(a.first, a.second, b.first, b.second, 5f)
+                    ring(b.first, b.second)
+                    if (gaze) { eye(22f, 17f, b.first, b.second); pinch(66f, 54f) } else pinch(b.first, b.second)
                 }
-                1 -> {
-                    rope(behindA.first + 4f, 66f, 34f, 34f, -4f)
-                    arrow(38f, 20f, 62f, 14f)
-                    if (gaze) { eye(17f, 18f, 34f, 34f); pinch(68f, 50f) } else pinch(34f, 34f, mirrored = true)
-                }
-                else -> {
-                    rope(ahead.first, ahead.second, top.first, top.second, 5f)
-                    ring(top.first, top.second)
-                    if (gaze) { eye(17f, 18f, top.first, top.second); pinch(68f, 50f, closed = false) } else pinch(top.first, top.second)
-                }
+            } else {
+                // Gone, in pieces; whoever was on it is across.
+                val ice = Paint.ICE.hex(); val rock = Paint.STONE.hex()
+                s.poly(rock, 6f, 60f, 18f, 63f, 14f, 71f); s.poly(ice, 5f, 57f, 19f, 60f, 18f, 63f, 6f, 60f)
+                s.poly(rock, 27f, 64f, 40f, 60f, 36f, 70f); s.poly(ice, 26f, 61f, 40f, 57f, 40f, 60f, 27f, 64f)
+                for (x in floatArrayOf(14f, 24f, 34f)) crack(x, 42f, x, 50f)
+                climber(Paint.YELLOW, 74f, 33f)
+                if (gaze) { eye(22f, 17f, 74f, 27f); pinch(66f, 54f, closed = false) }
             }
         }
-        private fun disc3() { for (i in 0..2) s.disc(Paint.ICE, 6f + i * 3.4f, 69f + (i % 2) * 2f, 1.4f) }
 
         // ---- Haul: pull the handle down, hand over hand, and the basket comes up.
         fun haul() {

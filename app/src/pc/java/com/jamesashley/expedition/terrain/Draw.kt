@@ -72,6 +72,8 @@ internal class Draw(private val eye: P3, look: P3, private val w: Int = 1200, pr
             if (ropes) { var a = m.level.camp; for (l in m.level.legs) for (k in l.way) { val b = m.level.ledge(k); d.rope(m.level.rope(a.key, b.key)); a = b } }
             d.save(name)
         }
+        /** Its black outline from the seated eye, as a stranger would be shown it. */
+        fun black(m: Massif, name: String) { val d = Draw(P3(0f, 0.45f, 0.80f), P3(0f, 0.34f, 0f), fov = 82f); d.c.fill(0.9f); d.mesh(m.mesh, m.level.sky); for (i in d.zb.indices) if (d.zb[i] < 1e8f) d.c.fill(0f, i * 3, i * 3 + 3); d.save(name) }
         /** The mountain on the board [t], seen from [eye]. */
         fun on(m: Massif, t: Tabletop, name: String, eye: P3, at: P3, fov: Float) { val d = Draw(eye, at, fov = fov); d.board(t); d.mesh(m.standing(t).mesh, m.level.sky)
             var a = m.level.camp; for (l in m.level.legs) for (k in l.way) { val b = m.level.ledge(k); d.rope(m.level.rope(a.key, b.key)); a = b }; d.party(Shape(m.level).shelves[0]); d.save(name) }

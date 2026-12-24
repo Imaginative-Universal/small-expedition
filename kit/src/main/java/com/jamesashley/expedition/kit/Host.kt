@@ -187,6 +187,8 @@ class SceneContext(val context: Context, val root: Entity, val sfx: Sfx, val wal
         internal set
     /** Ends the app, as the menu's Quit does (without asking). */
     var quit: () -> Unit = {}
+    /** Closes the menu and lets the game go on. */
+    var resume: () -> Unit = {}
         internal set
 
     /** The panel entity [id] (null until the attachments are made). */
@@ -407,6 +409,7 @@ private fun Host(make: () -> FuiScene) {
             ctx.scope = kotlinx.coroutines.CoroutineScope(scope.coroutineContext + kotlinx.coroutines.SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job]) +
                 kotlinx.coroutines.CoroutineExceptionHandler { _, e -> Log.e(Kit.TAG, "work beside the frame loop failed", e) })
             ctx.quit = { quit() }
+            ctx.resume = { ask = ""; menuOpen = false }
             scene.ctx = ctx
             scope.launch {
                 ctx.mPerDp = lengths.dpToLength(1000.dp, LengthUnit.Meters) / 1000f

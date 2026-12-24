@@ -131,17 +131,26 @@ class CardsRenderTest {
         val words = cardWords(card)
         val long = words.heading.length > 18
         title(words.heading, if (long) Type.HEADING_LONG else Type.HEADING, if (long) 2 else 3)
-        photo(if (card.level == 0) 0 else card.level, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
+        // A lost run has no photograph: the wood-cut.
+        if (card.lost == null) photo(card.level, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
+        else cuts(Art.picture(card.level), Art.W, Art.H, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
         g.color = ink; g.stroke = BasicStroke(2f); g.drawRect(Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
         val signed = card.lost == null
         val sign = if (signed) Type.line(Type.SIGN) else 0
-        val used = text(words.story, Face.WORDS_X, Face.WORDS_Y, Face.WORDS_W, Face.WORDS_H - sign, Type.DIARY, Type.DIARY_LINE, 5, left = true)
-        if (signed) text("Ada", Face.WORDS_X + Face.WORDS_W - 50, Face.WORDS_Y + (Face.WORDS_H - sign - used) / 2 + used, 50, sign, Type.SIGN)
+        val free = card.free?.takeIf { card.level == 0 && card.lost == null }
+        val more = below(card.there) != null || (card.lost == null && card.level == LAST) || free != null
+        val column = if (more) Face.WORDS_H else Face.WORDS_BIG_H
+        val used = text(words.story, Face.WORDS_X, Face.WORDS_Y, Face.WORDS_W, column - sign, if (more) Type.DIARY else Type.DIARY_BIG,
+            if (more) Type.DIARY_LINE else Type.DIARY_BIG_LINE, 5, left = true)
+        if (signed) text("Ada", Face.WORDS_X + Face.WORDS_W - 50, Face.WORDS_Y + (column - sign - used) / 2 + used, 50, sign, Type.SIGN)
         val who = below(card.there)
         val hob = card.lost == null && card.level == LAST
-        if (who == null && !hob) text(words.figures, 24, Face.ALONE_Y, w - 48, Face.ALONE_H, Type.FIGURES_ALONE)
+        if (free != null) {
+            text(heightLine(free), 24, Face.FIGURES_Y, w - 48, Face.FIGURES_H, Type.FIGURES, bold = true)
+            text(who ?: words.figures, 24, Face.BELOW_Y, w - 48, Face.BELOW_H, Type.FIGURES)
+        } else if (who == null && !hob) text(words.figures, 24, Face.ALONE_Y, w - 48, Face.ALONE_H, Type.FIGURES_ALONE)
         else {
-            text(words.figures, 24, Face.FIGURES_Y, w - 48, Face.FIGURES_H, if (words.figures.length > 36) Type.FIGURES_LONG else Type.FIGURES)
+            text(words.figures, 24, Face.FIGURES_Y, w - 48, Face.FIGURES_H, Type.FIGURES)
             if (who != null) text(who, 24, Face.BELOW_Y, w - 48, Face.BELOW_H, Type.BELOW, bold = true)
             else {
                 val label = "Hob is coming home."
@@ -156,14 +165,9 @@ class CardsRenderTest {
             }
         }
         if (card.lost == null) {
+            button(Places.restart, "Climb again")
             button(Places.next, words.main, Type.NEXT, main = true)
-            button(Places.restart, "Restart")
-            button(Places.move, "Move the mountain", Type.MOVE)
-        } else {
-            button(Places.tryAgain, words.main, Type.NEXT, main = true)
-            button(Places.moveAlone, "Move the mountain")
-        }
-        button(Places.quit, "Quit", Type.QUIT, color = textRed)
+        } else button(Places.tryAgain, words.main, Type.NEXT, main = true)
         save()
     }
 
@@ -175,7 +179,9 @@ class CardsRenderTest {
         result("result-8", won(8, 7, 7))
         result("result-some", won(4, up = 4))
         result("result-few", won(3, up = 2))
-        result("result-free", won(0))
+        result("result-free", won(0).copy(free = FreeClimb(3, 61, 58, 2)))
+        result("result-free-lower", won(0, up = 2).copy(free = FreeClimb(128, 100, 100, 5)))
+        for (i in FREE_LINES.indices) result("free-line-$i", won(0).copy(free = FreeClimb(i + 1, 47, 68, i)))
         result("result-dusk", ResultCard(3, List(6) { it < 2 }, 0.02f, 300f, lost = Lost.Dusk))
         result("result-storm", ResultCard(8, List(7) { it < 3 }, 0.30f, 5999f, lost = Lost.Storm))
         result("result-storm-none", ResultCard(8, List(7) { false }, 1.20f, 5999f, lost = Lost.Storm))
@@ -210,7 +216,10 @@ class CardsRenderTest {
         val f = Places.free
         box(left(f), top(f), f.w, f.h, raised, ink)
         photo(0, left(f) + 6, top(f) + 6, 100, 60)
-        text(if (best > 0) "Free Climb · Best $best" else "Free Climb", left(f) + 126, top(f), f.w - 132, f.h, Type.BUTTON, title = true, left = true)
+        if (best > 0) {
+            text("Free Climb", left(f) + 126, top(f) + 5, f.w - 132, Type.line(Type.BUTTON), Type.BUTTON, title = true, left = true)
+            text(freeRecord(100, best), left(f) + 126, top(f) + 5 + Type.line(Type.BUTTON), f.w - 132, Type.line(Type.LABEL), Type.LABEL, title = true, left = true)
+        } else text("Free Climb", left(f) + 126, top(f), f.w - 132, f.h, Type.BUTTON, title = true, left = true)
         button(Places.close, "Close")
         save()
     }
@@ -226,15 +235,14 @@ class CardsRenderTest {
     @Test fun titleAndSettings_fit() {
         for (more in listOf(false, true)) Sheet(if (more) "title-journal" else "title", PanelSize.TITLE_W, PanelSize.TITLE_H).run {
             title("SMALL EXPEDITION", Type.TITLE, 4)
-            text("Hob went up early. He has not come back.", 16, 90, w - 32, 32, Type.SUB)
-            cuts(Art.title(), Art.W, Art.TITLE_H, 32, 134, 496, 176)
+            text("Hob went up early. He has not come back.", 16, 90, w - 32, 36, Type.SUB)
             button(if (more) Places.beginBesideJournal else Places.begin, "BEGIN", main = true, spacing = 6)
             if (more) button(Places.journal, "Ada's diary", Type.MOVE)
             save()
         }
         Sheet("settings", PanelSize.SETTINGS_W, PanelSize.SETTINGS_H).run {
             title("SETTINGS", Type.HEADING, 3)
-            for ((label, y) in listOf("Sound" to 100, "Music" to 188, "Hand" to 276)) text(label, 32, y, 76, 72, Type.LABEL, bold = true, left = true)
+            for ((label, y) in listOf("Sound" to 100, "Music" to 188, "Hand" to 276)) text(label, 28, y, 80, 72, Type.LABEL, bold = true, left = true)
             for ((row, value) in listOf(Places.sound to 4, Places.music to 0)) row.forEachIndexed { i, p ->
                 val x = left(p); val foot = top(p) + p.h - 12
                 if (i == 0) text("Off", x, top(p), p.w, p.h - 12 - 0, Type.LABEL, bold = value == 0)
@@ -248,6 +256,12 @@ class CardsRenderTest {
             button(Places.handLeft, "Left")
             button(Places.handRight, "Right", main = true)
             button(Places.done, "Done")
+            save()
+        }
+        Sheet("settings-move", PanelSize.SETTINGS_W, PanelSize.SETTINGS_H).run {
+            title("SETTINGS", Type.HEADING, 3)
+            button(Places.moveMountain, "Move the mountain")
+            button(Places.doneBesideMove, "Done")
             save()
         }
         assertTrue(cut.joinToString("\n"), cut.isEmpty())

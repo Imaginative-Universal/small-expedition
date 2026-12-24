@@ -34,6 +34,15 @@ class Sounds(private val ctx: SceneContext) {
      */
     fun climb(run: Run, events: List<Event>, dt: Float, cast: Cast? = null) { watch.cast = cast; director.climb(run, events, dt, watch) }
 
+    /** The result card is shown, now. */
+    fun card() = director.card()
+
+    /** The mountain begins to go down for the next one: call it with `between.begin`. The next climb ends it by itself. */
+    fun sink() = director.sink()
+
+    /** Once a frame, always (`TheGame.always`): the snow that whirls between two mountains; at any other time it does nothing. */
+    fun whirl(dt: Float) = director.whirl(dt)
+
     /** Once a frame at the title. */
     fun title(dt: Float) = director.title(dt)
 

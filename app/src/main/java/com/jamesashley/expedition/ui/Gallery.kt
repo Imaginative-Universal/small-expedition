@@ -51,7 +51,7 @@ object Gallery {
                 Bitmap.createBitmap(560, 336, Bitmap.Config.ARGB_8888).apply { eraseColor(Paint.parkas[i % Paint.parkas.size].argb.toInt()) }.asImageBitmap()
             }
         }
-        JournalPanel(entries(done), best, {}, {}, photos)
+        JournalPanel(entries(done), best, {}, {}, photos, if (best > 0) 61 else 0)
     }
 
     private fun result(name: String, card: ResultCard) =
@@ -77,10 +77,12 @@ object Gallery {
     ) + (1..7).map { result("result-$it", won(it)) } + listOf(
         result("result-some", won(4, there = 4)),
         result("result-last", won(8, there = 7, of = 7)),
-        result("result-free", won(0)),
+        result("result-free", won(0).copy(free = FreeClimb(3, 61, 58, 2))),
+        result("result-free-lower", won(0, there = 5).copy(free = FreeClimb(12, 47, 68, 5))),
         result("result-dusk", ResultCard(3, List(6) { it < 2 }, 0.02f, 300f, lost = Lost.Dusk)),
         result("result-storm", ResultCard(8, List(7) { it < 3 }, 0.30f, 210f, lost = Lost.Storm)),
         settings("settings", 4, 3, false), settings("settings-off-left", 0, 5, true),
+        GalleryCard("settings-move", PanelSize.SETTINGS_W, PanelSize.SETTINGS_H) { SettingsPanel(3, 3, false, { _, _, _ -> }, {}, {}) },
     ) + Hint.entries.flatMap { idea -> listOf(hint(idea, false), hint(idea, true)) }
 }
 

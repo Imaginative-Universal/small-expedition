@@ -47,8 +47,8 @@ class DirectorTest {
         override var level: Level? = null; override var leg = 0; override var climbers: List<Climber> = List(6) { Soul(it) }
         override var anchors: List<Anchor> = listOf(Ledge(0, P3(0f, 0f, -0.5f), "camp")); override var palm: Palm? = null; override var basket: Basket? = null
         override var gust = Gust(GustStage.None, 0f, 1, 0f); override var result: Result? = null
-        override val phase = Phase.Climb; override val time = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f
-        override val coilOn get() = anchors[0]; override val ropes = emptyList<Rope>(); override val pull: Pull? = null; override val hover: Hover? = null; override var cue: Cue? = null
+        override val phase = Phase.Climb; override var time = 0f; override var gustIn = 99f; override var gustSide = 0; override var still = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f
+        override val coilOn get() = anchors[0]; override var ropes = emptyList<Rope>(); override val pull: Pull? = null; override val hover: Hover? = null; override var cue: Cue? = null
         override fun way(flag: Int) = emptyList<Anchor>()
         override fun drain(to: MutableList<Event>) {}
         fun soul(i: Int) = climbers[i] as Soul
@@ -60,18 +60,18 @@ class DirectorTest {
     private fun sound(e: Event): Sound? = when (e) {
         is Event.Grabbed -> Snd.GRAB; is Event.DryClick -> Snd.DRY; is Event.Tied -> if (e.tie == Tie.Peg) Snd.KNOCK else Snd.CLINK; is Event.Recoiled -> Snd.RECOIL
         is Event.TooSteep -> Snd.GROAN; is Event.TakenBack -> Snd.TAKEBACK; is Event.SteppedOn -> Snd.SNAP; is Event.FlagShown -> Snd.FLUTTER
-        is Event.FlagPlanted -> Snd.HORN; is Event.GustWarn -> null; is Event.GustBlow -> Snd.GUST; is Event.GustEnd -> null // the wind itself: below
+        is Event.FlagPlanted -> Snd.HORN; is Event.GustWarn -> Snd.RUSH; is Event.GustBlow -> Snd.GUST; is Event.GustEnd -> null // the wind itself: below
         is Event.Slipped -> Snd.YELP; is Event.Rescued -> Word.THANKS.by(e.climber); is Event.Fell -> Snd.TUMBLE; is Event.Waved -> Word.HELLO.by(e.climber)
         is Event.DuskWarn -> Snd.BELL; is Event.Done -> if (e.result.dusk) Snd.GENTLE else Word.JOY.by(0) /* and the band: below */; is Event.Zipped -> Word.WHOOP.by(e.climber); is Event.Caught -> Snd.PAT
         is Event.SteppedOnPalm -> Snd.PAT; is Event.SteppedOffPalm -> Snd.PAT; is Event.Ice -> arrayOf(Snd.ICE_GROAN, Snd.ICE_CRACK, Snd.ICE_FALL)[e.stage]
-        is Event.Hauled -> if (e.up) Snd.RATCHET else Snd.SLIPBACK; is Event.Wasted -> null /* ticks while it pulses: below */; is Event.Found -> Snd.FOUND
+        is Event.Hauled -> if (e.up) Snd.RATCHET else Snd.SLIPBACK; is Event.Wasted -> null /* ticks while it pulses: below */; is Event.Found -> Snd.FOUND; is Event.HobFound -> null // below
     }
 
     @Test fun every_event_is_heard_from_its_place() {
         for (side in intArrayOf(-1, 1)) {
             val p = P3(0.4f * side, 0f, -0.4f); val won = BooleanArray(6) { true }
             val all = listOf(Event.Grabbed(p, Target.Anchor), Event.DryClick(p), Event.Tied(p, 1, Tie.Anchor, false), Event.Tied(p, 1, Tie.Peg, false), Event.Recoiled(p), Event.TooSteep(p, 1), Event.TakenBack(p),
-                Event.SteppedOn(p, 1), Event.FlagShown(p, 1, 0, 1), Event.FlagPlanted(p, 1, 1), Event.GustBlow(p, side), Event.Slipped(p, 1), Event.Rescued(p, 1), Event.Fell(p, 1), Event.Waved(p, 1), Event.DuskWarn(p),
+                Event.SteppedOn(p, 1), Event.FlagShown(p, 1, 0, 1), Event.FlagPlanted(p, 1, 1), Event.GustWarn(p, side), Event.GustBlow(p, side), Event.Slipped(p, 1), Event.Rescued(p, 1), Event.Fell(p, 1), Event.Waved(p, 1), Event.DuskWarn(p),
                 Event.Done(p, Result(1, won, 0f, 9f, false)), Event.Done(p, Result(1, won, 0f, 9f, true)), Event.Zipped(p, 1, false), Event.Caught(p, 1), Event.SteppedOnPalm(p, 1), Event.SteppedOffPalm(p, 1),
                 Event.Ice(p, 0), Event.Ice(p, 1), Event.Ice(p, 2), Event.Hauled(p, true), Event.Hauled(p, false), Event.Found(p, "mitten"))
             for (e in all) {
@@ -114,7 +114,7 @@ class DirectorTest {
 
     @Test fun hob_says_hello_when_he_joins_and_thanks_when_he_is_up() {
         go(0.5f); run.climbers = List(7) { Soul(it) }; run.soul(6).state = ClimberState.Ride
-        run.basket = Basket(0.1f, P3(0f, 0f, -0.5f), P3(0.5f, 0.4f, -0.4f), P3(-0.5f, 0f, -0.4f), 0f, true); go(1.5f); assertNotNull(book[Word.HELLO.by(6)])
+        run.basket = Basket(0.1f, P3(0f, 0f, -0.5f), P3(0.5f, 0.4f, -0.4f), P3(-0.5f, 0f, -0.4f), 0f, true); go(2.5f); assertNotNull(book[Word.HELLO.by(6)])
         go(DT, Event.Hauled(P3(-0.3f, 0f, -0.5f), true)); assertTrue("the ratchet is at the pulley", book[Snd.RATCHET]!!.pan > 0f)
         repeat(30) { run.basket = Basket(0.1f + it * 0.01f, P3.ZERO, P3.ZERO, P3(-0.5f, 0f, -0.4f), 0f, true); go() }; assertTrue("the rope runs through the hand", book[Snd.PAYOUT]!!.let { it.volume > 0.02f && it.pan < 0f })
         run.basket = Basket(1f, P3.ZERO, P3.ZERO, P3.ZERO, 1f, false); go(1f); assertNotNull(book[Word.THANKS.by(6)])
@@ -139,15 +139,19 @@ class DirectorTest {
     private val won = Result(1, BooleanArray(7) { true }, 0f, 9f, false)
 
     @Test fun every_summit_has_its_own_bars_and_the_theme_comes_after_them() {
-        for (id in 1..8) for (walk in floatArrayOf(0.05f, 0.9f)) {
+        for (id in 1..8) for (walk in floatArrayOf(0.8f, 1.35f)) {
             val band = Desk(); val r = Fake(); val show = Play(); val d = Director(Book(), Head, band) {}; r.climbers = List(7) { Soul(it) }
             fun step(n: Int, vararg e: Event) { d.climb(r, e.toList(), DT, show); repeat(n - 1) { if (show.scene > 0) show.sceneT += DT; d.climb(r, emptyList(), DT, show) } }
-            step(10); band.struck.clear(); r.result = won; step(130, Event.FlagPlanted(P3.ZERO, 1, 2), Event.Done(P3.ZERO, won)); assertEquals(listOf(Piece.UP), band.struck.map { it.first }); assertEquals("nothing holds the fanfare down", 1f, band.level, 0.01f)
-            show.scene = id; show.sceneT = -walk; step(300)
+            step(10); band.struck.clear(); r.result = won; show.scene = id; show.sceneT = -walk; step(300, Event.FlagPlanted(P3.ZERO, 1, 2), Event.Done(P3.ZERO, won)); assertEquals("nothing holds the bars down", 1f, band.level, 0.01f)
             val p = Piece.of(id); assertEquals(2, band.struck.size); assertEquals(p, band.struck[1].first); assertEquals(walk, band.struck[1].second, 0.02f); assertEquals(walk + (p?.let { it.seconds + 0.4f } ?: 0f), band.cued, 0.02f)
             assertEquals("all seven sing on the last summit", id == 8, band.loud[Part.CHOIR.ordinal] > 0f); assertEquals("after the cut rope and the half ski the music is still", id == 4 || id == 6, band.loud.all { it == 0f })
             show.scene = 0; step(60); assertEquals("broken off: nothing begins again", 2, band.struck.size)
         }
+    }
+
+    @Test fun a_summit_without_a_scene_has_the_fanfare() {
+        val band = Desk(); val r = Fake(); val b = Book(); val d = Director(b, Head, band) {}; d.climb(r, emptyList(), DT, Play()); band.struck.clear(); r.result = won
+        d.climb(r, listOf(Event.Done(P3.ZERO, won)), DT, Play()); repeat(60) { d.climb(r, emptyList(), DT, Play()) }; assertEquals(listOf(null, Piece.UP), band.struck.map { it.first }); assertEquals(5f, band.cued, 0f); assertNotNull(b[Snd.HORN])
     }
 
     @Test fun the_free_climbs_summits_have_the_theme_and_their_voices() {
@@ -168,6 +172,69 @@ class DirectorTest {
         r.leg = 2; d.climb(r, listOf(Event.FlagPlanted(P3.ZERO, 1, 2)), DT); repeat(180) { d.climb(r, emptyList(), DT) }
         assertEquals(listOf<Pair<Piece?, Float>>(Piece.LIGHT to 0f), band.struck); assertEquals(DAWN, band.cued, 0f); assertEquals(null, b[Snd.HORN]); assertNotNull(b[Snd.FLUTTER]); assertNotNull(b[Word.JOY.by(3)]); assertEquals(1f, band.level, 0.01f)
     }
+
+    private class Cord(override val a: Anchor, override val b: Anchor) : Rope {
+        override val id = 1; override val exposure = 0.8f; override var held = false; override val fixed = false; override val loose = false; override val sway = 0f; override val tug = 0f
+        override val length = 0.3f; override val steepest = 0f; override val climbable = true; override fun point(t: Float, out: FloatArray, o: Int) { out[o] = a.at.x; out[o + 1] = a.at.y; out[o + 2] = a.at.z }; override fun slope(t: Float) = 0f
+    }
+
+    /** Heard before it blows, from its side; the held rope groans; and lets go when it drops, which nobody hears where no rope was held. */
+    @Test fun a_gust_comes_is_held_and_goes() {
+        val c = Cord(Ledge(1, P3(-0.3f, 0f, -0.4f), "a"), Ledge(2, P3(-0.3f, 0.1f, -0.4f), "b")); run.ropes = listOf(c)
+        for (hold in listOf(true, false)) {
+            book.turn(); c.held = hold; run.soul(1).rope = 1; run.gust = Gust(GustStage.Warn, 0.1f, 1, 0.1f); go(2f, Event.GustWarn(P3.ZERO, 1)); assertTrue(book[Snd.RUSH]!!.pan > 0.3f); assertEquals(null, book[Snd.STRAIN])
+            run.gust = Gust(GustStage.Blow, 1f, 1, 1f); go(3f, Event.GustBlow(P3.ZERO, 1)); run.gust = Gust(GustStage.None, 0f, 0, 0f); go(1f, Event.GustEnd(P3.ZERO))
+            if (hold) { assertTrue(book.all.count { it.sound === Snd.STRAIN } in 2..4); assertTrue(book[Snd.EASE]!!.pan < 0f); assertNotNull(book[Word.THANKS.by(1)]) } else { assertEquals(null, book[Snd.STRAIN]); assertEquals(null, book[Snd.EASE]) }
+        }
+    }
+
+    @Test fun what_is_certain_is_heard_before_it_shows() {
+        run.gustIn = 1f; run.gustSide = -1; repeat(60) { run.gustIn -= DT; go() }; assertTrue(book[Snd.RUSH]!!.pan < -0.3f); assertTrue(book[Snd.WIND]!!.let { it.volume > 0.02f && it.pan < 0f })
+        run.gustIn = 99f; run.gust = Gust(GustStage.Warn, 0f, -1, 0f); go(0.5f, Event.GustWarn(P3.ZERO, -1)); assertEquals("one rush a gust", 1, book.all.count { it.sound === Snd.RUSH })
+    }
+
+    @Test fun ice_cracks_once_then_twice_and_higher() {
+        class Sheet(override val crack: Float) : Anchor { override val id = 3; override val at = P3(0.2f, 0f, -0.4f); override val key = "ice"; override val kind = AnchorKind.Stone; override val normal = P3.UP; override val real = false; override val flag = 0; override val planted = false }
+        run.anchors = run.anchors + Sheet(0.4f); go(1f, Event.Ice(P3(0.2f, 0f, -0.4f), 1)); val one = book.all.filter { it.sound === Snd.ICE_CRACK }
+        run.anchors = run.anchors.take(1) + Sheet(0.75f); go(1f, Event.Ice(P3(0.2f, 0f, -0.4f), 1)); val two = book.all.filter { it.sound === Snd.ICE_CRACK }.drop(one.size)
+        assertEquals(1, one.size); assertEquals(2, two.size); assertTrue(two.all { it.rate > one[0].rate * 1.15f })
+    }
+
+    /** All at once: his flag, his find, himself. No horn, no chime, no cheer over it: his whistle, then his voice, then the storm again. */
+    @Test fun all_stands_still_when_hob_is_found() {
+        val band = Desk(); val b = Book(); val r = Fake(); val d = Director(b, Head, band) {}; r.level = mountain(8, Sky.Storm, Leg("a", 1f, listOf("a"))); r.time = 1f; repeat(60) { d.climb(r, emptyList(), DT) }; band.struck.clear(); b.turn()
+        r.climbers = List(7) { Soul(it) }; d.climb(r, listOf(Event.FlagPlanted(P3.ZERO, 1, 2), Event.Found(P3.ZERO, "ski")), DT); repeat(114) { d.climb(r, emptyList(), DT) }
+        assertEquals(listOf<Pair<Piece?, Float>>(Piece.HOB to 0f), band.struck); assertEquals(STILL, band.cued, 0f); assertNotNull(b[Snd.WHISTLED]); assertEquals(null, b[Snd.HORN]); assertEquals(null, b[Snd.FOUND]); assertEquals("nobody speaks before him: ${b.names}", emptySet<String>(), b.names.filter { n -> Word.values().any { n.startsWith(it.name.lowercase()) } }.toSet())
+        repeat(60) { d.climb(r, emptyList(), DT) }; assertNotNull(b[Word.HELLO.by(6)]); assertNotNull(b[Word.JOY.by(0)])
+    }
+
+    @Test fun hob_whistles_nearer_with_each_expedition_until_he_is_found() {
+        var last = 0f
+        for (id in 1..8) {
+            val b = Book(); val r = Fake(); val d = Director(b, Head, Still) {}; r.time = 1f
+            r.level = Level(id, "t", emptySet(), Sky.Dawn, 1, listOf(LedgeSpec("camp", P3(0f, 0f, -0.5f)), LedgeSpec("top", P3(-0.4f, 0.3f, -0.4f))), emptyList(), listOf(Leg("top", 1f, listOf("top"))), find = Find("ski", "top"))
+            repeat(60 * 60) { d.climb(r, emptyList(), DT) }; val all = b.all.filter { it.sound === Snd.WHISTLE }; assertTrue("$id: ${all.size}", all.size in 1..3); assertTrue(all[0].volume > last && all[0].volume <= 0.12f && all[0].pan < 0f); last = all[0].volume
+            if (id == 8) { r.climbers = List(7) { Soul(it) }; b.turn(); repeat(60 * 120) { d.climb(r, emptyList(), DT) }; assertEquals(null, b[Snd.WHISTLE]) }
+        }
+    }
+
+    @Test fun the_card_lets_the_last_bars_end_or_cuts_them_short() {
+        for (early in listOf(true, false)) {
+            val band = Desk(); val b = Book(); val r = Fake(); val show = Play(); val d = Director(b, Head, band) {}; d.climb(r, emptyList(), DT, show); r.result = won; show.scene = 3; show.sceneT = 0f; d.climb(r, emptyList(), DT, show)
+            val due = band.cued; repeat(if (early) 30 else 180) { d.climb(r, emptyList(), DT, show) }; band.struck.clear(); d.card(); assertNotNull(b[Snd.PAPER])
+            if (early) { assertEquals(null, band.struck.single().first); assertTrue(band.cued < 2f) } else { assertTrue(band.struck.isEmpty()); assertEquals(due, band.cued, 0f) }
+        }
+    }
+
+    /** One goes, one comes: something is always heard, and the theme waits until the new one stands. */
+    @Test fun one_mountain_sinks_and_the_next_rises() {
+        val band = Desk(); val b = Book(); val d = Director(b, Head, band) {}; d.climb(run, emptyList(), DT); d.whirl(DT); assertEquals("not in a climb", null, b[Snd.WIND])
+        d.sink(); assertNotNull(b[Snd.SINK]); assertTrue(band.cued > 1000f); repeat(27) { d.climb(run, emptyList(), DT); d.whirl(DT) }; d.quiet()
+        b.turn(); repeat(90) { d.whirl(DT) }; assertTrue(b[Snd.WIND]!!.volume > 0.05f); assertNotNull(b[Snd.BED])
+        d.climb(Fake(), emptyList(), DT); assertNotNull(b[Snd.RISE]); assertEquals(2.6f, band.cued, 0f); val r = Fake(); repeat(300) { d.climb(r, emptyList(), DT); d.whirl(DT) }; assertFalse(b.all.any { it.sound === Snd.WIND && it.on })
+    }
+
+    @Test fun a_short_rise_is_cut_short() { go(1f); assertTrue(book[Snd.RISE]!!.volume > 0f); run.time = 0.1f; go(0.1f); assertEquals(0f, book[Snd.RISE]!!.volume, 0f) }
 
     private fun waits(vararg who: Pair<Int, Idle>, seconds: Float = 8f, d: Director = director, r: Run = run): Int { val from = book.all.size; val s = Play(); for ((i, x) in who) s.deeds[i] = x; var t = -0.2f; while (t < seconds) { for ((i, _) in who) s.at[i] = t; d.climb(r, emptyList(), DT, s); t += DT }; return book.all.drop(from).count { p -> Idle.values().any { it.snd === p.sound } } }
 

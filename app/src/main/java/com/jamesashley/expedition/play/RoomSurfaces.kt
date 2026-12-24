@@ -9,7 +9,9 @@ import com.jamesashley.expedition.kit.platform.RoomSource
 import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Spot
+import com.jamesashley.expedition.sim.Stand
 import com.jamesashley.expedition.sim.Surfaces
+import com.jamesashley.expedition.terrain.Tabletop
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -47,6 +49,9 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
     override val source: String get() = from?.room?.source ?: "none"
     /** Where things could stand round the player; null while nothing real is known. A new one comes with every better room. */
     val ground: Ground? get() = from?.ground
+
+    /** The outline of the real surface the camp at [stand] is on, for Massif.standing; null when it is on none. Some milliseconds: on a worker. */
+    fun tabletop(stand: Stand): Tabletop? = Camps.tabletop(ground, stand)
 
     private fun real(): RoomData? = from?.room
 

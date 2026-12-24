@@ -237,12 +237,19 @@ data class Tuning(
     val woodDone: Float = 0.8f,
     /** Seconds at the end of the way home until the carved hand comes by itself. Safe: 4-12. */
     val woodComes: Float = 5f,
+    /** The same for whoever plays with the hands, while no open hand is held out. Safe: 15-40. */
+    val woodLate: Float = 20f,
+    /** Seconds all stands still when Hob is found. Safe: 2-4. */
+    val hobStill: Float = 3f,
+    /** Seconds a gust is certain, and heard, before it shows (full game). Safe: 0.5-2. */
+    val gustAhead: Float = 1f,
     /** The lantern: half its angle, degrees; metres of light round a planted flag; seconds in the dark before they stop. Safe: 5-8, 0.08-0.15, 0.2-0.6. */
     val lampWide: Float = 6f,
     val lampPool: Float = 0.11f,
     val lampGrace: Float = 0.3f,
-    /** Seconds somebody stands in the dark before a ring shows where. Safe: 2-6. */
+    /** Seconds somebody stands in the dark before a mark shows where to look; the first time in a run. Safe: 2-6, 0.5-2. */
     val lampHint: Float = 3f,
+    val lampFirst: Float = 1f,
     /** Seconds somebody hangs before the pulse shows where a hand is wanted. Safe: 3-8. */
     val hangHint: Float = 4f,
     /** By gaze: degrees a rope must be nearer to the look than a ledge to be taken. Safe: 0.5-2. */

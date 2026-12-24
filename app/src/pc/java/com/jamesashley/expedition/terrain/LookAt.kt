@@ -9,7 +9,7 @@ class LookAt {
         val ids = (System.getenv("PIC") ?: "1").split(" ").map { it.toInt() }; val views = (System.getenv("VIEWS") ?: "front left side").split(" ")
         for (v in Levels.all + (1..3).map { Levels.free(it * 7, it * 2) }) if (v.id in ids) {
             Massif(v); val t = System.nanoTime(); val m = Massif(v); println("${v.name}: ${(System.nanoTime() - t) / 1000000} ms, ${m.mesh.count} facets, mended ${m.mended}, dropped ${m.dropped}; ${m.log}")
-            for (w in views) when (w) { "front" -> Draw.front(m, "${v.id}-front"); "ropes" -> Draw.front(m, "${v.id}-ropes", ropes = true); "left" -> Draw.left(m, "${v.id}-left"); "side" -> Draw.side(m, "${v.id}-side"); "cloud" -> Draw.front(m, "${v.id}-cloud", cloud = true)
+            for (w in views) when (w) { "black" -> Draw.black(m, "${v.id}-black"); "front" -> Draw.front(m, "${v.id}-front"); "ropes" -> Draw.front(m, "${v.id}-ropes", ropes = true); "left" -> Draw.left(m, "${v.id}-left"); "side" -> Draw.side(m, "${v.id}-side"); "cloud" -> Draw.front(m, "${v.id}-cloud", cloud = true)
                 "wall" -> Draw.view(m, "${v.id}-wall", com.jamesashley.expedition.sim.P3(-0.45f, 0.50f, 0.85f), com.jamesashley.expedition.sim.P3(0f, 0.18f, -0.05f), fov = 84f, wall = true)
                 "wallside" -> Draw.view(m, "${v.id}-wallside", com.jamesashley.expedition.sim.P3(1.05f, 0.40f, 0.45f), com.jamesashley.expedition.sim.P3(0.05f, 0.18f, -0.08f), wall = true)
                 "back" -> Draw.view(m, "${v.id}-back", com.jamesashley.expedition.sim.P3(-0.75f, 0.60f, -0.95f), com.jamesashley.expedition.sim.P3(0f, 0.28f, -0.05f))

@@ -11,7 +11,7 @@ internal class Line(val tool: Tool, val gain: Float, val pan: Float, val room: F
  * theme's first bar, D G B A. Second 0 is when the figures' scene begins (figure/Finale.kt); the notes sit on what they do in it.
  */
 internal enum class Piece(val seconds: Float, vararg val lines: Line) {
-    /** They are all up: the theme's last two bars. The summit's scene begins right after. */
+    /** They are all up: the theme's last two bars. Only where the figures have no scene; else a horn call, and the scene's own bars. */
     UP(2.4f,
         Line(Tool.Horn, 0.17f, -0.10f, 0.45f, at("0:74:.8:.5 .55:78:.7:.25 .82:79:1:1.1")),
         Line(Tool.Reed, 0.13f, 0.05f, 0.35f, at("0:66:.8:.7 0:72:.8:.7 .82:67:1:1.0 .82:71:1:1.0")),
@@ -37,7 +37,7 @@ internal enum class Piece(val seconds: Float, vararg val lines: Line) {
 
     /** 4, "His rope, cut.": one note goes with it from hand to hand, and the tune's fourth never comes. */
     CUT(5.0f,
-        Line(Tool.Zither, 0.48f, -0.10f, 0.55f, at("0.4:50:.5 1.0:62:.8 1.6:67:.8 2.3:71:.9")),
+        Line(Tool.Zither, 0.48f, -0.10f, 0.55f, at("0.4:50:.5 1.1:62:.8 1.75:67:.8 2.4:71:.9")),
         Line(Tool.Reed, 0.11f, 0f, 0.55f, at("3.0:52:1:1.7 3.0:59:.8:1.7 3.2:64:.6:1.5"))),
 
     /** 5, "His lantern, still lit.": it goes up and shines; a horn calls far out, and all listen. */
@@ -58,6 +58,11 @@ internal enum class Piece(val seconds: Float, vararg val lines: Line) {
         Line(Tool.Box, 0.26f, 0.35f, 0.45f, at("2.2:91:.5 2.42:95:.5 2.65:93:.5 2.9:98:.6 3.2:86:.8 3.45:88:.8 3.7:90:.9 3.95:93:1")),
         Line(Tool.Bass, 0.40f, 0.20f, 0.20f, at("0.1:48:1 .8:60:.4 1.2:55:.6 2.1:55:.9 2.6:62:.4 3.2:50:1 3.7:57:.5"))),
 
+    /** Hob is found: all stands still while he whistles his four notes; under them one chord, and a bell on the fourth. From when he is seen. */
+    HOB(STILL,
+        Line(Tool.Reed, 0.12f, 0f, 0.50f, at("0.6:55:.7:1.9 .6:62:.7:1.9 1.0:67:.6:1.5")),
+        Line(Tool.Glass, 0.20f, 0.20f, 0.75f, at("1.54:86:.6 1.9:91:.5"))),
+
     /**
      * The storm is over: the light comes down from the summit in [DAWN] seconds, slowly at first (view/PeakView.kt), and a run of
      * bells comes down with it, a note for each tenth of the way. On the last the light is at the camp and the theme begins.
@@ -74,6 +79,10 @@ internal enum class Piece(val seconds: Float, vararg val lines: Line) {
     }
 }
 
+/** Seconds for which all stands still when Hob is found; his four notes begin at [HOB_WHISTLES], his voice is heard at [HOB_SPEAKS]. */
+internal const val STILL = 3f
+internal const val HOB_WHISTLES = 0.5f
+internal const val HOB_SPEAKS = 2.1f
 /** Seconds the light of the last morning takes from the summit to the camp: DAWN in view/PeakView.kt. */
 internal const val DAWN = 4.5f
 /** The first bell of [Piece.LIGHT], seconds: what is asked for now is heard only when the buffer has run out ([Fader.AHEAD_S]). */

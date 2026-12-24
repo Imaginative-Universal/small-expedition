@@ -51,7 +51,9 @@ enum class Deed(val who: Int, val long: Float) {
     /** 8: he is held, and they sit down to tea, for as long as the player looks. */
     Seven(-1, 3600f),
     /** A free climb: round the flag hand in hand; one is thrown up in the air, and one cannot look; three times down and hooray. */
-    Ring(-1, 4.2f), Toss(-1, 4.6f), Tossed(-1, 4.6f), Cover(-1, 4.6f), Huddle(-1, 4.2f);
+    Ring(-1, 4.2f), Toss(-1, 4.6f), Tossed(-1, 4.6f), Cover(-1, 4.6f), Huddle(-1, 4.2f),
+    /** Hob is found ([Meeting]): he sits and whistles, looks up, is lifted; those who come to him; the one who holds him. */
+    Lost(-1, 60f), Gather(-1, 60f), Hug(-1, 60f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

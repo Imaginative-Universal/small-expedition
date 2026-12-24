@@ -9,10 +9,12 @@ import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Stand
+import com.jamesashley.expedition.terrain.Tabletop
 import com.pico.spatial.core.math.Vector3
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
+import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
@@ -39,7 +41,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
     /** A pinch now would take the tent: show it so. */
     var hot = false
         private set
-    /** Where the mountain would stand if the tent were let go now; null only until the first [update]. */
+    /** Where the mountain would stand if the tent were let go now; null for a frame or two after the tent appears. */
     var offer: Stand? = null
         private set
     /** Set once let go. */
@@ -57,9 +59,16 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
     private val stale = BooleanArray(2) { true }
     private var home: P3? = null
     private var astray = 0f
+    /** Seconds the tent has been in the player's view. */
+    private var met = 0f
     private var seenPinch = ctx.pinch.count
     private var last = Float.NEGATIVE_INFINITY
     private var said = 0f; private var told: Base? = null
+    private class Answer(val turn: Int, val stand: Stand)
+    /** Goes up when the tent is taken or starts over: an answer to an earlier question is no longer wanted. */
+    private var turn = 0; private var asked = -1
+    @Volatile private var answer: Answer? = null
+    @Volatile private var asking = false
     private var askedAt = P3.ZERO; private var askedOf: Ground? = null; private var askIn = 0f
     /** The offers of the last moments with their times: opening the fingers jerks the hand, so what counts is just before. */
     private val past = ArrayDeque<Pair<Float, Stand>>()
@@ -68,7 +77,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
     fun lift(from: Stand) { reset(); tent = toward(from, 0.2f, 0.12f); home = tent; Log.i(Kit.TAG, "camp: picked up from ${say(from)}") }
 
     /** Starts over with the tent in front of the player. */
-    fun reset() { held = false; hot = false; placed = null; offer = null; home = null; past.clear(); hand = -1; stale.fill(true); seenPinch = ctx.pinch.count; astray = 0f }
+    fun reset() { turn++; held = false; hot = false; placed = null; offer = null; home = null; past.clear(); hand = -1; stale.fill(true); seenPinch = ctx.pinch.count; astray = 0f; met = 0f }
 
     fun update(dt: Float) {
         if (placed != null) return
@@ -84,11 +93,15 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         if (placed != null) return
         askIn -= dt
         val g = room.ground
-        if (offer == null || g !== askedOf || (askIn <= 0f && askedAt.to(tent) > 0.004f)) {
-            askedOf = g; askedAt = tent; askIn = 0.04f
-            val now = Camps.near(g, eye, tent, held && by == By.Hand, offer, under).stand
-            offer = now
-            if (now.on != told) { told = now.on; Log.i(Kit.TAG, "camp: would stand on ${say(now)} (${room.source})") }
+        answer?.let { a ->
+            answer = null
+            if (a.turn == turn) { offer = a.stand; if (a.stand.on != told) { told = a.stand.on; Log.i(Kit.TAG, "camp: would stand on ${say(a.stand)} (${room.source})") } }
+        }
+        // In a full room the best place takes some milliseconds to find, up to 25 times a second: on a worker, shown a frame or two later.
+        if (!asking && (asked != turn || g !== askedOf || (askIn <= 0f && askedAt.to(tent) > 0.004f))) {
+            asked = turn; askedOf = g; askedAt = tent; askIn = 0.04f; asking = true
+            val at = tent; val reached = held && by == By.Hand; val was = offer; val now = turn
+            WORKER.execute { try { answer = Answer(now, Camps.near(g, eye, at, reached, was, under).stand) } catch (t: Throwable) { Log.w(Kit.TAG, "camp: no offer ($t)") } finally { asking = false } }
         }
         offer?.let { past.addLast(ctx.time to it); while (past.size > 1 && ctx.time - past.first().first > BEFORE) past.removeFirst() }
         keepSuggesting(eye, dt)
@@ -105,8 +118,10 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         // Left behind by a player who has moved or turned away, it comes along.
         val e = tent - eye; val flat = hypot(e.x, e.z); val ahead = P3(-sin(ctx.yaw), 0f, -cos(ctx.yaw))
         val side = if (flat < 0.05f) 0f else acos(((e.x * ahead.x + e.z * ahead.z) / flat).coerceIn(-1f, 1f))
-        astray = if (flat > 0.85f || flat < 0.25f || side > 1.2f || abs(e.y + LOWER) > 0.3f) astray + dt else 0f
-        if (astray > 1.5f) { home = rest(eye); astray = 0f }
+        // Never seen yet, it comes to wherever the player looks: the first thing in the first view, in the middle.
+        val aside = off(eye, look, tent); if (aside < IN_VIEW) met += dt
+        astray = if (flat > 0.85f || flat < 0.25f || side > 1.2f || e.y < -0.45f || e.y > 0.25f || met < 0.5f && aside > IN_VIEW) astray + dt else 0f
+        if (astray > (if (met < 0.5f) 0.4f else 1.5f)) { home = rest(eye); astray = 0f }
         tent = tent + (h - tent) * (1f - exp(-dt / 0.25f))
         ctx.targets.put(KEY, tent.x, tent.y, tent.z, BALL)
         val seen = off(eye, look, tent) <= LOOK
@@ -129,7 +144,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
     }
 
     private fun take(how: By, from: P3) {
-        held = true; hot = false; by = how; grip = from; lost = 0f; past.clear(); offer = null; told = null
+        held = true; hot = false; by = how; grip = from; lost = 0f; past.clear(); told = null; turn++
         Log.i(Kit.TAG, "camp: tent taken by $how")
     }
 
@@ -161,13 +176,8 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
     /** Not let go but lost: the tent waits where it is, nothing is placed. */
     private fun drop(why: String) { held = false; home = tent; astray = 0f; if (hand >= 0) stale[hand] = true; past.clear(); Log.i(Kit.TAG, "camp: tent left waiting, $why") }
 
-    /** In front of the player, a hand's reach away, clear of the furniture. */
-    private fun rest(eye: P3): P3 {
-        val g = room.ground; val ahead = P3(-sin(ctx.yaw), 0f, -cos(ctx.yaw))
-        var y = -LOWER
-        while (g != null && y < -0.15f && g.filled(eye.x + ahead.x * AWAY, eye.y + y, eye.z + ahead.z * AWAY, ctx.yaw, -0.08f, 0.08f, -0.05f, 0.08f, -0.08f, 0.08f) > 0f) y += 0.04f
-        return P3(eye.x + ahead.x * AWAY, eye.y + y, eye.z + ahead.z * AWAY)
-    }
+    /** In the middle of the view, a hand's reach away, clear of the furniture. */
+    private fun rest(eye: P3): P3 = Camps.waiting(room.ground, eye, ctx.yaw, asin(ctx.look.y.coerceIn(-1f, 1f)))
 
     // ---- The best place, looked for ahead of time on a worker thread.
 
@@ -208,8 +218,10 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
     companion object {
         /** The key of the tent among the kit's pick targets, for autoplay's system pinch. */
         const val KEY = "tent"
-        /** Where the tent waits: under the eye and ahead of it. */
-        const val LOWER = 0.35f; const val AWAY = 0.5f
+        /** Looks for the places; its thread ends when nothing has been asked for a while. */
+        private val WORKER = java.util.concurrent.ThreadPoolExecutor(1, 1, 3L, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue()) { r -> Thread(r, "camp offer").apply { isDaemon = true } }.apply { allowCoreThreadTimeOut(true) }
+        /** Degrees from where the player looks within which the waiting tent counts as seen. */
+        const val IN_VIEW = 26f
         /** How near the fingers must be, how far off the gaze may be (degrees), the ball the system's gaze must meet. */
         const val HAND = 0.12f; const val LOOK = 9f; const val BALL = 0.09f
         /** Seconds a lost hand keeps the tent; how far a look carries it; how long before the opening the offer counts. */
@@ -257,12 +269,26 @@ internal object Camps {
     /** How much of the mountain's room may be taken by real things; on a wall less, or it would stick through a desk. */
     const val CROWDED = 0.22f; const val CROWDED_WALL = 0.10f; const val FRONT = 0.10f
     /** What a wall and a cloud cost against a top. */
+    /** How far a wall camp's rock reaches below its foot. */
+    const val HANGS = 0.26f
     private const val WALL = 0.45f; private const val CLOUD = 3f
     /** How far a let-go tent looks for a surface: aside, down, up. */
     const val ASIDE = 0.25f; const val DOWN = 0.40f; const val UP = 0.12f; const val TO_WALL = 0.30f
     /** From here on an arm counts as held out, and how much further on is looked at then. */
     const val HELD_OUT = 0.45f; private val BEYOND = floatArrayOf(0.20f, 0.40f)
     private val SHIFTS = floatArrayOf(0f, -0.10f, 0.10f)
+
+    /**
+     * Where the folded tent waits for a player whose head is turned [yaw] and looks [pitch] up, radians: a little under the middle of the view, not
+     * so low or so high that the arm would mind, and above what stands there.
+     */
+    fun waiting(g: Ground?, eye: P3, yaw: Float, pitch: Float): P3 {
+        val up = (pitch - UNDER).coerceIn(-LOWEST, HIGHEST); val out = AWAY * cos(up); val x = eye.x - sin(yaw) * out; val z = eye.z - cos(yaw) * out
+        var y = eye.y + AWAY * sin(up); var tries = 0
+        while (g != null && tries++ < 8 && g.filled(x, y, z, yaw, -0.08f, 0.08f, -0.05f, 0.08f, -0.08f, 0.08f) > 0f) y += 0.04f
+        return P3(x, y, z)
+    }
+    private const val AWAY = 0.5f; private const val UNDER = 0.21f; private const val LOWEST = 0.56f; private const val HIGHEST = 0.09f
 
     private fun height(below: Float, under: Float) = if (below > under) (below - under) / 0.30f else (under - below) / 0.20f
     private fun distance(d: Float) = abs(d - WELL) / 0.40f
@@ -285,9 +311,35 @@ internal object Camps {
         return null
     }
 
+    /**
+     * The real surface under the camp at [s], for the snow that spills over its edge (Massif.standing): the plane's own outline when the headset
+     * found one there, else traced on the scan; null on a wall or a cloud, and where nothing is known. With it how high the highest thing under
+     * the edge is. No main thread needed.
+     */
+    fun tabletop(g: Ground?, s: Stand): Tabletop? {
+        if (g == null || s.on != Base.Top) return null
+        val f = s.foot; val c = cos(s.yaw); val n = sin(s.yaw)
+        val plane = g.tops.filter { abs(it.y - f.y) < SAME_TOP }.mapNotNull { t ->
+            val own = FloatArray(t.rim.size); for (i in 0 until t.rim.size / 2) { val x = t.rim[i * 2] - f.x; val z = t.rim[i * 2 + 1] - f.z; own[i * 2] = c * x - n * z; own[i * 2 + 1] = n * x + c * z }
+            Tabletop(own).takeIf { it.beyond(0f, 0f) < 0.05f }
+        }.minByOrNull { it.beyond(0f, 0f) }
+        val top = plane ?: Tabletop.trace { x, z -> !g.level(f.x + c * x + n * z, f.z - n * x + c * z, f.y, SAME_TOP).isNaN() } ?: return null
+        // What is just outside the edge: the highest surface that is more than a speck.
+        val under = ArrayList<Float>(); var x = -0.72f
+        while (x < 0.721f) { var z = -0.72f
+            while (z < 0.721f) { if (top.beyond(x, z) in 0.03f..0.15f) { var most = Float.NaN; g.eachLevel(f.x + c * x + n * z, f.z - n * x + c * z) { y -> if (y < f.y - 0.06f && !(y <= most)) most = y }; if (!most.isNaN()) under += most - f.y }; z += 0.03f }
+            x += 0.03f }
+        under.sortDescending()
+        val below = under.indices.firstOrNull { it + 5 < under.size && under[it] - under[it + 5] < 0.04f }?.let { under[it] }
+        return Tabletop(top.rim, below)
+    }
+    private const val SAME_TOP = 0.04f
+
     private fun clear(g: Ground, p: Pick): Pick? {
         val s = p.stand; val c = crowd(g, s.foot.x, s.foot.y, s.foot.z, s.yaw)
         if (c > (if (s.on == Base.Wall) CROWDED_WALL else CROWDED)) return null
+        // The rock of a wall camp goes on under its foot: a desk or a sideboard there would have it stick through.
+        if (s.on == Base.Wall && g.filled(s.foot.x, s.foot.y, s.foot.z, s.yaw, -0.30f, 0.30f, -HANGS, 0.09f, -0.15f, 0.12f) > CROWDED_WALL) return null
         // The front half is where the hands go: a monitor behind the rock does no harm, one before it does.
         val f = g.filled(s.foot.x, s.foot.y, s.foot.z, s.yaw, -0.36f, 0.36f, 0.09f, 0.54f, 0.04f, 0.32f)
         return if (f > FRONT) null else Pick(s, p.cost + 2f * c + 8f * f, p.why + ", %.0f%% taken, %.0f%% of the front".format(c * 100, f * 100))

@@ -64,6 +64,8 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
     val ankle: Float; val hip: Float; val shoulder: Float; val neck: Float
     /** The middle of the head and half its width, for a hand that holds a hat; the top of the figure. */
     val headMid: Float; val headHalf: Float; val top: Float
+    /** How high the hood is over the neck, without what stands or hangs on it. */
+    val crown: Float
     /** Size against Ada, by the shoulder over the hip: Dot 0.85, Bram 1.08. Poses are written for Ada. */
     val size: Float
     /** How far down the third link of the scarf ends, from its pivot. */
@@ -139,6 +141,7 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
         size = (shoulder - hip) / ADA_CHEST
         val f = model[Face.Open.part]!!; var x = 0f; var y0 = 1e9f; var y1 = -1e9f; for (v in f.pos.indices step 3) { y0 = minOf(y0, f.pos[v + 1]); y1 = maxOf(y1, f.pos[v + 1]) }
         for (v in head.pos.indices step 3) if (head.pos[v + 1] in y0..y1) x = maxOf(x, head.pos[v])
+        var crest = 0f; for (v in head.pos.indices step 3) crest = maxOf(crest, head.pos[v + 1]); crown = crest
         headMid = head.pivot[1] + (y0 + y1) / 2f; headHalf = x
         var t = 0f; for (p in listOfNotNull(head, tip)) for (v in p.pos.indices step 3) t = maxOf(t, p.pos[v + 1] + p.pivot[1]); top = t
         // The end of the last link: the middle of the corners farthest from its pivot.

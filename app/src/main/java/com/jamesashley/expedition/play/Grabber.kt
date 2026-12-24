@@ -8,8 +8,10 @@ import com.jamesashley.expedition.kit.platform.Hands.Pinch
 import com.jamesashley.expedition.sim.AnchorKind
 import com.jamesashley.expedition.sim.ClimberState
 import com.jamesashley.expedition.sim.Hands
+import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Run
+import com.jamesashley.expedition.sim.Stand
 import com.jamesashley.expedition.ui.PanelSize
 import com.pico.spatial.core.math.Vector3
 import kotlin.math.PI
@@ -61,6 +63,7 @@ class Grabber(private val ctx: SceneContext) {
 
     /** From Chapter.update(), before the simulation's step. */
     fun feed(to: Hands) {
+        (to as? Run)?.let { Boards.think(ctx, it) }
         val eye = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val look = P3(ctx.look.x, ctx.look.y, ctx.look.z)
         // The kit's clock runs on under the menu while this is not called, and adds 0.1 s a frame at most.
         val back = ctx.time - last > PAUSED
@@ -249,10 +252,50 @@ class Grabber(private val ctx: SceneContext) {
  */
 internal object Boards {
     const val BAR_W = 640; const val BAR_H = 80
-    /** The foot of the mountain that stands now: the result panel goes beside it. */
-    var mountain: P3? = null
+    /** The foot of the mountain that stands now: the panels go beside it. */
+    @Volatile var mountain: P3? = null
+        set(v) { field = v; drawn = null; turned = 0f; card = null; thought = null; top = null }
     /** Its ledges and peaks, which no panel may stand among. */
     var outline: List<P3> = emptyList()
+    /** The triangles that are drawn of it, in its own frame, and how it is turned: without them the [outline] alone keeps the panels away. */
+    private var drawn: FloatArray? = null; private var turned = 0f
+    /** The mountain on [stand], [pos] what is drawn of it (RockMesh.pos), its [level] in the root's frame. */
+    fun stands(stand: Stand, pos: FloatArray, level: Level) { mountain = stand.foot; drawn = pos; turned = stand.yaw; outline = level.ledges.map { it.at } }
+
+    // ---- Where the panels go is thought out on a worker while the climb goes on (CardSpot), so that a panel that is wanted has its place.
+
+    private class Thought(val of: P3, val eye: P3, val side: Float, val menu: CardSpot.Spot?, val hint: CardSpot.Spot?, val card: CardSpot.Spot?, val party: List<P3>) {
+        fun fits(m: P3?, e: P3, off: Float) = of === m && side == Boards.side && e.to(eye) < off
+    }
+    @Volatile private var thought: Thought? = null
+    @Volatile private var busy = false
+    private var asked = 0f
+    /** The ledge of the last flag. */
+    private var top: P3? = null
+
+    /** Once a frame while a mountain stands: thinks again when the player has moved, or the party after the last flag. */
+    fun think(ctx: SceneContext, run: Run) {
+        val m = mountain ?: return; if (busy || abs(ctx.time - asked) < 0.4f) return
+        if (top == null) top = run.level?.let { l -> l.ledges.firstOrNull { it.key == l.legs.lastOrNull()?.goal }?.at }
+        val e = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val r = run.result; val party = if (r == null || card != null) emptyList() else run.climbers.map { it.at }
+        val old = thought
+        if (old != null && old.fits(m, e, 0.06f) && old.party.size == party.size && party.indices.all { party[it].to(old.party[it]) < 0.04f }) return
+        busy = true; asked = ctx.time; val per = ctx.mPerDp; val summit = if (r?.dusk == true) null else top
+        Thread {
+            try { val t = think(m, e, per, party, summit); if (mountain === m) thought = t }
+            catch (t: Throwable) { Log.w(Kit.TAG, "panels: no place thought out ($t)") } finally { busy = false }
+        }.apply { priority = Thread.MIN_PRIORITY; name = "panels" }.start()
+    }
+    private fun think(m: P3, e: P3, per: Float, party: List<P3>, summit: P3?): Thought {
+        val sight = Sight(drawn ?: FloatArray(0), m, turned, e, outline); val s = side; val middle = P3(m.x, e.y - 0.2f, m.z)
+        return Thought(m, e, s, CardSpot.find(sight, MENU_W, MENU_H, middle, emptyList(), s), CardSpot.find(sight, PanelSize.HINT_W * per, PanelSize.HINT_H * per, middle, emptyList(), -s), if (party.isEmpty()) null else result(sight, per, party, summit, s), party)
+    }
+    private fun result(sight: Sight, per: Float, party: List<P3>, summit: P3?, s: Float): CardSpot.Spot? {
+        val size = resultSize(per); val n = party.size
+        return CardSpot.find(sight, size.first, size.second, summit ?: P3(party.sumOf { it.x.toDouble() }.toFloat() / n, party.sumOf { it.y.toDouble() }.toFloat() / n, party.sumOf { it.z.toDouble() }.toFloat() / n), guard(party, summit), s)
+    }
+    /** The largest card of the menu, Settings, at the 0.8 mm per dp both devices report; the menu itself is lower. */
+    internal const val MENU_W = 0.336f; internal const val MENU_H = 0.288f
     /** How near a panel's face a pinch must be to be on it, and the slack round its edge, metres. */
     private const val TOUCH = 0.06f; private const val EDGE = 0.01f
 
@@ -261,43 +304,42 @@ internal object Boards {
     fun bar(ctx: SceneContext) = ctx.barSpot()
     /** Metres from the bar's middle, to the right, of its [button]: "quit", "restart" or "menu". The inner one is always Menu. */
     fun barKey(ctx: SceneContext, button: String) = side * ctx.mPerDp * when (button) { "quit" -> -212f; "menu" -> 212f; else -> 0f }
-    fun title(ctx: SceneContext) = ctx.ahead(0.75f, ctx.eyeHeight - 0.12f)
-    /** Where the result card stands since [settle], and its size there: the nearer, the smaller, so that it always looks the same. */
-    private var card: Vector3? = null
-    var resultScale = 1f; private set
-    fun result(ctx: SceneContext): Vector3 = card ?: ctx.ahead(CARD, ctx.eyeHeight - 0.08f, -0.50f * side)
+    /** The title card at the height of the eyes, so that the six on their mountain are seen below it. */
+    fun title(ctx: SceneContext) = ctx.ahead(0.75f, ctx.eyeHeight)
+    /** The journal is more than twice as high: its middle a little under the eyes, its top not far over them. */
+    fun journal(ctx: SceneContext) = ctx.ahead(0.75f, ctx.eyeHeight - 0.14f)
+    /** The result card's width and height in metres. */
+    internal fun resultSize(mPerDp: Float) = (PanelSize.RESULT_W * mPerDp * resultScale) to (PanelSize.RESULT_H * mPerDp * resultScale)
+    /** What the result card may not cover: the [party], half as big again as on the way, the ledge of the last flag [top] and its flag. */
+    internal fun guard(party: List<P3>, top: P3?): List<CardSpot.Ball> = party.map { CardSpot.Ball(it + P3(0f, 0.025f, 0f), 0.035f) } +
+        (top?.let { listOf(CardSpot.Ball(it + P3(0f, 0.03f, 0f), 0.08f), CardSpot.Ball(it + P3(0f, 0.09f, 0f), 0.05f)) } ?: emptyList())
+    /** Where the result card stands since [settle]. */
+    @Volatile private var card: Vector3? = null
+    const val resultScale = PanelSize.RESULT_SCALE
+    fun result(ctx: SceneContext): Vector3 = card ?: ctx.ahead(0.50f, ctx.eyeHeight - 0.15f, -0.35f * side)
 
     /**
-     * The climb is over: the card may hide bare rock now, but not the [party], and nobody should have to look for it. It
-     * stands right beside them as the player sees it, on the side where it hides fewer ledges, before the rock there.
+     * The climb is over: the card stands beside the mountain, before any rock in its way, over nobody of the [party] nor the flag, and all of
+     * it within a comfortable turn of the head from them ([CardSpot]).
      */
     fun settle(ctx: SceneContext, party: List<P3>) {
-        val e = P3(ctx.eye.x, ctx.eyeHeight, ctx.eye.z); home = e; resultScale = 1f; card = null
-        if (mountain == null || party.isEmpty()) return
-        fun angle(p: P3) = atan2(-(p.x - e.x), -(p.z - e.z))
-        fun off(a: Float, b: Float): Float { var d = a - b; while (d > PI) d -= 2 * PI.toFloat(); while (d < -PI) d += 2 * PI.toFloat(); return d }
-        val at = angle(P3(party.map { it.x }.average().toFloat(), 0f, party.map { it.z }.average().toFloat()))
-        val half = atan2(com.jamesashley.expedition.ui.PanelSize.RESULT_W * ctx.mPerDp / 2, CARD)
-        fun middle(s: Float) = at + s * (party.maxOf { off(angle(it), at) * s }.coerceIn(0f, 0.3f) + 0.07f + half)
-        fun behind(s: Float) = outline.filter { abs(off(angle(it), middle(s))) < half + 0.12f }
-        // Never so far from the mountain's middle that the head must turn for it: then rather over rock.
-        val mid = angle(mountain!!); fun far(s: Float) = abs(off(middle(s), mid)) > ASIDE
-        val s = if (far(side) != far(-side)) (if (far(side)) -side else side) else if (behind(-side).size < behind(side).size) -side else side
-        val d = ((behind(s).minOfOrNull { sqrt((it.x - e.x) * (it.x - e.x) + (it.z - e.z) * (it.z - e.z)) } ?: 1f) - 0.14f).coerceIn(0.42f, CARD)
-        resultScale = d / CARD; val a = middle(s)
-        card = Vector3(e.x - sin(a) * d, ctx.eyeHeight - 0.08f * resultScale, e.z - cos(a) * d)
+        val e = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); card = null
+        val m = mountain ?: return; if (party.isEmpty()) return
+        val ready = thought?.takeIf { it.fits(m, e, 0.12f) }?.card; val t0 = System.nanoTime()
+        val s = ready ?: result(Sight(drawn ?: FloatArray(0), m, turned, e, outline), ctx.mPerDp, party, top, side) ?: return
+        card = Vector3(s.at.x, s.at.y, s.at.z)
+        Log.i(Kit.TAG, "card: %.2f %.2f %.2f, %.2f m from the eye, far corner %.0f degrees from the summit, rock behind %.0f%% of it, hides ${s.covers} of what must be seen, ${if (ready != null) "thought out before" else "found in %.1f ms".format((System.nanoTime() - t0) / 1e6)}, ${if (drawn == null) "from the ledges alone" else "from the rock as drawn"}"
+            .format(s.at.x, s.at.y, s.at.z, s.at.to(e), Math.toDegrees(s.turn.toDouble()), s.over * 100))
     }
-    /** Metres to the card where it stands free. */
-    private const val CARD = 0.68f
-    /** The most the card may stand to the side of the mountain, radians. */
-    private const val ASIDE = 0.85f
-    /** Where the player's head was when the result came up. */
-    var home = P3.ZERO
     /** Where the menu opens while a mountain stands: beside it, on the result panel's side; null when none does. For FuiScene.menuSpot. */
     fun menuSpot(ctx: SceneContext): Vector3? = mountain?.let { m ->
+        thought?.takeIf { it.fits(m, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), 0.15f) }?.menu?.let { return Vector3(it.at.x, it.at.y, it.at.z) }
+        // Nothing thought out yet, or the player has gone elsewhere with the game held.
         val x = m.x - ctx.eye.x; val z = m.z - ctx.eye.z; val a = atan2(-x, -z) + side * aside(sqrt(x * x + z * z))
         Vector3(ctx.eye.x - sin(a) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(a) * MENU_AHEAD)
     }
+    /** Where the wordless hint stands, on the other side; null while there is no place for it. */
+    fun hintSpot(ctx: SceneContext): Vector3? = thought?.takeIf { it.fits(mountain, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), 0.15f) }?.hint?.let { Vector3(it.at.x, it.at.y, it.at.z) }
     /** How far to the side of a mountain [d] metres away the menu must turn so that no rock is in or before it (MenuSpotTest: all the levels). */
     internal fun aside(d: Float) = (1.27f - (d - 0.60f) * 2f).coerceIn(0.8f, 1.25f)
     /** Where the menu opens now, for autoplay's hand: [menuSpot], else ahead of the face as the kit does it. */

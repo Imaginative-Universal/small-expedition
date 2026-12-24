@@ -186,10 +186,10 @@ class PinchReader(val lesson: TipLesson = TipLesson()) {
             // How far apart they were lately, and how long they have been near.
             even = if (even > 1f) gap else even + (gap - even) * (dt / (dt + EVEN)); apart = maxOf(even, apart - dt * 0.01f)
             near = if (even < lesson.near) near + dt else 0f
-            val together = apart >= maxOf(CAME, even + TipLesson.CAME)
+            val together = apart >= maxOf(CAME, even + TipLesson.CAME); val fist = palm != null && (tip - palm).len() <= TipPinch.FIST
             if (!was) {
                 closed = byTips.closed
-                if (!closed && together && (palm == null || (tip - palm).len() > TipPinch.FIST) && (thing && near >= SETTLED || even < lesson.closes)) { closed = true; soft = even } else soft = 0f
+                if (!closed && together && !fist && (thing && near >= SETTLED || even < lesson.closes)) { closed = true; soft = even } else soft = 0f
                 opening = 0f
             } else {
                 if (soft > 0f) soft = minOf(soft, even)
@@ -198,7 +198,8 @@ class PinchReader(val lesson: TipLesson = TipLesson()) {
                 opening = if (gap >= opens) opening + dt else 0f
                 closed = opening < OPENING && gap < opens + WIDE
             }
-            lesson.see(dt, even, apart, thing, closed, system)
+            // A fist in the lap is no pinch: the system's, heard at that moment, is the other hand's.
+            if (fist) lesson.forget() else lesson.see(dt, even, apart, thing, closed, system)
             return Hands.Pinch((tip + thumb) * 0.5f, closed, closed && (firm || even < maxOf(lesson.touch, soft) + FIRM), even)
         }
         lesson.forget()

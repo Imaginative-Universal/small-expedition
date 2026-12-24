@@ -32,6 +32,8 @@ internal class Cords(private val budget: Int) {
     var zips = false
     /** Loose ropes stir a little, and a rope that will not hold says so (the full game; the slice's ropes hang still). */
     var lively = false
+    /** The wind, signed: over 0 to the player's right. */
+    var gale = 0f
     private var t = 0f
     private var fade = 1f
 
@@ -124,7 +126,7 @@ internal class Cords(private val budget: Int) {
             for (j in strands.indices) if (strands[j].rope.id == r.id) { s = strands[j]; break }
             if (s == null) { s = Strand(r); strands.add(s) }
             s.seen = true; s.twang = max(0f, s.twang - dt / 0.6f)
-            val still = !r.held && !r.loose && r.tug < 0.01f && abs(r.sway) < 0.0004f && s.twang == 0f && fade >= 1f && r.wasted <= 0f && ice(r) <= 0f && !(hover != null && hover.target == Target.Rope && hover.id == r.id)
+            val still = !r.held && !r.loose && r.tug < 0.01f && abs(r.sway) < 0.0004f && s.twang == 0f && fade >= 1f && abs(gale) < BOW && r.wasted <= 0f && ice(r) <= 0f && !(hover != null && hover.target == Target.Rope && hover.id == r.id)
             // A swaying rope passes the middle often: calm only when it has stayed there.
             s.calm = if (still) s.calm + dt else 0f
             val now = s.calm > 0.35f
@@ -166,6 +168,10 @@ internal class Cords(private val budget: Int) {
                 val u = (k - lo).toFloat() / (hi - lo); val env = 4f * u * (1f - u)
                 pts[k * 3 + 1] += env * (shake + writhe * sin(t * 21f + u * 14f)); pts[k * 3] += env * writhe * cos(t * 17f + u * 11f)
             }
+            // The wind bows a rope up and along; one with people on it only trembles, for they stand where the simulation says.
+            val force = ((abs(gale) - BOW) / (1f - BOW)).coerceIn(0f, 1f)
+            if (force > 0f) { val manned = run.climbers.any { it.rope == r.id }; val high = if (manned) 0f else force * min(0.030f, r.length * 0.07f); val along = high * 0.5f * (if (gale > 0f) 1f else -1f)
+                for (k in lo + 1 until hi) { val u = (k - lo).toFloat() / (hi - lo); val env = 4f * u * (1f - u); pts[k * 3] += env * along; pts[k * 3 + 2] += env * high; pts[k * 3 + 1] += env * high + 0.0022f * force * env * sin(t * 19f - u * 16f) } }
             val h = run.hover
             // Take this one back: it swells and shrinks 1.5 times a second, its knots yellow.
             val waste = r.wasted > 0f && !r.held
@@ -261,6 +267,8 @@ internal class Cords(private val budget: Int) {
         /** Shortest piece of rope, its sides, how many of those face the eye, and its turn a piece: half a side, so the two colours cross. */
         const val PIECE = 0.010f; const val SIDES = 5; const val SEEN_SIDES = 3.4f; const val LAY = TAU / 10
         const val MAX_PIECES = 96; const val GONE_PIECES = 16; const val GONE_TIME = 0.32f
+        /** From this much wind on the ropes bow. */
+        const val BOW = 0.5f
         const val LAID = 0; const val STEEP = 1; const val BAR = 2; const val GHOST = 3; const val GHOST_STEEP = 4; const val TONES = 5
     }
 }

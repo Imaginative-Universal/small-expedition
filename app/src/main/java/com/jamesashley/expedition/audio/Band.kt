@@ -82,7 +82,7 @@ internal class Band {
 
     private fun piece(frames: Int) {
         val a = asked
-        if (a != done) { done = a; piece = want; pieceAt = (-wantIn * RATE).toLong(); turned.fill(0); piece?.lines?.forEachIndexed { k, l -> while (turned[k] < l.notes.size && l.notes[turned[k]].beat * RATE < pieceAt - LATE) turned[k]++ } }
+        if (a != done) { done = a; piece = want; if (piece == null) for (v in voices) if (v.part == PIECE) v.hold = min(v.hold, v.age); pieceAt = (-wantIn * RATE).toLong(); turned.fill(0); piece?.lines?.forEachIndexed { k, l -> while (turned[k] < l.notes.size && l.notes[turned[k]].beat * RATE < pieceAt - LATE) turned[k]++ } }
         val p = piece ?: return
         for ((k, l) in p.lines.withIndex()) while (turned[k] < l.notes.size && (l.notes[turned[k]].beat * RATE).toLong() < pieceAt + frames) {
             val n = l.notes[turned[k]++]; sound(PIECE, l.tool, l.gain, l.pan, l.room, n, ((n.beat * RATE).toLong() - pieceAt).toInt().coerceAtLeast(0), (n.len * RATE).toInt())

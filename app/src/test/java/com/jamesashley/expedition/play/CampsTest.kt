@@ -242,4 +242,71 @@ class CampsTest {
         }
         println("400 rooms: ${n[0]} tops, ${n[1]} walls, ${n[2]} clouds; map %.1f ms, suggest %.2f ms, offer %.3f ms, worst %.2f".format(made / 4e8, asked / 4e8, offers / 8e9, worst / 1e6))
     }
+
+    @Test fun test_tent_waits_in_the_middle_of_the_first_view() {
+        for (eyeHeight in floatArrayOf(1.10f, 1.25f, 1.60f, 1.80f)) for (turn in -180..180 step 30) for (tilt in -45..30 step 5) {
+            val yaw = Math.toRadians(turn.toDouble()).toFloat(); val pitch = Math.toRadians(tilt.toDouble()).toFloat(); val eye = P3(0.1f, eyeHeight, -0.2f)
+            val p = Camps.waiting(null, eye, yaw, pitch) - eye; val l = p.len()
+            val off = Math.toDegrees(kotlin.math.acos((p.x * -kotlin.math.sin(yaw) * kotlin.math.cos(pitch) + p.y * kotlin.math.sin(pitch) + p.z * -kotlin.math.cos(yaw) * kotlin.math.cos(pitch)) / l).toDouble())
+            assertTrue("eye $eyeHeight, head turned $turn, tilted $tilt: tent $off degrees from the middle", off < 25.5)
+            assertTrue("$l m away", l in 0.45f..0.55f); assertTrue("${p.y} over the eye", p.y in -0.30f..0.05f)
+        }
+    }
+
+    // ---- the outline of the surface it stands on
+
+    /** Half a table's sides as the camp sees them: how far the edge is to the right, the left, the front and the back. */
+    private fun edges(t: com.jamesashley.expedition.terrain.Tabletop): List<Float> { fun out(dx: Float, dz: Float): Float { var d = 0f; while (d < 2f && t.beyond(dx * d, dz * d) < 0f) d += 0.005f; return d }; return listOf(out(1f, 0f), out(-1f, 0f), out(0f, 1f), out(0f, -1f)) }
+
+    @Test fun test_tabletop_is_traced_on_the_scan_and_knows_the_floor() {
+        // A table 1.2 x 0.6 m, 0.65 high, its middle 0.75 m ahead.
+        val g = ground(seated, room { box(0f, 0f, -0.75f, 0.6f, 0.65f, 0.3f) }); val s = Stand(P3(0.1f, 0.65f, -0.75f), 0f, Base.Top)
+        val t = Camps.tabletop(g, s)!!; val e = edges(t); for ((is_, want) in e.zip(listOf(0.5f, 0.7f, 0.3f, 0.3f))) assertTrue("$e", abs(is_ - want) < 0.04f)
+        assertEquals(-0.65f, t.below!!, 0.03f)
+    }
+
+    @Test fun test_tabletop_takes_the_planes_own_outline_and_turns_with_the_camp() {
+        val g = ground(seated, room { box(0f, 0f, -0.75f, 0.6f, 0.65f, 0.3f) })
+        // The plane is told a little smaller than the scan and in the headset's order, here from the right hand corner.
+        g.tops = listOf(com.jamesashley.expedition.kit.platform.Top(0.66f, floatArrayOf(0.55f, -1.0f, 0.55f, -0.5f, -0.55f, -0.5f, -0.55f, -1.0f)), com.jamesashley.expedition.kit.platform.Top(0f, floatArrayOf(-2f, -2f, 2f, -2f, 2f, 2f, -2f, 2f)))
+        val e = edges(Camps.tabletop(g, Stand(P3(0f, 0.65f, -0.75f), (PI / 2).toFloat(), Base.Top))!!)
+        for ((is_, want) in e.zip(listOf(0.25f, 0.25f, 0.55f, 0.55f))) assertTrue("$e", abs(is_ - want) < 0.012f)
+    }
+
+    @Test fun test_tabletop_a_chair_under_the_edge_is_what_lies_below() {
+        val g = ground(seated, room { box(0f, 0f, -0.85f, 0.6f, 0.70f, 0.3f); box(0f, 0f, -0.42f, 0.2f, 0.45f, 0.12f) })
+        assertEquals(-0.25f, Camps.tabletop(g, Stand(P3(0f, 0.70f, -0.85f), 0f, Base.Top))!!.below!!, 0.03f)
+    }
+
+    @Test fun test_tabletop_none_on_a_wall_a_cloud_or_in_the_unknown() {
+        val g = ground(seated, room { box(0f, 0f, -0.75f, 0.6f, 0.65f, 0.3f) })
+        assertEquals(null, Camps.tabletop(g, Stand(P3(0f, 0.65f, -0.75f), 0f, Base.Wall))); assertEquals(null, Camps.tabletop(g, Stand(P3(0f, 0.65f, -0.75f), 0f, Base.Cloud)))
+        assertEquals(null, Camps.tabletop(null, Stand(P3(0f, 0.65f, -0.75f), 0f, Base.Top))); assertEquals(null, Camps.tabletop(g, Stand(P3(0f, 1.2f, 0.2f), 0f, Base.Top)))
+    }
+
+    @Test fun test_outline_of_a_plane_with_mixed_up_corners_is_its_hull() {
+        fun p(vararg v: Float) = FloatArray(v.size / 2 * 3) { if (it % 3 == 1) 0.7f else v[it / 3 * 2 + (if (it % 3 == 2) 1 else 0)] }
+        val o = com.jamesashley.expedition.kit.platform.Walls.outline(p(0f, 0f, 1f, 1f, 1f, 0f, 0f, 1f))!!
+        assertEquals(8, o.size); val t = com.jamesashley.expedition.terrain.Tabletop(o); assertTrue(t.beyond(0.5f, 0.5f) < -0.45f && t.beyond(1.1f, 0.5f) > 0.09f)
+        val l = com.jamesashley.expedition.kit.platform.Walls.outline(p(0f, 0f, 1f, 0f, 1f, 0.4f, 0.4f, 0.4f, 0.4f, 1f, 0f, 1f))!!
+        assertTrue("an L keeps its corner", com.jamesashley.expedition.terrain.Tabletop(l).beyond(0.8f, 0.8f) > 0.3f)
+    }
+
+    @Test fun test_a_wall_camp_keeps_its_hanging_rock_out_of_a_sideboard() {
+        val eye = P3(0f, 1.60f, 0f); val foot = 1.60f - Camps.IDEAL
+        fun on(high: Float) = Camps.near(ground(eye, room { wall(1.0f); if (high > 0f) box(0f, 0f, -0.82f, 1.2f, high, 0.18f) }), eye, P3(0f, 1.2f, -0.85f), true).stand
+        assertEquals(Base.Wall, on(0f).on); assertEquals("well under it", Base.Wall, on(foot - 0.45f).on)
+        val s = on(foot - 0.08f); assertTrue("${s.on}: 8 cm under its foot", s.on != Base.Wall)
+    }
+
+    @Test fun test_near_costs_little_enough_for_a_frame() {
+        val all = ArrayList<Float>()
+        for (pass in 0..2) for (seed in 0 until 60) {
+            val rnd = Random(seed); fun r(a: Float, b: Float) = a + rnd.nextFloat() * (b - a)
+            // A full room: twenty boxes, most of them at table height and near.
+            val g = ground(seated, room(2f) { repeat(20) { box(r(-1.3f, 1.3f), 0f, r(-1.5f, -0.4f), r(0.1f, 0.4f), r(0.4f, 0.8f), r(0.1f, 0.3f)) } })
+            repeat(25) { val t = P3(r(-0.6f, 0.6f), r(0.5f, 1.0f), r(-0.9f, -0.3f)); val t0 = System.nanoTime(); Camps.near(g, seated, t, true); if (pass == 2) all += (System.nanoTime() - t0) / 1e6f }
+        }
+        all.sort(); println("near, a full room: mean %.2f ms, 99 of 100 %.2f, worst %.2f".format(all.average(), all[all.size * 99 / 100], all.last()))
+    }
 }

@@ -102,6 +102,8 @@ class Massif(val level: Level) {
     val mesh: RockMesh
     /** Facets of [mesh] before this are solid rock and ledges; the rest is trimming that [depth] does not know. */
     val solid: Int
+    /** The highest place of the rock, metres above the foot: a landmark may stand above the level's own peaks. */
+    val summit: Float get() = shape.summit
     /** What the last [standing] took, for the tests. */
     internal var spilled = ""
     internal val trims: List<Trim.Thing>

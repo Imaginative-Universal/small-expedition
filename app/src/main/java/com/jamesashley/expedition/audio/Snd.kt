@@ -1,6 +1,7 @@
 package com.jamesashley.expedition.audio
 
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -83,19 +84,16 @@ internal enum class Snd(
     RATCHET(0.18f, 0.28f, wobble = 0.03f, make = { brass(0f, 1560f, 0.35f, 0.022f); wood(0f, 610f, 0.8f); wood(0.034f, 470f, 0.45f) }),
     SLIPBACK(0.36f, 0.24f, make = { noise(0f, 0.15f, 0.40f, 350f, 1900f) { x -> x }; wood(0.14f, 330f, 0.8f); tone(0.14f, 168f, 0.5f, 0.04f, 0.003f); brass(0.145f, 1180f, 0.14f, 0.03f) }),
 
-    // Ice: it bends, it breaks, it goes.
+    // Ice, to be told apart with the eyes shut: it groans; a crack; two, higher ([Director]); gone: a break that falls and lies still.
     ICE_GROAN(1.4f, 0.32f, priority = 4, make = {
         bend(0f, 1.25f, 430f, 300f, 0.35f) { x -> sin(TAU * 0.5f * x) * (0.7f + 0.3f * sin(TAU * 9f * x)) }
         bend(0.1f, 1.1f, 1130f, 850f, 0.10f) { x -> sin(TAU * 0.5f * x) }
         creak(0.05f, 1.1f, 13f, 34f, 230f, 0.55f)
     }),
-    ICE_CRACK(0.7f, 0.34f, priority = 4, make = {
-        for (t in floatArrayOf(0f, 0.09f, 0.21f)) {
-            val k = if (t == 0.09f) 1f else 0.6f
-            noise(t, 0.03f, k, 600f, 3800f) { x -> (1f - x) * (1f - x) * (1f - x) }
-            wood(t, 540f - 500f * t, 0.7f * k); wood(t + 0.011f, 1240f + 700f * t, 0.3f * k)
-        }
-        bend(0.09f, 0.30f, 1250f, 420f, 0.16f) { x -> (1f - x) * (1f - x) } // it runs off through the sheet
+    ICE_CRACK(0.6f, 0.38f, priority = 4, make = {
+        noise(0f, 0.035f, 1f, 600f, 3800f) { x -> (1f - x) * (1f - x) * (1f - x) }
+        wood(0f, 690f, 0.8f); wood(0.011f, 1500f, 0.4f)
+        bend(0.012f, 0.42f, 1500f, 480f, 0.20f) { x -> (1f - x) * (1f - x) } // it runs off through the sheet
     }),
     ICE_FALL(1.7f, 0.36f, priority = 4, make = {
         noise(0f, 0.05f, 0.9f, 500f, 3600f) { x -> (1f - x) * (1f - x) }; wood(0f, 430f, 0.7f); bend(0f, 0.30f, 1100f, 300f, 0.18f) { x -> (1f - x) * (1f - x) }
@@ -166,6 +164,22 @@ internal enum class Snd(
         for (i in 0 until 10) { wood(t, 720f * (1f - 0.062f * i), 0.75f - 0.05f * i); t += 0.055f + 0.010f * i }
         noise(t, 0.20f, 0.35f, 90f, 700f) { (1f - it) * (1f - it) }; tone(t, 115f, 0.6f, 0.05f, 0.004f)
     }),
+    /** The gust, still far off, from its side: it comes on over the ridge. Before anything moves. */
+    RUSH(1.8f, 0.26f, priority = 3, make = {
+        noise(0f, 1.8f, 0.55f, 260f, 1300f) { x -> if (x < 0.72f) { val y = x / 0.72f; 0.12f + 0.88f * y * y } else { val y = (1f - x) / 0.28f; y * y } }
+        whistle(0.1f, 1.7f, 0.30f, 420f, 760f, 0.12f)
+    }),
+    /** A rope that a hand holds in the wind: long, low, under load; it does not give. */
+    STRAIN(1.1f, 0.30f, gapMs = 500, wobble = 0.10f, make = {
+        creak(0f, 0.95f, 30f, 46f, 210f, 0.65f); creak(0.10f, 0.85f, 17f, 25f, 330f, 0.35f)
+        each(0f, 1.05f) { _, t -> val x = t / 1.05f; 0.16f * sin(TAU * 196f * t + 1.2f * sin(TAU * 11f * t)) * sin(TAU * 0.5f * x) }
+    }),
+    /** The wind drops: the rope lets go of its load, settles, and hangs still. */
+    EASE(1.2f, 0.26f, priority = 3, wobble = 0.02f, make = {
+        noise(0f, 0.9f, 0.40f, 180f, 900f) { x -> (1f - x) * (1f - x) }
+        creak(0f, 0.34f, 60f, 16f, 300f, 0.45f); wood(0.36f, 392f, 0.45f); wood(0.52f, 330f, 0.25f)
+        pluck(0.36f, 55, 0.35f); pluck(0.40f, 62, 0.20f)
+    }),
     GUST(2.4f, 0.40f, peak = 0.7f, priority = 4, make = {
         noise(0f, 2.4f, 0.6f, 70f, 380f) { x -> if (x < 0.18f) x / 0.18f else { val y = (1f - x) / 0.82f; y * y } }
         noise(0.1f, 2.0f, 0.25f, 400f, 1500f) { x -> if (x < 0.15f) x / 0.15f else { val y = (1f - x) / 0.85f; y * y * y } }
@@ -173,6 +187,34 @@ internal enum class Snd(
     BELL(2.8f, 0.34f, priority = 4, wobble = 0f, make = {
         tone(0f, 262f, 0.30f, 0.9f, 0.006f); tone(0f, 523f, 0.45f, 0.65f, 0.004f); tone(0f, 624f, 0.20f, 0.45f, 0.004f)
         tone(0f, 784f, 0.14f, 0.35f, 0.003f); tone(0f, 1049f, 0.16f, 0.22f, 0.002f); tone(0f, 1397f, 0.06f, 0.10f, 0.002f)
+    }),
+
+    // Hob, whom they look for.
+    /** Somewhere far off somebody whistles the theme's first three notes, and stops. Its level is by expedition: [Director]. */
+    WHISTLE(2.3f, 0.12f, peak = 0.5f, priority = 1, wobble = 0f, make = { whistled(intArrayOf(86, 91, 95), floatArrayOf(0.02f, 0.48f, 0.94f), 1.55f, 0.6f); far() }),
+    /** Hob, close by, and the fourth note too. */
+    WHISTLED(1.65f, 0.16f, peak = 0.5f, priority = 5, wobble = 0f, make = { whistled(intArrayOf(86, 91, 95, 93), floatArrayOf(0.02f, 0.36f, 0.70f, 1.04f), 1.6f, 0.6f) }),
+
+    // From one mountain to the next.
+    /** The old one goes down into the snow. */
+    SINK(1.8f, 0.34f, priority = 4, wobble = 0.03f, make = {
+        noise(0f, 1.75f, 0.60f, 130f, 720f) { x -> if (x < 0.16f) x / 0.16f else { val y = (1f - x) / 0.84f; y * y } }
+        noise(0.05f, 1.1f, 0.35f, 700f, 2400f) { x -> if (x < 0.2f) x / 0.2f else { val y = (1f - x) / 0.8f; y * y * y } }
+        bend(0.1f, 0.9f, 230f, 95f, 0.35f) { x -> sin(TAU * 0.5f * x) }
+        tone(0.95f, 120f, 0.35f, 0.07f, 0.02f)
+    }),
+    /** The new one comes up through it: the foot, two shoulders, the summit, then the ledges, one by one (Rise in view/Cut.kt). */
+    RISE(3f, 0.34f, priority = 4, wobble = 0f, make = {
+        noise(0f, 2.3f, 0.60f, 110f, 460f) { x -> min(1f, x / 0.12f) * min(1f, (1f - x) / 0.35f) * (0.75f + 0.25f * sin(TAU * 21f * x) * sin(TAU * 8f * x)) }
+        noise(0.1f, 2.0f, 0.14f, 700f, 2200f) { x -> sin(TAU * 0.5f * x) }
+        for (i in 0 until 26) wood(0.2f + 1.7f * rnd.nextFloat(), 210f + 260f * rnd.nextFloat(), 0.14f + 0.14f * rnd.nextFloat())
+        for ((t, hz) in listOf(0.58f to 150f, 1.14f to 165f, 1.38f to 185f, 1.86f to 130f)) { tone(t, hz, if (t > 1.8f) 0.65f else 0.40f, 0.075f, 0.008f); noise(t, 0.22f, 0.25f, 160f, 900f) { x -> (1f - x) * (1f - x) } }
+        for ((i, n) in intArrayOf(62, 67, 71, 74, 79).withIndex()) wood(1.95f + 0.11f * i, hz(n), 0.30f)
+    }),
+    /** The card: a sheet turned over and laid down. */
+    PAPER(0.5f, 0.16f, priority = 3, make = {
+        for (i in 0 until 14) noise(0.018f * i + 0.008f * rnd.nextFloat(), 0.022f, 0.20f + 0.35f * rnd.nextFloat() * sin(TAU * 0.5f * i / 14f), 1000f, 3600f) { x -> (1f - x) * (1f - x) }
+        noise(0f, 0.30f, 0.25f, 600f, 2600f) { x -> sin(TAU * 0.5f * x) }; noise(0.31f, 0.09f, 0.40f, 220f, 1500f) { x -> (1f - x) * (1f - x) }; tone(0.31f, 190f, 0.20f, 0.02f, 0.004f)
     }),
 
     // The end.

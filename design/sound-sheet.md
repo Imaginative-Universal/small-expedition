@@ -13,7 +13,10 @@ turns, and never sits in one ear only. **Varies**: how the same sound is kept fr
 |---|---|---|---|---|
 | bed | always | everywhere | 0.16 | lower toward dusk |
 | ridge | wind by height: the highest climber, 0 at camp to full 0.55 m up; more under a storm sky | everywhere | 0.12 | level and pitch rise with height; gives way to a gust |
+| **rush** | a gust is certain (`Run.gustIn`), a second before anything moves; at GustWarn if nothing said so | the gust's side | 0.26 | |
 | wind, gust | GustWarn, GustBlow | the gust's side, as the player faces | 0.45, 0.40 | live level, pitch, side |
+| **strain** | a hand holds a rope in the blow: it groans about once a second | the rope's middle | 0.30 | strength of the wind |
+| **ease** | the gust ends and a rope was held: it lets go, settles, hangs still; whoever is on it says thanks | the rope's middle | 0.26 | |
 | payout | a rope being pulled; the haul's rope while it moves | rope end, haul handle | 0.30 | speed, length |
 | grab, dry, knock, clink, recoil, takeback | Grabbed, DryClick, Tied, Recoiled, TakenBack | the hand | 0.20-0.30 | target, tie |
 | creak | rope goes taut; gust on a rope; **load: ropes with climbers on them** | the rope's middle | 0.20 | more climbers: lower, louder, sooner (3 s down to 1 s) |
@@ -23,7 +26,7 @@ turns, and never sits in one ear only. **Varies**: how the same sound is kept fr
 | **puff** | a flier nobody caught vanishes into the snow | where they vanish | 0.26 | |
 | flutter, horn | FlagShown, FlagPlanted | the flag | 0.24 | the horn call is now D-G: the theme's own first step |
 | **zipline** | whoever rides a rope down; the nearest one is heard | the rider, live | 0.30 | speed and nearness: it rises, passes the face, falls |
-| **ice groan / crack / fall** | Ice 0, 1, 2 | the ledge | 0.32 / 0.34 / 0.36 | |
+| **ice groan / crack / fall** | Ice 0; 1, twice; 2: it groans; a crack; two cracks, higher; gone. Four steps, told apart with the eyes shut | the ledge | 0.32 / 0.38 / 0.36 | |
 | **ratchet**, **slipback** | Hauled up, Hauled down | the pulley | 0.28, 0.24 | ratchet climbs in pitch with the basket |
 | **pat** | SteppedOnPalm; SteppedOffPalm higher and softer; Caught | the palm | 0.26 | climber; on the carved hand a wooden step under it |
 | creak, knock | the carved hand sets out, arrives | the hand | 0.18, 0.16 | lower than a rope's |
@@ -32,6 +35,21 @@ turns, and never sits in one ear only. **Varies**: how the same sound is kept fr
 | bell | DuskWarn; far off now and then | the flag; far | 0.34, 0.05 | the far one is tuned to the music (G) |
 | tumble, yelp, call | Fell, Slipped, hanging on a rope | the climber | 0.48, 0.32, 0.32 | one shape for all, by pitch: the player must know a cry for help at once. Tumble 0.48: it is low and short |
 | warm, gentle | Done with the music turned off (else the band plays its fanfare), Done at dusk | everywhere | 0.32, 0.28 | |
+| **whistle** | Hob, far off, about every 40 s: the theme's first three notes, never the fourth | toward the summit's find | 0.04 in the first expedition, up to 0.12 in the eighth | nearer with each |
+| **sink**, **rise** | one mountain goes, the next comes | everywhere | 0.34 | after a Restart the rise is cut short |
+| **paper** | the result card, 5.6 s after the last flag or at a pinch | everywhere | 0.16 | |
+
+### Hob is found (expedition 8)
+
+He has whistled D, G, B since the first morning. When the first climber reaches him all stands still for 3 s: no wind, no storm, no horn,
+no cheer. At 0.5 s he whistles it close by, and the fourth note with it, over one held chord. At 2.1 s he speaks for the first time, a
+mumble. Ada and Dot are glad. At 3 s the storm comes back, softer: from then on the zither and the waltz play over its pulse.
+
+### From one mountain to the next
+
+`Sounds.sink()` when the old one begins to go: a whoosh of snow, and the theme ends. `Sounds.whirl(dt)` in every frame: snow wind that turns about
+the place, until the next climb begins. That begins with the rise: a rumble, a thud for each shoulder and the summit, a wooden note
+for each ledge. The theme starts when the mountain stands (2.6 s), not before.
 
 ### While they wait
 
@@ -112,7 +130,8 @@ The light decides between climbing, night and storm, and a stretch can change it
 
 ### The summit
 
-All up: the band plays two bars (horn, harmonium, bass). When the figures have walked to their places, the scene's own bars begin,
+All up: the horn call and the cheers. When the figures stand in their places, 1.35 s later, the scene's own bars begin (without a scene:
+a fanfare of two bars),
 made of the theme's first notes (D G B A) and laid on what is seen; then the theme, except on 4 and 6.
 
 | Summit | Ada's line | Its bars |
@@ -126,6 +145,9 @@ made of the theme's first notes (D G B A) and laid on what is seen; then the the
 | 7 warm fire | "He is close." | harmonium glows, the kettle bubbles in the music box, the tune looks up; 4.8 s |
 | 8 Hob | "Seven for tea." | none of its own: the whole theme from bar 1, sung by all seven |
 | Free Climb | | the theme from bar 1; two or six voices with each of three hurrahs, Dot's with each toss |
+
+The card comes 5.6 s after the last flag, on the last bars; they end under it and the theme follows. If a pinch calls it more than 3 s before they
+end, they are cut short and the theme comes after 1.2 s. On 8 the song goes on.
 
 ### Dawn on 8
 

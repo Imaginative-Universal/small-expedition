@@ -375,7 +375,7 @@ class RoomSource(private val ctx: com.jamesashley.expedition.kit.SceneContext, p
                 val source = if (mesh.isEmpty()) "wall planes" else if (sheets.isEmpty()) "scan mesh" else "scan mesh and planes"
                 val tris = if (mesh.isEmpty()) sheets else if (sheets.isEmpty()) mesh else mesh + sheets
                 val now = RoomData.nearArea(tris, e)
-                val gr = Ground(tris, e.x, e.y, e.z)
+                val gr = Ground(tris, e.x, e.y, e.z).also { it.tops = Walls.tops(flats, frame) }
                 // A table alone is a small part of a room's area: what is level in reach counts for itself.
                 val alike = source == old && kotlin.math.abs(now - had) < 0.03f * had && kotlin.math.abs(gr.levelArea - level) < 0.02f + 0.05f * level && gr.faces.size == flat
                 // Much less than before is a scan in the middle of being redone, unless it stays so.

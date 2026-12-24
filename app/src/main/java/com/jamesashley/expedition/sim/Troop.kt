@@ -8,6 +8,8 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     /** Whoever is still behind while others stand waiting already hurries after them. */
     override fun paceOf(c: Walker): Float {
         val p = pace; if (p >= tu.trekBehind || trek.through || c.on == null || c.state == ClimberState.Tug) return p
+        // Never into the back of whoever goes before them.
+        for (o in all) if (o !== c && o.on === c.on && o.last === c.last && o.occupies && o.gone >= c.gone && (o.gone > c.gone || o.id < c.id) && way(o) - way(c) < tu.spacing * ROOM) return p
         if (trek.held) return tu.trekBehind
         val l = trek.gather; if (c.on!!.other(c.last!!) === l && c.on!!.span - c.gone < tu.spacing) return p
         for (o in all) if (o !== c && o.ledge === l && o.onLedge) return tu.trekBehind; return p
@@ -43,6 +45,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         c.step = 0f; return false
     }
     override fun follows(c: Walker, at: Ledge) = c.ledge !== at && w.connected(c.ledge!!, at)
+    override val hushed get() = trek.still > 0f
     override fun stands(l: Ledge, i: Int) = if (l === w.camp) CAMP[i] else null
     override fun small(l: Ledge) = l.kind == AnchorKind.Peg
     /** A peg holds `pegRoom`; the others wait on the rope before it, and turn round when the climb goes on elsewhere. */
@@ -167,9 +170,9 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     /** Hob sits in the basket. */
     var loaded = false; private set
     /** He is found: from now on they are seven, and he is the haul's load. */
-    fun join() {
-        if (all.size > HOB) return
-        val h = Walker(HOB, w.last); all += h; climbers = all.asList(); h.last = trek.hoist!!.bottom; h.state = ClimberState.Ride; loaded = true; h.wave = tu.waveTime
+    fun join(): Boolean {
+        if (all.size > HOB) return false
+        val h = Walker(HOB, w.last); all += h; climbers = all.asList(); h.last = trek.hoist!!.bottom; h.state = ClimberState.Ride; loaded = true; h.wave = tu.waveTime; return true
     }
     /** The basket is up: he climbs out at [l]. */
     fun unload(l: Ledge) { if (loaded) { loaded = false; comeTo(all[HOB], l) } }
@@ -208,7 +211,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         val CAMP = arrayOf(floatArrayOf(0.036f, -0.001f), floatArrayOf(-0.036f, 0.041f), floatArrayOf(0.004f, -0.031f), floatArrayOf(0.070f, 0.001f), floatArrayOf(-0.070f, 0.041f), floatArrayOf(0.036f, -0.043f), floatArrayOf(-0.012f, 0.015f))
         const val NO_WAY = 100f; const val BEHIND = 0.01f; const val EVAN = 4; const val HOB = 6; /** Metres over the basket's floor. */ const val ON_LOAD = 0.012f
         /** The longest walk from a rim to a place on the ledge, metres; how near those who set out come to each other, of `spacing`. */
-        const val HOP = 0.2f; const val CROWD = 0.6f
+        const val HOP = 0.2f; const val CROWD = 0.6f; /** How far behind the next one those who hurry stay, of `spacing`. */ const val ROOM = 1.3f
         /** How softly a rider comes to a halt in the row, 1 / seconds. */
         const val BRAKE = 8f
         /** How far a flight turns toward the player, tried in turn; metres it keeps from the rock. */

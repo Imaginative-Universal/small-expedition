@@ -1,8 +1,5 @@
 package com.jamesashley.expedition.ui
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -31,13 +28,6 @@ fun posterPalette() = Palette(
     warm = Color(BRASS_DARK), red = Color(TEXT_RED), tintTop = Color(Paint.CANVAS.argb), tintLow = Color(CANVAS_LOW),
     hover = Color(INK_HOVER), pressed = Color(INK_PRESSED), paper = true,
 )
-
-/** The title's picture, a wood-cut like the others: six roped on the near peak, and one alone far up. */
-@Composable
-internal fun PosterPicture(modifier: Modifier) {
-    val cuts = remember { Art.title() }
-    Cuts(cuts, Art.W, Art.TITLE_H, modifier)
-}
 
 /** One climber's dot, ink-rimmed so that yellow and rose hold on canvas; hollow when [filled] is false. */
 internal fun DrawScope.parka(paint: Paint, at: Offset, r: Float, filled: Boolean) {

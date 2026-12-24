@@ -18,7 +18,7 @@ class IdeasTest {
         assertEquals(6, z.map { it.climber }.toSet().size); assertEquals(4, z.last().climber); assertEquals(listOf(true), z.filter { it.last }.map { it.last }); val c = p.state(ClimberState.Fly).single(); assertEquals(4, c.id); assertTrue(p.on("meadow").planted)
         val from = p.on("meadow").at; var far = 0f; var fast = 0f; var was = c.at; val t = p.run.time
         while (c.state == ClimberState.Fly) { p.frame(); if (c.state == ClimberState.Fly) { far = maxOf(far, c.at.to(from)); fast = maxOf(fast, c.at.to(was) / p.dt); was = c.at; assertTrue("in the rock", ROCK.depth(c.at) > 0f) } }
-        assertTrue("${p.run.time - t}", p.run.time - t in 4f..6f); assertTrue("$far", far in .1f..0.3f); assertTrue("slow enough to catch: $fast", fast < .15f)
+        assertTrue("${p.run.time - t}", p.run.time - t in tu.flyTime - .1f..tu.flyTime + .2f); assertTrue("$far", far in .1f..0.3f); assertTrue("slow enough to catch: $fast", fast < .15f)
         assertTrue("he trots back", p.until(4f) { p.allAt("meadow") }); assertTrue(p.until(1f) { p.run.result != null }); assertEquals(0, p.all<Event.Caught>().size)
     }
     @Test fun evan_isTheOnlyLastOne_andDoesNotWaitForThoseWhoHavePassed() {
@@ -125,7 +125,7 @@ class IdeasTest {
                 val at = "seed $s at ${q.run.time}"; val t = q.trek; assertTrue("$at meter", t.meter >= 0f); assertEquals(6, t.climbers.size); assertTrue("$at: ${t.palm?.aboard}", (t.palm?.aboard ?: 0) == t.climbers.count { it.state == ClimberState.Ride })
                 for (c in t.climbers) { c as Walker; assertFalse("$at ${c.id} ${c.at}", c.at.x.isNaN()); assertTrue("$at ${c.id} ${c.state} ${c.at}", c.at.to(FOOT) < 1.6f); if (c.rope >= 0) assertTrue(at, t.ropes.any { it.id == c.rope }); if (c.onLedge) assertTrue(at, c.ledge!! in t.anchors); assertTrue("$at stray", c.stray <= tu.palmStrand + .1f) }
                 // The ghost hand starts where somebody stands or is going to.
-                t.cue?.takeIf { it.kind == CueKind.GhostHand && t.climbers.any { c -> (c as Walker).let { c.ledge != null || c.on != null } } }?.let { k -> assertTrue("$at hint from nowhere", t.climbers.any { c -> t.spot(c as Walker)?.at?.to(k.at)?.let { it < 1e-3f } == true } || t.gather.at.to(k.at) < 1e-3f) }
+                t.cue?.takeIf { it.kind == CueKind.GhostHand && t.climbers.any { c -> (c as Walker).let { c.ledge != null || c.on != null } } }?.let { k -> assertTrue("$at hint from nowhere", t.climbers.any { c -> t.spot(c as Walker)?.at?.to(k.at)?.let { it < 1e-3f } == true } || t.gather.at.to(k.at) < 1e-3f || k.flat && t.palm!!.let { it.aboard > 0 && it.at.to(k.at) < .02f }) }
                 val go = t.through || t.todo != null && (t.byHand || t.w.left + 2e-3f >= Hang.length(t.todo!!.first.at, t.todo!!.second.at, tu)) && t.w.ropes.none { it.waste }
                 bad = if (go || t.pull != null || t.ropes.any { it.held } || t.phase == Phase.Done) 0f else bad + q.dt; worst = maxOf(worst, bad); assertTrue("$at stuck for $bad, party ${t.climbers.map { (it as Walker).ledge?.key }}", bad < 12f)
             }

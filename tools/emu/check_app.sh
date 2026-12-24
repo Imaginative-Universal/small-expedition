@@ -39,7 +39,7 @@ play() { # <name> <seconds> <flag file or nothing> <WIDE or nothing>
   # On a busy PC the emulator's Home hangs at boot, is killed and opened again over the game: then launch once more.
   $A logcat -c; rm -f "$OUT/rec.txt"
   if [ -n "${PLACE:-}" ]; then
-    for i in 1 2; do pico-cli capture camera move -d emulator-5554 --intent-json "$(python -I -c '
+    for i in 1 2; do pico-cli capture camera move --ttl 3600 -d emulator-5554 --intent-json "$(python -I -c '
 import json,sys
 r,f,d,t=map(float,sys.argv[1:5]); tilt=float(sys.argv[5]); s=[]
 for a,b,v in(("right","left",r),("forward","backward",f),("down","up",d)):
@@ -60,10 +60,10 @@ print(json.dumps({"version":1,"steps":s}))' $PLACE ${TILT:-12})" --format json >
     read -r BACK UP <<< "$WIDE"
     for i in $(seq 1 60); do $A logcat -d | grep -q "climb: expedition" && break; sleep 0.5; done
     PLAN="{\"version\":1,\"steps\":[{\"kind\":\"move\",\"direction\":\"backward\",\"distanceMeters\":$BACK},{\"kind\":\"move\",\"direction\":\"up\",\"distanceMeters\":$UP}]}"
-    pico-cli capture camera move -d emulator-5554 --intent-json "$PLAN" --format json > "$OUT/camera.json" 2>&1
+    pico-cli capture camera move --ttl 3600 -d emulator-5554 --intent-json "$PLAN" --format json > "$OUT/camera.json" 2>&1
   ) & elif [ -z "${PLACE:-}" ] && [ -n "${TILT:-12}" ] && [ "${TILT:-12}" != 0 ]; then (
     # As a player would: the head bent down a little, so that the camp is in the picture too. TILT=0: level.
-    sleep 6; pico-cli capture camera move -d emulator-5554 --intent-json "{\"version\":1,\"steps\":[{\"kind\":\"in-place\",\"horizontalDegrees\":0,\"verticalDegrees\":-${TILT:-12}}]}" --format json > "$OUT/camera.json" 2>&1
+    sleep 6; pico-cli capture camera move --ttl 3600 -d emulator-5554 --intent-json "{\"version\":1,\"steps\":[{\"kind\":\"in-place\",\"horizontalDegrees\":0,\"verticalDegrees\":-${TILT:-12}}]}" --format json > "$OUT/camera.json" 2>&1
   ) & fi
   # The film ends when the player's hands are through, not when its time is up.
   ( E=$(( $(date +%s) + SECS )); while [ $(date +%s) -lt $E ]; do sleep 6

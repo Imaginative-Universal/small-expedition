@@ -6,18 +6,24 @@ internal class Frost(private val trek: Trek, val on: Boolean) {
 
     private val ice = if (on) w.anchors.filter { it.ground == Ground.Ice } else emptyList()
 
+    /** The first ice they stand on in a run teaches: it cracks only under a climber, and rests while nobody is on it. */
+    private var first: Ledge? = null; private var ripe = false
+
     fun step(dt: Float) {
         for (i in ice.indices) {
             val l = ice[i]
             if (l.iced < 0f) {
                 // Where a flag stands or is to stand the ice holds: they have to wait there.
-                if (l !== w.goal && l !== trek.start && trek.party.standsOn(l)) { l.iced = 0f; w.events.add(Event.Ice(l.at, 0)) }
+                if (l !== w.goal && l !== trek.start && trek.party.standsOn(l)) { l.iced = 0f; l.crack = GROANS; if (first == null) first = l; w.events.add(Event.Ice(l.at, 0)) }
                 continue
             }
             // A rope leads on: it holds until the last of them is off it, and goes behind them.
-            val was = l.iced; l.iced += dt; if (l.iced >= tu.iceFall && was < tu.iceFall && crossed(l)) l.iced = was
-            l.crack = (l.iced / tu.iceFall).coerceAtMost(1f)
-            if (was < tu.iceCrack && l.iced >= tu.iceCrack) w.events.add(Event.Ice(l.at, 1))
+            if (l === first && !ripe && l.iced < tu.iceFall && !trek.party.standsOn(l)) continue
+            val was = l.iced; l.iced += dt; if (l.iced >= tu.iceFall && was < tu.iceFall && crossed(l)) { l.iced = was; if (l === first) ripe = true }
+            // In steps that are seen and heard: a crack, another, gone.
+            val second = (tu.iceCrack + tu.iceFall) / 2
+            l.crack = if (l.iced >= tu.iceFall) 1f else if (l.iced >= second) CRACKED else if (l.iced >= tu.iceCrack) CRACKS else GROANS
+            if (was < tu.iceCrack && l.iced >= tu.iceCrack || was < second && l.iced >= second) w.events.add(Event.Ice(l.at, 1))
             if (was < tu.iceFall && l.iced >= tu.iceFall) { w.events.add(Event.Ice(l.at, 2)); fall(l) }
             if (l.iced >= tu.iceFall + tu.iceBack) { l.iced = -1f; l.crack = 0f; w.age++ }
         }
@@ -43,5 +49,5 @@ internal class Frost(private val trek: Trek, val on: Boolean) {
         for (i in w.ropes.indices.reversed()) { val r = w.ropes[i]; if (r.a === l || r.b === l) trek.drop(r) }
         w.age++; trek.party.moved = true
     }
-    private companion object { const val NEAR = 0.10f }
+    private companion object { const val NEAR = 0.10f; /** How far it has cracked after each step; 1 is gone. */ const val GROANS = 0.1f; const val CRACKS = 0.4f; const val CRACKED = 0.75f }
 }

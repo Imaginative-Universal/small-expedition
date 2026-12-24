@@ -179,6 +179,39 @@ class Walls(private val context: Context) {
             return out.result()
         }
 
+        /** The level planes facing up, each with its outline, in [frame]'s space. */
+        fun tops(planes: List<PlaneAnchor>, frame: Rigid): List<Top> = planes.mapNotNull { a ->
+            runCatching {
+                if (a.planeOrientation != PlaneOrientation.HORIZONTAL_UPWARD || a.semantics in BARE) return@runCatching null
+                val t = a.transform; val o = t.position; val pts = FloatArray(a.vertices.size * 3); var k = 0; var y = 0f
+                for (v in a.vertices) { val r = t.quaternion.rotateVector(v); frame.at(o.x + r.x, o.y + r.y, o.z + r.z, pts, k); y += pts[k + 1]; k += 3 }
+                outline(pts)?.let { Top(y / a.vertices.size, it) }
+            }.onFailure { Log.w(Kit.TAG, "walls: a plane's outline unreadable: $it") }.getOrNull()
+        }
+
+        /** The outline seen from above of a level patch's points, as x and z pairs: as they are told if that makes a simple polygon, else the convex one round them; null for none. */
+        internal fun outline(p: FloatArray): FloatArray? {
+            val n = p.size / 3; if (n < 3) return null
+            val told = FloatArray(n * 2) { p[it / 2 * 3 + it % 2 * 2] }
+            if (simple(told)) return told
+            val out = Tris(); hull(p, true, out); val f = out.result(); if (f.isEmpty()) return null
+            // The hull comes as a fan: its first corner, then one more with every triangle.
+            val m = f.size / 9; val ring = FloatArray((m + 2) * 2); ring[0] = f[0]; ring[1] = f[2]; ring[2] = f[3]; ring[3] = f[5]
+            for (i in 0 until m) { ring[(i + 2) * 2] = f[i * 9 + 6]; ring[(i + 2) * 2 + 1] = f[i * 9 + 8] }
+            return ring
+        }
+        private fun simple(q: FloatArray): Boolean {
+            val n = q.size / 2; if (n > 200) return false
+            fun side(a: Int, b: Int, c: Int) = (q[b * 2] - q[a * 2]) * (q[c * 2 + 1] - q[a * 2 + 1]) - (q[b * 2 + 1] - q[a * 2 + 1]) * (q[c * 2] - q[a * 2])
+            for (i in 0 until n) for (j in i + 2 until n) {
+                if (i == 0 && j == n - 1) continue
+                val b = i + 1; val d = (j + 1) % n
+                if (side(i, b, j) * side(i, b, d) <= 0f && side(j, d, i) * side(j, d, b) <= 0f) return false
+            }
+            var area = 0f; for (i in 0 until n) { val j = (i + 1) % n; area += q[i * 2] * q[j * 2 + 1] - q[j * 2] * q[i * 2 + 1] }
+            return kotlin.math.abs(area) > 0.02f
+        }
+
         private val BARE = setOf(SemanticLabelType.DOOR, SemanticLabelType.WINDOW, SemanticLabelType.OPENING, SemanticLabelType.VIRTUAL_WALL, SemanticLabelType.CEILING, SemanticLabelType.HUMAN)
 
         /** The convex outline of a flat patch's points (three floats each) as a fan of triangles. [level]: seen from above, else from its side. */

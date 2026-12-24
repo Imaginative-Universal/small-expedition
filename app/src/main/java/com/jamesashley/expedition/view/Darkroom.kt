@@ -1,7 +1,9 @@
 package com.jamesashley.expedition.view
 
 import com.jamesashley.expedition.figure.Batch
+import com.jamesashley.expedition.figure.Deed
 import com.jamesashley.expedition.figure.Figure
+import com.jamesashley.expedition.figure.Finale
 import com.jamesashley.expedition.figure.Rig
 import com.jamesashley.expedition.figure.Sxm
 import com.jamesashley.expedition.kit.scene.Pen
@@ -28,13 +30,16 @@ internal object Darkroom {
     private const val EYE_Y = 0.052f; private const val EYE_Z = 0.32f; private const val WIDE = 0.150f; private const val LOW = -0.010f
     /** How far each has got with their own cheer when the shutter opens, seconds: a moment in which faces show. */
     private val MOMENT = floatArrayOf(1.30f, 1.10f, 1.45f, 1.24f, 1.55f, 1.62f, 1.20f)
+    /** When the shutter opens in each expedition's summit scene (figure/Finale), seconds on its clock: the moment that tells the diary's line. */
+    private val SHUTTER = floatArrayOf(0f, 2.3f, 1.4f, 2.3f, 2.7f, 2.7f, 2.3f, 3.2f, 2.3f)
     private const val DOT = 3; private const val STEP = 1f / 60f; private const val GAP = 0.0235f; private const val FLAG = 0.00085f
 
     /**
      * The picture as [W] x [H] ARGB pixels, row by row. [rigs] by climber id; [there]: who is in it; [flag]: the pennant's
-     * model, for its pole; [find]: what was found, or null.
+     * model, for its pole; [find]: what was found, or null. [level] 1..8: they stand as in that summit's scene, at [at]
+     * seconds of it; 0 (Free Climb): they cheer.
      */
-    fun develop(rigs: List<Rig>, there: BooleanArray, sky: Sky, flag: Sxm, find: Sxm?): IntArray {
+    fun develop(rigs: List<Rig>, there: BooleanArray, sky: Sky, flag: Sxm, find: Sxm?, level: Int = 0, at: Float = SHUTTER[level.coerceIn(0, 8)]): IntArray {
         val film = Film(W * FINE, H * FINE)
         val night = sky == Sky.Night; val far = Tint().set(sky).rgb; val near = if (night) Tint().lamp().rgb else far
         backdrop(film, sky, far)
@@ -63,15 +68,37 @@ internal object Darkroom {
         // A row round the flag, the ones at its ends a little nearer; Dot jumps in front.
         val row = there.indices.filter { there[it] && it != DOT && it < rigs.size }; val dot = there.size > DOT && there[DOT]
         val gap = if (row.isEmpty()) 0f else -0.5f * GAP * (row.size % 2); val room = if (!dot) 0f else if (row.size > 5) 0.002f else 0.007f
-        for ((k, id) in row.withIndex()) { val u = k - (row.size - 1) / 2f; pose(id, u * GAP + if (u * GAP < gap) -room else room, 0.002f + 0.0022f * abs(u)) }
-        if (dot) pose(DOT, gap, 0.030f)
+        val atX = FloatArray(Finale.N); val atZ = FloatArray(Finale.N)
+        for ((k, id) in row.withIndex()) { val u = k - (row.size - 1) / 2f; atX[id] = u * GAP + if (u * GAP < gap) -room else room; atZ[id] = 0.002f + 0.0022f * abs(u) }
+        if (dot) { atX[DOT] = gap; atZ[DOT] = 0.030f }
+        // Where the find lies, and how it is turned and sized, unless the scene puts it into somebody's hands.
+        var findX = gap + GAP + room; var findY = 0.0005f; var findZ = 0.036f; var findYaw = 0.3f; var findSize = 1f
+        if (level !in 1..8) { for (id in row) pose(id, atX[id], atZ[id]); if (dot) pose(DOT, atX[DOT], atZ[DOT]) }
+        else {
+            val up = BooleanArray(Finale.N) { it < rigs.size && it < there.size && there[it] }
+            val scene = Finale(level, up, 0f, 0.0005f, 0f, 0f, atX, atZ, 0f, EYE_Z)
+            val all = List(rigs.size) { id -> Figure(rigs[id]).also { it.state = if (id < Finale.N && up[id]) ClimberState.Wait else ClimberState.Tent; it.tintR = tint[0]; it.tintG = tint[1]; it.tintB = tint[2] } }
+            fun move() {
+                for (f in all) { val n = f.id; if (n >= Finale.N || !up[n]) continue
+                    f.place(atX[n] + scene.offX[n], 0.0005f, atZ[n] + scene.offZ[n]); f.walked = scene.walked[n]; f.faceX = scene.faceX[n]; f.faceZ = scene.faceZ[n]; f.glad = !scene.sad
+                    f.deed = if (scene.t > 0f) scene.deed[n] else null; f.deedT = scene.t; f.deedN = scene.role[n]; f.mateX = scene.aimX[n]; f.mateZ = scene.aimZ[n]
+                    val d = f.deed; f.watch = if (n != scene.lead && scene.held.on && (d == Deed.Marvel || d == Deed.Clap || d == Deed.Bow && level == 4)) scene.sight else null
+                    f.step(STEP, 0f, EYE_Y, EYE_Z) }
+                scene.carry(all)
+            }
+            move()
+            var left = 1200; while (scene.t < at && left-- > 0) { scene.step(STEP, 0f, EYE_Z, 0f, 0.0005f, 0f); move() }
+            for (f in all) if (f.id < Finale.N && up[f.id]) { f.write(batch); shadow(f.x, f.z, 0.0095f) }
+            val h = scene.held
+            if (h.on) { findX = h.x; findY = h.y; findZ = h.z; findYaw = h.yaw; findSize = h.size } else { findX = Finale.FIND_U * 0.001f; findZ = Finale.FIND_V * 0.001f }
+        }
         film.batch(batch)
 
         val lamp = tint
         val props = Pen { p, c -> for (i in 0 until 12) c[i] *= lamp[i % 3]; film.quad(p, c) }
         props.frame(0f, 0.001f, -0.020f, 0f, 1f, FLAG); props.model(flag) { it == "pole" }
         pen.frame(0f, 0.001f, -0.020f, 0f, 1f, FLAG); pen.shade = false; PeakLive.flag(pen, 1f, 1f, 0.25f, 0.4f, 0)
-        if (find != null) { val x = gap + GAP + room; val z = 0.036f; shadow(x, z, 0.011f); props.frame(x, 0.0005f, z, 0.3f, 1f, 0.0008f); props.model(find) { it != "mound" } }
+        if (find != null) { shadow(findX, findZ, 0.011f * findSize); props.frame(findX, findY, findZ, findYaw, 1f, 0.0008f * findSize); props.model(find) { it != "mound" } }
         return film.print(FINE)
     }
 

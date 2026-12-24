@@ -22,6 +22,15 @@ internal class Weather(private val w: World, private val party: Party, private v
     var blows: () -> Boolean = { w.flags[2]?.planted == true }
     val daylight get() = if (day < 0f) 1f else (1 - day / dayLong).coerceIn(0f, 1f)
     private var shown = CALM
+    /** Seconds a gust is certain before it warns: the full game's sound begins there. 0: it warns at once. */
+    var ahead = 0f
+    private var coming = -1f; private var chosen: Cord? = null
+    val soon get() = if (coming >= 0f) coming else 99f
+    val soonSide get() = if (coming >= 0f) -side else 0
+    /** Holds its breath: what blows ends, what was coming does not come. */
+    fun hush() { end(); coming = -1f; chosen = null; since = 0f }
+    private fun decide(r: Cord?) { if (ahead <= 0f) begin(r) else { coming = ahead; chosen = r } }
+    private fun begin(r: Cord?) { if (r != null && r.exposure < tu.firstE) r.lent = tu.firstE; start(r) }
 
     /** A blow is on and this rope takes it. */
     fun shakes(r: Cord) = stage == GustStage.Blow && r.exposure >= tu.swayMin && !r.steady
@@ -43,7 +52,8 @@ internal class Weather(private val w: World, private val party: Party, private v
         if (!blows()) return
         calm += dt; since += dt
         when (stage) {
-            GustStage.None -> if (count == 0) { if (calm >= tu.gustFirst) teach() } else if (since >= tu.gustGap && party.anyOut) start(null)
+            GustStage.None -> if (coming >= 0f) { coming -= dt; if (coming <= 0f) { val r = chosen; coming = -1f; chosen = null; if (r == null || r in w.ropes) begin(r) } }
+                else if (count == 0) { if (calm >= tu.gustFirst - ahead) teach() } else if (since >= tu.gustGap - ahead && party.anyOut) decide(null)
             GustStage.Warn -> { clock += dt; if (clock >= tu.gustWarn) blow() }
             GustStage.Blow -> { clock += dt; if (clock >= tu.gustBlow) end() }
         }
@@ -54,9 +64,9 @@ internal class Weather(private val w: World, private val party: Party, private v
         val force = calm >= tu.gustForce; var best: Cord? = null
         for (c in party.all) {
             val r = c.on ?: continue; if (!c.occupies || c.state == ClimberState.Zip || (r.exposure < tu.firstE && !force)) continue
-            if (r.length - c.gone > tu.speed * party.pace * tu.gustWarn && (best == null || r.length > best.length)) best = r
+            if (r.length - c.gone > tu.speed * party.pace * (tu.gustWarn + ahead) && (best == null || r.length > best.length)) best = r
         }
-        best?.let { if (it.exposure < tu.firstE) it.lent = tu.firstE; start(it) }
+        best?.let { decide(it) }
     }
     private fun start(r: Cord?) {
         side = -side; count++; since = 0f; lesson = r; stage = GustStage.Warn; clock = 0f; w.events.add(Event.GustWarn(from(), side))
@@ -68,6 +78,7 @@ internal class Weather(private val w: World, private val party: Party, private v
     }
     /** Also at the end of the run, whatever the stage. */
     fun end() {
+        coming = -1f; chosen = null
         if (stage == GustStage.None) return
         val blew = stage == GustStage.Blow; w.events.add(Event.GustEnd(from())); stage = GustStage.None; clock = 0f; victim = null
         lesson?.lent = 0f; lesson = null; if (blew) blowOver()

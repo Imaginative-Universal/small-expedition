@@ -79,12 +79,16 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     override var hover: Hover? = null; internal set
     override var cue: Cue? = null; internal set
     override val gust get() = weather.gust()
+    override val gustIn get() = weather.soon
+    override val gustSide get() = weather.soonSide
     override var result: Result? = null; internal set
     override fun drain(to: MutableList<Event>) { to.addAll(w.events); w.events.clear() }
 
     internal var pulling: Tow? = null
     /** A rope has been tied in this run: the first one catches more easily, and ends the ghost hand's lesson. */
     internal var tied = false
+    /** The last thing they took they took with the fingers, not by the eyes. */
+    internal var byFingers = false; private set
     private var idle = 0f; private var dry = 0; internal var ghostHand = false; private var gazed = 0f
 
     // ---- the frame ----
@@ -127,7 +131,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         h.at = at; h.from = at; h.tracked = true; h.closed = true; h.lost = 0f; h.back = false; idle = 0f; ghostHand = false
         if (w.phase == Phase.Done) return Grab.Nothing
         if (special(hand, at, eye, look)) { h.mode = Mode.Special; return Grab.Hold }
-        val kind = pick(at, eye, look)
+        val kind = pick(at, eye, look); if (kind != null) byFingers = !pickFar
         // Fingers on an anchor win over a rope the other hand pulls from afar: a resting fist can read as a pinch.
         pulling?.let { if (kind == Target.Anchor && !pickFar && it.far && it.hand != hand) recoil() }
         // A climber in the fingers waves, whatever else the pinch takes: a coil or a ledge is nearly always near (rule 16).

@@ -50,7 +50,7 @@ The full game's rules where they differ from `rope-and-party.md`; everything not
 4. A pinch (near, or by gaze within `gazeWide`) catches him: he goes with the hand and stands on the end's ledge when it opens. An open palm within 0.10 m catches him too, where the palm is in play. Else he lands in snow and is back on that ledge after `flyBack`.
 
 ### Wind (levels with `Idea.Wind`)
-Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` after the climb begins, on a rope that can teach. Whoever falls comes out at the last flag.
+Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` after the climb begins, on a rope that can teach. Whoever falls comes out at the last flag. A gust is certain `gustAhead` before it warns, and says so with its side (`Run.gustIn`, `Run.gustSide`), so that it can be heard before it is seen.
 
 ### Palm (levels with `Idea.Palm`)
 1. An open palm whose middle is within `palmTouch` of a ledge for `palmDwell`, steady and slower than half `palmCalm`, is beside it. Those who wait there step on, one every `palmOn`, seven at most; not from the goal, nor where a rope leads on already.
@@ -70,12 +70,12 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 1. The sky is the level's, then that of the last leg begun that names one. Under any other sky nothing here applies and `Run.lantern` is null.
 2. Light is a cone of `lampWide` round the look (the head's, without eye tracking), fading to none at 1.6 times that; and a pool of `lampPool` round the camp and every planted flag.
 3. Whoever is in the dark for `lampGrace` stands still (`Freeze`), on a rope or before setting out, and goes on when the light is back. Nobody slips or falls for being in the dark. Riders of zip line, palm and basket do not stop.
-4. Ropes can be tied to and from dark ledges. After `lampHint` a ring shows where somebody stands in the dark.
+4. Ropes can be tied to and from dark ledges. After `lampHint`, the first time in a run after `lampFirst`, a mark shows where somebody stands in the dark. It says "look here" (`CueKind.Look`), not "hand here": the light goes with the eyes, in the same frame, whatever the hands do.
 
 ### Ice (levels with `Idea.Ice`)
-1. A ledge of ice groans at the first boot, cracks after `iceCrack` and falls after `iceFall`; it is back after `iceBack` (`Anchor.crack`, `Event.Ice` 0, 1, 2). A ledge where a flag stands or is to stand does not start.
+1. A ledge of ice groans at the first boot, cracks after `iceCrack` and falls after `iceFall`; it is back after `iceBack` (`Anchor.crack`, `Event.Ice` 0, 1, 2). It goes in steps to be seen and heard: a groan, a crack at `iceCrack`, another half way to `iceFall`, gone; `crack` is 0.1, 0.4, 0.75 and 1. The first ice of a run cracks only while somebody stands on it and rests meanwhile. A ledge where a flag stands or is to stand does not start.
 2. While a rope leads on and somebody is still coming off it, it holds; it goes behind the last of them. So the time is for the player's rope, not for their walk.
-3. When it falls, its ropes come back to the coil. Who stands on it tumbles and comes out at the last flag; who is within 0.10 m of a rope's other end makes it there. Nothing can be tied to it, nor from it, until it is back.
+3. When it falls, its ropes spring back to the coil (`Event.Recoiled`). Who stands on it tumbles and comes out at the last flag; who is within 0.10 m of a rope's other end makes it there. Nothing can be tied to it, nor from it, until it is back.
 4. Ropes are used again: those of earlier legs come off by themselves once nobody needs them. When the next rope is longer than what is left, the rope behind everybody pulses, can be taken back at once, and comes off by itself after `iceWaste`. The look for dead ends therefore counts a way's longest rope, not the sum.
 5. A peg has no room for all, so the rope to it does not come free: they go there only if the coil has the next rope already.
 6. On ice that has groaned they go at `iceRun`, and the ghost hand comes after `iceIdle`.
@@ -86,8 +86,8 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 3. It can be pulled from the start where it stands in the camp, else in the leg with `basket`. That leg is done when somebody is at the goal and the basket is up; when only the basket is missing the ghost hand pulls down from the handle, 1.2 notches far, so that a pull copied from it holds.
 
 ### The seventh climber, and the way home
-1. Where the haul's `bottom` is not the camp, Hob (6) sits in the basket from the leg with `basket` on. When it is up he climbs out at `top` and goes with the others; he is then the last on every zip line.
-2. On a last leg with `flag = false` in a level with the palm, the run is `Done` when all of them stand on a palm at the goal: the player's, or the carved hand, which comes by itself `woodComes` after the first of them is home without a hand held out. They stay on it.
+1. Where the haul's `bottom` is not the camp, Hob (6) sits in the basket from the leg with `basket` on. When the first of them reaches him (`Event.HobFound`) all stands still for `hobStill` (`Run.still`): no wind, no ice, no daylight lost, nobody hanging loses time, no haul and no ghost hand. Those still on their way come up. When it is up he climbs out at `top` and goes with the others; he is then the last on every zip line.
+2. On a last leg with `flag = false` in a level with the palm, the run is `Done` when all of them stand on a palm at the goal: the player's, or the carved hand. For whoever plays by gaze, or while no hand is tracked, that comes by itself `woodComes` after the first of them is home. For whoever took the last thing with the fingers it stays away, and the ghost palm shows what is wanted; only if no open hand is held out for `woodLate` does it come, so that nobody is stuck. They stay on the palm, wherever the player takes it; if it is lost after the end, the carved one is there in its place.
 3. A stretch without a flag names its goal from its first moment (`Run.home`): that ledge is marked at once, with a mark of its own and not with the "hand here" pulse, which asks for a pinch; and after `homeIdle` the ghost hand shows the level's own way there, on level 8 the one slide from the summit to the camp.
 
 ## Edge Cases
@@ -113,10 +113,12 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 | `palmFlat`, `palmTilt` | 0.45, 0.10 | 0.3-0.6, 0.05-0.2 | how flat a hand must be |
 | `palmFar`, `palmStrand` | 0.75, 10 | 0.6-1, 10-20 | what the solver trusts the palm with; when stragglers come alone |
 | `woodSpeed`, `woodOff`, `woodRest` | 0.24, 0.085, 6 | 0.15-0.3, 0.07-0.1, 4-10 | the carved hand |
-| `woodDone`, `woodComes` | 0.8, 5 | 0.5-1.5, 4-12 | when it goes once empty; when it comes by itself at the end |
+| `woodDone`, `woodComes`, `woodLate` | 0.8, 5, 20 | 0.5-1.5, 4-12, 15-40 | when it goes once empty; when it comes by itself at the end, by gaze and by hand |
+| `hobStill` | 3 | 2-4 | how long all stands still for Hob |
+| `gustAhead` | 1 | 0.5-2 | how long a gust is heard before it shows |
 | `rimW`, `rimD`, `campW`, `campD`, `rimUp` | 0.072, 0.050, 0.086, 0.055, 0.0045 | as the rock is drawn | where ropes leave a ledge |
 | `pegW`, `pegD`, `pegRoom`, `pegDwell`, `pegNear` | 0.037, 0.027, 3, 0.4, 0.06 | as drawn, 2-4, 0.3-0.6, 0.04-0.08 | a peg's little ledge; how sure a peg has to be |
-| `lampWide`, `lampPool`, `lampGrace`, `lampHint` | 6, 0.11, 0.3, 3 | 5-8, 0.08-0.15, 0.2-0.6, 2-6 | the lantern |
+| `lampWide`, `lampPool`, `lampGrace`, `lampHint`, `lampFirst` | 6, 0.11, 0.3, 3, 1 | 5-8, 0.08-0.15, 0.2-0.6, 2-6, 0.5-2 | the lantern |
 | `iceCrack`, `iceFall`, `iceBack` | 11, 20, 8 | 6-12, 12-22, 5-10 | how long ice holds. The page's 6 and 10 left no time: six climbers need 5 s to cross and 5 s to leave |
 | `iceIdle`, `iceWaste`, `iceRun` | 3, 5, 2.4 | 1.5-5, 3-7, 1.5-3 | help and pace on ice |
 | `haulPull`, `haulNotches`, `haulSlip`, `haulGrab` | 1.3, 6, 0.10, 0.08 | 1-1.8, 4-8, 0.05-0.2, 0.06-0.10 | five to seven strokes; what letting go costs |

@@ -19,7 +19,9 @@ import kotlin.math.min
  * Whole expeditions as they sound, made on the PC (tools/studio/audio.sh listen): the film's bot plays the real simulation, the app's
  * own Director, Band and Fader answer it, and [Desk] stands where SoundPool stands. Not part of the app.
  *   check         plays all expeditions and says which events and sounds were heard; fails if an event was silent
- *   mix <folder>  first.wav (90 s), storm.wav (60 s), dawn.wav, summit1.wav .. summit8.wav, pastimes.wav
+ *   mix <folder>  first.wav (90 s), storm.wav (60 s), dawn.wav, summit1.wav .. summit8.wav, pastimes.wav, launch.wav
+ *                 (the first minute from the start), expedition8.wav (all of it), change.wav (Next); the last three also as four strips,
+ *                 <name>-help, -voices, -music, -rest, from which audio_table.py says what is masked
  */
 private const val FRAME = RATE / 60
 private const val DT = 1f / 60
@@ -44,10 +46,11 @@ private class Desk : Speaker {
     override fun volume(stream: Int, volume: Float, pan: Float) { now.firstOrNull { it.id == stream }?.let { it.nl = side(volume, pan, -1); it.nr = side(volume, pan, 1) } }
     override fun rate(stream: Int, rate: Float) { now.firstOrNull { it.id == stream }?.rate = rate.coerceIn(0.5f, 2f) }
     override fun stop(stream: Int) { now.removeAll { it.id == stream } }
-    /** Adds one frame's worth to [out] (left, right, ...). */
-    fun mix(out: FloatArray) {
+    /** Adds one frame's worth to [out] (left, right, ...); by what it is to [bus]: 0 calls for help, 1 voices, 2 all else. */
+    fun mix(all: FloatArray, bus: Array<FloatArray>) {
         val gone = ArrayList<Stream>()
         for (s in now) {
+            val out = bus[if (s.sound === Snd.CALL || s.sound === Snd.YELP) 0 else if (s.sound !is Snd || s.sound === Snd.WHISTLED) 1 else 2]
             for (i in 0 until FRAME) {
                 var j = s.at.toInt(); if (j >= s.pcm.size) { if (!s.loop) { gone += s; break }; s.at -= s.pcm.size; j = s.at.toInt() }
                 val k = (i + 1f) / FRAME; val f = (s.at - j).toFloat(); val b = if (j + 1 < s.pcm.size) s.pcm[j + 1] else if (s.loop) s.pcm[0] else 0f
@@ -55,6 +58,7 @@ private class Desk : Speaker {
             }
             s.l = s.nl; s.r = s.nr
         }
+        for (b in bus) for (i in all.indices) all[i] += b[i]
         now.removeAll(gone); clock += DT
     }
 }
@@ -81,11 +85,17 @@ private class Take(private val quiet: Boolean = false) {
     /** The figures, as in the app: their pastimes and the summit's scene. */
     private val watch = Watch().apply { cast = Cast(Models.rigs) }
     fun climb(run: Run, events: List<Event>) { watch.cast!!.step(run, DT, head.x, head.y, head.z); director.climb(run, events, DT, watch) }
-    val scene get() = watch.scene
+    val scene get() = watch.scene; var carded = -1f
     val director = Director(desk, head, deck) { log += desk.clock to it }
     private val parts = ArrayList<FloatArray>(); val clock get() = desk.clock
-    fun frame() { val f = FloatArray(FRAME * 2); if (!quiet) deck.mix(f); desk.mix(f); if (!quiet) parts += f }
-    fun strip(from: Float, seconds: Float): FloatArray {
+    /** The same as [parts], one by one: help, voices, all else, music. */
+    private val strips = Array(4) { ArrayList<FloatArray>() }
+    fun frame() { val f = FloatArray(FRAME * 2); val m = FloatArray(FRAME * 2); if (!quiet) deck.mix(m); m.copyInto(f); val bus = Array(3) { FloatArray(FRAME * 2) }; desk.mix(f, bus); if (!quiet) { parts += f; for (i in 0..2) strips[i] += bus[i]; strips[3] += m } }
+    /** The mountain comes up and nobody moves yet, as in the app. */
+    fun rise(run: Run) { repeat(180) { climb(run, emptyList()); frame() } }
+    /** [name].wav and its four strips. */
+    fun save(dir: File, name: String, from: Float, seconds: Float) { wav(File(dir, "$name.wav"), strip(from, seconds)); for ((i, n) in listOf("help", "voices", "rest", "music").withIndex()) wav(File(dir, "$name-$n.wav"), strip(from, seconds, strips[i]), tell = false) }
+    fun strip(from: Float, seconds: Float, parts: List<FloatArray> = this.parts): FloatArray {
         val a = (from * 60).toInt(); val n = min((seconds * 60).toInt(), parts.size - a); val x = FloatArray(n * FRAME * 2); for (i in 0 until n) parts[a + i].copyInto(x, i * FRAME * 2)
         val ramp = RATE / 2; for (i in 0 until ramp) { val g = i / ramp.toFloat(); for (c in 0..1) { x[i * 2 + c] *= g; x[x.size - 2 - i * 2 + c] *= g } }
         return x
@@ -94,29 +104,33 @@ private class Take(private val quiet: Boolean = false) {
 
 fun main(args: Array<String>) = if (args[0] == "check") check(args.drop(1).mapNotNull { it.toIntOrNull() }) else mix(File(args[1]))
 
-private fun play(id: Int, gaze: Boolean, skill: Skill, take: Take, seed: Int = 1, rocks: HashMap<Int, Massif>, each: (Stage, Bot, Take) -> Unit): Stage {
+private fun play(id: Int, gaze: Boolean, skill: Skill, take: Take, seed: Int = 1, rocks: HashMap<Int, Massif>, rise: Boolean = false, each: (Stage, Bot, Take) -> Unit): Stage {
     val page = Pages.all.first { it.level.id == id }; val st = Stage(page, rocks.getOrPut(id) { Massif(page.level) })
+    if (rise) { take.head.at = P3(0f, 0.45f, 0.75f); take.rise(st.run) }
     st.play(gaze, skill, seed) { b -> take.head.at = b.eye; take.climb(st.run, b.fresh); take.frame(); each(st, b, take) }
     return st
 }
 
 /** The climb is over, and they stand there: [seconds] more. */
-private fun stay(st: Stage, t: Take, seconds: Float) { val fresh = ArrayList<Event>(); val to = t.clock + seconds; while (t.clock < to) { st.run.step(DT); fresh.clear(); st.run.drain(fresh); t.climb(st.run, fresh); t.frame() } }
+private fun stay(st: Stage, t: Take, seconds: Float) { val fresh = ArrayList<Event>(); val to = t.clock + seconds; val won = t.log.lastOrNull { it.second == "music: Summit" }?.first ?: 0f; while (t.clock < to) {
+    if (t.clock >= won + CARD && t.carded != won) { t.carded = won; t.director.card() } // play/Climb.kt
+    st.run.step(DT); fresh.clear(); st.run.drain(fresh); t.climb(st.run, fresh); t.frame() } }
 
 private fun check(ids: List<Int>) {
     val rocks = HashMap<Int, Massif>(); val events = LinkedHashMap<String, Int>(); val states = LinkedHashMap<String, Int>(); val sounds = LinkedHashMap<Sound, Int>(); var most = 0; val silent = LinkedHashMap<String, Int>()
     var pastimes = 0; val near = ArrayList<String>(); val scenes = ArrayList<String>()
-    for (id in ids.ifEmpty { Pages.all.map { it.level.id } }) for ((gaze, skill) in listOf(false to Skill.average, true to Skill.clumsy)) {
+    // The careful one holds ropes in the wind.
+    for (id in ids.ifEmpty { Pages.all.map { it.level.id } }) for ((gaze, skill) in listOf(false to Skill.average, true to Skill.clumsy) + (if (id == 4 || id == 8) listOf(false to Skill.careful) else emptyList())) {
         val take = Take(quiet = true); val waiting = ArrayList<Triple<Float, String, Sound>>()
         val st = play(id, gaze, skill, take, 1, rocks) { st, b, t ->
             for (c in st.run.climbers) states.merge(c.state.name, 1, Int::plus)
             // Every event's own sound must begin within a second and a half, or have begun just before (two at once are one).
-            for (e in b.fresh) { val n = e::class.java.simpleName; events.merge(n, 1, Int::plus); if (st.run.result == null || e is Event.Done) (if (e is Event.FlagPlanted && Mood.sky(st.run) == Sky.Dawn && id == 8) Snd.FLUTTER else sound(e))?.let { waiting += Triple(t.clock, n, it) } }
-            waiting.removeAll { (at, n, s) -> val h = t.desk.last[s]; (h != null && h > at - 0.6f) || (t.clock - at > 1.5f).also { if (it) silent.merge("$n (${s.label})", 1, Int::plus) } }
+            for (e in b.fresh) { val n = e::class.java.simpleName; events.merge(n, 1, Int::plus); if (st.run.result == null || e is Event.Done) (if (e is Event.FlagPlanted && (Mood.sky(st.run) == Sky.Dawn && id == 8 || st.run.still > 0f)) Snd.FLUTTER else if (e is Event.Found && st.run.still > 0f) null else sound(e))?.let { waiting += Triple(t.clock, n, it) } }
+            waiting.removeAll { (at, n, s) -> val h = t.desk.last[s]; (h != null && h > at - (if (s === Snd.RUSH) 1.4f else 0.6f)) || (t.clock - at > 1.5f).also { if (it) silent.merge("$n (${s.label})", 1, Int::plus) } }
         }
         stay(st, take, 14f)
         // The summit's own bars, and the pastimes: never two within four seconds.
-        val won = st.run.result?.dusk == false; val p = Piece.of(id); if (won && (p != null && p !in take.deck.struck || Piece.UP !in take.deck.struck || id == 8 && Piece.LIGHT !in take.deck.struck)) scenes += "$id ${if (gaze) "by looks" else "by hand"}: ${take.deck.struck}"
+        val won = st.run.result?.dusk == false; val p = Piece.of(id); if (won && (p != null && p !in take.deck.struck || Piece.UP in take.deck.struck || id == 8 && Piece.LIGHT !in take.deck.struck)) scenes += "$id ${if (gaze) "by looks" else "by hand"}: ${take.deck.struck}"
         pastimes += take.desk.idles.size; take.desk.idles.zipWithNext().filter { (x, y) -> y.first - x.first < 3.98f }.forEach { near += "$id: $it" }; println("  pastimes heard: " + take.desk.idles.joinToString { "%s %.0f".format(it.second.label, it.first) } + "; bars: ${take.deck.struck}")
         for ((s, n) in take.desk.count) sounds.merge(s, n, Int::plus); most = maxOf(most, take.desk.most)
         println("expedition $id ${if (gaze) "by looks" else "by hand"}, $skill: %.0f s, ${take.desk.count.size} different sounds, ${take.desk.count.values.sum()} in all, at most ${take.desk.most} at once, ${take.desk.stolen} dropped; music ${take.log.filter { it.second.startsWith("music") }.joinToString { "%s %.0f".format(it.second.drop(7), it.first) }}".format(st.run.time))
@@ -129,10 +143,10 @@ private fun check(ids: List<Int>) {
 
 private fun sound(e: Event): Sound? = when (e) {
     is Event.Grabbed -> Snd.GRAB; is Event.DryClick -> Snd.DRY; is Event.Tied -> if (e.tie == Tie.Peg) Snd.KNOCK else Snd.CLINK; is Event.Recoiled -> Snd.RECOIL; is Event.TooSteep -> Snd.GROAN; is Event.TakenBack -> Snd.TAKEBACK
-    is Event.SteppedOn -> Snd.SNAP; is Event.FlagShown -> Snd.FLUTTER; is Event.FlagPlanted -> Snd.HORN; is Event.GustWarn -> null; is Event.GustBlow -> Snd.GUST; is Event.GustEnd -> null; is Event.Slipped -> Snd.YELP
+    is Event.SteppedOn -> Snd.SNAP; is Event.FlagShown -> Snd.FLUTTER; is Event.FlagPlanted -> Snd.HORN; is Event.GustWarn -> Snd.RUSH; is Event.GustBlow -> Snd.GUST; is Event.GustEnd -> null; is Event.Slipped -> Snd.YELP
     is Event.Rescued -> Word.THANKS.by(e.climber); is Event.Fell -> Snd.TUMBLE; is Event.Waved -> Word.HELLO.by(e.climber); is Event.DuskWarn -> Snd.BELL; is Event.Done -> if (e.result.dusk) Snd.GENTLE else Word.JOY.by(0)
     is Event.Zipped -> Word.WHOOP.by(e.climber); is Event.Caught -> Snd.PAT; is Event.SteppedOnPalm -> Snd.PAT; is Event.SteppedOffPalm -> Snd.PAT; is Event.Ice -> arrayOf(Snd.ICE_GROAN, Snd.ICE_CRACK, Snd.ICE_FALL)[e.stage]
-    is Event.Hauled -> if (e.up) Snd.RATCHET else Snd.SLIPBACK; is Event.Wasted -> Snd.TICK; is Event.Found -> Snd.FOUND
+    is Event.Hauled -> if (e.up) Snd.RATCHET else Snd.SLIPBACK; is Event.Wasted -> Snd.TICK; is Event.Found -> Snd.FOUND; is Event.HobFound -> Snd.WHISTLED
 }
 
 private fun mix(dir: File) {
@@ -163,15 +177,26 @@ private fun mix(dir: File) {
     val c = Take(); c.head.at = P3(0f, 0.45f, 0.75f); val page = Pages.all.first(); val run = Stage(page, rocks.getOrPut(1) { Massif(page.level) }).run; var next = 0
     while (c.clock < 3.5f * (Idle.values().size + 1)) { run.step(DT); c.director.climb(run, emptyList(), DT); if (next < Idle.values().size && c.clock >= 3f + 3.5f * next) { val x = Idle.values()[next++].snd; c.desk.play(x, x.level, 0f, 1f, 0, false, 9) }; c.frame() }
     println("pastimes: " + Idle.values().withIndex().joinToString { (i, x) -> "%.1f ${x.snd.label}".format(3f + 3.5f * i) }); wav(File(dir, "pastimes.wav"), c.strip(0f, c.clock))
+    // From the start: the title, the camp being put down, the first mountain rising, and the climb, to the end of the first minute.
+    val d = Take(); d.head.at = P3(0f, 0.45f, 0.75f); repeat(60 * 14) { d.director.title(DT); d.director.whirl(DT); d.frame() }; d.director.quiet()
+    val first = play(1, false, Skill.average, d, 1, rocks, rise = true) { _, _, _ -> }; if (d.clock < 60f) stay(first, d, 60f - d.clock)
+    println("launch: title and camp 0 to 14 s, the mountain rises to 17 s; " + said(d, 0f, 60f)); d.save(dir, "launch", 0f, 60f)
+    // The eighth, whole.
+    val e = Take(); val s = play(8, false, Skill.careful, e, 1, rocks, rise = true) { _, _, _ -> }; stay(s, e, 24f); println("expedition8: " + said(e, 0f, e.clock)); e.save(dir, "expedition8", 0f, e.clock)
+    // Next: from the summit of the first to the camp of the second, nine tenths of a second of snow between them (view/Between.kt).
+    val h = Take(); val one = play(1, false, Skill.average, h, 1, rocks) { _, _, _ -> }; stay(one, h, 12f); val at = h.clock; h.director.sink(); stay(one, h, 0.45f); h.director.quiet(); repeat(54) { h.director.whirl(DT); h.frame() }
+    val up = h.clock; play(2, false, Skill.average, h, 1, rocks, rise = true) { _, _, _ -> }; println("change: goes at 5.0 s, the next comes at %.1f s, stands at %.1f s".format(up - at + 5f, up - at + 8f)); h.save(dir, "change", at - 5f, 20f)
 }
 private const val TITLE = 12
+/** Seconds from the last flag to the card: CARD_AFTER in play/Climb.kt. */
+private const val CARD = 5.6f
 /** Seconds the band's work lies ahead of the ear. */
 private const val LATE = (Fader.AHEAD / FRAME) * DT
 
 private fun said(t: Take, a: Float, b: Float) = t.log.filter { it.first in a..b && !it.second.startsWith("wind: N") }.joinToString("; ") { "%.0f %s".format(it.first - a, it.second.substringBefore(": near").substringBefore(", pan")) }
 
-private fun wav(f: File, x: FloatArray) {
-    val top = x.maxOf { abs(it) }; println("${f.name}: peak %.1f dBFS, %.1f s".format(20 * Math.log10(top.toDouble()), x.size / 2f / RATE))
+private fun wav(f: File, x: FloatArray, tell: Boolean = true) {
+    val top = x.maxOf { abs(it) }; if (tell) println("${f.name}: peak %.1f dBFS, %.1f s".format(20 * Math.log10(top.toDouble()), x.size / 2f / RATE))
     val d = ByteBuffer.allocate(44 + x.size * 2).order(ByteOrder.LITTLE_ENDIAN)
     d.put("RIFF".toByteArray()).putInt(36 + x.size * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(2).putInt(RATE).putInt(RATE * 4).putShort(4).putShort(16).put("data".toByteArray()).putInt(x.size * 2)
     for (v in x) d.putShort((v.coerceIn(-1f, 1f) * 32767f).toInt().toShort())

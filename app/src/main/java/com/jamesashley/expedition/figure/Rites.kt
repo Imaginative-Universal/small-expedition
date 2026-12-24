@@ -179,6 +179,25 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
                 hip((-1.4f - 2.4f * d3) * near - 0.6f * out + 0.6f * h); trunk(0.40f * near - 0.10f * out); feet(3f + 0.6f * h); p[Pose.HOP] = 9f * h; p[Pose.SQUASH] = 1f + out * (0.12f * h - 0.06f); p[Pose.LONG] = 0.3f * out
                 p.hand(true, -0.8f, 10.8f - 3.4f * d3, 12.6f, near); p.hand(false, 9.6f, 13.6f, 5.2f, near); p.hands(11.2f + 1.4f * sin(t * 12f), 19f + 8.5f * h, 1.6f, out); head(-0.22f * near + 0.30f * out)
             }
+
+            // ---- Hob is found
+
+            // All alone in the snow, knees drawn up, whistling; then he looks up, and cannot believe it.
+            Deed.Lost -> {
+                val see = ramp(t, Meeting.LOOKS, Meeting.LOOKS + 0.3f); val up = ramp(t, Meeting.HUGS - 0.25f, Meeting.HUGS + 0.1f); val fly = ramp(t, Meeting.LIFT, Meeting.LIFT + 0.25f); val s = sin(t * 4.2f) * see * (1f - up)
+                sit(); p[Pose.HIP] = -4.4f * (1f - up); p[Pose.HIP_Z] = -1f * (1f - up); p.foot(false, 2.8f, 0f, 4.6f * (1f - up), -0.2f * (1f - up), 0.2f); p.foot(true, -2.8f, 0f, 4.6f * (1f - up), -0.2f * (1f - up), 0.2f)
+                trunk(0.30f * (1f - see) + 0.04f, 0.12f * s + 0.04f * sin(t * 23f) * (1f - see)); p.hands(3.2f, 5.4f, 8.6f); p.hands(6.8f, 6.0f, 5.0f, see); p.hands(10.8f, 15.5f, 4.2f, up); p.hands(9.8f, 27f, 2f, fly); p[Pose.LONG] = 0.2f * fly; head(-0.55f * (1f - see) + 0.34f * see, 0f, 0.14f * s)
+            }
+            // Stops dead; both mittens to the mouth; then as near as can be, and up with him.
+            Deed.Gather -> {
+                val oh = 1f - ramp(t, 1.5f, 1.8f); val lift = ramp(t, Meeting.LIFT - 0.1f, Meeting.LIFT + 0.15f); val h = abs(sin((t - Meeting.LIFT) * 9f + n)) * lift
+                hip(-1.0f * oh); trunk(0.26f * (1f - lift)); feet(3f); head(-0.14f * (1f - lift) + 0.25f * lift, 0f, 0.10f * sin(t * 2.4f + n)); p.hands(5.2f, 9.4f, 8.6f); p.hands(3.0f, 15.6f, 9.8f, oh); p.hands(8.6f, 25f, 4f, lift); p[Pose.HOP] = 3.0f * h
+            }
+            // Arms wide, then round him, cheek to cheek, and she does not let go before he flies.
+            Deed.Hug -> {
+                val wide = ramp(t, 0.15f, 0.4f); val hold = ramp(t, Meeting.HUGS - 0.05f, Meeting.HUGS + 0.2f) * (1f - ramp(t, Meeting.LIFT, Meeting.LIFT + 0.2f)); val lift = ramp(t, Meeting.LIFT, Meeting.LIFT + 0.2f); val s = if (mx < 0f) -1f else 1f; val b = sin(t * 9f)
+                hip(-0.4f); trunk(0.05f + 0.16f * hold, 0.10f * b * hold); feet(2.8f); p[Pose.HOP] = 2.4f * abs(b) * wide * (1f - hold); p.hands(3.0f, 15f, 9.6f); p.hands(11.4f, 19f, 3f, wide); p.hands(4.4f, 12.6f, 10.6f, hold); p.hands(6f, 26f, 6f, lift); p[Pose.LONG] = 0.2f * max(hold, lift); head(0.12f * wide + 0.10f * lift, 0f, -s * 0.30f * hold)
+            }
             else -> {}
         }
     }
@@ -196,6 +215,8 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         Deed.Cover -> if (t > 3.55f) Face.Joy else Face.Fright
         Deed.Toss -> if (t > 3.6f) Face.Joy else Face.Effort
         Deed.Huddle -> if (t < 2.4f) Face.Effort else Face.Joy
+        Deed.Lost -> if (t < Meeting.LOOKS) Face.Worry else if (t < Meeting.HUGS - 0.2f) Face.Open else Face.Joy
+        Deed.Gather -> if (t < 0.9f) Face.Fright else Face.Joy
         else -> Face.Joy
     }
 }

@@ -5,20 +5,35 @@ the volume is as in the game with both settings at full, so turn the PC up rathe
 
 | File | | Peak, dBFS | Average, LUFS |
 |---|---|---|---|
-| First expedition, 90 s | `first.m4a` | -8.1 | -25.7 |
-| Storm, 60 s | `storm.m4a` | -5.0 | -23.0 |
-| Expedition 8: the storm stops, dawn comes down | `dawn.m4a` | -7.8 | -22.1 |
-| What they do while they wait, one by one | `pastimes.m4a` | -15.0 | -30.2 |
-| Summit 1: the mitten | `summit1.m4a` | -13.4 | -25.8 |
-| Summit 2: the cold campfire | `summit2.m4a` | -14.8 | -27.1 |
-| Summit 3: the second mitten | `summit3.m4a` | -14.1 | -26.2 |
-| Summit 4: the cut rope | `summit4.m4a` | -18.6 | -32.2 |
-| Summit 5: the lantern | `summit5.m4a` | -14.1 | -26.4 |
-| Summit 6: half a ski | `summit6.m4a` | -16.7 | -31.5 |
-| Summit 7: the warm fire | `summit7.m4a` | -12.9 | -26.1 |
-| Summit 8: seven for tea, all of them sing | `summit8.m4a` | -14.3 | -26.7 |
+| First expedition, 90 s | `first.m4a` | -9.1 | -25.7 |
+| Storm, 60 s | `storm.m4a` | -6.5 | -22.6 |
+| Expedition 8: the storm stops, dawn comes down | `dawn.m4a` | -6.3 | -21.8 |
+| What they do while they wait, one by one | `pastimes.m4a` | -16.0 | -30.2 |
+| The first minute from the start | `launch.m4a` | -7.9 | -25.7 |
+| Expedition 8, whole | `expedition8.m4a` | -6.0 | -23.9 |
+| Next: one mountain goes, the next comes | `change.m4a` | -10.4 | -26.8 |
+| Summit 1: the mitten | `summit1.m4a` | -10.8 | -24.7 |
+| Summit 2: the cold campfire | `summit2.m4a` | -10.0 | -26.5 |
+| Summit 3: the second mitten | `summit3.m4a` | -7.3 | -24.7 |
+| Summit 4: the cut rope | `summit4.m4a` | -10.1 | -29.1 |
+| Summit 5: the lantern | `summit5.m4a` | -10.7 | -26.2 |
+| Summit 6: half a ski | `summit6.m4a` | -11.2 | -28.7 |
+| Summit 7: the warm fire | `summit7.m4a` | -10.1 | -24.8 |
+| Summit 8: seven for tea, all of them sing | `summit8.m4a` | -10.5 | -26.1 |
 
-More than 6 dB from the middle of their group: trip +8.0. Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
+**What is masked.** Best moment of each call or word against what sounds at the same time, 200 Hz to 4 kHz, dB. Above 0 it is the louder one.
+
+| File | | How many | Middle one | Weakest |
+|---|---|---|---|---|
+| launch | voices over the music | 7 | +10.8 | +4.4 at 20 s |
+| launch | voices over the wind and the rest | 7 | +9.8 | +5.2 at 31 s |
+| expedition8 | calls for help over all else | 2 | +4.1 | +2.5 at 18 s |
+| expedition8 | voices over the music | 23 | +16.5 | -0.8 at 95 s |
+| expedition8 | voices over the wind and the rest | 23 | +6.4 | -2.3 at 74 s |
+| change | voices over the music | 2 | +7.4 | +4.6 at 12 s |
+| change | voices over the wind and the rest | 2 | +9.7 | +9.0 at 12 s |
+
+No sound is more than 6 dB from the middle of its group. Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
 
 | Sound | Peak, dBFS | Average, dB | From its group |
 |---|---|---|---|
@@ -46,7 +61,7 @@ More than 6 dB from the middle of their group: trip +8.0. Peak and average of ea
 | slipback | -16.8 | -34.3 | -1.3 |
 | **Ice** | | -30.2 | |
 | ice groan | -14.3 | -29.0 | +1.2 |
-| ice crack | -13.8 | -30.7 | -0.5 |
+| ice crack | -12.8 | -31.2 | -1.0 |
 | ice fall | -13.3 | -30.2 | +0.0 |
 | **Flags and finds** | | -27.2 | |
 | flutter | -16.8 | -32.3 | -5.0 |
@@ -56,10 +71,22 @@ More than 6 dB from the middle of their group: trip +8.0. Peak and average of ea
 | yelp | -14.3 | -20.3 | +1.7 |
 | call | -14.3 | -22.0 | +0.0 |
 | tumble | -10.8 | -27.6 | -5.6 |
-| **Weather** | | -27.5 | |
-| wind | -10.0 | -23.9 | +3.6 |
-| gust | -11.1 | -27.5 | +0.0 |
-| bell | -13.8 | -29.0 | -1.5 |
+| **Weather** | | -28.3 | |
+| wind | -10.0 | -23.9 | +4.4 |
+| gust | -11.1 | -27.5 | +0.8 |
+| rush | -16.1 | -29.1 | -0.8 |
+| bell | -13.8 | -29.0 | -0.8 |
+| **The held rope** | | -30.9 | |
+| strain | -14.9 | -28.4 | +2.5 |
+| ease | -16.1 | -33.4 | -2.5 |
+| **Hob, far and near** | | -28.3 | |
+| whistle | -24.4 | -31.5 | -3.2 |
+| whistled | -21.9 | -25.1 | +3.2 |
+| **From one mountain to the next** | | -27.8 | |
+| sink | -13.8 | -26.0 | +1.8 |
+| rise | -13.8 | -29.6 | -1.8 |
+| **The card** | | -34.0 | |
+| paper | -20.4 | -34.0 | +0.0 |
 | **The end** | | -29.0 | |
 | warm | -14.3 | -28.7 | +0.3 |
 | gentle | -15.5 | -29.3 | -0.3 |
@@ -67,10 +94,10 @@ More than 6 dB from the middle of their group: trip +8.0. Peak and average of ea
 | plop | -19.8 | -35.6 | +0.0 |
 | pour | -22.2 | -33.2 | +2.5 |
 | snore | -20.9 | -35.6 | +0.0 |
-| trip | -18.4 | -27.7 | +8.0 |
-| slap | -20.9 | -40.0 | -4.3 |
+| trip | -21.5 | -30.8 | +4.9 |
+| slap | -18.9 | -37.9 | -2.3 |
 | needles | -23.6 | -37.7 | -2.0 |
-| clack | -20.4 | -38.9 | -3.2 |
+| clack | -18.9 | -37.4 | -1.7 |
 | **Air (always there)** | | -36.6 | |
 | bed | -21.9 | -37.7 | -1.0 |
 | ridge | -22.9 | -35.6 | +1.0 |

@@ -31,13 +31,17 @@ import kotlin.math.sqrt
  * It also moves and tints the climbers of [cast], whom the owner then draws. Knows nothing of meshes or entities. [level] stands in the root's frame; [rims] are the edges of its ledges by key
  * ([Cutter.rim]), turned like the mountain.
  */
-internal class PeakLive(budget: Int, private val stand: Stand, private val level: Level, private val rims: Map<String, FloatArray>, private val top: Float, private var cast: Cast, private val clear: (String, String) -> Boolean = { _, _ -> true }) {
+internal class PeakLive(budget: Int, private val stand: Stand, private val level: Level, private val rims: Map<String, FloatArray>, private val top: Float, private var cast: Cast, tips: List<P3> = emptyList(), private val clear: (String, String) -> Boolean = { _, _ -> true }) {
     val cords = Cords(budget).also { it.lively = true; it.zips = Idea.Zip in level.ideas }
     private val signs = Signs(cords).also { it.yaw = stand.yaw }
     val scraps = Scraps(40)
     private val c = cos(stand.yaw); private val s = sin(stand.yaw)
     private var t = 0f; private var fade = 1f; private var eye = Vector3(0f, 0f, 0f)
-    private var wind = 0f; private var side = 1
+    /** How hard it blows 0..1, and the same with its way in it: over 0 to the player's right. */
+    private val wind get() = abs(gale); private var gale = 0f; private var lift = 0f; private var side = 1
+    private val windy = Idea.Wind in level.ideas; private val blow = Gale(level, stand, rims, tips)
+    /** Snow in light and in shade under the sky of now ([Gale.tones]); the mountain is on its way out. */
+    val snow = FloatArray(6) { 1f }; var leaving = false
     /** At night, how much of the lantern's pool a place gets. */
     var night = false
     var lit: (Float, Float, Float) -> Float = { _, _, _ -> 1f }
@@ -46,7 +50,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
     private val v = FloatArray(3)
     private val waist: (Int, FloatArray, Int) -> Unit = { id, to, o -> cast.figures[id].waist(to, o) }
     /** Everything as before the first frame, with the climbers of [fresh]. */
-    fun reset(fresh: Cast) { cast = fresh; cords.clear(); scraps.clear(); raised.fill(0f); flown.fill(0f); wind = 0f; side = 1 }
+    fun reset(fresh: Cast) { cast = fresh; cords.clear(); scraps.clear(); raised.fill(0f); flown.fill(0f); gale = 0f; lift = 0f; side = 1; leaving = false }
 
     /** The sky's tint for the climbers, and the dark they have outside the lantern's light. */
     val tint = floatArrayOf(1f, 1f, 1f)
@@ -62,9 +66,11 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         pen.count = 0; pen.eye(eye); pen.reset()
         val gust = run.gust
         if (gust.stage != GustStage.None) side = gust.side
-        val force = if (gust.stage == GustStage.Blow) 0.6f + 0.4f * gust.strength else if (gust.stage == GustStage.Warn) 0.35f else 0f
-        wind += (force - wind) * (dt / 0.35f).coerceAtMost(1f)
-        cords.begin(t, fade)
+        // Where wind is the idea there is always some; a gust announces itself: the plumes turn, grow and rise, then it blows.
+        val warn = if (gust.stage == GustStage.Warn) (gust.strength / 0.3f).coerceIn(0f, 1f) else 0f
+        val force = if (gust.stage == GustStage.Blow) 0.75f + 0.25f * gust.strength else if (gust.stage == GustStage.Warn) 0.30f + 0.35f * warn else if ((windy || storm) && rise >= Rise.LONG) 0.30f else 0f
+        gale += (-side * force - gale) * (dt / 0.35f).coerceAtMost(1f); lift += (warn - lift) * (dt / 0.25f).coerceAtMost(1f)
+        cords.gale = gale; cords.begin(t, if (leaving) 0.999f else fade)
         for (i in events.indices) react(events[i])
 
         cast.step(run, dt, eye.x, eye.y, eye.z, Rise.party(rise) * fade)
@@ -77,11 +83,11 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         pen.reset(); cords.line(pen, run, waist)
         for (i in run.anchors.indices) { val a = run.anchors[i]; if (a.flag > 0) pennant(pen, a, dt, Rise.flag(rise)); if (a.crack > 0f && a.crack < 1f) cracks(pen, a) }
         if (rise >= Rise.LONG) { places(pen, run); signs.cue(pen, eye, run.cue, dt, fade) }
-        pen.reset(); palm(pen, run); haul(pen, run)
+        pen.reset(); palm(pen, run); if (rise >= HAUL) haul(pen, run, smooth((rise - HAUL) / 0.3f))
         // Wind from the left (side -1) blows to the player's right.
-        val wx = -side * wind * 0.6f
+        val wx = gale * 0.6f
         scraps.draw(pen, eye, dt, wx * c, -wx * s, fade)
-        if (wind > 0.02f) streaks(pen)
+        blow.draw(pen, eye, t, gale, lift, fade, snow)
         if (storm) snow(pen)
         pen.reset()
         cords.watch(run, dt); cords.draw(pen, run, dt)
@@ -187,7 +193,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         raised[f] += ((if (a.planted) 1f else 0f) - raised[f]) * (dt / 0.12f).coerceAtMost(1f)
         val dx = a.at.x - stand.foot.x; val dz = a.at.z - stand.foot.z
         // On the far right it flies back over the mountain, not out of the picture.
-        val way = if (wind > 0.1f) (if (side > 0) -1f else 1f) else if (cos(stand.yaw) * dx - sin(stand.yaw) * dz > EDGE) -1f else 1f
+        val way = if (wind > 0.1f) (if (gale > 0f) 1f else -1f) else if (cos(stand.yaw) * dx - sin(stand.yaw) * dz > EDGE) -1f else 1f
         val k = 0.001f * fade * smooth(flown[f]) * risen; if (k < 1e-5f) return
         val out = yawOf(a)
         // Spread toward the chair, whichever way its ledge looks: never seen edge on.
@@ -211,10 +217,11 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
     }
 
     /** From the basket up over the pulley and down to the handle, which has a red knob to pinch. The rest are props. */
-    private fun haul(pen: Pen, run: Run) {
-        val b = run.basket ?: return; val y = b.pulley.y - 0.024f
-        cords.plain(pen, b.at.x, b.at.y + 0.052f * fade, b.at.z, b.pulley.x - 0.010f * c, y, b.pulley.z + 0.010f * s)
-        cords.plain(pen, b.pulley.x + 0.010f * c, y, b.pulley.z - 0.010f * s, b.handle.x, b.handle.y, b.handle.z)
+    private fun haul(pen: Pen, run: Run, k: Float) {
+        val b = run.basket ?: return; val y = b.pulley.y - 0.024f; fun d(to: Float, at: Float) = at + (to - at) * k
+        cords.plain(pen, d(b.at.x, b.pulley.x), d(b.at.y + 0.052f * fade, y), d(b.at.z, b.pulley.z), b.pulley.x - 0.010f * c, y, b.pulley.z + 0.010f * s)
+        cords.plain(pen, b.pulley.x + 0.010f * c, y, b.pulley.z - 0.010f * s, d(b.handle.x, b.pulley.x), d(b.handle.y, y), d(b.handle.z, b.pulley.z))
+        if (k < 1f) { pen.reset(); return }
         val r = 0.0085f * fade * if (b.held) 1.2f else 1f + 0.08f * sin(t * 5f)
         pen.paint(Paint.WOOD); pen.ball(b.handle.x, b.handle.y, b.handle.z, r, r, r, 8, 3); pen.reset()
     }
@@ -223,24 +230,6 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
 
     /** A place in the mountain's frame, in the root's: [v]. */
     private fun put(x: Float, y: Float, z: Float) { v[0] = stand.foot.x + c * x + s * z; v[1] = stand.foot.y + y; v[2] = stand.foot.z - s * x + c * z }
-
-    /** White strokes across the mountain, few in the warning, many in the blow; behind and before it, never thick. */
-    private fun streaks(pen: Pen) {
-        val n = min(STREAKS, (STREAKS * (wind + 0.1f)).toInt()); val gx = -side.toFloat()
-        pen.shade = false; pen.paint(Paint.SNOW)
-        for (i in 0 until n) {
-            val h = (i * 0.618034f) % 1f; val d = (i * 0.381966f + 0.2f) % 1f; val u = (t * (0.6f + 0.5f * d) + h * 3f + i * 0.13f) % 1f
-            val x = gx * (-0.75f + 1.5f * u); val y = 0.06f + (top + 0.12f) * h; val z = if (i % 3 == 0) -0.22f else 0.12f + 0.28f * d
-            val len = (0.08f + 0.10f * d) * (0.5f + wind) * sin(PI.toFloat() * u); val w = 0.0017f * sin(PI.toFloat() * u) * min(1f, wind * 2.5f) * fade
-            if (w < 1e-4f) continue
-            for (k in 0..1) {
-                val a = k / 2f; val b = a + 0.5f; val ya = y + 0.004f * sin(a * 5f + t * 5f + i); val yb = y + 0.004f * sin(b * 5f + t * 5f + i); val wa = if (k == 0) 0f else w; val wb = if (k == 0) w else 0f
-                put(x + gx * len * a, ya, z); val ax = v[0]; val ay = v[1]; val az = v[2]; put(x + gx * len * b, yb, z)
-                pen.quad(ax, ay - wa, az, v[0], v[1] - wb, v[2], v[0], v[1] + wb, v[2], ax, ay + wa, az, 0f, 0f, 1f)
-            }
-        }
-        pen.shade = true
-    }
 
     /** Storm: scraps of snow, all one way, round the mountain. */
     private fun snow(pen: Pen) {
@@ -262,19 +251,19 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         /** Anchors asked about; how much longer than the straight way a rope is at least. */
         const val MOST = 32; const val SLACK = 1.02f
         const val FLAGS = 8
-        private const val STREAKS = 14; private const val FLAKES = 30
+        private const val FLAKES = 30; /** The haul's ropes come when their ledge and pulley stand, seconds after the start. */ private const val HAUL = 2.45f
         /** A peg's small ledge, 7 x 5 cm. */
         private val PEG_RIM = FloatArray(20) { i -> val a = TAU * (i / 2) / 10; if (i % 2 == 0) cos(a) * 0.035f else sin(a) * 0.025f }
         /** The cloth in the pole's frame, millimetres. [up] 0 waiting .. 1 planted; [way] 1 to the right; [t] and [f] move it. */
         fun flag(pen: Pen, up: Float, way: Float, wind: Float, t: Float, f: Int) {
             val was = pen.shade; pen.shade = false
-            val size = 1f + 0.25f * up; val rim = 2.6f; val tall = 14f * size; val long = 11f * size
+            val size = 1f + 0.25f * up; val rim = 2.6f; val tall = 14f * size; val long = 11f * size * (1f + 0.30f * wind)
             var x0 = way * 1.6f; var y0 = 46f + 16f * up; var z0 = 0f
             for (i in 0..CLOTH) {
                 // A band of snow along the pole, five pieces of red, and a tip of snow.
                 val band = i == 0; val q = i - 1
                 val sag = if (band) 0f else 0.10f * (1f - up) * (1f - wind).coerceAtLeast(0f)
-                val wave = if (band) 0f else (0.16f + 0.16f * up + 0.4f * wind) * sin(t * (2.6f + 4f * up + 11f * wind) - q * 1.1f + f)
+                val wave = if (band) 0f else ((0.16f + 0.16f * up) * (1f - 0.6f * wind) + 0.10f * wind) * sin(t * (2.6f + 4f * up + 11f * wind) - q * 1.1f + f)
                 val len = if (band) 3f else long; val a = LEAN + wave
                 val x1 = x0 + way * len * cos(a); val y1 = y0 - len * sin(sag); val z1 = z0 + len * sin(a)
                 val h0 = if (band) tall else tall * (1f - q / 5f); val h1 = if (band) tall else tall * (1f - (q + 1) / 5f)

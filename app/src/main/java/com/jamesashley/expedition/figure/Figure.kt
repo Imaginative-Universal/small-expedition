@@ -108,7 +108,7 @@ class Figure(val rig: Rig) {
     private val scarf = if (id == CORA) arrayOf(Swing(0.80f, 16f, 5f, 0.25f), Swing(0.72f, 13f, 6f, 0.25f), Swing(0.62f, 11f, 7f, 0.25f)) else arrayOf(Swing(0.45f, 17f, 6f, 0.8f), Swing(0.25f, 13f, 7f, 0.8f), Swing(0.12f, 10f, 8f, 0.8f))
     private val tip = if (rig.hasTip) if (id == CORA) Swing(0.9f, 26f, 2.0f, 0.05f) else Swing(0.8f, 15f, 3.0f, 0.12f) else null
     private val lamp = if (rig.hasLamp) Swing(0.95f, 20f, 1.4f, 0.0f) else null
-    private val mat = Mat()
+    private val mat = Mat(); private val beam = FloatArray(12)
     private val box = Toybox(rig); private val deeds = Deeds(rig, base, box); private val mits = FloatArray(6)
     /** Things in hand or lent out now. */
     val toys get() = box.count + (if (box.lentName != null) 1 else 0)
@@ -163,9 +163,12 @@ class Figure(val rig: Rig) {
         if (!visible) return
         val m = bones; val all = if (far) rig.far else rig.flesh
         val lent = box.lentName
-        for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) b.add(f, m, f.bone * 12, tintR, tintG, tintB) }
+        // At night, out of the player's light, the lamp on the hood lights the head: small, but nobody is lost on dark rock.
+        val own = ((NIGHT - tintR) / 0.2f).coerceIn(0f, 1f); val hr = tintR + (LAMP_R - tintR) * own; val hg = tintG + (LAMP_G - tintG) * own; val hb = tintB + (LAMP_B - tintB) * own; val k = 1f + 0.7f * own
+        for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) if (f.bone == Bone.Head.ordinal || f.bone == Bone.Tip.ordinal) b.add(f, m, f.bone * 12, hr, hg, hb) else b.add(f, m, f.bone * 12, tintR * k, tintG * k, tintB * k) }
         if (toys > 0) box.write(b, tintR, tintG, tintB)
-        b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, tintR, tintG, tintB)
+        b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, hr, hg, hb)
+        if (own > 0.02f) { m.copyInto(beam, 0, Bone.Head.ordinal * 12, Bone.Head.ordinal * 12 + 12); mat.shift(beam, 0, 0f, rig.crown + 0.8f, 2.4f * rig.size); val r = LAMP_BIG * own; mat.scale(beam, 0, r, r, r); b.add(rig.toys.lamp, beam, 0, 1f, 1f, 1f) }
     }
 
     /** The waist, for the line that joins them: three floats, metres. */
@@ -672,6 +675,8 @@ class Figure(val rig: Rig) {
         /** A friend's eyes over their feet, m. */
         private const val EYES = 0.021f
         private const val APPEAR = 0.25f; private const val BLEND = 0.2f
+        /** Under this much red in the tint it is night and nobody shines on them; the light of their own lamp on the head; its radius, mm. */
+        private const val NIGHT = 0.78f; private const val LAMP_R = 1.45f; private const val LAMP_G = 1.28f; private const val LAMP_B = 0.90f; private const val LAMP_BIG = 3.3f
         /** A gap over this is leapt, m; in this time; this high. */
         private const val JUMP = 0.12f; private const val LEAP_TIME = 0.45f; private const val LEAP_HIGH = 0.05f
     }

@@ -9,7 +9,9 @@ import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.Result
 import com.jamesashley.expedition.sim.Stand
 import com.jamesashley.expedition.terrain.Massif
+import com.jamesashley.expedition.ui.FreeClimb
 import com.jamesashley.expedition.ui.JournalEntry
+import com.jamesashley.expedition.ui.metres
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,14 @@ class Trip(context: Context) {
     var seen = ""
     /** The most Free Climb mountains climbed in a row. */
     var best = kept.getInt("best", 0)
+        private set
+
+    /** The highest Free Climb summit reached, in the small world's metres; and how many of its mountains were ever won. */
+    var bestMetres = kept.getInt("bestMetres", 0)
+        private set
+    private var won = kept.getInt("won", 0)
+    /** What the card says of the Free Climb mountain just won; null on an expedition. */
+    var free: FreeClimb? = null
         private set
 
     /** The menu's Restart makes everything anew, but climbs the same expedition. */
@@ -80,9 +90,15 @@ class Trip(context: Context) {
 
     /** A run has ended: true when it was won. */
     fun over(r: Result): Boolean {
+        free = null
         if (r.dusk) return false
         if (id > 0) kept.edit().putBoolean("done$id", true).apply()
-        else { up = true; if (stage + 1 > best) { best = stage + 1; kept.edit().putInt("best", best).apply() } }
+        else {
+            up = true; val l = levelOf(0, stage); val m = metres(l.ledge(l.legs.last().goal).at.y)
+            free = FreeClimb(stage + 1, m, bestMetres, won)
+            best = maxOf(best, stage + 1); bestMetres = maxOf(bestMetres, m); won++
+            kept.edit().putInt("best", best).putInt("bestMetres", bestMetres).putInt("won", won).apply()
+        }
         return true
     }
 

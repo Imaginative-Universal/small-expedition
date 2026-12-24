@@ -83,7 +83,7 @@ internal open class Bot(val run: Run, protected val hands: Hands, private val st
             is Event.Slipped -> note("${who(e.climber)} slips"); is Event.Rescued -> note("${who(e.climber)} rescued"); is Event.Fell -> note("${who(e.climber)} falls"); is Event.Waved -> note("${who(e.climber)} waves"); is Event.DuskWarn -> note("dusk is near")
             is Event.Done -> note("DONE: flag ${e.result.flag}, ${e.result.count} there, ${"%.0f".format(e.result.seconds)} s"); is Event.Zipped -> note("${who(e.climber)} zips down${if (e.last) ", the last" else ""}"); is Event.Caught -> note("${who(e.climber)} caught")
             is Event.SteppedOnPalm -> note("${who(e.climber)} steps on the palm"); is Event.SteppedOffPalm -> note("${who(e.climber)} steps off the palm"); is Event.Ice -> note(arrayOf("ice groans", "ice cracks", "ice falls")[e.stage.coerceIn(0, 2)])
-            is Event.Hauled -> note(if (e.up) "basket up a notch" else "basket slips"); is Event.Wasted -> note("wrong rope pulses: no way on with it"); is Event.Found -> note("found: ${e.what}")
+            is Event.Hauled -> note(if (e.up) "basket up a notch" else "basket slips"); is Event.HobFound -> note("Hob is found: all stands still"); is Event.Wasted -> note("wrong rope pulses: no way on with it"); is Event.Found -> note("found: ${e.what}")
         }
     }
 
@@ -159,6 +159,14 @@ internal open class Bot(val run: Run, protected val hands: Hands, private val st
         palm[h] = null; frame(); if (!gaze) go(h, rest[h], 0.8f); return all
     }
 
+    /** Home, and the game shows an open palm at the last ledge: they are taken onto it. */
+    private fun welcome(): Boolean {
+        val c = run.cue; val g = anchor(level.legs[run.leg].goal); if (c == null || !c.flat || g == null || c.to == null || c.to!!.to(g.at) > 0.01f || run.anchors.any { it.at.to(c.at) < 0.01f }) return false
+        wait(skill.think); note("player holds out ${if (gaze) "the carved hand" else "a palm"} at ${name(g)}"); aim = g.at
+        if (gaze) tap(g) else { val h = if (g.at.x < foot.x - 0.12f) 0 else 1; at[h] = beside(g) + P3(0f, -0.12f, 0.25f); palm[h] = at[h]; go(h, beside(g) + off() * 0.5f, 0.3f) }
+        until(12f) { false }; for (h in 0..1) palm[h] = null; return true
+    }
+
     // ---- the basket ----
 
     /** Down the rope in strokes, one hand and then the other. */
@@ -226,6 +234,7 @@ internal open class Bot(val run: Run, protected val hands: Hands, private val st
             // Two tries did not help, and somebody stands in the dark: light comes first.
             if (failed >= 2 && run.climbers.any { it.state == ClimberState.Freeze }) { watch(); continue }
             if (hop == null) {
+                if (welcome()) continue
                 // Whoever the palm left behind is fetched; then the basket.
                 val cue = run.cue; val lost = cue?.takeIf { palms && it.kind == CueKind.Anchor }?.let { q -> run.anchors.firstOrNull { it.at.to(q.at) < 0.01f } }; val goal = anchor(path.last())
                 if (lost != null && goal != null && lost !== goal && standing(lost) > 0 && carries++ < 4) { carry(lost, goal); continue }

@@ -69,8 +69,14 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     private val mood = Mood(); private var scene = Scene.Title
     private var titled = false
     private var duckTo = 1f; private var duckFor = 0f
-    /** The summit's scene that has begun, 0 none yet. */
-    private var found = 0
+    /** The summit's scene that has begun, 0 none yet; when its own bars end. */
+    private var found = 0; private var barsTill = 0f; private var upAt = 0f
+    /** Hob has just been found: until then all stands still. When he whistles next. */
+    private var stillTill = 0f; private var whistleIn = WHISTLE_FIRST
+    /** One mountain is gone and the next not there; the sound of the one that rises, and whether it stands. */
+    private var whirling = false; private var whirled = 0f; private var rising = 0; private var risen = false
+    /** The next gust has been heard coming; where a rope was held in this one. */
+    private var rushed = false; private var strained: P3? = null
     /** How far each was in their pastime a frame ago, and which; the one that is heard, whose it is, and when the next may be. */
     private val idleT = FloatArray(MOST); private val idles = arrayOfNulls<Idle>(MOST); private var idleStream = 0; private var idleWho = 0; private var idleLeft = 0f; private var idleAt = 0f
 
@@ -86,22 +92,26 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     fun climb(run: Run, events: List<Event>, dt: Float, show: Show? = null) {
         if (run !== seen) begin(run)
         clock += dt
+        if (run.climbers.size > party) joined(run)
         for (i in events.indices) hear(run, events[i])
         waiting(run)
+        if (!risen && run.time > 0f) { risen = true; if (clock < RISEN - 0.4f) out.volume(rising, 0f, 0f) } // the short rise, after a Restart
         rope(run, dt)
         wind(run, dt)
         haul(run, dt)
         feet(run, dt)
         load(run, dt)
         party(run)
+        whistle(run, dt)
         palm(run, dt)
         riders(run, dt)
         val hanging = run.result == null && calls(run)
         val wasted = ticks(run, dt)
         air(dt, run.daylight, run.gust.stage == GustStage.None)
         if (show != null) { idle(run, show, dt, hanging || wasted); scene(run, show) }
-        val high = Mood.height(run); val storm = Mood.sky(run) == Sky.Storm
-        ridge.feed(dt, Snd.RIDGE.level * (if (storm) 0.35f + 0.65f * high else high * high) * (if (windStage == GustStage.None) 1f else 0.3f), 0f, 0.82f + 0.36f * high, 1.2f)
+        if (upAt > 0f && clock >= upAt) { upAt = 0f; if (found == 0 && run.result != null) music.strike(Piece.UP, UP_AT) }
+        val high = if (clock < stillTill) 0f else Mood.height(run); val storm = Mood.sky(run) == Sky.Storm
+        ridge.feed(dt, Snd.RIDGE.level * (if (storm) 0.35f + 0.65f * high else high * high) * (if (windStage == GustStage.None) 1f else 0.3f), 0f, 0.82f + 0.36f * high, if (clock < stillTill) 0.15f else 1.2f)
 
         mood.climb(run, music.pass, found)
         if (mood.scene != scene) { scene = mood.scene; log("music: $scene") }
@@ -112,8 +122,29 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         music.feed(mood.gains, Mix.music * k)
     }
 
+    /** The card is laid down. The scene's last bars are heard out under it; called up early, by a pinch, it cuts them short and brings the theme. */
+    fun card() {
+        emit(Snd.PAPER, Snd.PAPER.level, 0f, 1f); duck(0.7f, 0.5f)
+        if (barsTill - clock > CARD_WAITS) { barsTill = 0f; music.strike(null, 0f); music.cue(CARD_THEME) }
+    }
+
+    /** The mountain goes down, and until the next climb begins snow whirls where it stood ([whirl]). */
+    fun sink() {
+        whirling = true; emit(Snd.SINK, Snd.SINK.level, 0f, 1f); for (l in later) l.due = -1f
+        music.strike(null, 0f); music.cue(NEVER, 0.3f); log("sound: the mountain sinks")
+    }
+
+    /** Once a frame, always: heard only between [sink] and the next climb. */
+    fun whirl(dt: Float) {
+        if (!whirling || seen != null) return
+        whirled += dt; air(dt, 1f, false)
+        near.feed(dt, Snd.WIND.level * 0.30f, 0.55f * sin(whirled * 2.1f), 0.92f + 0.10f * sin(whirled * 1.3f), 0.25f)
+        music.feed(mood.gains, Mix.music)
+    }
+
     /** Once a frame at the title. */
     fun title(dt: Float) {
+        if (whirling) { whirling = false; near.stop() }
         air(dt, 1f, true)
         ridge.feed(dt, 0f, glide = 0.5f)
         mood.title(); scene = Scene.Title
@@ -130,12 +161,13 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     }
 
     private fun begin(run: Run) {
-        seen = run; clock = 0f; baseYaw = 0f
+        seen = run; clock = 0f; baseYaw = 0f; whirling = false; whirled = 0f; stillTill = 0f; barsTill = 0f; upAt = 0f; whistleIn = WHISTLE_FIRST; strained = null
+        rising = emit(Snd.RISE, Snd.RISE.level, 0f, 1f); risen = false
         pulling = false; wasTaut = false; speed = 0f; creakIn = 0f; stepIn = 0f
         trodden.fill(0f); roped.fill(false); callAt.fill(0f); was.fill(null); from.fill(null); greeted.fill(false)
         party = run.climbers.size; worryAt = 0f; zipSpeed = 0f; loadIn = 2f; tickIn = 0f; hauled = 0f; haulSpeed = 0f
         wooden = false; wasAt = null; gliding = false; unsteadyAt = 0f; aground = false
-        titled = false; duckFor = 0f; found = 0; idles.fill(null); idleT.fill(0f); idleStream = 0; idleAt = 0f; music.strike(null, 0f); music.cue(0.5f) // every climb starts at the theme's first bar
+        titled = false; duckFor = 0f; found = 0; idles.fill(null); idleT.fill(0f); idleStream = 0; idleAt = 0f; music.strike(null, 0f); music.cue(RISEN) // every climb starts at the theme's first bar, when the mountain stands
         for (l in later) l.due = -1f
     }
 
@@ -156,6 +188,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             is Event.FlagPlanted -> {
                 play(Snd.FLUTTER, e.at)
                 when {
+                    clock < stillTill -> Unit // Hob
                     run.result?.dusk == false -> Unit // the last flag: Done has the band and the cheers
                     dawn(run) -> { // the storm stops, a breath, and the light comes down; they are quiet about it
                         cheers(run, e.climber, 0.7f, 0.6f, 0.28f); music.strike(Piece.LIGHT, 0f); music.cue(DAWN, 0.3f); log("music: dawn")
@@ -163,16 +196,16 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
                     else -> { play(Snd.HORN, e.at); cheers(run, e.climber, 0.45f); duck(0.45f, 1.5f) }
                 }
             }
-            is Event.GustWarn -> { windSide = e.side; log("wind: rises from the ${if (e.side < 0) "left" else "right"}, pan %.2f".format(sidePan())); worry(onRope(run), 0.8f) }
+            is Event.GustWarn -> { windSide = e.side; log("wind: rises from the ${if (e.side < 0) "left" else "right"}, pan %.2f".format(sidePan())); if (!rushed) emit(Snd.RUSH, Snd.RUSH.level, sidePan(), 1f); rushed = false; worry(onRope(run), 0.8f) }
             is Event.GustBlow -> { windSide = e.side; emit(Snd.GUST, Snd.GUST.level, sidePan(), 1f); creakIn = 0.4f }
-            is Event.GustEnd -> Unit // the wind falls by itself
+            is Event.GustEnd -> strained?.let { p -> strained = null; place(Snd.EASE, p.x, p.y, p.z, 1f, 1f); val c = onRope(run); if (c >= 0) after(0.45f, Word.THANKS.by(c), 1f, 0.7f, null, c) } // the wind falls by itself
             is Event.Slipped -> play(Snd.YELP, e.at, voice(e.climber))
             is Event.Rescued -> { say(Word.THANKS, e.climber, e.at); after(0.85f, Word.JOY.by(e.climber), 1f, 0.7f, e.at, e.climber) }
             is Event.Fell -> { play(Snd.YELP, e.at, voice(e.climber) * 0.88f, 0.6f); play(Snd.TUMBLE, e.at) }
             is Event.Waved -> say(Word.HELLO, e.climber, e.at)
             is Event.DuskWarn -> { duck(0.3f, 3f); play(Snd.BELL, e.at); after(1.7f, Snd.BELL, 1f, 0.75f, e.at) }
             is Event.Done -> if (e.result.dusk) { after(0.8f, Snd.GENTLE, 1f, 1f, null); music.cue(DUSK_REST) }
-                else { cheers(run, 0, 0.1f); if (Mix.music > 0f) music.strike(Piece.UP, UP_AT) else after(1.2f, Snd.WARM, 1f, 1f, null); music.cue(SUMMIT_REST) }
+                else { play(Snd.HORN, e.at); cheers(run, 0, 0.1f); if (Mix.music > 0f) { music.strike(null, 0f); upAt = clock + UP_WAITS } else after(1.2f, Snd.WARM, 1f, 1f, null); music.cue(SUMMIT_REST) }
             is Event.Zipped -> { play(Snd.SNAP, e.at); ride(e.climber, e.at, e.last) }
             is Event.Caught -> { play(Snd.PAT, e.at, 0.85f); say(Word.THANKS, e.climber, e.at, 0.25f) }
             is Event.SteppedOnPalm -> {
@@ -183,12 +216,17 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             is Event.SteppedOffPalm -> { boot(run, e.at, step(e.climber) * 1.25f, 0.6f); if (rnd.nextInt(3) == 0) say(Word.THANKS, e.climber, e.at, 0.35f) }
             is Event.Ice -> when (e.stage) {
                 0 -> { play(Snd.ICE_GROAN, e.at); worry(nearest(run, e.at), 0.7f) }
-                1 -> { play(Snd.ICE_CRACK, e.at); worry(nearest(run, e.at), 0.4f) }
+                1 -> {
+                    val last = run.anchors.any { it.at.to(e.at) < 0.01f && it.crack > 0.6f } // the second time: two, and higher
+                    play(Snd.ICE_CRACK, e.at, if (last) 1.22f else 0.95f); if (last) after(0.17f, Snd.ICE_CRACK, 1.45f, 1f, e.at); worry(nearest(run, e.at), 0.5f)
+                }
                 else -> play(Snd.ICE_FALL, e.at)
             }
             is Event.Hauled -> if (e.up) play(Snd.RATCHET, run.basket?.pulley ?: e.at, 0.88f + 0.4f * (run.basket?.up ?: 0f)) else play(Snd.SLIPBACK, e.at)
+            is Event.HobFound -> Unit // [joined]
             is Event.Wasted -> tickIn = 0f // [ticks] does the rest, for as long as it pulses
-            is Event.Found -> { play(Snd.FOUND, e.at); duck(0.45f, 2f) }
+            is Event.Found -> if (clock >= stillTill) { play(Snd.FOUND, e.at); duck(0.45f, 2f) } // Hob is the find himself
+            is Event.HobFound -> Unit // from the rules lane, for the sound lane to fill: the still moment begins, Run.still seconds of it
         }
     }
 
@@ -233,7 +271,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     private fun scene(run: Run, show: Show) {
         val s = show.scene
         if (s == 0 || found != 0 || run.result?.dusk != false) return
-        found = s; val p = Piece.of(s); val wait = -show.sceneT
+        found = s; val p = Piece.of(s); val wait = -show.sceneT; barsTill = if (p == null) 0f else clock + wait + p.seconds
         music.strike(p, wait); music.cue(wait + (if (p == null) 0f else p.seconds + AFTER_SCENE))
         // The scenes of Free Climb are glad ones, and loud: three hurrahs from a huddle, or Dot thrown up three times.
         if (s == HURRAH) for (k in 0..3) for (i in 0..(if (k < 3) 1 else 5)) after(wait + 0.62f * (k + 1) + 0.07f * i, Word.JOY.by((k * 2 + i) % 6), 1f, 0.8f, null, (k * 2 + i) % 6)
@@ -244,7 +282,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     /** One of those who wait does something that can be heard: never two close together, and never while [trouble], wind or a hint wants the ear. */
     private fun idle(run: Run, show: Show, dt: Float, trouble: Boolean) {
         val hint = run.cue.let { it != null && it.kind != CueKind.Coil }
-        val hush = trouble || hint || run.result != null || run.pull != null || windStage != GustStage.None || run.gust.stage != GustStage.None
+        val hush = trouble || hint || clock < stillTill || run.result != null || run.pull != null || windStage != GustStage.None || run.gust.stage != GustStage.None
         if (hush) idleAt = maxOf(idleAt, clock + IDLE_REST)
         if (idleStream != 0) {
             idleLeft -= dt
@@ -264,10 +302,30 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     /** A small climber's step is higher, a little. */
     private fun step(climber: Int) = 0.6f + 0.4f * voice(climber)
 
-    /** Who has joined, who has lost the light, who has landed in the snow. */
+    /** The seventh is there. All stands still: no wind, no storm, only what he has whistled from far off since the first morning, now to its end. */
+    private fun joined(run: Run) {
+        party = run.climbers.size; if (party <= HOB) return
+        stillTill = clock + (if (run.still > 0f) run.still else STILL); for (l in later) l.due = -1f
+        near.stop(); body.stop(); duckFor = 0f
+        after(HOB_WHISTLES, Snd.WHISTLED, 1f, 1f, null, HOB); after(HOB_SPEAKS, Word.HELLO.by(HOB), 1f, 1.15f, null, HOB)
+        after(HOB_SPEAKS + 0.55f, Word.JOY.by(0), 1f, 0.7f, null, 0); after(HOB_SPEAKS + 0.75f, Word.JOY.by(DOT), 1f, 0.7f, null, DOT)
+        music.strike(Piece.HOB, 0f); music.cue(stillTill - clock, 0.12f); log("music: Hob is found")
+    }
+
+    /** Now and then, far off, from where the way leads: Hob, nearer with every expedition, until he is found. */
+    private fun whistle(run: Run, dt: Float) {
+        val l = run.level ?: return; if (l.id !in 1..HOB_AT || run.climbers.size > HOB || run.result != null || run.time <= 0f) return
+        whistleIn -= dt; if (whistleIn > 0f) return
+        val busy = run.gust.stage != GustStage.None || run.ropes.any { it.wasted > 0f } || run.climbers.any { it.state == ClimberState.Dangle || it.state == ClimberState.Held }
+        if (busy) { whistleIn = 2f; return }
+        whistleIn = WHISTLE_GAP * (0.8f + 0.5f * rnd.nextFloat()); idleAt = maxOf(idleAt, clock + IDLE_GAP)
+        val from = l.find?.ledge; val to = l.ledges.firstOrNull { it.key == from }?.at ?: return
+        emit(Snd.WHISTLE, Snd.WHISTLE.level * (WHISTLE_LEAST + (1f - WHISTLE_LEAST) * (l.id - 1f) / (HOB_AT - 1f)), panOf(to.x, to.z), 1f)
+    }
+
+    /** Who has lost the light, who has landed in the snow. */
     private fun party(run: Run) {
         val all = run.climbers
-        if (all.size > party) { party = all.size; if (party > HOB) after(0.8f, Word.HELLO.by(HOB), 1f, 1.1f, null, HOB) }
         for (i in 0 until min(all.size, MOST)) {
             val c = all[i]; val old = was[i]; was[i] = c.state
             if (old == null || old == c.state) continue
@@ -354,7 +412,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     /** A rope with climbers on it creaks: the more, the lower, louder and sooner. */
     private fun load(run: Run, dt: Float) {
         loadIn -= dt
-        if (loadIn > 0f || windStage == GustStage.Blow || run.result != null) return
+        if (loadIn > 0f || clock < stillTill || windStage == GustStage.Blow || run.result != null) return
         val ropes = run.ropes; val all = run.climbers; var most = 0; var on = -1
         for (i in ropes.indices) { var n = 0; for (k in all.indices) if (all[k].rope == ropes[i].id && all[k].state != ClimberState.Zip) n++; if (n > most) { most = n; on = i } }
         if (on < 0) { loadIn = 0.4f; return }
@@ -408,7 +466,10 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         val stage = if (run.result == null) g.stage else GustStage.None // no wind under the result
         var a = 0f; var b = 0f; var rate = 0.8f
         when (stage) {
-            GustStage.None -> {}
+            GustStage.None -> if (run.result == null && run.gustIn < 9f) { // it is certain, and nothing moves yet
+                windSide = run.gustSide; a = 0.12f * (1f - run.gustIn).coerceIn(0f, 1f)
+                if (!rushed) { rushed = true; emit(Snd.RUSH, Snd.RUSH.level, sidePan(), 1f); log("wind: heard %.1f s before it shows".format(run.gustIn)) }
+            } else rushed = false
             GustStage.Warn -> { val k = (g.clock / tuning.gustWarn).coerceIn(0f, 1f); a = 0.12f + 0.58f * k * k; rate = 0.8f + 0.25f * k; windSide = g.side }
             GustStage.Blow -> { val k = g.strength.coerceIn(0f, 1f); a = 0.65f + 0.35f * k; b = 0.25f + 0.35f * k; rate = 1.05f + 0.15f * k; windSide = g.side }
         }
@@ -421,7 +482,11 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         }
         if (stage != GustStage.Blow) return
         creakIn -= dt
+        val held = run.ropes.firstOrNull { it.held }; if (held != null) { val p = held.a.at; val q = held.b.at; strained = P3((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2) }
         if (creakIn > 0f) return
+        // A rope that a hand holds groans under the load, as long as the wind pulls at it.
+        val s = strained
+        if (held != null && s != null) { creakIn = 0.85f + 0.2f * rnd.nextFloat(); place(Snd.STRAIN, s.x, s.y, s.z, 0.92f + 0.2f * g.strength, 0.75f + 0.35f * g.strength); return }
         creakIn = 0.8f + 0.6f * rnd.nextFloat()
         var at = -1; var most = tuning.swayMin
         val ropes = run.ropes
@@ -588,8 +653,20 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         /** Seconds from the end to the theme's first bar if the figures have no scene by then; after GENTLE; from a scene's last bar to it. */
         const val SUMMIT_REST = 5f
         const val AFTER_SCENE = 0.4f
-        /** Seconds after the last flag at which the fanfare begins: as soon as the buffer lets it. */
+        /** Seconds after the last flag: if the figures have announced no scene by then the band has a fanfare, begun as soon as the buffer lets it. */
+        const val UP_WAITS = 0.6f
         const val UP_AT = 0.5f
+        /** Seconds until the mountain stands (Rise in view/Cut.kt), and the theme begins. */
+        const val RISEN = 2.6f
+        /** The card leaves the scene's bars alone if they end within this, seconds; if not, the theme comes this soon. */
+        const val CARD_WAITS = 3f
+        const val CARD_THEME = 1.2f
+        const val NEVER = 9999f
+        /** Hob's whistle: seconds until the first, between two; how loud in the first expedition against the last; where he is found. */
+        const val WHISTLE_FIRST = 14f
+        const val WHISTLE_GAP = 38f
+        const val WHISTLE_LEAST = 0.35f
+        const val HOB_AT = 8
         /** Seconds between two pastimes that are heard, and after trouble. */
         const val IDLE_GAP = 4f
         const val IDLE_REST = 1.5f

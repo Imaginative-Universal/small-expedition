@@ -12,15 +12,19 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.pow
 
-/** The pieces the mountain rises in (art bible, section 7), each growing from its own pivot. */
+/** What a piece is: the snow or cloud round the foot, the rock (Left and Right are no longer told apart), a ledge's snow, trees. */
 internal enum class Part { Foot, Left, Right, Main, Ledge, Pines }
 
 /**
- * Some facets of a [RockMesh], no more than [Cutter.MOST], that are one static mesh and grow together from [pivot].
+ * Some facets of a [RockMesh], no more than [Cutter.MOST], that are one static mesh with its corners told from [pivot].
  * [key]: the ledge's, for [Part.Ledge]; [order]: which comes when among its like; [host]: the part of the rock it is or
- * stands on.
+ * stands on. [layer]: a level slice of the rock; [ground]: it lies round the foot and does not rise. [lo], [hi]: its heights.
  */
-internal class Piece(val part: Part, val pivot: P3, val facets: IntArray, val key: String = "", val order: Int = 0, val host: Part = part)
+internal class Piece(val part: Part, val pivot: P3, val facets: IntArray, val key: String = "", val order: Int = 0, val host: Part = part, val layer: Boolean = false, val ground: Boolean = false, val lo: Float = 0f, val hi: Float = 1f) {
+    /** How high the whole mountain is. */
+    var top = 0.8f
+    fun moved(m: RockMesh, to: IntArray) = Piece(part, pivot, to, key, order, host, layer, ground, Cutter.low(m, to), Cutter.high(m, to))
+}
 
 /** Deals out the facets of a mountain, all in the mountain's own frame. Heavy enough for a thread of its own; knows no SDK. */
 internal object Cutter {
@@ -28,6 +32,8 @@ internal object Cutter {
     const val MOST = 700
     /** How high the foot reaches; the rest of the rock grows from there. */
     const val FOOT = 0.05f
+    /** How thick a layer of rock is. */
+    const val THICK = 0.05f
 
     fun cut(m: RockMesh, level: Level): List<Piece> {
         val of = IntArray(m.count) { -1 }; val out = ArrayList<Piece>()
@@ -74,14 +80,27 @@ internal object Cutter {
             val at = trunks[grove.indexOf(g)]; for (c in all.chunked(MOST)) out += Piece(Part.Pines, at, c.toIntArray(), order = g, host = part(at.x, at.y))
         }
 
-        // The rest is rock: what is low is the foot, the main peak's own is the main piece, the rest goes left and right of it.
-        val rock = Array(4) { ArrayList<Int>() }
-        for (f in 0 until m.count) if (of[f] < 0) rock[part(x(f), y(f)).ordinal] += f
-        val foot = P3(0f, 0f, 0f); val over = foot
-        // In layers from the top down, so that the line between two skies ([Front]) crosses few of them at a time.
-        for (k in 0..3) for ((n, c) in rock[k].sortedByDescending { y(it) }.chunked(MOST).withIndex()) out += Piece(Part.entries[k], if (k == 0) foot else over, c.toIntArray(), order = n)
+        // The snow or the cloud round the foot stays on the ground; the rest is rock, in layers.
+        val ground = BooleanArray(m.count)
+        var last = m.count - 1; while (last >= m.rock && of[last] < 0 && m.paint[last].toInt() == RockMesh.SNOW && high(m, last) < 0.09f) ground[last--] = true
+        for (f in 0 until m.rock) if (of[f] < 0 && m.paint[f].toInt() == RockMesh.SNOW && high(m, f) < 0.032f && m.normal[f * 3 + 1] > 0.25f) ground[f] = true
+        val zero = P3(0f, 0f, 0f)
+        for ((n, c) in (0 until m.count).filter { ground[it] }.chunked(MOST).withIndex()) out += Piece(Part.Foot, zero, c.toIntArray(), order = n, ground = true)
+        val kept = out.map { it.moved(m, it.facets) }
+        return topped(kept + beds(m, (0 until m.count).filter { of[it] < 0 && !ground[it] }) { f -> layer(y(f)) })
+    }
+    /** Which layer a height is in; what is under the ground belongs to the lowest. */
+    fun layer(y: Float) = kotlin.math.floor(y / THICK).toInt().coerceAtLeast(0)
+    /** The [rock] facets as pieces, a layer or part of one each, by [bed]: the layer a facet is in. */
+    fun beds(m: RockMesh, rock: List<Int>, bed: (Int) -> Int): List<Piece> {
+        val out = ArrayList<Piece>(); val by = rock.groupBy(bed)
+        for (l in by.keys.sortedDescending()) for (c in by.getValue(l).sortedBy { m.pos[it * 9] }.chunked(MOST)) { val f = c.toIntArray(); out += Piece(if ((l + 1) * THICK <= FOOT + 1e-4f) Part.Foot else Part.Main, P3(0f, 0f, 0f), f, order = l, layer = true, lo = low(m, f), hi = high(m, f)) }
         return out
     }
+    fun topped(all: List<Piece>): List<Piece> { val t = all.maxOf { it.hi }; for (p in all) p.top = t; return all }
+    private fun high(m: RockMesh, f: Int) = max(m.pos[f * 9 + 1], max(m.pos[f * 9 + 4], m.pos[f * 9 + 7]))
+    fun high(m: RockMesh, all: IntArray): Float { var h = -9f; for (f in all) h = max(h, high(m, f)); return h }
+    fun low(m: RockMesh, all: IntArray): Float { var h = 9f; for (f in all) for (k in 0..2) h = kotlin.math.min(h, m.pos[f * 9 + 1 + k * 3]); return h }
     private const val PINES = 1000
 
     /**
@@ -138,42 +157,37 @@ internal class Tint {
     }
 }
 
-/** When each part of the mountain comes, seconds after the tent touched down (art bible, section 7). All sizes 0..1, past 1 by 6 %. */
+/**
+ * How the mountain comes and goes. It is never squashed: finished, it moves up out of the snow round its foot, and only what is over the
+ * ground shows; when it leaves it sinks the same way. Out of a wall it is pushed layer by layer, the lowest first.
+ */
 internal object Rise {
     const val LONG = 3f
     /** Bigger than whole for a moment, then settled. */
     fun pop(k: Float, over: Float = 0.06f): Float = when { k <= 0f -> 0f; k >= 1f -> 1f; k < 0.78f -> smooth(k / 0.78f) * (1f + over); else -> 1f + over * (1f - smooth((k - 0.78f) / 0.22f)) }
     private fun span(t: Float, from: Float, long: Float, over: Float = 0.06f) = pop((t - from) / long, over)
-    /** The camp's snow is under the tent from the first; the others pop out one after another. */
-    fun ledgeAt(p: Piece) = if (p.key == "camp") 0.15f else 1.60f + 0.08f * p.order.coerceAtMost(8)
-    fun of(p: Piece, t: Float): Float = when (p.part) {
-        Part.Foot, Part.Left, Part.Right, Part.Main -> rock(p.part, t)
-        Part.Ledge -> span(t, ledgeAt(p), 0.20f, 0.10f)
-        Part.Pines -> span(t, 2.00f + 0.09f * p.order.coerceAtMost(6), 0.24f, 0.10f)
+    /** The snow round the foot lies there first. */
+    fun ground(t: Float) = span(t, 0f, 0.45f, 0.03f)
+    /** How far under its place a mountain [top] high still is, metres, 0 or less. */
+    fun drop(t: Float, top: Float): Float { val u = ((t - 0.30f) / 1.85f).coerceIn(0f, 1f); return -(top + 0.01f) * (1f - u) * (1f - u) }
+    /** At a wall: how high the rock has come out of it by [t], metres; over that there is nothing yet. */
+    fun line(t: Float, top: Float) = lineAt(smooth((t - 0.15f) / 2.0f), top)
+    fun lineAt(k: Float, top: Float) = -0.02f + (top + EDGE + 0.04f) * k
+    /** How much of a layer [lo] high stands out of the wall under that [line]: none of it is ever a flat picture on the wall. */
+    fun out(line: Float, lo: Float): Float { val q = smooth((line - lo.coerceAtLeast(0f)) / EDGE); return if (q < 0.15f) 0f else q }
+    const val EDGE = 0.10f
+    /** Where [p] stands at [t] and how big it is: x, y and z in the mountain's frame, its width and its height. */
+    fun at(p: Piece, t: Float, to: FloatArray) = sit(p, drop(t, p.top), ground(t), to)
+    /** The same when the mountain is [drop] from its place and its ground [wide] wide. What would be under the ground is pressed flat onto it, never drawn below. */
+    fun sit(p: Piece, drop: Float, wide: Float, to: FloatArray) {
+        to[0] = p.pivot.x; to[1] = p.pivot.y; to[2] = p.pivot.z; to[3] = 1f; to[4] = 1f
+        if (p.ground) { to[3] = wide; to[4] = wide; return }
+        if (drop >= 0f) return
+        val floor = kotlin.math.min(p.lo, 0f); val high = p.hi + drop; if (high <= floor + 1e-4f) { to[3] = 0f; to[4] = 0f; return }
+        val low = max(p.lo + drop, floor); val k = if (p.hi - p.lo < 1e-5f) 1f else (high - low) / (p.hi - p.lo); to[4] = k; to[1] = low - (p.lo - p.pivot.y) * k
     }
-    /** How high a part of the rock stands. The foot's is also how wide all of it is: so no two parts ever gape beside each other. */
-    private fun rock(p: Part, t: Float): Float = when (p) {
-        Part.Left -> max(low(t), span(t, 0.40f, 0.95f, 0.10f))
-        Part.Right -> max(low(t), span(t, 0.60f, 1.00f, 0.10f))
-        Part.Main -> max(low(t), span(t, 1.00f, 1.10f, 0.10f))
-        else -> span(t, 0.15f, 0.55f, 0.03f)
-    }
-    /** Before their turn the summits lie as a low rough lid on the foot, so that nobody looks into it. */
-    private fun low(t: Float) = 0.05f * rock(Part.Foot, t)
-    /**
-     * Where [p] stands at [t] and how big it is: x, y and z in the mountain's frame, its width and its height. The foot
-     * spreads over the ground, then the summits shoot up out of it one after another, each from the foot's top; what stands on them rides along.
-     */
-    fun at(p: Piece, t: Float, to: FloatArray) {
-        val wide = rock(Part.Foot, t); val y = p.pivot.y; val own = of(p, t)
-        to[0] = p.pivot.x * wide; to[2] = p.pivot.z * wide
-        to[1] = if (y <= Cutter.FOOT) y * wide else Cutter.FOOT * wide + (y - Cutter.FOOT) * rock(p.host, t)
-        // All rock grows from one pivot, or the corners that two pieces share would round apart and show pinholes; the summits still from the foot's top.
-        if (p.part <= Part.Main) to[1] = if (p.part == Part.Foot) 0f else Cutter.FOOT * (wide - own)
-        to[3] = if (p.part <= Part.Main) wide else own; to[4] = own
-    }
-    /** Everything that stands on a ledge, and the first pennant. */
-    fun things(t: Float) = span(t, 2.30f, 0.30f, 0.10f)
-    fun flag(t: Float) = span(t, 2.60f, 0.40f, 0.08f)
+    /** Everything that stands on a ledge, and the first pennant: only once the rock stands. */
+    fun things(t: Float) = span(t, 2.20f, 0.30f, 0.10f)
+    fun flag(t: Float) = span(t, 2.45f, 0.45f, 0.08f)
     fun party(t: Float) = smooth((t - 2.55f) / 0.35f)
 }

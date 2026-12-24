@@ -30,13 +30,19 @@ internal fun Level.heads(ledge: String): List<P3> {
 internal fun Level.seen(ledge: String, free: (P3) -> Boolean): Boolean { val h = heads(ledge); return h.take(3).count(free) >= 2 && h.drop(3).any(free) }
 /** The ledges of the ways, or those [of] them, that the rock's shape hides from [eye]. The shape is a few millimetres off the Massif: the tests ask that. */
 internal fun hidden(p: Page, eye: P3 = Bounds().eye, of: List<String> = (listOf(p.level.camp.key) + p.level.legs.flatMap { it.way }).distinct()): List<String> {
-    val s = Shape(p.level)
-    fun free(h: P3): Boolean {
-        val d = eye.to(h); val u = (eye - h).unit(); var t = 0.004f
-        while (t < d - 0.2f) { val q = h + u * t; val far = s.focus(q.x, q.y, q.z, 0.03f); val g = if (far != 0f) far else s.at(q.x, q.y, q.z); if (g < -0.001f) return false; t += maxOf(g * 0.7f, 0.004f) }
-        return true
-    }
-    return of.filter { !p.level.seen(it, ::free) }
+    val s = Shape(p.level); return of.filter { !p.level.seen(it) { h -> s.free(h, eye) } }
+}
+/** Whether nothing of the rock's shape is between [h] and [eye]. */
+private fun Shape.free(h: P3, eye: P3): Boolean {
+    val d = eye.to(h); val u = (eye - h).unit(); var t = 0.004f
+    while (t < d - 0.2f) { val q = h + u * t; val far = focus(q.x, q.y, q.z, 0.03f); val g = if (far != 0f) far else at(q.x, q.y, q.z); if (g < -0.001f) return false; t += maxOf(g * 0.7f, 0.004f) }
+    return true
+}
+/** The ropes of the ways of which the rock's shape hides more than [DIPPED] from a seated or a standing player, and by what share. */
+internal fun buried(p: Page, tu: Tuning = Tuning(), b: Bounds = Bounds()): Map<Pair<String, String>, Float> {
+    val s = Shape(p.level); val out = HashMap<Pair<String, String>, Float>()
+    for (e in b.eyes) for ((r, share) in covered(p, tu) { h -> s.free(h, e) }) if (share > DIPPED) out[r] = maxOf(out[r] ?: 0f, share)
+    return out
 }
 /** A head and a middle over the ledge's top, metres. */
 private const val HEAD = 0.020f; private const val MIDDLE = 0.012f

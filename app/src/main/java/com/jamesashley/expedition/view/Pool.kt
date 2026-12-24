@@ -18,6 +18,9 @@ import kotlin.math.tan
 internal class Patch(cap: Int, centre: Vector3, half: Vector3, name: String) : Dyn(cap, 1, centre, half, name) {
     /** Corner [k] of the triangle being written; the third is written twice. */
     fun corner(k: Int, x: Float, y: Float, z: Float) { put(n * 4 + k, x, y, z); if (k == 2) { put(n * 4 + 3, x, y, z); n++ } }
+    /** Corner [k] of 0..3 of a quad; [done] ends it. */
+    fun point(k: Int, x: Float, y: Float, z: Float) = put(n * 4 + k, x, y, z)
+    fun done() { n++ }
 }
 
 /**

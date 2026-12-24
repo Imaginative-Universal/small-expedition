@@ -31,7 +31,8 @@ class WildPagesTest {
                 val a = t.w.anchors.minByOrNull { it.at.to(c.at) }!!; val b = t.w.anchors.minByOrNull { it.at.to(c.to!!) }!!; val need = Hang.length(a.at, b.at, tu)
                 val why = when { !t.holds(a) || !t.holds(b) -> "no ledge"; c.flat -> null; need > t.meter + .003f -> "needs %.3f, %.3f left".format(need, t.meter); t.w.joined(a, b) -> "hangs already"; t.blocked(a, b) -> "in the rock"
                     !Hang.climbable(a.at, b.at, tu) && !(t.w.zips && a.at.y - b.at.y >= tu.zipFall * Hang.run(a.at, b.at, tu)) -> "too steep"; else -> null }
-                    ?: if (t.climbers.any { it as Walker; it.ledge != null || it.on != null } && a !== t.gather && t.climbers.none { t.spot(it as Walker) === a }) "nobody at ${a.key}" else null
+                    ?: if (c.flat && t.palm.let { it != null && it.aboard > 0 && it.at.to(c.at) < .02f }) null // from the hand they stand on
+                    else if (t.climbers.any { it as Walker; it.ledge != null || it.on != null } && a !== t.gather && t.climbers.none { t.spot(it as Walker) === a }) "nobody at ${a.key}" else null
                 if (why != null && !told) { told = true; bad.add("$at: hint ${a.key}-${b.key}: $why") }
             } else shown = false
             for (q in t.w.anchors) if (q.kind == AnchorKind.Peg && !told) { val on = t.party.all.count { it.ledge === q }; if (on > tu.pegRoom) { told = true; bad.add("$at: $on on a peg") } }

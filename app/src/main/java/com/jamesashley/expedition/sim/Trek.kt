@@ -29,7 +29,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
             val l = w.add(if (i == 0) AnchorKind.Camp else AnchorKind.Stone, s.at, s.out, false, 0, s.key, rock = true); l.ground = s.ground; ledges[s.key] = l
         }
         w.flags[0] = w.anchors[0]; w.coilOn = w.camp; w.coil = level.legs[0].coil
-        weather.dayLong = if (level.day > 0f) level.day else 1f; weather.blows = { Idea.Wind in level.ideas && w.phase == Phase.Climb }
+        weather.dayLong = if (level.day > 0f) level.day else 1f; weather.blows = { Idea.Wind in level.ideas && w.phase == Phase.Climb }; weather.ahead = tu.gustAhead
     }
     /** Where the party's body is, where it goes to wait, and the next rope a player could tie ([reckon]). */
     internal var main = w.camp; private set
@@ -54,6 +54,8 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     internal var farewell = false; private set
     /** Seconds since the first of them came home without a hand held out; then the carved one comes by itself. */
     private var alone = 0f
+    /** Hob has been found, and all stands still for him. */
+    override var still = 0f; private set
     /** The way to the goal is whole. */
     internal var through = false; private set
     /** How they go once it is ([Tuning.trekSoon]). */
@@ -102,15 +104,18 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
             time += dt
             if (w.phase == Phase.Camp && time >= tu.campTime) { w.phase = Phase.Climb; if (level.day > 0f) weather.day = 0f; show(0) }
             for (r in w.ropes) r.steady = steady(r)
-            frost.step(dt); groans = frost.ticks; leave(); if (stale()) reckon(); waste(dt)
+            if (still > 0f) still = max(0f, still - dt) else { frost.step(dt); waste(dt) }
+            groans = frost.ticks; leave(); if (stale()) reckon()
             // Those at the goal have waited for the basket.
             if (now.basket && !over && hoist?.done == true) party.all.firstOrNull { it.ledge === w.goal }?.let { reached(w.goal!!, it) }
         }
         party.step(dt)
         if (w.phase == Phase.Done) return
-        weather.step(dt); tidy()
-        if (over && !now.flag) alone = if (carry.busy) 0f else alone + dt
-        if (farewell) { if (carry.all) finish(false) else if (alone >= tu.woodComes) { alone = 0f; carry.call(w.goal!!) }; return }
+        if (still <= 0f) weather.step(dt); tidy()
+        // Whoever plays with the hands carries them home on their own: the carved one is for the eyes, or when no hand comes at all.
+        val own = byFingers && hands.any { it.tracked }
+        if (over && !now.flag) alone = if (carry.busy || own && carry.offered) 0f else alone + dt
+        if (farewell) { if (carry.all) finish(false) else if (alone >= if (own) tu.woodLate else tu.woodComes) { alone = 0f; carry.call(w.goal!!) }; return }
         if (over && party.all.all { it.ledge === w.goal }) { if (!now.flag && carry.on) farewell = true else finish(false) } else if (level.day > 0f && weather.daylight <= 0f) finish(true)
     }
 
@@ -126,16 +131,20 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     /** The basket is up. */
     internal fun landed() { troop.unload(hoist!!.top); for (h in hands) if (h.mode == Mode.Special) h.mode = Mode.Open }
     /** Ice has taken [r] away. */
-    internal fun drop(r: Cord) { for (h in hands) if (h.cord === r) letGo(h); w.untie(r); w.events.add(Event.TakenBack(r.at(0.5f))); tidy(); gone(r) }
+    internal fun drop(r: Cord) { for (h in hands) if (h.cord === r) letGo(h); w.untie(r); w.events.add(Event.Recoiled(r.at(0.5f))); tidy(); gone(r) }
     override fun special(hand: Int, at: P3, eye: P3, look: P3) = hoist?.take(hand, at, eye, look) == true
     override fun wants(at: P3, eye: P3, look: P3) = hoist?.let { if (!it.shown.held && it.meant(at, eye, look)) it.shown.handle else null }
     override fun letGoSpecial(hand: Int) { hoist?.letGo(hand) }
-    override fun planted(flag: Ledge, by: Walker) { if (leg + 1 < level.legs.size) show(leg + 1) else over = true; reckon() }
+    override fun planted(flag: Ledge, by: Walker) {
+        val n = party.all.size; if (leg + 1 < level.legs.size) show(leg + 1) else over = true
+        if (party.all.size > n) { still = tu.hobStill; weather.hush(); w.events.add(Event.HobFound(hoist!!.at)) }
+        reckon()
+    }
 
     private fun finish(dusk: Boolean) {
         cancel(); weather.end(); if (!farewell) { carry.end(); troop.bringBack() }; w.phase = Phase.Done
         val top = w.flags.indices.lastOrNull { it > 0 && w.flags[it]?.planted == true && level.legs[it - 1].flag } ?: 0
-        val r = Result(top, BooleanArray(party.all.size) { farewell || top > 0 && party.all[it].reached[top] }, w.left, time, dusk)
+        val r = Result(top, BooleanArray(party.all.size) { farewell || !dusk && !now.flag /* all stand at the goal, also who turned home before the last flag */ || top > 0 && party.all[it].reached[top] }, w.left, time, dusk)
         result = r; if (!dusk) party.cheerAll(); w.events.add(Event.Done(w.flags[top]!!.at, r))
     }
 
@@ -237,8 +246,13 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
 
     /** The end of [r] that leads on from the party, or null while neither end can be reached. */
     private fun ahead(r: Cord): Ledge? {
-        val a = w.reach(r.a).dist[main.ix]; val b = w.reach(r.b).dist[main.ix]
-        return when { a >= FAR && b >= FAR -> null; r.zip && !r.climbable -> if (r.top === r.a) r.b else r.a; a <= b -> r.b; else -> r.a }
+        val da = w.reach(r.a).dist; val db = w.reach(r.b).dist; if (da[main.ix] >= FAR && db[main.ix] >= FAR) return null
+        if (r.zip && !r.climbable) return if (r.top === r.a) r.b else r.a
+        // From where they stand, not from where the stretch began: a rope back to its start leads there, not away from it.
+        var a = 0; var b = 0
+        for (c in party.all) { val p = spot(c) ?: continue; val x = da[p.ix]; val y = db[p.ix]; if (x >= FAR && y >= FAR) continue; if (x <= y) a++ else b++ }
+        if (a == b) return if (da[main.ix] <= db[main.ix]) r.b else r.a
+        return if (a > b) r.b else r.a
     }
 
     /**
@@ -364,7 +378,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
 
     override val home: Anchor? get() = if (w.phase == Phase.Climb && !now.flag && !over) w.goal else null
 
-    override val idling get() = w.phase == Phase.Climb && (todo?.let { can(it) } == true || pullNow) && !carry.busy && w.ropes.none { it.waste }
+    override val idling get() = w.phase == Phase.Climb && (todo?.let { can(it) } == true || pullNow) && !carry.busy && still <= 0f && w.ropes.none { it.waste }
     /** Nothing but the basket is missing. */
     internal val pullNow get() = now.basket && !over && todo == null && hoist?.open == true
     override val patience get() = if (groans) tu.iceIdle else if (home != null) tu.homeIdle else if (tied) tu.trekIdle else tu.idleHint
@@ -384,7 +398,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         if ((ghostHand || byHand && !carry.known) && pulling == null && !carry.busy && next != null && can(next)) return cue(CueKind.GhostHand, next.first.at, next.second.at, byHand)
         if (farewell && !carry.busy) { val g = w.goal!!.at; return cue(CueKind.GhostHand, g + P3(eye.x - g.x, 0f, eye.z - g.z).unit() * tu.palmTouch * 2f, g, true) }
         if (pullNow && (ghostHand || !hoist!!.known)) hoist!!.shown.let { if (!it.held) return cue(CueKind.GhostHand, it.handle, it.handle + P3(0f, -tu.haulPull / tu.haulNotches * STROKE, 0f)) }
-        for (c in party.all) if (c.dark && c.shade >= tu.lampHint && c.state == ClimberState.Freeze) return cue(CueKind.Anchor, c.at, null)
+        for (c in party.all) if (c.dark && c.shade >= (if (lamp.taught) tu.lampHint else tu.lampFirst) && c.state == ClimberState.Freeze) return cue(CueKind.Look, c.at, null)
         for (c in party.all) if (c.stray >= tu.strayPulse) c.ledge?.let { return cue(CueKind.Anchor, it.at, null) }
         return if (!tied && pulling == null) cue(CueKind.Coil, w.coilOn.at, null) else null
     }

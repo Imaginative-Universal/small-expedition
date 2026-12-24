@@ -32,8 +32,8 @@ class TipLesson(learned: Float = 0f, private val learns: Boolean = true) {
     val near get() = if (touch == 0f) PinchReader.NEAR else (touch + ROOM).coerceIn(PinchReader.NEAR, FURTHEST)
     /** Tips closer than this are a pinch anywhere; what the raw distance must be under without a lesson stays [TipPinch.CLOSES]. */
     val closes get() = if (lessons == 0 || rested < RESTED) 0f else (touch + SPARE).coerceAtMost(minOf(rest - UNDER_REST, FARTHEST)).let { if (it > TipPinch.CLOSES) it else 0f }
-    /** Tips further apart than this have let go. */
-    val opens get() = maxOf(TipPinch.OPENS, if (touch == 0f) 0f else touch + PART)
+    /** Tips further apart than this have let go; never more than the hand reads at rest, or it would stay closed there. */
+    val opens get() = maxOf(TipPinch.OPENS, if (touch == 0f) 0f else if (rested < RESTED) touch + PART else minOf(touch + PART, rest))
 
     /** Each frame the tips are seen: [even] between them, smoothed; [apart] how far they were lately; [at] a thing; [system] tells of a pinch. */
     fun see(dt: Float, even: Float, apart: Float, at: Boolean, closed: Boolean, system: Boolean) {

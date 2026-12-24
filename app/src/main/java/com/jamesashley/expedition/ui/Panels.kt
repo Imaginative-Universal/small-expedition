@@ -53,7 +53,6 @@ import com.jamesashley.expedition.kit.pressName
 import com.jamesashley.expedition.kit.ui.Display
 import com.jamesashley.expedition.kit.ui.Ink
 import com.jamesashley.expedition.kit.ui.Plate
-import com.jamesashley.expedition.sim.Result
 import com.jamesashley.expedition.view.Paint
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
@@ -120,7 +119,7 @@ private fun Push(
     ) { Text(label, fontSize = size.sp, lineHeight = line(size), fontWeight = FontWeight.Bold, fontFamily = Display, letterSpacing = spacing.sp, maxLines = 1) }
 }
 
-/** The name, one line, the picture and Begin. */
+/** The name, one line and Begin. No picture: the mountain with the party on it stands under the card (view/TitleView). */
 @Composable
 fun TitlePanel(begin: () -> Unit) = TitlePanel(begin, journal = null)
 
@@ -130,13 +129,7 @@ fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?) {
     val w = PanelSize.TITLE_W; val h = PanelSize.TITLE_H
     Card {
         Title("SMALL EXPEDITION", Type.TITLE, 4)
-        Band(90, 32) { Text("Hob went up early. He has not come back.", fontSize = Type.SUB.sp, lineHeight = line(Type.SUB), color = Ink.Text, maxLines = 1) }
-        Band(132, 180) {
-            Box(Modifier.width(496.dp).height(176.dp)) {
-                PosterPicture(Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().border(2.dp, Ink.Text))
-            }
-        }
+        Band(90, 36) { Text("Hob went up early. He has not come back.", fontSize = Type.SUB.sp, lineHeight = line(Type.SUB), color = Ink.Text, maxLines = 1) }
         Push(if (journal == null) Places.begin else Places.beginBesideJournal, w, h, "BEGIN", main = true, spacing = 6, onClick = begin)
         if (journal != null) Push(Places.journal, w, h, "Ada's diary", size = Type.MOVE, onClick = journal)
     }
@@ -152,7 +145,7 @@ fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?) {
 @Composable
 fun JournalPanel(
     entries: List<JournalEntry>, freeBest: Int, choose: (Int) -> Unit, close: () -> Unit,
-    photos: Map<Int, ImageBitmap> = emptyMap(),
+    photos: Map<Int, ImageBitmap> = emptyMap(), freeMetres: Int = 0,
 ) {
     val w = PanelSize.JOURNAL_W; val h = PanelSize.JOURNAL_H
     Card {
@@ -183,8 +176,12 @@ fun JournalPanel(
                 val picture = photos[0]
                 val thumb = Modifier.padding(start = 6.dp).width(100.dp).height(60.dp)
                 if (picture == null) Woodcut(0, thumb) else Image(picture, contentDescription = null, modifier = thumb, contentScale = ContentScale.Crop)
-                Text(if (freeBest > 0) "Free Climb · Best $freeBest" else "Free Climb", fontSize = Type.BUTTON.sp, lineHeight = line(Type.BUTTON), fontWeight = FontWeight.Bold,
-                    fontFamily = Display, color = Ink.Text, maxLines = 1)
+                Column {
+                    Text(if (freeBest > 0 && freeMetres <= 0) "Free Climb · Best $freeBest" else "Free Climb", fontSize = Type.BUTTON.sp,
+                        lineHeight = line(Type.BUTTON), fontWeight = FontWeight.Bold, fontFamily = Display, color = Ink.Text, maxLines = 1)
+                    if (freeMetres > 0) Text(freeRecord(freeMetres, freeBest), fontSize = Type.LABEL.sp, lineHeight = line(Type.LABEL),
+                        fontWeight = FontWeight.Bold, fontFamily = Display, color = Ink.Text, maxLines = 1)
+                }
             }
             Cover(f.name) { choose(0) }
         }
@@ -256,8 +253,9 @@ private fun Pennant(place: Place) {
 }
 
 /**
- * The end of an expedition; [card] null: nothing to show yet. Won: [next] (the last expedition's is Free Climb), [move],
- * [again] and [quit]. Lost: [again] as Try again, [move] and [quit]. [photo] fills the 300 x 180 place for the photograph.
+ * The end of an expedition; [card] null: nothing to show yet. Won: [again] as Climb again and [next] (the last expedition's is
+ * Free Climb). Lost: [again] as Try again. [move] and [quit] are no longer on the card (the menu and the bar have them), so
+ * that it is small enough to stand beside the mountain. [photo] fills the 300 x 180 place for the photograph.
  */
 @Composable
 fun ResultPanel(
@@ -269,39 +267,20 @@ fun ResultPanel(
     val w = PanelSize.RESULT_W; val h = PanelSize.RESULT_H
     key(card) {
         ResultFace(words.heading, card.there, words.figures, words.story, photo, signed = card.lost == null,
-            hob = card.lost == null && card.level == LAST) {
+            hob = card.lost == null && card.level == LAST, height = card.free?.takeIf { card.level == 0 && card.lost == null }?.let(::heightLine)) {
             if (card.lost == null) {
+                Push(Places.restart, w, h, "Climb again", onClick = again)
                 Push(Places.next, w, h, words.main, main = true, size = Type.NEXT, onClick = next)
-                Push(Places.restart, w, h, "Restart", onClick = again)
-                Push(Places.move, w, h, "Move the mountain", size = Type.MOVE, onClick = move)
-            } else {
-                Push(Places.tryAgain, w, h, words.main, main = true, size = Type.NEXT, onClick = again)
-                Push(Places.moveAlone, w, h, "Move the mountain", onClick = move)
-            }
-            Push(Places.quit, w, h, "Quit", size = Type.QUIT, ink = Ink.Red, onClick = quit)
+            } else Push(Places.tryAgain, w, h, words.main, main = true, size = Type.NEXT, onClick = again)
         }
-    }
-}
-
-/**
- * The end of a slice's run, until TheGame passes a [ResultCard]; [result] null: nothing to show yet. Autoplay presses
- * "again" and "result/quit" (button names are one list for all panels, and "quit" is the menu bar's).
- */
-@Composable
-fun ResultPanel(result: Result?, again: () -> Unit, quit: () -> Unit) {
-    if (result == null) return
-    val words = remember(result) { resultText(result) }
-    val w = PanelSize.RESULT_W; val h = PanelSize.RESULT_H
-    ResultFace(words.heading, result.there.toList(), words.detail, "", { m -> Woodcut(1, m) }) {
-        Push(Places.tryAgain, w, h, "Restart", main = true, onClick = again)
-        Push(Places.quit, w, h, "Quit", size = Type.QUIT, ink = Ink.Red, onClick = quit)
     }
 }
 
 @Composable
 private fun ResultFace(
     heading: String, there: List<Boolean>, figures: String, story: String,
-    photo: @Composable (Modifier) -> Unit, signed: Boolean = false, hob: Boolean = false, buttons: @Composable () -> Unit,
+    photo: @Composable (Modifier) -> Unit, signed: Boolean = false, hob: Boolean = false, height: String? = null,
+    buttons: @Composable () -> Unit,
 ) {
     Card {
         // The longest heading is wider than the frame at full size with its spacing.
@@ -313,18 +292,24 @@ private fun ResultFace(
             photo(Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().border(2.dp, Ink.Text))
         }
-        if (!alone) Column(Modifier.offset(Face.WORDS_X.dp, Face.WORDS_Y.dp).size(Face.WORDS_W.dp, Face.WORDS_H.dp),
+        val who = below(there)
+        val more = who != null || hob || height != null
+        if (!alone) Column(Modifier.offset(Face.WORDS_X.dp, Face.WORDS_Y.dp).size(Face.WORDS_W.dp, (if (more) Face.WORDS_H else Face.WORDS_BIG_H).dp),
             verticalArrangement = Arrangement.Center) {
-            Diary(story)
+            Diary(story, big = !more)
             // Who is writing: without it "we" is nobody.
             if (signed) Text("Ada", fontSize = Type.SIGN.sp, lineHeight = line(Type.SIGN), fontStyle = FontStyle.Italic, color = Ink.Text,
                 modifier = Modifier.align(Alignment.End))
         }
-        val who = below(there)
-        if (who == null && !hob) {
+        if (height != null) {
+            Band(Face.FIGURES_Y, Face.FIGURES_H) {
+                Text(height, fontSize = Type.FIGURES.sp, lineHeight = line(Type.FIGURES), fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
+            }
+            Band(Face.BELOW_Y, Face.BELOW_H) { Figures(who ?: figures, Type.FIGURES) }
+        } else if (!more) {
             Band(Face.ALONE_Y, Face.ALONE_H) { Figures(figures, Type.FIGURES_ALONE) }
         } else {
-            Band(Face.FIGURES_Y, Face.FIGURES_H) { Figures(figures, if (figures.length > 36) Type.FIGURES_LONG else Type.FIGURES) }
+            Band(Face.FIGURES_Y, Face.FIGURES_H) { Figures(figures, Type.FIGURES) }
             Band(Face.BELOW_Y, Face.BELOW_H) { if (who != null) Words(who) else HobIsBack() }
         }
         buttons()
@@ -363,7 +348,7 @@ private const val PEN_WAITS_MS = 600L
 
 /** Writes itself a letter at a time; a tap shows it all. The unwritten rest is laid out unseen, so no word jumps. */
 @Composable
-private fun Diary(line: String) {
+private fun Diary(line: String, big: Boolean) {
     var shown by remember(line) { mutableIntStateOf(0) }
     // By the clock, not Compose's frame clock: see the kit's Plate on panels that were parked.
     LaunchedEffect(line) {
@@ -380,14 +365,17 @@ private fun Diary(line: String) {
             append(line.substring(0, n))
             withStyle(SpanStyle(color = Color.Transparent)) { append(line.substring(n)) }
         },
-        fontSize = Type.DIARY.sp, lineHeight = Type.DIARY_LINE.sp, color = Ink.Text, maxLines = 5,
+        fontSize = (if (big) Type.DIARY_BIG else Type.DIARY).sp, lineHeight = (if (big) Type.DIARY_BIG_LINE else Type.DIARY_LINE).sp, color = Ink.Text, maxLines = 5,
         modifier = Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { shown = line.length },
     )
 }
 
 /** Sound and music in steps 0..5 and the hand. Every press calls [change] with all three; the caller keeps them. */
 @Composable
-fun SettingsPanel(sound: Int, music: Int, leftHanded: Boolean, change: (sound: Int, music: Int, leftHanded: Boolean) -> Unit, done: () -> Unit) {
+fun SettingsPanel(
+    sound: Int, music: Int, leftHanded: Boolean, change: (sound: Int, music: Int, leftHanded: Boolean) -> Unit, done: () -> Unit,
+    move: (() -> Unit)? = null,
+) {
     val w = PanelSize.SETTINGS_W; val h = PanelSize.SETTINGS_H
     Card {
         Title("SETTINGS")
@@ -398,13 +386,17 @@ fun SettingsPanel(sound: Int, music: Int, leftHanded: Boolean, change: (sound: I
         Label("Hand", 276)
         Push(Places.handLeft, w, h, "Left", main = leftHanded) { change(sound, music, true) }
         Push(Places.handRight, w, h, "Right", main = !leftHanded) { change(sound, music, false) }
-        Push(Places.done, w, h, "Done", onClick = done)
+        if (move == null) Push(Places.done, w, h, "Done", onClick = done)
+        else {
+            Push(Places.moveMountain, w, h, "Move the mountain", onClick = move)
+            Push(Places.doneBesideMove, w, h, "Done", onClick = done)
+        }
     }
 }
 
 @Composable
 private fun Label(text: String, top: Int) =
-    Box(Modifier.offset(32.dp, top.dp).size(76.dp, 72.dp), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.offset(28.dp, top.dp).size(80.dp, 72.dp), contentAlignment = Alignment.CenterStart) {
         Text(text, fontSize = Type.LABEL.sp, lineHeight = line(Type.LABEL), fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
     }
 

@@ -19,6 +19,9 @@ class Face(val nx: Float, val nz: Float, val away: Float, val u0: Float, val u1:
     val width get() = u1 - u0
 }
 
+/** One level surface: its height [y] and its outline [rim], x and z pairs in the root's frame, a simple polygon open at the end. */
+class Top(val y: Float, val rim: FloatArray)
+
 /**
  * What of the real room lies within [R] metres of one place ([ex], [ey], [ez]: the player's eye), made to be asked where a
  * thing could stand: the level surfaces as a grid of heights (each triangle is drawn into it, so that a narrow top is not
@@ -32,6 +35,8 @@ class Ground(tris: FloatArray, val ex: Float, val ey: Float, val ez: Float) {
     private val vs = (2 * R / VOX).toInt()
     private val vh = ((ABOVE + BELOW) / VOX).toInt()
     private val solid = BooleanArray(vs * vs * vh)
+    /** The level planes the headset found, each with its own outline; empty when only the scan is known. */
+    var tops: List<Top> = emptyList()
     /** Flat walls, the largest first. */
     val faces: List<Face>
     /** Square metres of level surface between 0.8 m under the eye and the eye, for the log. */

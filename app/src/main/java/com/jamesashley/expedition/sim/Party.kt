@@ -124,6 +124,8 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
     open fun taken(c: Walker) { c.state = ClimberState.Held }
     open fun letGo(c: Walker) { c.state = ClimberState.Dangle }
 
+    /** All holds its breath: whoever hangs, hangs on. */
+    internal open val hushed get() = false
     fun step(dt: Float) {
         fronts()
         for (c in all) {
@@ -134,7 +136,7 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
                 ClimberState.Cheer -> if (c.clock >= tu.cheer) { c.state = ClimberState.Wait; plan(c, 0f) }
                 ClimberState.Walk, ClimberState.Crouch -> if (!setsOut(c, dt)) walk(c, dt)
                 ClimberState.Tug -> if (!setsOut(c, dt)) tug(c, dt)
-                ClimberState.Dangle -> { c.left -= dt / c.hang; if (c.left <= 0f) fall(c) }
+                ClimberState.Dangle -> if (!hushed) { c.left -= dt / c.hang; if (c.left <= 0f) fall(c) }
                 ClimberState.Held -> {}
                 ClimberState.Fall -> if (c.clock >= tu.respawn * DUSTED) { val rest = tu.respawn - c.clock; c.state = ClimberState.Tent; c.out = rest }
                 else -> act(c, dt)

@@ -170,7 +170,8 @@ enum class Target { Anchor, Rope, Climber, Basket }
 /** What a pinch now would grab: it swells (rule 2). [id] is the anchor's, rope's or climber's. */
 class Hover(val hand: Int, val target: Target, val id: Int, val at: P3)
 
-enum class CueKind { Coil, Anchor, Rope, GhostHand }
+/** [Look]: at night, "look here": the light is wanted at [Cue.at], no hand. */
+enum class CueKind { Coil, Anchor, Rope, GhostHand, Look }
 /** The "hand here" pulse (rule 13). GhostHand plays pinch, pull and release from [at] to [to]. */
 class Cue(val kind: CueKind, val at: P3, val to: P3? = null, /** GhostHand: an open palm that carries them from [at] to [to], instead of a pinch. */ val flat: Boolean = false)
 
@@ -220,6 +221,8 @@ sealed class Event(val at: P3) {
     class Wasted(at: P3, val rope: Int) : Event(at)
     /** The level's find comes to light. */
     class Found(at: P3, val what: String) : Event(at)
+    /** The first of them has reached Hob, who sits at [at]: the still moment begins ([Run.still]). Not in a run that starts after it. */
+    class HobFound(at: P3) : Event(at)
 }
 
 /** The hand they stand on (rule Palm). [at]: the middle of the palm; [normal]: out of it; [steady] 1 still and flat .. 0 they sit and hold on. [wooden]: the carved hand of the gaze way. */
@@ -254,6 +257,12 @@ interface Run {
     val hover: Hover?
     val cue: Cue?
     val gust: Gust
+    /** Seconds until the next [Event.GustWarn] once that is certain, a second before it; else 99. */
+    val gustIn: Float get() = 99f
+    /** The side that gust will come from, as in [Gust.side]; 0 while none is certain. */
+    val gustSide: Int get() = 0
+    /** Seconds left of the moment in which all stands still for Hob: no wind, no ice, no daylight lost, no haul; else 0. */
+    val still: Float get() = 0f
     val result: Result?
     /** The expedition being climbed, in the root's frame; null in the slice's run. */
     val level: Level? get() = null

@@ -57,6 +57,7 @@ Lost: mean time on the leg, less the time of a careful player who knows the way.
         val every = new.flatMap { g -> g.slips.map { g to it } }
         for ((w, l) in every.groupBy { it.second.what }.entries.sortedByDescending { e -> e.value.sumOf { it.second.cost.toDouble() } }) { val at = l.groupingBy { "level ${it.first.level}, leg ${it.second.leg + 1}, ${if (it.first.gaze) "gaze" else "hands"}" }.eachCount().maxByOrNull { it.value }!!; out.append("| $w | ${l.size} | %.0f s | ${at.key} (${at.value}) | ${shown(l.map { it.second })} |\n".format(l.sumOf { it.second.cost.toDouble() })) }
         val not = new.filter { it.stopped != null }; if (not.isNotEmpty()) { out.append("\n## Not finished\n\n"); for (g in not) out.append("- level ${g.level}, ${if (g.gaze) "gaze" else "hands"}, player ${g.seed}: ${g.stopped}\n") }
-        File("production/qa/first-timer.md").writeText(out.toString()); println(out.lines().take(45).joinToString("\n"))
+        // Fewer players are a quick look and leave the table alone.
+        File(if (seeds < 8) "build/film/first-quick.md" else "production/qa/first-timer.md").writeText(out.toString()); println(out.lines().take(45).joinToString("\n"))
     }
 }

@@ -22,7 +22,7 @@ def average(x):
 def lufs(x):
     y = (k(x) ** 2).sum(axis=1); n = int(.4 * R); b = np.array([y[i:i + n].mean() for i in range(0, len(y) - n, n // 4)]); b = b[b > 10 ** -6.93]; b = b[b > b.mean() * .1]; return 10 * np.log10(b.mean()) - 0.69
 GROUPS = [("The hand", "grab dry clink knock recoil takeback"), ("The climbers' feet and ropes", "creak snap step crunch icestep"), ("Bodies", "puff pat"), ("A rope that is wrong", "groan tick"),
-    ("The haul", "ratchet slipback"), ("Ice", "ice_groan ice_crack ice_fall"), ("Flags and finds", "flutter horn found"), ("Trouble", "yelp call tumble"), ("Weather", "wind gust bell"), ("The end", "warm gentle"), ("Pastimes", "plop pour snore trip slap needles clack"),
+    ("The haul", "ratchet slipback"), ("Ice", "ice_groan ice_crack ice_fall"), ("Flags and finds", "flutter horn found"), ("Trouble", "yelp call tumble"), ("Weather", "wind gust rush bell"), ("The held rope", "strain ease"), ("Hob, far and near", "whistle whistled"), ("From one mountain to the next", "sink rise"), ("The card", "paper"), ("The end", "warm gentle"), ("Pastimes", "plop pour snore trip slap needles clack"),
     ("Air (always there)", "bed ridge"), ("Moving loops, at full speed", "payout zipline")] + [(f"Voices: {w}", " ".join(f"{w}_{p}" for p in "ada bram cora dot evan fitz hob".split())) for w in "hello worry joy whoop thanks".split()]
 rows = {r["file"]: float(r["level"]) for r in csv.DictReader(open(f"{D}/sfx.csv"))}
 os.makedirs(OUT, exist_ok=True); o = []; far = []; seen = set()
@@ -36,11 +36,28 @@ for g, names in GROUPS:
         o.append(f"| {n.replace('_', ' ')} | {p:.1f} | {a:.1f} | {a - mid:+.1f} |")
         if abs(a - mid) > 6: far.append(f"{n} {a - mid:+.1f}")
 mixes = []
-TAKES = [("first", "First expedition, 90 s"), ("storm", "Storm, 60 s"), ("dawn", "Expedition 8: the storm stops, dawn comes down"), ("pastimes", "What they do while they wait, one by one")] + \
+TAKES = [("first", "First expedition, 90 s"), ("storm", "Storm, 60 s"), ("dawn", "Expedition 8: the storm stops, dawn comes down"), ("pastimes", "What they do while they wait, one by one"), ("launch", "The first minute from the start"), ("expedition8", "Expedition 8, whole"), ("change", "Next: one mountain goes, the next comes")] + \
     [(f"summit{i}", f"Summit {i}: {w}") for i, w in enumerate(("the mitten", "the cold campfire", "the second mitten", "the cut rope", "the lantern", "half a ski", "the warm fire", "seven for tea, all of them sing"), 1)]
 for n, w in TAKES:
     x = read(f"{D}/listen/{n}.wav"); f = f"{OUT}/{n}.m4a"; mixes.append(f"| {w} | `{n}.m4a` | {20*np.log10(np.abs(x).max()):.1f} | {lufs(x):.1f} |")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{D}/listen/{n}.wav", "-c:a", "aac", "-b:a", "192k", f], check=True)
+# What is masked: the calls for help against all else, the voices against the music. Mono, 200 to 4000 Hz, K-weighted, windows of 0.2 s in which it sounds.
+def level(n):
+    x = k(read(f"{D}/listen/{n}.wav").mean(axis=1)); x = lfilter(*biquad("hp", 200, 0.7), x); w = R // 5; m = len(x) // w; return 10 * np.log10((x[:m * w].reshape(m, w) ** 2).mean(axis=1) + 1e-9)
+def runs(on): # one call or word: windows that touch
+    out = []; a = None
+    for i, v in enumerate(list(on) + [False]):
+        if v and a is None: a = i
+        if not v and a is not None: out.append((a, i)); a = None
+    return out
+masks = []; bad = []
+for n in ("launch", "expedition8", "change"):
+    h, v, r, m = (level(f"{n}-{s}") for s in ("help", "voices", "rest", "music")); plus = lambda *a: 10 * np.log10(sum(10 ** (x / 10) for x in a))
+    for what, a, b in (("calls for help over all else", h, plus(v, r, m)), ("voices over the music", v, m), ("voices over the wind and the rest", v, r)):
+        d = [((a - b)[i:j].max(), i / 5) for i, j in runs(a > -50)]
+        if not d: continue
+        low = min(d); masks.append(f"| {n} | {what} | {len(d)} | {np.median([x for x, _ in d]):+.1f} | {low[0]:+.1f} at {low[1]:.0f} s |")
+        if what.startswith("calls") and low[0] < 0: bad.append(f"{n} at {low[1]:.0f} s {low[0]:+.1f}")
 left = set(rows) - seen - {"theme"}; assert not left, left
 result = "No sound is more than 6 dB from the middle of its group." if not far else "More than 6 dB from the middle of their group: " + ", ".join(far) + "."
 open(f"{OUT}/loudness.md", "w", encoding="utf-8", newline="\n").write(f"""# Loudness
@@ -52,9 +69,15 @@ the volume is as in the game with both settings at full, so turn the PC up rathe
 |---|---|---|---|
 """ + "\n".join(mixes) + f"""
 
+**What is masked.** Best moment of each call or word against what sounds at the same time, 200 Hz to 4 kHz, dB. Above 0 it is the louder one.
+
+| File | | How many | Middle one | Weakest |
+|---|---|---|---|---|
+""" + "\n".join(masks) + f"""
+
 {result} Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
 
 | Sound | Peak, dBFS | Average, dB | From its group |
 |---|---|---|---|
 """ + "\n".join(o) + "\n")
-print(result); print("\n".join(mixes)); print("\n".join(l for l in o))
+print("masked calls for help:", bad); print("\n".join(masks)); print(result); print("\n".join(mixes)); print("\n".join(l for l in o))

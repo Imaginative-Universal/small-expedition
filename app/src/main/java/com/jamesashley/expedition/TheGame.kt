@@ -49,7 +49,7 @@ class TheGame : Game() {
     override val panels = listOf(
         Panel(TITLE, PanelSize.TITLE_W, PanelSize.TITLE_H) { TitlePanel({ go(PLACE) }, if (trip.begun) ({ openJournal() }) else null) },
         Panel(JOURNAL, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) {
-            JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() })
+            JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() }, freeMetres = trip.bestMetres)
         },
         Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
             ResultPanel(result.value, next = { leave { onward() } }, move = { leave { if (result.value?.lost == null) trip.onward(); go(PLACE) } }, again = { leave { ctx.show(RESULT, null); change() } }, quit = { ctx.quit() }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) })
@@ -76,6 +76,8 @@ class TheGame : Game() {
         private set
     val auto = Autoplay(this)
     val result = mutableStateOf<ResultCard?>(null)
+    /** A mountain stands and can be moved. */
+    internal val climbing = mutableStateOf(false)
     private val hint = mutableStateOf<Hint?>(null)
     /** The party at the summit; null until it is developed, or when nobody got there. */
     internal val photo = mutableStateOf<android.graphics.Bitmap?>(null)
@@ -96,7 +98,7 @@ class TheGame : Game() {
     override fun menuSpot() = Boards.menuSpot(ctx)
     override val settings: (@Composable (done: () -> Unit) -> Unit)? = { done ->
         var s by remember { mutableStateOf(Triple(trip.sound, trip.music, trip.leftHanded)) }
-        SettingsPanel(s.first, s.second, s.third, { a, b, c -> val was = s; s = Triple(a, b, c); trip.set(a, b, c); if (a != was.first) sounds.sample(music = false) else if (b != was.second) sounds.sample(music = true) }, done)
+        SettingsPanel(s.first, s.second, s.third, { a, b, c -> val was = s; s = Triple(a, b, c); trip.set(a, b, c); if (a != was.first) sounds.sample(music = false) else if (b != was.second) sounds.sample(music = true) }, done, move = if (climbing.value) ({ moveMountain() }) else null)
     }
     /** The title once a launch; after it the menu's Restart, which begins a new frame for the room, asks for the camp again. */
     override fun first() = if (begun) PLACE else 0
@@ -108,7 +110,7 @@ class TheGame : Game() {
         val level = run.level
         val lost = if (!r.dusk) null else if (level?.sky == Sky.Storm) Lost.Storm else Lost.Dusk
         left = false
-        result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost)
+        result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost, trip.free)
         Boards.settle(ctx, run.climbers.map { it.at })
         ctx.show(RESULT, Boards.result(ctx), Boards.resultScale)
     }
@@ -125,6 +127,12 @@ class TheGame : Game() {
     }
     /** The mountain that stands sinks, in the snow of its [sky], and the next one rises. */
     private fun change(sky: Sky = trip.level.sky) { trip.stand?.let { between.begin(it, sky) }; go(CLIMB) }
+    /** From the settings: the tent again, for this mountain, or for the next one if this one is won. */
+    private fun moveMountain() {
+        if (!climbing.value || Kit.menu != "settings") return
+        climbing.value = false; if (result.value?.let { it.lost == null } == true) trip.onward()
+        ctx.resume(); go(PLACE)
+    }
     /** A mountain that could not be made: the tent again; in Free Climb for the mountain after it. */
     override fun failed(i: Int) { if (i == CLIMB) { trip.passOver(); go(PLACE) } else super.failed(i) }
     fun hideResult() { ctx.show(RESULT, null); result.value = null }

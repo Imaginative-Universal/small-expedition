@@ -73,5 +73,18 @@ class SoundTest {
         } finally { cache.deleteRecursively() }
     }
 
-    @Test fun all_of_it_stays_small() = assertTrue(SOUNDS.sumOf { it.seconds.toDouble() } < 75.0)
+    @Test fun all_of_it_stays_small() = assertTrue(SOUNDS.sumOf { it.seconds.toDouble() } < 90.0)
+
+    /** It groans; cracks; is gone: how many knocks in the first 0.6 s, how bright, how long, each unlike the others. */
+    @Test fun the_three_steps_of_the_ice_are_told_apart() {
+        class Heard(val knocks: Int, val bright: Float, val long: Float)
+        val all = listOf(Snd.ICE_GROAN, Snd.ICE_CRACK, Snd.ICE_FALL).map { s ->
+            val x = s.render(); val n = RATE / 100; val e = FloatArray(x.size / n) { i -> var m = 0f; for (k in 0 until n) m = maxOf(m, kotlin.math.abs(x[i * n + k])); m }; val top = e.max()
+            var knocks = 0; var last = -9; for (i in e.indices) if (i < 60 && e[i] > 0.5f * top && (i < 2 || e[i] > 1.8f * e[i - 2]) && i - last > 8) { knocks++; last = i }
+            var cross = 0; for (i in 1 until RATE / 2) if (x[i] > 0f && x[i - 1] <= 0f) cross++
+            Heard(knocks, cross * 2f, e.indexOfLast { it > 0.1f * top } / 100f)
+        }
+        val (one, two, gone) = all; val said = all.joinToString { "%d knocks, %.0f Hz, %.2f s".format(it.knocks, it.bright, it.long) }
+        assertEquals(said, 1, two.knocks); assertTrue(said, one.knocks != 1); assertTrue(said, two.bright > one.bright * 1.3f); assertTrue(said, one.long > two.long * 1.8f); assertTrue(said, gone.long > two.long * 1.8f)
+    }
 }

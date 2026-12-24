@@ -28,8 +28,11 @@ class CardsTest {
         fits(PanelSize.JOURNAL_W, PanelSize.JOURNAL_H, *(Places.stamps + Places.free + Places.close + Places.climbAgain).toTypedArray())
 
     @Test fun resultButtons_fit() {
-        fits(PanelSize.RESULT_W, PanelSize.RESULT_H, Places.next, Places.move, Places.restart, Places.quit)
-        fits(PanelSize.RESULT_W, PanelSize.RESULT_H, Places.tryAgain, Places.moveAlone, Places.quit)
+        fits(PanelSize.RESULT_W, PanelSize.RESULT_H, Places.restart, Places.next)
+        fits(PanelSize.RESULT_W, PanelSize.RESULT_H, Places.tryAgain)
+        fits(PanelSize.SETTINGS_W, PanelSize.SETTINGS_H, Places.moveMountain, Places.doneBesideMove)
+        // Where they are touched: the two targets of a card, 8 cm apart at the size it stands.
+        assertTrue((Places.next.dx - Places.restart.dx) * 0.0008f * PanelSize.RESULT_SCALE >= 0.08f)
     }
 
     @Test fun settingsButtons_fit() = fits(PanelSize.SETTINGS_W, PanelSize.SETTINGS_H,
@@ -52,7 +55,22 @@ class CardsTest {
         assertEquals("Try again", cardWords(card(3, 2, lost = Lost.Dusk)).main)
         assertEquals("Next expedition", cardWords(card(3, 6)).main)
         assertEquals("16 cm of rope to spare. 1:54", cardWords(card(3, 6)).figures)
-        assertEquals("Not an inch to spare. 0:09", figures(0.01f, 9f))
+        assertEquals("Not a centimetre to spare. 0:09", figures(0.01f, 9f))
+    }
+
+    @Test fun freeClimb_saysItsNumberHeightAndRecord() {
+        val c = card(0, 6).copy(free = FreeClimb(3, metres(0.614f), 58, 2))
+        assertEquals("MOUNTAIN 3", cardWords(c).heading)
+        assertEquals(FREE_LINES[2], cardWords(c).story)
+        assertEquals("61 metres up. Your highest yet.", heightLine(c.free!!))
+        assertEquals("47 metres up. Your highest is 68.", heightLine(FreeClimb(1, 47, 68, 0)))
+        assertEquals("47 metres up. Your first.", heightLine(FreeClimb(1, 47, 0, 0)))
+    }
+
+    @Test fun freeLines_doNotComeBackWithinTenMountains() {
+        assertTrue(FREE_LINES.size >= 24)
+        assertEquals(FREE_LINES.size, FREE_LINES.toSet().size)
+        for (line in FREE_LINES) assertFalse(line, line.any { it in "-–—" })
     }
 
     @Test fun below_namesTheFewer_andIsSilentWhenAllAreUp() {
@@ -69,6 +87,7 @@ class CardsTest {
         assertTrue(Face.ALONE_Y + Face.ALONE_H <= buttons)
         assertTrue(Face.BELOW_Y + Face.BELOW_H <= buttons)
         assertTrue(Face.PHOTO_Y + Face.PHOTO_H <= Face.FIGURES_Y && Face.WORDS_Y + Face.WORDS_H <= Face.FIGURES_Y)
+        assertTrue(Face.WORDS_Y + Face.WORDS_BIG_H <= Face.ALONE_Y)
         assertTrue(Face.FIGURES_H >= Type.line(Type.FIGURES))
         assertTrue(Face.BELOW_H >= Type.line(Type.BELOW))
     }

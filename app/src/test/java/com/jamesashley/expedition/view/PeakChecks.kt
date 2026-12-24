@@ -58,20 +58,32 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
 
     @Test fun rise_everyPiece_startsAtNothingAndEndsWhole() {
         val a = FloatArray(5)
-        for ((l, r) in rocks) for (p in Cutter.cut(r.mesh, l)) {
-            assertEquals(0f, Rise.of(p, 0.1f), 0f); for (i in 0..60) assertTrue(Rise.of(p, i / 20f) <= 1.11f)
+        for ((l, r) in rocks) for (p in Layers.saw(r.mesh, l).pieces) {
+            Rise.at(p, 0f, a); assertEquals("${l.id} ${p.part} ${p.order}", 0f, a[4], 1e-6f)
             Rise.at(p, Rise.LONG, a); val whole = floatArrayOf(p.pivot.x, p.pivot.y, p.pivot.z, 1f, 1f)
             for (k in 0..4) assertEquals("${l.id} ${p.part} ${p.order} $k", whole[k], a[k], 1e-4f)
         }
         assertEquals(1f, Rise.party(Rise.LONG), 0f)
     }
 
-    /** No gaps while it rises: the parts of the rock share their width and place, and those above begin where the foot ends. */
-    @Test fun rise_partsOfTheRock_neverPartBesideOrOverTheFoot() {
-        val a = FloatArray(5); val all = Cutter.cut(rocks[0].second.mesh, rocks[0].first).filter { it.part <= Part.Main }
-        for (i in 0..60) {
-            val t = i / 20f; val foot = all.first { it.part == Part.Foot }; Rise.at(foot, t, a); val wide = a[3]; val top = Cutter.FOOT * a[4]
-            for (p in all) { Rise.at(p, t, a); assertEquals(0f, a[0], 0f); assertEquals(0f, a[2], 0f); assertEquals(wide, a[3], 0f); if (p.part != Part.Foot) assertEquals("${p.part} $t", top, a[1] + (Cutter.FOOT - p.pivot.y) * a[4], 1e-6f) }
+    /** On a real table nothing may be seen under it, and what is over it is the finished rock, not a squashed one. */
+    @Test fun rise_everyLevel_nothingUnderTheGround_andWhatShowsIsTheFinishedRock() {
+        val a = FloatArray(5)
+        for ((l, r) in rocks) for (m in listOf(r.mesh, r.cloud)) for (p in Layers.saw(m, l).pieces) if (!p.ground) for (i in 1..29) {
+            val t = i / 10f; Rise.at(p, t, a); if (a[4] <= 0f) continue
+            val low = a[1] + (p.lo - p.pivot.y) * a[4]; val high = a[1] + (p.hi - p.pivot.y) * a[4]; val d = Rise.drop(t, p.top)
+            assertTrue("${l.id} ${p.part} $t: $low", low >= minOf(p.lo, 0f) - 1e-5f); assertEquals("${l.id} ${p.part} $t", p.hi + d, high, 1e-5f)
+            if (p.lo + d >= 0f) assertEquals("${l.id} ${p.part} $t", 1f, a[4], 1e-3f)
+        }
+    }
+
+    /** Sawing loses no rock and leaves no facet across a layer's edge. */
+    @Test fun layers_everyLevel_keepTheWholeSkin() {
+        fun area(m: RockMesh): Double { var s = 0.0; for (f in 0 until m.count) { val o = f * 9; val p = m.pos; val ax = p[o + 3] - p[o]; val ay = p[o + 4] - p[o + 1]; val az = p[o + 5] - p[o + 2]; val bx = p[o + 6] - p[o]; val by = p[o + 7] - p[o + 1]; val bz = p[o + 8] - p[o + 2]; val x = ay * bz - az * by; val y = az * bx - ax * bz; val z = ax * by - ay * bx; s += kotlin.math.sqrt((x * x + y * y + z * z).toDouble()) / 2 }; return s }
+        for ((l, r) in rocks) for (m in listOf(r.mesh, r.cloud)) {
+            val s = Layers.saw(m, l); assertEquals("${l.id}", area(m), area(s.mesh), area(m) * 1e-4); val seen = IntArray(s.mesh.count); for (p in s.pieces) for (f in p.facets) seen[f]++
+            assertTrue("${l.id}", seen.all { it == 1 }); assertTrue(s.pieces.all { it.facets.size in 1..Cutter.MOST }); for (p in s.pieces) if (p.layer) assertTrue("${l.id} ${p.order}: ${p.lo} ${p.hi}", p.hi - maxOf(p.lo, 0f) <= Cutter.THICK + 1e-4f)
+            println("level ${l.id}: ${m.count} facets sawn into ${s.mesh.count}, ${s.pieces.size} pieces, ${s.pieces.count { it.ground }} of them ground")
         }
     }
 

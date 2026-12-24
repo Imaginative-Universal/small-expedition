@@ -8,6 +8,8 @@
 #   view.sh hand                        shots/view/hand.png: the hand that films show
 #   view.sh pull                        shots/view/pull.png: the ledges marked while a rope is pulled
 #   view.sh camp                        shots/view/camp.png: the place for the tent, and what stays between two mountains
+#   view.sh leave 8 [Wall]              shots/view/leave-8-Top.png: a mountain rising, and sinking after its end
+#   view.sh gust 4                      shots/view/gust-4.png: calm, warning and blow
 #   view.sh over 1                      shots/view/over-1.png: from the camp to its mountain, across the change of chapter
 #   view.sh seat                        shots/view/seat.png: all eight from the chair, just risen
 #   view.sh load                        bytes given to mesh updates a frame, every expedition
@@ -34,6 +36,8 @@ case ${1:-} in
   hand) run com.jamesashley.expedition.film.ShotsKt shots/view/hand.png hand ;;
   pull) run com.jamesashley.expedition.film.ShotsKt shots/view/pull.png pull ;;
   camp) run com.jamesashley.expedition.film.CampPicKt shots/view/camp.png ;;
+  leave) run com.jamesashley.expedition.film.ChangeKt "shots/view/leave-$2-${3:-Top}.png" leave "$2" "${3:-Top}" ;;
+  gust) run com.jamesashley.expedition.film.ChangeKt "shots/view/gust-$2.png" gust "$2" ;;
   over) run com.jamesashley.expedition.film.CampPicKt "shots/view/over-$2.png" "$2" ;;
   seat) run com.jamesashley.expedition.film.ShotsKt shots/view/seat.png seat ;;
   load) run com.jamesashley.expedition.film.ShotsKt - load ;;

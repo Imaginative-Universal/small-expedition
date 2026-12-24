@@ -19,13 +19,14 @@ import com.pico.spatial.core.ecs.ModelEntity
 import com.pico.spatial.core.math.Vector3
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
  * The title's poster, cut from card, under the panel and nearer than it: a small mountain at dawn on its cloud, six
- * climbers roped together on the way up its ridge, the seventh dark beside the flag they are after, the sun behind. The mountain is baked and shows at once; the
- * figures come as soon as their models are read, one after another.
+ * climbers roped together on the way up its ridge, the seventh dark beside the flag they are after, the sun behind. The figures are read while the
+ * mountain is baked: all of it is there from the first frame.
  */
 class TitleView(private val ctx: SceneContext, private val root: Entity) {
     private val meshes = Meshes()
@@ -34,8 +35,8 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
     private var party: List<Figure>? = null; private var draw: OneMesh? = null
     private val light = Tint.props(Sky.Dawn); private var t = 0f; private var since = 0f; private var y = 0f
 
-    suspend fun build() {
-        val t0 = System.nanoTime(); val mat = meshes.keep(flat()); y = ctx.eyeHeight - DOWN
+    suspend fun build() = coroutineScope {
+        val t0 = System.nanoTime(); val read = async(Dispatchers.Default) { Models.rigs(ctx.context.assets) }; val mat = meshes.keep(flat()); y = ctx.eyeHeight - DOWN
         val at = Vector3(0f, y + 0.10f, -AHEAD); val half = Vector3(0.35f, 0.25f, 0.25f)
         peak = Prop(meshes.keep(bake("title mountain", TitleHill::draw)), mat, root); delay(PAUSE)
         cloud = Prop(meshes.keep(bake("title cloud", TitleHill::cloud)), mat, root); delay(PAUSE)
@@ -46,9 +47,8 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
         cloth = Solids(CLOTH, at, half, "title flag"); meshes.keep(cloth.mesh)
         root.addChild(ModelEntity(cloth.mesh, mat).place(Vector3(0f, 0f, 0f)))
         Log.i(Kit.TAG, "title view: the mountain in ${(System.nanoTime() - t0) / 1000000} ms, 6 mesh entities")
-        ctx.scope.launch {
-            val rigs = withContext(Dispatchers.Default) { Models.rigs(ctx.context.assets) }
-            if (meshes.gone) return@launch
+        val rigs = read.await()
+        if (!meshes.gone) {
             val d = OneMesh(root, FIGURES, at, half); val s = Tones.toward(Sky.Dawn); d.light.from(s.x, s.y, s.z); draw = d
             party = rigs.map { Figure(it) }
             Log.i(Kit.TAG, "title view: the seven after ${(System.nanoTime() - t0) / 1000000} ms, at most ${FIGURES * 64 / 1024} KB a frame")
@@ -69,12 +69,12 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
         cloth.begin(); val pen = cloth.pen; pen.eye(ctx.eye); pen.frame(fx, fy, -AHEAD, 0f, 1f, 0.001f * FLAG * k); PeakLive.flag(pen, 1f, 1f, 0.12f, t, 0); pen.reset(); cloth.send()
 
         val all = party ?: return; val d = draw ?: return
-        since += dt; d.begin(ctx.eye); rope.put(0f, y, -AHEAD, if (since > ROPED) k else 0f)
+        since += dt; d.begin(ctx.eye); rope.put(0f, y, -AHEAD, k)
         val turn = (since / WAVE_EVERY).toInt(); val into = since - turn * WAVE_EVERY
         for ((i, f) in all.withIndex()) {
             // Six on the rope, Ada leads. Hob is not with them: somebody small and dark is up by the flag already.
             val hob = i == HOB; val step = TitleHill.STEPS - 2 - i
-            f.state = if (since < 0.15f + i * 0.16f) ClimberState.Tent else ClimberState.Wait
+            f.state = ClimberState.Wait
             f.wave = if (turn % 6 == ORDER[i] && into in 0.4f..2.2f) 1f else 0f
             f.clock = since; f.fade = k; val c = if (hob) DARK else light; f.tintR = c[0]; f.tintG = c[1]; f.tintB = c[2]
             // Side on to the way up, the head a little to the player.
@@ -86,7 +86,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
     }
 
     private companion object {
-        const val DOWN = 0.462f; const val AHEAD = 0.64f; const val FLAG = 0.62f; const val WAVE_EVERY = 2.8f; const val ROPED = 1.35f
+        /** The foot under the eye, metres: the six then stand 26 degrees down, free under the card. */ const val DOWN = 0.39f; const val AHEAD = 0.64f; const val FLAG = 0.62f; const val WAVE_EVERY = 2.8f
         const val CLOTH = 40; const val FIGURES = 3400; const val PAUSE = 12L
         /** What white becomes: ink, a shade lighter, so that hood, pack and arm still part from each other. */
         val DARK = floatArrayOf(0.026f, 0.041f, 0.085f)

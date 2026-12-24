@@ -2,6 +2,7 @@ package com.jamesashley.expedition.kit
 
 import com.jamesashley.expedition.kit.platform.Hands
 import com.jamesashley.expedition.kit.platform.PinchReader
+import com.jamesashley.expedition.kit.platform.TipLesson
 import com.jamesashley.expedition.kit.platform.TipPinch
 import com.pico.spatial.core.math.Vector3
 import org.junit.Assert.assertFalse
@@ -46,14 +47,34 @@ class TipPinchTest {
 
     @Test fun test_reader_wide_open_lets_go_at_once() { val r = PinchReader(); r.hold(15f, 0.2f); assertFalse(r.hold(60f, dt)!!.closed) }
 
-    @Test fun test_reader_tips_that_stop_short_are_almost_a_pinch() {
-        val r = PinchReader(); assertFalse(r.hold(60f, 0.3f)!!.almost)
-        assertFalse("just come", r.hold(27f, 0.1f)!!.almost)
-        val p = r.hold(27f, 0.3f)!!; assertTrue(p.almost); assertFalse("for everybody else it is open", p.closed)
-        assertFalse("really closed is not almost", r.hold(15f, 0.2f)!!.almost)
+    /** The same at a [thing] that can be pinched, or while the [system] tells of a pinch. */
+    private fun PinchReader.at(mm: Float, secs: Float, thing: Boolean = true, system: Boolean = false, palm: Vector3 = this@TipPinchTest.palm): Hands.Pinch? { var p: Hands.Pinch? = null; repeat((secs / dt).toInt().coerceAtLeast(1)) { p = read(dt, at(mm), thumb, palm, thing = thing, system = system) }; return p }
+
+    @Test fun test_reader_tips_that_stop_short_are_a_pinch_at_a_thing_only() {
+        val r = PinchReader(); r.at(60f, 0.3f); assertFalse("just come", r.at(27f, 0.1f)!!.closed); assertTrue(r.at(27f, 0.3f)!!.closed)
+        val q = PinchReader(); q.at(60f, 0.3f, false); assertFalse("at nothing it is open", q.at(27f, 1f, false)!!.closed)
     }
 
-    @Test fun test_reader_a_fist_at_rest_is_not_almost_a_pinch() { val r = PinchReader(); assertFalse(r.hold(28f, 5f)!!.almost) }
+    @Test fun test_reader_fingers_half_closed_from_the_start_are_no_pinch_at_a_thing() { val r = PinchReader(); assertFalse(r.at(28f, 5f)!!.closed) }
+
+    @Test fun test_lesson_after_one_pinch_that_was_not_heard_the_next_one_is() {
+        val r = PinchReader(); r.at(75f, 0.5f); assertFalse("38 mm is too far at first", r.at(38f, 0.4f)!!.closed); r.at(75f, 0.5f)
+        assertTrue("learned ${r.lesson.touch}", r.lesson.touch in 0.036f..0.042f); assertTrue(r.at(38f, 0.4f)!!.closed); assertFalse(r.at(75f, 0.2f)!!.closed)
+    }
+
+    @Test fun test_lesson_of_an_earlier_launch_counts_from_the_first_pinch() { val r = PinchReader(TipLesson(0.038f)); r.at(75f, 0.5f); assertTrue(r.at(38f, 0.4f)!!.closed) }
+
+    @Test fun test_lesson_never_closes_a_hand_at_rest() {
+        for (learned in floatArrayOf(0.010f, 0.030f, 0.046f)) for (mm in 24..60 step 2) {
+            val r = PinchReader(TipLesson(learned)); r.at(75f, 0.5f, false)
+            assertFalse("taught $learned, sinks to $mm mm at nothing", r.at(mm.toFloat(), 20f, false)!!.closed)
+        }
+    }
+
+    @Test fun test_lesson_a_fist_learns_nothing_from_the_other_hands_pinch() {
+        val r = PinchReader(); val lap = Vector3(0f, -0.04f, 0f)
+        r.at(60f, 0.3f, false, palm = lap); r.at(27f, 0.4f, false, true, lap); r.at(60f, 0.3f, false, palm = lap); assertTrue(r.lesson.touch == 0f)
+    }
 
     @Test fun test_reader_a_short_loss_reads_as_lost_and_goes_on_closed() {
         val r = PinchReader(); r.hold(15f, 0.2f)

@@ -1,0 +1,81 @@
+package com.jamesashley.expedition.figure
+
+import com.jamesashley.expedition.sim.Climber
+import com.jamesashley.expedition.sim.ClimberState
+import com.jamesashley.expedition.sim.P3
+import com.jamesashley.expedition.sim.Run
+import kotlin.math.PI
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * Hob is found: the still moment of expedition 8, as long as [Run.still] runs. He sits in the snow beside the basket and whistles; he looks up; whoever has
+ * got there gathers round him, Dot (or whoever is nearest) puts her arms round him, and they lift him into the basket, where the rules have had him all
+ * along. All of them are a little bigger meanwhile, for the mountain is wide and this is small. Then each goes back to where the rules want them. By
+ * climber id; metres in the root's frame. [step] allocates nothing once it has begun. Main thread only. The poses: [Rites], [Deed.Lost] to [Deed.Hug].
+ */
+internal class Meeting {
+    /** Seconds of the moment gone, while it lasts; 0 while the rules hold [Run.still] for the last of them to come; -1 before and after. The sound (audio/Pieces.kt) keeps to the same clock. */
+    var t = -1f; private set
+    /** The poses' clock: [t], and below 0 while they wait. */
+    var clock = 0f; private set
+    /** Who plays a part in it now, and how far each is from where the rules have them; walked on the way. */
+    val inIt = BooleanArray(N); val offX = FloatArray(N); val offZ = FloatArray(N); val walked = FloatArray(N)
+    val deed = arrayOfNulls<Deed>(N); val role = IntArray(N)
+    /** Where Hob is; he goes into the basket at the end. */
+    var x = 0f; private set
+    var y = 0f; private set
+    var z = 0f; private set
+    /** How big those in it are. */
+    var size = 1f; private set
+    private var wait = 0f; private var whole = 0f; private var topX = 0f; private var topY = 0f; private var topZ = 0f; private var rightX = 1f; private var rightZ = 0f; private var nearX = 0f; private var nearZ = 1f; private var homeX = 0f; private var homeZ = 0f
+    private var hugger = -1; private val spot = IntArray(N) { -1 }; private var came = 0; private val seenX = FloatArray(N); private val seenZ = FloatArray(N)
+
+    /** Moves it on by [dt]; [figures] are where they were drawn last. */
+    fun step(run: Run, dt: Float, eyeX: Float, eyeZ: Float, figures: List<Figure>) {
+        val all = run.climbers; val load = run.basket
+        if (run.still > 0f && load != null) {
+            if (t < 0f) begin(run, eyeX, eyeZ)
+            t = whole - run.still; if (t <= 0f) { clock -= dt; wait = -clock } else clock = t
+        } else t = -1f
+        val on = t >= 0f && load != null; size = if (!on) 1f else 1f + (BIG - 1f) * soft((if (t > 0f) wait + t else -clock) / 0.35f) * soft((whole - t) / 0.35f)
+        if (on) { val k = soft((t - LIFT) / (whole - 0.05f - LIFT)); x = homeX + (load!!.at.x - homeX) * k; z = homeZ + (load.at.z - homeZ) * k; y = topY + (load.at.y - topY) * k + 0.030f * sin(PI.toFloat() * k) }
+        for (i in all.indices) { val c = all[i]; val n = c.id; if (n >= N) continue
+            val free = c.rope < 0 && (c.state == ClimberState.Wait || c.state == ClimberState.Cheer); deed[n] = null; inIt[n] = false
+            if (n == HOB) { if (on) { inIt[n] = true; deed[n] = Deed.Lost }; continue }
+            var gx = 0f; var gz = 0f
+            if (on && free && c.at.to(P3(topX, c.at.y, topZ)) < ON_IT && kotlin.math.abs(c.at.y - topY) < 0.02f) {
+                if (spot[n] < 0) { spot[n] = came++; if (hugger < 0 && (n == Figure.DOT || came == 1)) hugger = n; if (n == Figure.DOT && t < HUGS - 0.3f) hugger = n }
+                inIt[n] = true; deed[n] = if (n == hugger) Deed.Hug else Deed.Gather; role[n] = spot[n]
+                // The one who holds him is at his side; the others half round, a head behind.
+                val q = if (n == hugger) 0 else 1 + (spot[n] - (if (hugger >= 0 && spot[hugger] < spot[n]) 1 else 0)); val a = PLACE[q * 2] * side; val d = PLACE[q * 2 + 1]
+                val near = if (n == hugger && t < HUGS - 0.35f) 1.5f else 1f // not at once: first she has to believe it
+                gx = homeX + (rightX * a + nearX * d) * 0.001f * near - c.at.x; gz = homeZ + (rightZ * a + nearZ * d) * 0.001f * near - c.at.z
+            }
+            // Glides there and back again, at a walk; nobody who is wanted elsewhere is held.
+            val dx = gx - offX[n]; val dz = gz - offZ[n]; val l = sqrt(dx * dx + dz * dz); if (l > 1e-5f) { val m = min(1f, PACE * dt / l); offX[n] += dx * m; offZ[n] += dz * m; walked[n] += l * m }
+        }
+    }
+    private fun begin(run: Run, eyeX: Float, eyeZ: Float) {
+        whole = run.still; clock = 0f; wait = 0f; hugger = -1; came = 0; spot.fill(-1); val b = run.basket!!.at; var least = 9f; topX = b.x; topY = b.y; topZ = b.z
+        for (i in run.anchors.indices) { val a = run.anchors[i]; val d = a.at.to(b); if (d < least) { least = d; topX = a.at.x; topY = a.at.y; topZ = a.at.z } }
+        val ex = eyeX - topX; val ez = eyeZ - topZ; val l = sqrt(ex * ex + ez * ez).coerceAtLeast(1e-3f); nearX = ex / l; nearZ = ez / l; rightX = nearZ; rightZ = -nearX
+        // Beside the basket, over the ledge's middle from it, so that there is room round him and it does not hide him.
+        val bx = b.x - topX; val bz = b.z - topZ; val a = bx * rightX + bz * rightZ; val d = bx * nearX + bz * nearZ; val side = if (a > 0f) -1f else 1f
+        val u = a + side * 0.034f; val v = max(-0.004f, d - 0.030f).coerceAtMost(0.014f); homeX = topX + rightX * u + nearX * v; homeZ = topZ + rightZ * u + nearZ * v; x = homeX; y = topY; z = homeZ
+        this.side = side
+    }
+
+    /** Away from the basket, and nearer to the player, from him, mm: whoever holds him, then the others as they come, in a crescent behind the two. */
+    private val PLACE = floatArrayOf(15f, 1f, 4f, -24f, 27f, -19f, 43f, -9f, -18f, -22f, 58f, 3f); private var side = 1f
+    companion object {
+        const val N = 7; private const val HOB = 6
+        /** Seconds: he looks up, he is held, he goes into the basket. */
+        const val LOOKS = 0.55f; const val HUGS = 1.75f; const val LIFT = 2.4f
+        private const val BIG = 1.4f; private const val PACE = 0.13f
+        /** As far from the middle of a ledge as anyone stands, m. */
+        private const val ON_IT = 0.075f
+    }
+}

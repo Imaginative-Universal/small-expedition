@@ -151,6 +151,26 @@ internal class Tape(seconds: Float, seed: Int) {
         }
     }
 
+    /** Somebody whistles: one breath through [notes] (midi) begun at [at] seconds, the last until [end]; it slides from one to the next. */
+    fun whistled(notes: IntArray, at: FloatArray, end: Float, amp: Float) {
+        var p = 0.0; var hz = hz(notes[0]) * 0.94f; var level = 0f; var air = 0f; var k = 0
+        each(at[0], end - at[0]) { _, u ->
+            val t = at[0] + u; while (k + 1 < notes.size && t >= at[k + 1]) k++
+            val since = t - at[k]; hz += (hz(notes[k]) * (1f + 0.007f * min(1f, since / 0.3f) * sin(TAU * 5.4f * t)) - hz) * 0.0011f
+            // The tongue parts the notes a little; the last dies away.
+            val want = (if (k + 1 < notes.size && at[k + 1] - t < 0.05f) 0.35f else 1f) * min(1f, (end - t) / 0.16f)
+            level += (want - level) * 0.0014f; p += TAU64 * hz / RATE; air += 0.25f * (rnd.nextFloat() * 2f - 1f - air)
+            amp * level * (sin(p) + 0.06 * sin(2 * p) + 0.10 * air).toFloat()
+        }
+    }
+
+    /** As it is heard over a valley: duller, and it comes back from the rock twice. */
+    fun far() {
+        var a = 0f; for (i in s.indices) { a += 0.22f * (s[i] - a); s[i] = a }
+        val dry = s.copyOf(); val one = (0.31f * RATE).toInt(); val two = (0.52f * RATE).toInt()
+        for (i in s.indices) s[i] = dry[i] + (if (i >= one) 0.38f * dry[i - one] else 0f) + (if (i >= two) 0.20f * dry[i - two] else 0f)
+    }
+
     /** Equal temperament, 69 = 440 Hz. */
     fun hz(note: Int) = 440f * 2f.pow((note - 69) / 12f)
 

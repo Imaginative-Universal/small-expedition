@@ -1,5 +1,6 @@
 package com.jamesashley.expedition.terrain
 
+import com.jamesashley.expedition.sim.Ground
 import com.jamesashley.expedition.sim.LedgeSpec
 import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
@@ -14,7 +15,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** A solid cut by planes: inside where every n.p <= d. [p] holds nx, ny, nz, d, load for each; load > 0 lets snow lie on that face. */
-internal class Block(val p: FloatArray) {
+internal class Block(val p: FloatArray, /** How deep the chisel goes: 1 as elsewhere. */ val rough: Float = 1f, /** [Shape.ROCK], or [Shape.ICE] or [Shape.SNOW] all through. */ val kind: Int = Shape.ROCK) {
     val n = p.size / STEP
     fun at(x: Float, y: Float, z: Float): Float {
         var m = -1e9f; var i = 0
@@ -32,7 +33,7 @@ internal class Cut {
     }
     /** The plane through [q] with outward normal [n]. */
     fun through(n: P3, q: P3, load: Float = 0f) = plane(n.x, n.y, n.z, n dot q, load)
-    fun block() = Block(a.toFloatArray())
+    fun block(rough: Float = 1f, kind: Int = Shape.ROCK) = Block(a.toFloatArray(), rough, kind)
     /** How far from [o] along the unit [n] the solid goes. */
     fun reach(o: P3, n: P3): Float {
         var t = 1f; for (i in a.indices step Block.STEP) { val k = a[i] * n.x + a[i + 1] * n.y + a[i + 2] * n.z; if (k > 1e-3f) t = min(t, (a[i + 3] - a[i] * o.x - a[i + 1] * o.y - a[i + 2] * o.z) / k) }
@@ -98,6 +99,12 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     private fun r(a: Float, b: Float) = a + (b - a) * rnd.nextFloat()
 
     val shelves: List<Shelf>
+    val mark = Mark.of(level); private var marks: Marks? = null
+    /** The highest place of the mountain, metres. */
+    val summit get() = max(high, marks?.tips?.maxOf { it.y } ?: 0f)
+    val beaks get() = marks?.beaks.orEmpty()
+    /** Whether thin rock is meant there: at a peak's tip and on a mark. */
+    fun fine(x: Float, y: Float) = level.peaks.any { y > it.tip.y - 0.07f && abs(x - it.tip.x) < 0.07f } || marks?.tips.orEmpty().any { y > it.y - 0.30f && abs(x - it.x) < 0.09f }
     private val high = max(level.peaks.maxOf { it.tip.y }, level.ledges.maxOf { it.at.y })
     private val body = ArrayList<Block>()
     /** What carries the ledges: [open] sky does not cut it, only the [air] of ledges and ropes does. */
@@ -147,7 +154,9 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             k.through(e, p + e * 0.34f); k.through(e * -1f, p); k.through(side, p + side * 0.021f); k.through(side * -1f, p - side * 0.021f); k.through(up, p + up * 0.021f); k.through(up * -1f, p - up * 0.021f)
             tight += k.block(); air += k.block()
         }
-        for (k in level.peaks) peak(k.tip, k.footX, k.footZ, k.radius)
+        val marks = mark?.let { Marks(level, it, shelves) { p, room -> airy(p, room) } }; this.marks = marks
+        for (k in level.peaks) { val was = body.size; val top = roof; peak(k.tip, k.footX, k.footZ, k.radius); if (marks != null && marks.replaces(k.tip)) { while (body.size > was) body.removeAt(body.size - 1); roof = top } }
+        if (marks != null) { body += marks.blocks; roof = max(roof, marks.tips.maxOf { it.y } + 0.02f) }
         // All the walls before any support, so that an arm finds the rock right behind its own ledge.
         for (s in shelves) wall(s)
         // Each from numbers of its own: another arm for one ledge changes nothing at the others.
@@ -191,7 +200,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     }
 
     /** A steep horn from [tip] to the ground, [rad] wide there, of [n] unequal sides, chipped. */
-    private fun horn(tip: P3, foot: P3, rad: Float, n: Int, chips: Int, load: Float, along: P3 = P3.ZERO, long: Float = 0f) {
+    private fun horn(tip: P3, foot: P3, rad: Float, n: Int, chips: Int, load: Float, along: P3 = P3.ZERO, long: Float = 0f, kind: Int = ROCK) {
         val c = Cut(); val turn = r(0f, 6.28f); val tilt = long * r(0.4f, 1.0f) * (if (rnd.nextBoolean()) 1f else -1f)
         for (i in 0 until n) {
             val a = turn + (i + r(-0.28f, 0.28f)) * 2 * PI.toFloat() / n; val out = P3(cos(a), 0f, sin(a)); val lie = along * (long * (out dot along)) + P3(0f, tilt * (out dot along), 0f); val at = foot + out * (rad * r(0.80f, 1.08f)) + P3(lie.x, 0f, lie.z) * 1.6f
@@ -201,7 +210,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         }
         roof = max(roof, tip.y + abs(tilt))
         chip(c, foot, foot + (tip - foot) * 0.9f, chips, load = load)
-        c.plane(0f, 0f, -1f, BACK); body += c.block()
+        c.plane(0f, 0f, -1f, BACK); body += c.block(if (kind == ICE) 0.3f else 1f, kind)
     }
 
     /** A main peak: a steep horn, a broader shoulder about it, and ridges that run out from below the tip. */
@@ -266,7 +275,8 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         // Back into its own wall: a rope that passes under the ledge may cut every arm, but not this.
         s.cut(k, 0f, -1f, 0.3f, hb + 0.070f)
         s.cut(k, r(-0.5f, 0.5f), 0.9f, -1f, d + 0.4f * hf)
-        ribs += k.block()
+        val made = if (marks != null && s.spec.ground == Ground.Ice) ICE else ROCK
+        ribs += k.block(1f, made)
         // What carries it, part of the mountain's own rough rock: a column to the ground or an arm back into the rock, whichever is
         // shorter, meets less of the air of ropes and other ledges, and hides less of the ropes from the player.
         val col = Cut(); s.cut(col, 0f, 0f, 1f, TOP - 0.004f)
@@ -274,7 +284,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         s.cut(col, turn, 1f, lean, f0); s.cut(col, turn - 0.9f, 1f, lean, f0 + 0.66f * w); s.cut(col, turn + 0.9f, 1f, lean, f0 + 0.66f * w)
         s.cut(col, 1f, 0.25f, r(0.16f, 0.42f), w - 0.006f); s.cut(col, -1f, 0.25f, r(0.16f, 0.42f), w - 0.006f); s.cut(col, 0f, -1f, 1.1f, hb + 0.02f)
         chip(col, s.world(0f, -0.03f, -s.c.y), s.world(0f, -0.03f, -0.06f), 5, 0.04f, 0.16f); col.plane(0f, 0f, -1f, BACK)
-        var pick = col.block(); var cut = (4..(s.c.y * 100).toInt()).count { airy(s.world(0f, 0f, -it * 0.01f), 0.03f) } > 0
+        var pick = col.block(1f, made); var cut = (4..(s.c.y * 100).toInt()).count { airy(s.world(0f, 0f, -it * 0.01f), 0.03f) } > 0
         var best = 0.16f + (if (under) 0.3f else 0f) + (if (cut) 1f else 0f) + 0.04f * hides(pick); val skew = r(-0.2f, 0.2f); var column = true; var note = ""
         // Straight back if it can, else slantwise toward where there is rock.
         for (way in 0..6) for (t in floatArrayOf(0.5f, 0.8f, 1.1f, 1.5f, 2.1f, 3.0f)) {
@@ -290,7 +300,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             z.cut(c, 0f, -1f, 1.1f, hb + 0.03f); z.cut(c, 0f, -1f, 0f, max(d / sqrt(1 + t * t) + 0.02f, hb + 0.02f)); c.through(a, s.c + a * (d + 0.07f)); c.plane(0f, 0f, -1f, BACK)
             // Its front broken, unless ropes cut into it already.
             if (bad == 0) chip(c, s.c + a * 0.05f, s.c + a * d, 4, 0.10f, 0.26f)
-            val b = c.block(); val cost = far + 0.04f * hides(b); if (cost < best) { best = cost; pick = b; cut = bad > 0; column = false; note = "$way $t" }
+            val b = c.block(1f, made); val cost = far + 0.04f * hides(b); if (cost < best) { best = cost; pick = b; cut = bad > 0; column = false; note = "$way $t" }
         }
         picks[s.spec.key] = "${s.spec.key} $note"
         // One that must go through such air is left whole; only the rope's own bore goes through it.
@@ -319,6 +329,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         val high = shelves.all { it.c.y <= s.c.y + 0.03f }
         var side = r(-0.03f, 0.03f); val back = -hb - r(0.045f, 0.065f); val lx = r(0.025f, 0.05f)
         var h = if (high) r(0.13f, 0.17f) else r(0.09f, 0.16f)
+        if (mark == Mark.Saw && s.c.y > 0.33f || mark == Mark.Fall && s.spec.ground == Ground.Ice) h *= 0.45f
         // As high as the air of the others allows; where a rope comes up behind the ledge, beside it.
         val full = h; var best = 0f; var at = side
         for (e in floatArrayOf(side, 0.05f, -0.05f, 0.08f, -0.08f, 0.105f, -0.105f)) {
@@ -329,7 +340,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         }
         h = best; side = at
         val tip = s.world(side, back, h); val far = max(tip.y * r(0.34f, 0.44f), 0.10f)
-        horn(tip, s.world(side * 1.5f, back - far * 0.30f, -s.c.y), far, 7, 7, if (high) 1.5f else 1f, s.r, lx)
+        horn(tip, s.world(side * 1.5f, back - far * 0.30f, -s.c.y), far, 7, 7, if (high) 1.5f else 1f, s.r, lx, if (mark == Mark.Fall && s.spec.ground == Ground.Ice) ICE else ROCK)
     }
 
     /** Takes away what is over a ledge, what hides it, and what a rope from it would run into. */
@@ -442,14 +453,14 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             if (rough && (base > 0.0005f || base < -DEEP)) f = base  // the chisel cannot change the side
             else if (base > -0.06f && base < 0.03f) {
                 big.at(x, y, z); small.at(x, y, z); cellA = big.id; cellB = small.id
-                f = base + big.v + small.v; gx += big.gx + small.gx; gy += big.gy + small.gy; gz += big.gz + small.gz
+                val q = b.rough; f = base + (big.v + small.v) * q; gx += (big.gx + small.gx) * q; gy += (big.gy + small.gy) * q; gz += (big.gz + small.gz) * q; stuff = b.kind
                 if (load > 0f) {
                     // Snow lies smooth over the chisel marks above a ragged line.
                     val line = high * (0.92f - 0.75f * load * by) - 0.07f * (rag(x, z, 0.055f) - 0.5f) * 2f
                     val s = base + 0.004f + max(0f, line - y) * 0.30f
                     if (s < f) { f = s; gx = bx; gy = by; gz = bz; stuff = SNOW }
                 }
-            } else f = base
+            } else { f = base; stuff = b.kind }
             if (!hung && y < 0.08f && base < 0.16f) {
                 val lift = 0.004f + 0.030f * rag(x, z, 0.075f) + 0.008f * rag(x + 5f, z, 0.03f)
                 val s = (y + 0.40f * base - lift) / 1.08f
@@ -464,12 +475,12 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
                 if (s < f) { f = s; grad(lr[i]!!, x, y, z, 0.4f); gy += 1f; stuff = SNOW }
             }
             if (v >= f || rough && v > 0f) continue
-            if (v < -0.06f) { f = v; grad(lr[i]!!, x, y, z, 1f); stuff = ROCK; continue }
+            if (v < -0.06f) { f = v; grad(lr[i]!!, x, y, z, 1f); stuff = lr[i]!!.kind; continue }
             if (cellA == 0) { big.at(x, y, z); small.at(x, y, z); cellA = big.id; cellB = small.id }
-            val c = v + (big.v + small.v) * 0.7f; if (c < f) { f = c; grad(lr[i]!!, x, y, z, 1f); gx += 0.7f * (big.gx + small.gx); gy += 0.7f * (big.gy + small.gy); gz += 0.7f * (big.gz + small.gz); stuff = ROCK }
+            val w = 0.7f * lr[i]!!.rough; val c = v + (big.v + small.v) * w; if (c < f) { f = c; grad(lr[i]!!, x, y, z, 1f); gx += w * (big.gx + small.gx); gy += w * (big.gy + small.gy); gz += w * (big.gz + small.gz); stuff = lr[i]!!.kind }
         }
         for (i in 0 until na) { val v = la[i]!!.at(x, y, z); if (-v > f) { f = -v; grad(la[i]!!, x, y, z, -1f); stuff = ROCK } }
-        for (i in 0 until ns) { val v = ls[i]!!.at(x, y, z); if (v < f) { f = v; grad(ls[i]!!, x, y, z, 1f); stuff = ROCK } }
+        for (i in 0 until ns) { val v = ls[i]!!.at(x, y, z); if (v < f) { f = v; grad(ls[i]!!, x, y, z, 1f); stuff = ls[i]!!.kind } }
         for (i in 0 until nt) { val v = lt[i]!!.at(x, y, z); if (-v > f) { f = -v; grad(lt[i]!!, x, y, z, -1f) } }
         if (hung) {
             var u = below(x, y, z); val i = low
@@ -493,7 +504,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     }
     private fun hash(i: Int, j: Int): Float { var h = i * 374761393 + j * 668265263 + level.seed * 1274126177; h = (h xor (h ushr 13)) * 1274126177; return ((h xor (h ushr 16)) and 0xFFFF) / 65535f }
 
-    companion object { const val ROCK = 0; const val SNOW = 1; const val DEEP = 0.045f; const val OVER = 0.56f; /** How far a hung mountain runs down the wall below its foot. */ const val HANG = 0.26f; const val BACK = 0.25f
+    companion object { const val ROCK = 0; const val SNOW = 1; const val ICE = 2; const val DEEP = 0.045f; const val OVER = 0.56f; /** How far a hung mountain runs down the wall below its foot. */ const val HANG = 0.26f; const val BACK = 0.25f
         /** The rock under a ledge ends this far below the ledge's top; lip and shadow line lie between. */
         const val TOP = -0.013f }
 }
