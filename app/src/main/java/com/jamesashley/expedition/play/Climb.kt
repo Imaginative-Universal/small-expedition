@@ -29,6 +29,9 @@ class Climb(private val the: TheGame) : Chapter() {
     private lateinit var grabber: Grabber
     private lateinit var palms: Palms
     private val events = ArrayList<Event>()
+    private var drawn = false
+    /** The card is up, or a pinch has asked for it before its time. */
+    private var carded = false; private var hasty = false; private val closed = BooleanArray(2)
     private var shown: com.jamesashley.expedition.sim.Result? = null
     private var simNs = 0L; private var drawNs = 0L; private var worstNs = 0L; private var frames = 0; private var clock = 0f
 
@@ -48,7 +51,7 @@ class Climb(private val the: TheGame) : Chapter() {
         Log.i(Kit.TAG, "climb: expedition ${the.trip.id} ${Place.said(stand)}")
     }
 
-    override fun hand(i: Int, p: Pinch?) = grabber.pinch(i, p)
+    override fun hand(i: Int, p: Pinch?) { if (shown != null && p != null && since > CARD_SOONEST && !closed[i]) hasty = true; closed[i] = p != null; grabber.pinch(i, p) }
     override fun autoplay(t: Float, dt: Float) = the.auto.climb(run, dt)
     override fun paused() = run.cancel()
 
@@ -60,14 +63,17 @@ class Climb(private val the: TheGame) : Chapter() {
         events.clear(); run.drain(events)
         for (e in events) say(e)
         view.draw(run, events, dt, game.fade)
+        if (!drawn) { drawn = true; the.between.end() }
         val t2 = System.nanoTime()
         the.sounds.climb(run, events, dt)
         if (ctx.autoplay) the.auto.saw(run, events)
         if (view.risen) hint(dt)
         run.result?.let {
-            if (it !== shown) { shown = it; since = 0f; the.showResult(run, it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
+            if (it !== shown) { shown = it; since = 0f; the.over(it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
             // The next mountain is made while they cheer.
             val was = since; since += dt
+            // First what they do up there, alone; then the card, or sooner for whoever pinches.
+            if (!carded && (since >= (if (it.dusk) CARD_DUSK else CARD_AFTER) || hasty && since > CARD_SOONEST)) { carded = true; the.showResult(run, it) }
             if (was < NEXT_AFTER && since >= NEXT_AFTER && !it.dusk && the.trip.id == mine) ctx.scope.launch {
                 val e = the.trip.after; the.trip.think(e)
                 if (the.trip.id == mine) the.mountains.prepare(e, Camps.fit(the.trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), the.trip.levelOf(e)))
@@ -126,5 +132,7 @@ class Climb(private val the: TheGame) : Chapter() {
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 
-    private companion object { const val HINT_AFTER = 9f; const val NEXT_AFTER = 2.5f }
+    private companion object { const val HINT_AFTER = 9f; const val NEXT_AFTER = 2.5f
+        /** Seconds from the last flag to the card. The scenes at the summit begin at 2.15 and have told their story by 5.4 (figure/Finale.kt). */
+        const val CARD_AFTER = 5.6f; const val CARD_DUSK = 1.2f; const val CARD_SOONEST = 2f }
 }

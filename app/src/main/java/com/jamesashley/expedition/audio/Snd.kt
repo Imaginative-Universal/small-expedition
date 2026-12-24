@@ -144,21 +144,21 @@ internal enum class Snd(
         whistle(0.92f, 0.52f, 0.22f, 620f, 900f, 0.06f)
     }),
     /** Ada over the guy rope: it twangs, "oh!", and flat into the snow. */
-    TRIP(0.62f, 0.20f, gapMs = 500, priority = 1, wobble = 0.03f, make = {
+    TRIP(0.62f, 0.14f, gapMs = 500, priority = 1, wobble = 0.03f, make = {
         utter(FOLK[0], listOf("_ 0 0 .10", "o 7 -2 .26").map { Syllable(it) })
         for (i in s.indices) s[i] *= 0.7f
         bend(0f, 0.24f, 176f, 150f, 0.5f) { x -> (1f - x) * (1f - x) }; wood(0f, 340f, 0.25f)
         tone(0.27f, 140f, 0.6f, 0.04f, 0.005f); noise(0.26f, 0.22f, 0.45f, 180f, 1300f) { x -> (1f - x) * (1f - x) * (1f - x) }
     }),
     /** The pancake, back in the pan. */
-    SLAP(0.40f, 0.15f, gapMs = 500, priority = 0, make = {
+    SLAP(0.40f, 0.19f, gapMs = 500, priority = 0, make = {
         noise(0f, 0.05f, 0.7f, 250f, 1900f) { x -> (1f - x) * (1f - x) }; tone(0f, 260f, 0.45f, 0.030f, 0.002f); brass(0.004f, 720f, 0.10f, 0.07f)
         noise(0.05f, 0.33f, 0.12f, 1200f, 3000f) { x -> (1f - x) * (0.6f + 0.4f * rnd.nextFloat()) }
     }),
     /** Two wooden needles. */
     NEEDLES(1.0f, 0.11f, gapMs = 500, priority = 0, make = { for (i in 0 until 6) { val t = 0.17f * i + 0.012f * rnd.nextFloat(); wood(t, 980f + 90f * (i % 2), 0.45f); wood(t + 0.045f, 1240f, 0.25f) } }),
     /** A ski on the ground, twice. */
-    CLACK(0.35f, 0.16f, gapMs = 500, priority = 0, make = { wood(0f, 410f, 0.8f); tone(0f, 205f, 0.35f, 0.030f, 0.002f); wood(0.12f, 455f, 0.4f); wood(0.185f, 480f, 0.2f) }),
+    CLACK(0.35f, 0.19f, gapMs = 500, priority = 0, make = { wood(0f, 410f, 0.8f); tone(0f, 205f, 0.35f, 0.030f, 0.002f); wood(0.12f, 455f, 0.4f); wood(0.185f, 480f, 0.2f) }),
 
     // Trouble and weather.
     TUMBLE(1.2f, 0.48f, priority = 4, make = {

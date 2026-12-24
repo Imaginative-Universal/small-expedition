@@ -185,9 +185,13 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         val f = a.flag.coerceIn(0, FLAGS - 1)
         if (risen > 0f) flown[f] = (flown[f] + dt / 0.5f).coerceAtMost(1f)
         raised[f] += ((if (a.planted) 1f else 0f) - raised[f]) * (dt / 0.12f).coerceAtMost(1f)
-        val way = if (wind > 0.1f && side > 0) -1f else 1f
+        val dx = a.at.x - stand.foot.x; val dz = a.at.z - stand.foot.z
+        // On the far right it flies back over the mountain, not out of the picture.
+        val way = if (wind > 0.1f) (if (side > 0) -1f else 1f) else if (cos(stand.yaw) * dx - sin(stand.yaw) * dz > EDGE) -1f else 1f
         val k = 0.001f * fade * smooth(flown[f]) * risen; if (k < 1e-5f) return
-        val turn = yawOf(a); pen.frame(a.at.x, a.at.y, a.at.z, sin(turn), cos(turn), k); pen.shift(0f, 0f, POLE_Z)
+        val out = yawOf(a)
+        // Spread toward the chair, whichever way its ledge looks: never seen edge on.
+        val turn = atan2(sin(stand.yaw) * SEAT - dx, cos(stand.yaw) * SEAT - dz); pen.frame(a.at.x + sin(out) * POLE_Z * k, a.at.y, a.at.z + cos(out) * POLE_Z * k, sin(turn), cos(turn), k)
         flag(pen, raised[f], way, wind, t, f); pen.reset()
     }
 
@@ -252,6 +256,8 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
 
     companion object {
         /** Millimetres behind a ledge's middle: the pennant's pole. */
+        /** Right of this a flag flies to the left; how far before the foot the chair stands, metres. */
+        private const val EDGE = 0.24f; private const val SEAT = 0.75f
         const val POLE_Z = -26f
         /** Anchors asked about; how much longer than the straight way a rope is at least. */
         const val MOST = 32; const val SLACK = 1.02f

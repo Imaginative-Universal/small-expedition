@@ -8,7 +8,7 @@ import kotlin.random.Random
 
 /** How hard a stage of Free Climb is (design/levels/09-free-climb.md, "Getting harder"). */
 class Stage(val ideas: Int, val flags: Int, val slack: Float, val decoys: Int, /** Daylight, as a multiple of a slow reckoning (the maker's day()). The film's bot, careful, keeps a quarter of it (bots/BotsTest). */ val day: Float) {
-    companion object { fun of(n: Int) = when { n <= 2 -> Stage(1, 2, 1.35f, 1, 1.5f); n <= 4 -> Stage(2, 2, 1.25f, 1, 1.35f); n <= 7 -> Stage(2, 3, 1.18f, 1, 1.25f); else -> Stage(3, 3, 1.10f, 2, 1.1f) } }
+    companion object { fun of(n: Int) = when { n <= 2 -> Stage(1, 4, 1.35f, 1, 1.5f); n <= 4 -> Stage(2, 5, 1.25f, 1, 1.35f); n <= 7 -> Stage(3, 5, 1.18f, 1, 1.25f); else -> Stage(4, 5, 1.10f, 1, 1.1f) } }
 }
 
 /**
@@ -22,7 +22,7 @@ internal object Free {
     fun page(seed: Int, stage: Int): Page { val n = max(1, stage); for (k in 0 until TRIES) attempt(seed, n, k)?.let { return it }; return standIn(seed) }
 
     /** One throw; null when it does not stand. */
-    fun attempt(seed: Int, stage: Int, k: Int): Page? = Maker(seed, stage, Random(seed * 7919L + stage * 104729L + k * 1299709L)).make()
+    fun attempt(seed: Int, stage: Int, k: Int): Page? = Maker(seed, stage, Random(seed * 7919L + stage * 104729L + k * 1299709L), Random(seed * 6151L + stage * 15013L + k / SAME * 3571L)).make()
 
     /** One of the expeditions left to right, as far as its highest ledge, as a mountain of Free Climb. */
     fun standIn(seed: Int): Page {
@@ -32,18 +32,21 @@ internal object Free {
             v.peaks.map { val t = if (it === near) P3(end.x, max(it.tip.y, end.y + PEAK), it.tip.z) else it.tip; Peak(t.flip(), -it.footX, it.footZ, it.radius) }, legs, 150f, null, v.haul)
         return Page(w, p.red, p.wrong, p.shut, p.windy, p.zips, p.palms, p.far, p.pays.filter { it.leg < n }, p.dear.filter { it.leg < n }, p.slack)
     }
+    /** Throws that keep to the ideas the seed drew first: or those easy to place would crowd out the others. */
+    private const val SAME = 30
     const val NAME = "Free Climb"
     /** How far a peak goes up over the ledge before it, metres. */
     const val PEAK = 0.12f
     /** Expeditions, and how many of their legs lead to the top. */
-    private val STAND = listOf(1 to 2, 2 to 3, 5 to 4, 7 to 5)
+    private val STAND = listOf(2 to 3, 5 to 4, 7 to 5)
 }
 
 /** The shape of one piece's rope, metres: how far it runs and rises, and how deep in the face it may end. */
 private class Piece(val run: ClosedFloatingPointRange<Float>, val rise: ClosedFloatingPointRange<Float>, val z: ClosedFloatingPointRange<Float> = 0.02f..0.23f)
 
-private class Maker(private val seed: Int, private val stage: Int, private val r: Random) {
+private class Maker(private val seed: Int, private val stage: Int, private val r: Random, /** Draws the ideas only. */ private val mix: Random) {
     private val tu = Tuning(); private val b = Bounds(); private val s = Stage.of(stage)
+    private val part = Check(tu, b, whole = false)
     private val ledges = ArrayList<LedgeSpec>(); private val legs = ArrayList<Leg>()
     private val red = ArrayList<Pair<String, String>>(); private val zips = HashSet<Pair<String, String>>(); private val palms = HashSet<Pair<String, String>>()
     /** Toward the side the way is winding to. */
@@ -51,15 +54,21 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
     private var haul: Haul? = null
     /** The last goal while its leg is made: the top of the mountain. */
     private var top: String? = null
+    /** How high a ledge may be now, so that the legs still to come can climb. */
+    private var cap = TOP
     private fun pick(v: ClosedFloatingPointRange<Float>) = cm(v.start + r.nextFloat() * (v.endInclusive - v.start))
     private fun cm(v: Float) = Math.round(v * 100) / 100f
 
+    /** The mountain as far as it is made. */
+    private fun page(all: Set<Idea>, sky: Sky, day: Float) = Page(Level(0, Free.NAME, all, sky, seed * 31 + stage, ledges.toList(), peaks(), legs.toList(), day, null, haul), red.toList(), emptyList(), emptyList(), emptyList(), zips.toSet(), palms.toSet())
+    private var ideas = emptySet<Idea>()
+
     fun make(): Page? {
-        val ideas = ideas(); val order = order(ideas)
+        val ideas = ideas(); this.ideas = ideas.toSet(); val order = order(ideas)
         ledges += spec("camp", P3(-side * pick(.24f..0.32f), pick(.06f..0.10f), pick(.18f..0.22f)))
-        for ((i, idea) in order.withIndex()) if (!leg(i, idea, i == order.size - 1)) return null
+        if (!legs(order, 0)) return null
         val all = ideas.toSet(); val sky = when { Idea.Night in all -> Sky.Night; stage >= STORM && r.nextBoolean() -> Sky.Storm; else -> DAY[Math.floorMod(seed + stage, DAY.size)] }
-        fun page() = Page(Level(0, Free.NAME, all, sky, seed * 31 + stage, ledges.toList(), peaks(), legs, day(), null, haul), red, emptyList(), emptyList(), emptyList(), zips, palms)
+        fun page() = page(all, sky, day())
         // The rock is dear to ask: only for a mountain that stands without it, and once more if its decoys are in the way.
         val check = Check(tu, b); if (check.faults(page()).isNotEmpty()) return null
         val bare = ledges.size
@@ -68,15 +77,29 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
         return page()
     }
 
+    private var steps = 0
+    /** The legs from [i] on. One that finds no room is thrown again; if that does not help, the one before it is. */
+    private fun legs(order: List<Idea?>, i: Int): Boolean {
+        if (i == order.size) return true
+        val n = ledges.size; val was = side; val redWas = red.size; val zipWas = zips.toSet(); val palmWas = palms.toSet(); val haulWas = haul
+        repeat(LEG_TRIES) {
+            if (++steps > STEPS) return false
+            cap = TOP - order.drop(i + 1).sumOf { rise(it).toDouble() }.toFloat()
+            if (leg(i, order[i], i == order.size - 1) && part.faults(page(ideas, Sky.Noon, 0f)).isEmpty() && legs(order, i + 1)) return true
+            while (ledges.size > n) ledges.removeAt(ledges.size - 1); while (legs.size > i) legs.removeAt(legs.size - 1); while (red.size > redWas) red.removeAt(red.size - 1)
+            zips.clear(); zips += zipWas; palms.clear(); palms += palmWas; haul = haulWas; side = was
+        }
+        return false
+    }
+
     /** Every rope of the way hangs clear of the rock, and whoever cheers at the end is seen. One that is too steep may meet it: it springs back, which says the same. */
-    private fun clear(p: Page) = dips(p, tu, p.ropes - p.red.toSet()).values.all { it < SPARE } && hidden(p, b.eye, listOf(p.level.legs.last().goal)).isEmpty()
+    private fun clear(p: Page) = dips(p, tu, p.ropes - p.red.toSet()).values.all { it < SPARE } && listOf(b.eye, b.fitted(p.level)).all { hidden(p, it, listOf(p.level.summit.key)).isEmpty() }
 
     private fun ideas(): List<Idea> {
         val out = ArrayList<Idea>()
-        for (i in Idea.entries.shuffled(r)) if (out.size < s.ideas) {
+        for (i in Idea.entries.shuffled(mix)) if (out.size < s.ideas) {
             val clash = stage < NIGHT_ICE && (i == Idea.Night && Idea.Ice in out || i == Idea.Ice && Idea.Night in out)
-            // Neither the basket nor the ride can be the last leg: with only two legs there is room for one of them.
-            val full = s.flags < 3 && (i == Idea.Haul && Idea.Zip in out || i == Idea.Zip && Idea.Haul in out); if (!clash && !full) out += i
+            if (!clash) out += i
         }
         return out
     }
@@ -93,14 +116,14 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
 
     private fun leg(i: Int, idea: Idea?, last: Boolean): Boolean {
         top = if (last) goal(i) else null
-        val start = ledges.last(); val goal = goal(i); val room = TOP - start.at.y; val from = ledges.size
+        val start = ledges.last(); val goal = goal(i); val room = cap - start.at.y; val from = ledges.size
         val ok = when (idea) {
             Idea.Palm -> if (room > .33f) hop(goal, LIFT) else hop(goal, RIDE)
             Idea.Wind -> hop(goal, BRIDGE)
             Idea.Ice -> stair(i, goal, if (r.nextInt(3) == 0) 3 else 2)
             Idea.Night -> stone(i, goal, DARK)
-            Idea.Zip -> (start.at.y > .32f && room < .30f || stone(i, "launch", HOP)) && hop(goal, ZIP)
-            else -> stone(i, goal, HOP)
+            Idea.Zip -> (start.at.y > .30f || stone(i, "launch", HOP)) && hop(goal, ZIP)
+            else -> if (cap - start.at.y < STONE || !last && r.nextInt(4) == 0) hop(goal, HOP) else stone(i, goal, HOP)
         }
         if (!ok) return false
         val way = ledges.drop(from).map { it.key }; val hops = (listOf(start) + ledges.drop(from)).zipWithNext()
@@ -112,6 +135,8 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
         legs += Leg(goal, kotlin.math.ceil(coil * 100 - .01f) / 100f, way, basket = idea == Idea.Haul); return true
     }
 
+    /** What a leg climbs at least, metres. */
+    private fun rise(idea: Idea?) = when (idea) { null -> .08f; Idea.Haul, Idea.Night -> .17f; Idea.Ice -> .10f; Idea.Wind -> .02f; else -> 0f }
     private fun goal(i: Int) = "flag${i + 1}"
     /** Two hops, the second turning back, with the direct rope too steep. */
     private fun stone(i: Int, goal: String, first: Piece): Boolean {
@@ -133,7 +158,7 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
             val dx = sqrt(run * run - dz * dz); var x = cm(a.x + side * dx)
             if (x < -EDGE || x > EDGE) { x = cm(a.x - side * dx); if (x < -EDGE || x > EDGE) continue }
             val at = P3(x, cm(a.y + pick(p.rise)), z)
-            if (at.y < LOW || at.y > TOP || key == top && at.y < ledges.maxOf { it.at.y } + b.over || !fits(at, true) || !and(at)) continue
+            if (at.y < LOW || at.y > cap || key == top && at.y < ledges.maxOf { it.at.y } + b.over || !fits(at, true) || !and(at)) continue
             if (p !== ZIP && p !== LIFT && p !== RIDE && steep(a, at) > tu.climbLimit * b.climbShare) continue
             side = if (x > a.x) 1 else -1; if (x * side > TURN) side = -side
             ledges += spec(key, at, ground); return true
@@ -178,12 +203,14 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
         const val SPARE = 0.004f
         /** How far behind the middle of a ledge its peak stands. */
         const val BEHIND = 0.14f
-        const val HOP_TRIES = 40; const val DECOY_TRIES = 12
+        /** Two hops, the direct rope too steep, climb this much. */
+        const val STONE = 0.20f
+        const val HOP_TRIES = 40; const val LEG_TRIES = 4; const val STEPS = 120; const val DECOY_TRIES = 12
         /** A palm's leg: rope for nothing, not even a peg. An ice stair: rope for part of the way. */
         const val STUB = 0.05f; const val ICE_SHARE = 0.68f
         val HOP = Piece(.20f..0.32f, .07f..0.14f); val DARK = Piece(.22f..0.34f, .08f..0.16f, .01f..0.06f); val BRIDGE = Piece(.46f..0.55f, 0f..0.10f, .10f..0.23f)
-        val STAIR = Piece(.24f..0.36f, .04f..0.13f, .08f..0.23f); val ZIP = Piece(.30f..0.70f, -.35f..-.15f, .10f..0.23f)
-        val LIFT = Piece(.10f..0.25f, .33f..0.42f, .10f..0.23f); val RIDE = Piece(.40f..0.55f, -.08f..0.06f, .12f..0.23f)
+        val STAIR = Piece(.24f..0.36f, .04f..0.13f, .08f..0.23f); val ZIP = Piece(.30f..0.70f, -.25f..-.12f, .10f..0.23f)
+        val LIFT = Piece(.10f..0.25f, .33f..0.42f, .10f..0.23f); val RIDE = Piece(.40f..0.55f, 0f..0.08f, .12f..0.23f)
         /** Seconds: stringing a rope, the file behind the first, the basket; and walking, metres a second. */
         const val STRING = 6f; const val PARTY = 8f; const val HAUL = 15f; const val WALK = 0.06f
     }

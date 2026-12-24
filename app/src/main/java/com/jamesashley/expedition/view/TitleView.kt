@@ -23,8 +23,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The title's poster, cut from card, under the panel and nearer than it: a small mountain at dawn on its cloud, seven dark
- * figures roped together on the way up its ridge, one flag, the sun behind. The mountain is baked and shows at once; the
+ * The title's poster, cut from card, under the panel and nearer than it: a small mountain at dawn on its cloud, six
+ * climbers roped together on the way up its ridge, the seventh dark beside the flag they are after, the sun behind. The mountain is baked and shows at once; the
  * figures come as soon as their models are read, one after another.
  */
 class TitleView(private val ctx: SceneContext, private val root: Entity) {
@@ -32,7 +32,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
     private lateinit var peak: Prop; private lateinit var cloud: Prop; private lateinit var sun: Prop; private lateinit var pole: Prop; private lateinit var rope: Prop
     private lateinit var cloth: Solids
     private var party: List<Figure>? = null; private var draw: OneMesh? = null
-    private var t = 0f; private var since = 0f; private var y = 0f
+    private val light = Tint.props(Sky.Dawn); private var t = 0f; private var since = 0f; private var y = 0f
 
     suspend fun build() {
         val t0 = System.nanoTime(); val mat = meshes.keep(flat()); y = ctx.eyeHeight - DOWN
@@ -65,21 +65,21 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
         // The sun comes up behind the mountain while the title comes in.
         val up = smooth(t / 1.6f)
         sun.put(TitleHill.SUN_X * 0.001f * k, y + (0.055f + (TitleHill.SUN_Y * 0.001f - 0.055f) * up) * k, -AHEAD - 0.045f, 0.62f * k)
-        val fx = TitleHill.TOP_X * 0.001f * k; val fy = y + TitleHill.TOP_Y * 0.001f * k; pole.put(fx, fy, -AHEAD, FLAG * k)
+        val fx = (TitleHill.TOP_X + 4f) * 0.001f * k; val fy = y + TitleHill.TOP_Y * 0.001f * k; pole.put(fx, fy, -AHEAD, FLAG * k)
         cloth.begin(); val pen = cloth.pen; pen.eye(ctx.eye); pen.frame(fx, fy, -AHEAD, 0f, 1f, 0.001f * FLAG * k); PeakLive.flag(pen, 1f, 1f, 0.12f, t, 0); pen.reset(); cloth.send()
 
         val all = party ?: return; val d = draw ?: return
         since += dt; d.begin(ctx.eye); rope.put(0f, y, -AHEAD, if (since > ROPED) k else 0f)
         val turn = (since / WAVE_EVERY).toInt(); val into = since - turn * WAVE_EVERY
         for ((i, f) in all.withIndex()) {
-            // Ada leads, Hob is last: whoever has not met him yet sees only somebody small and dark.
-            val step = TitleHill.STEPS - 1 - i
+            // Six on the rope, Ada leads. Hob is not with them: somebody small and dark is up by the flag already.
+            val hob = i == HOB; val step = TitleHill.STEPS - 2 - i
             f.state = if (since < 0.15f + i * 0.16f) ClimberState.Tent else ClimberState.Wait
             f.wave = if (turn % 6 == ORDER[i] && into in 0.4f..2.2f) 1f else 0f
-            f.clock = since; f.fade = k; f.tintR = DARK[0]; f.tintG = DARK[1]; f.tintB = DARK[2]
+            f.clock = since; f.fade = k; val c = if (hob) DARK else light; f.tintR = c[0]; f.tintG = c[1]; f.tintB = c[2]
             // Side on to the way up, the head a little to the player.
-            f.faceX = 0.80f; f.faceZ = 0.60f
-            f.place(TitleHill.stepX(step) * 0.001f * k, y + TitleHill.stepY(step) * 0.001f * k, -AHEAD + 0.001f)
+            f.faceX = if (hob) -0.55f else 0.72f; f.faceZ = if (hob) 0.83f else 0.70f
+            if (hob) f.place((TitleHill.TOP_X - 11f) * 0.001f * k, y + TitleHill.TOP_Y * 0.001f * k, -AHEAD + 0.001f) else f.place(TitleHill.stepX(step) * 0.001f * k, y + TitleHill.stepY(step) * 0.001f * k, -AHEAD + 0.001f)
             f.step(dt, ctx.eye.x, ctx.eye.y, ctx.eye.z); d.add(f)
         }
         d.end()
@@ -91,7 +91,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
         /** What white becomes: ink, a shade lighter, so that hood, pack and arm still part from each other. */
         val DARK = floatArrayOf(0.026f, 0.041f, 0.085f)
         /** Who waves when, by climber: Cora first, she always does; never Hob. */
-        val ORDER = intArrayOf(1, 4, 0, 2, 5, 3, 9)
+        val ORDER = intArrayOf(1, 4, 0, 2, 5, 3, 9); const val HOB = 6
     }
 }
 
@@ -106,7 +106,7 @@ internal object TitleHill {
     private val crest: FloatArray = ArrayList<Float>().apply {
         addAll(listOf(-214f, 2f, -186f, 15f))
         for (i in 0 until STEPS) addAll(listOf(stepX(i) - 9.5f, stepY(i), stepX(i) + 9.5f, stepY(i)))
-        addAll(listOf(50f, 116f, TOP_X - 6f, TOP_Y, TOP_X + 6f, TOP_Y, 92f, 112f, 106f, 104f, 119f, 84f, 134f, 64f, 150f, 60f, 166f, 40f, 184f, 24f, 212f, 2f))
+        addAll(listOf(50f, 116f, TOP_X - 20f, TOP_Y, TOP_X + 8f, TOP_Y, 92f, 112f, 106f, 104f, 119f, 84f, 134f, 64f, 150f, 60f, 166f, 40f, 184f, 24f, 212f, 2f))
     }.toFloatArray()
     private fun rough(i: Int, j: Int): Float { val v = kotlin.math.sin(i * 12.9898f + j * 78.233f) * 43758.547f; return v - kotlin.math.floor(v) }
 
@@ -150,7 +150,7 @@ internal object TitleHill {
     /** From one to the next, waist high. */
     fun rope(pen: Pen) {
         pen.shade = false
-        for (i in 0 until STEPS - 1) {
+        for (i in 0 until STEPS - 2) {
             val h = 11f; val m = 6; var px = stepX(i); var py = stepY(i) + h
             for (q in 1..m) { val u = q.toFloat() / m; val x = stepX(i) + (stepX(i + 1) - stepX(i)) * u; val y = stepY(i) + (stepY(i + 1) - stepY(i)) * u + h - 16f * u * (1 - u); pen.paint(Paint.ROPE, if (q % 2 == 0) 1f else 0.7f); pen.tube(px, py, 3f, x, y, 3f, 0.95f, 0.95f, 5); px = x; py = y }
         }

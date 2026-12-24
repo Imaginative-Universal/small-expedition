@@ -172,7 +172,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             is Event.Waved -> say(Word.HELLO, e.climber, e.at)
             is Event.DuskWarn -> { duck(0.3f, 3f); play(Snd.BELL, e.at); after(1.7f, Snd.BELL, 1f, 0.75f, e.at) }
             is Event.Done -> if (e.result.dusk) { after(0.8f, Snd.GENTLE, 1f, 1f, null); music.cue(DUSK_REST) }
-                else { cheers(run, 0, 0.1f); if (Mix.music > 0f) music.strike(Piece.UP, 0.3f) else after(1.2f, Snd.WARM, 1f, 1f, null); music.cue(SUMMIT_REST) }
+                else { cheers(run, 0, 0.1f); if (Mix.music > 0f) music.strike(Piece.UP, UP_AT) else after(1.2f, Snd.WARM, 1f, 1f, null); music.cue(SUMMIT_REST) }
             is Event.Zipped -> { play(Snd.SNAP, e.at); ride(e.climber, e.at, e.last) }
             is Event.Caught -> { play(Snd.PAT, e.at, 0.85f); say(Word.THANKS, e.climber, e.at, 0.25f) }
             is Event.SteppedOnPalm -> {
@@ -235,6 +235,9 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         if (s == 0 || found != 0 || run.result?.dusk != false) return
         found = s; val p = Piece.of(s); val wait = -show.sceneT
         music.strike(p, wait); music.cue(wait + (if (p == null) 0f else p.seconds + AFTER_SCENE))
+        // The scenes of Free Climb are glad ones, and loud: three hurrahs from a huddle, or Dot thrown up three times.
+        if (s == HURRAH) for (k in 0..3) for (i in 0..(if (k < 3) 1 else 5)) after(wait + 0.62f * (k + 1) + 0.07f * i, Word.JOY.by((k * 2 + i) % 6), 1f, 0.8f, null, (k * 2 + i) % 6)
+        if (s == TOSS) { for (k in 0..1) after(wait + 0.75f + 0.95f * k, Word.JOY.by(DOT), 1f + 0.05f * k, 1f, null, DOT); after(wait + 2.65f, Word.WHOOP.by(DOT), 1f, 1f, null, DOT) }
         log("music: scene $s, ${p ?: "the theme"} in %.2f s".format(wait))
     }
 
@@ -571,6 +574,10 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         /** Climbers at the most, and the last of them. */
         const val MOST = 7
         const val HOB = 6
+        const val DOT = 3
+        /** Two of Free Climb's summits, by their numbers in figure/Finale.kt. */
+        const val TOSS = 10
+        const val HURRAH = 11
         const val WAITING = 32
         const val RIDES = 3
         const val WORRY_GAP = 1.5f
@@ -581,6 +588,8 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         /** Seconds from the end to the theme's first bar if the figures have no scene by then; after GENTLE; from a scene's last bar to it. */
         const val SUMMIT_REST = 5f
         const val AFTER_SCENE = 0.4f
+        /** Seconds after the last flag at which the fanfare begins: as soon as the buffer lets it. */
+        const val UP_AT = 0.5f
         /** Seconds between two pastimes that are heard, and after trouble. */
         const val IDLE_GAP = 4f
         const val IDLE_REST = 1.5f

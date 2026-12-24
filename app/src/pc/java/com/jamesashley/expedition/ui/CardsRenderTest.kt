@@ -1,0 +1,255 @@
+package com.jamesashley.expedition.ui
+
+import com.jamesashley.expedition.view.Paint
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.awt.BasicStroke
+import java.awt.Color
+import java.awt.Font
+import java.awt.Graphics2D
+import java.awt.RenderingHints
+import java.awt.font.TextAttribute
+import java.awt.geom.Path2D
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+
+/**
+ * The cards' layout and type on the PC, 2 pixels a dp, into shots/cards/card-*.png, and a check that every line fits its
+ * box. A stand-in for Compose, not Compose: it takes [Places], [Type], [Face] and the words from the game, but the placing
+ * is written again here. Titles are in the game's Rajdhani; body text is in Verdana, which is wider than the system face,
+ * so what fits here has room on the device. The proof on the device is the flag file `cards`.
+ * Photographs: shots/cards/photo-1.png .. photo-8.png where they exist, else the wood-cut.
+ */
+class CardsRenderTest {
+    private val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").exists() || File(it, "settings.gradle").exists() }
+    private val dir = File(root, "shots/cards").also { it.mkdirs() }
+    private val display = Font.createFont(Font.TRUETYPE_FONT, File(root, "kit/src/main/res/font/rajdhani_bold.ttf"))
+    private val cut = mutableListOf<String>()
+
+    private val ink = Color(Paint.INK.argb.toInt(), true)
+    private val canvas = Color(Paint.CANVAS.argb.toInt(), true)
+    private val red = Color(Paint.RED.argb.toInt(), true)
+    private val textRed = Color(0xB3241A)
+    private val raised = Color(0xF8F1DC)
+
+    private inner class Sheet(val name: String, val w: Int, val h: Int) {
+        val image = BufferedImage(w * 2, h * 2, BufferedImage.TYPE_INT_RGB)
+        val g: Graphics2D = image.createGraphics().apply {
+            setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+            scale(2.0, 2.0)
+            color = canvas; fillRect(0, 0, w, h)
+            color = ink; stroke = BasicStroke(2f); drawRect(13, 13, w - 26, h - 26)
+        }
+
+        fun font(size: Int, title: Boolean, bold: Boolean = false, spacing: Int = 0): Font {
+            val base = if (title) display.deriveFont(size.toFloat()) else Font("Verdana", if (bold) Font.BOLD else Font.PLAIN, size)
+            return if (spacing == 0) base else base.deriveFont(mapOf(TextAttribute.TRACKING to spacing.toFloat() / size))
+        }
+
+        private fun wrap(text: String, f: Font, width: Int): List<String> {
+            val m = g.getFontMetrics(f)
+            val lines = mutableListOf<String>()
+            for (word in text.split(' ')) {
+                val tried = if (lines.isEmpty()) word else lines.last() + " " + word
+                if (lines.isNotEmpty() && m.stringWidth(tried) <= width) lines[lines.lastIndex] = tried else lines.add(word)
+            }
+            return lines
+        }
+
+        /** [text] centred (or from the left) in a box, on lines of [line] dp; noted when it does not fit. */
+        fun text(
+            text: String, x: Int, y: Int, bw: Int, bh: Int, size: Int, line: Int = Type.line(size), maxLines: Int = 1,
+            title: Boolean = false, bold: Boolean = false, color: Color = ink, left: Boolean = false, spacing: Int = 0,
+        ): Int {
+            val f = font(size, title, bold, spacing)
+            val m = g.getFontMetrics(f)
+            val lines = wrap(text, f, bw)
+            val widest = lines.maxOf { m.stringWidth(it) }
+            if (lines.size > maxLines || widest > bw || lines.size * line > bh) cut.add("$name: \"$text\" needs ${widest} x ${lines.size * line} in $bw x $bh")
+            g.font = f; g.color = color
+            var top = y + (bh - lines.size * line) / 2
+            for (l in lines) {
+                val lx = if (left) x else x + (bw - m.stringWidth(l)) / 2
+                g.drawString(l, lx.toFloat(), top + (line - m.ascent - m.descent) / 2f + m.ascent)
+                top += line
+            }
+            return lines.size * line
+        }
+
+        fun box(x: Int, y: Int, bw: Int, bh: Int, fill: Color?, edge: Color?, width: Float = 2f) {
+            if (fill != null) { g.color = fill; g.fillRoundRect(x, y, bw, bh, 24, 24) }
+            if (edge != null) { g.color = edge; g.stroke = BasicStroke(width); g.drawRoundRect(x, y, bw, bh, 24, 24) }
+        }
+
+        fun left(p: Place) = (w / 2f + p.dx - p.w / 2f).toInt()
+        fun top(p: Place) = (h / 2f - p.up - p.h / 2f).toInt()
+
+        fun button(p: Place, label: String, size: Int = Type.BUTTON, main: Boolean = false, color: Color = ink, spacing: Int = 1) {
+            box(left(p), top(p), p.w, p.h, if (main) textRed else raised, if (main) null else ink)
+            text(label, left(p) + 6, top(p), p.w - 12, p.h, size, title = true, color = if (main) canvas else color, spacing = spacing)
+        }
+
+        fun title(text: String, size: Int, spacing: Int) {
+            text(text, 16, 20, w - 32, 56, size, title = true, spacing = spacing)
+            g.color = red; g.fillRect((w - 336) / 2, 76, 336, 4)
+        }
+
+        fun cuts(cuts: List<Cut>, fw: Float, fh: Float, x: Int, y: Int, bw: Int, bh: Int) {
+            val k = maxOf(bw / fw, bh / fh)
+            val h2 = g.create() as Graphics2D
+            h2.clipRect(x, y, bw, bh); h2.translate((x + (bw - fw * k) / 2).toDouble(), (y + (bh - fh * k) / 2).toDouble()); h2.scale(k.toDouble(), k.toDouble())
+            for (c in cuts) {
+                val path = Path2D.Float()
+                path.moveTo(c.pts[0], c.pts[1])
+                for (i in 2 until c.pts.size step 2) path.lineTo(c.pts[i], c.pts[i + 1])
+                h2.color = Color(c.argb, true)
+                if (c.line > 0f) { h2.stroke = BasicStroke(c.line, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND); h2.draw(path) } else { path.closePath(); h2.fill(path) }
+            }
+            h2.dispose()
+        }
+
+        fun photo(id: Int, x: Int, y: Int, bw: Int, bh: Int) {
+            val f = File(dir, "photo-$id.png")
+            if (f.exists()) g.drawImage(ImageIO.read(f), x, y, bw, bh, null) else cuts(Art.picture(id), Art.W, Art.H, x, y, bw, bh)
+        }
+
+        fun save() = ImageIO.write(image, "png", File(dir, "card-$name.png"))
+    }
+
+    private val diaries = listOf(
+        "Hob left before breakfast. He dropped a mitten. We follow.", "His campfire is cold. He never even finished his tea.",
+        "His other mitten. His hands will be freezing. Best hurry.", "His rope, cut. Something has gone wrong. Nobody said so.",
+        "His lantern, still lit. He is out there in the dark.", "Half of Hob's ski. We did not say much.",
+        "A fire, still warm. He is close. Bram filled the kettle.", "Found Hob. Very sorry about the ski. Seven for tea.")
+    private val names = listOf("First Rope", "The Long Way Down", "A Helping Hand", "The Windy Ridge",
+        "The Night Climb", "The Icefall", "The Heavy Load", "The Seventh Climber")
+
+    private fun result(name: String, card: ResultCard) = Sheet(name, PanelSize.RESULT_W, PanelSize.RESULT_H).run {
+        val words = cardWords(card)
+        val long = words.heading.length > 18
+        title(words.heading, if (long) Type.HEADING_LONG else Type.HEADING, if (long) 2 else 3)
+        photo(if (card.level == 0) 0 else card.level, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
+        g.color = ink; g.stroke = BasicStroke(2f); g.drawRect(Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
+        val signed = card.lost == null
+        val sign = if (signed) Type.line(Type.SIGN) else 0
+        val used = text(words.story, Face.WORDS_X, Face.WORDS_Y, Face.WORDS_W, Face.WORDS_H - sign, Type.DIARY, Type.DIARY_LINE, 5, left = true)
+        if (signed) text("Ada", Face.WORDS_X + Face.WORDS_W - 50, Face.WORDS_Y + (Face.WORDS_H - sign - used) / 2 + used, 50, sign, Type.SIGN)
+        val who = below(card.there)
+        val hob = card.lost == null && card.level == LAST
+        if (who == null && !hob) text(words.figures, 24, Face.ALONE_Y, w - 48, Face.ALONE_H, Type.FIGURES_ALONE)
+        else {
+            text(words.figures, 24, Face.FIGURES_Y, w - 48, Face.FIGURES_H, if (words.figures.length > 36) Type.FIGURES_LONG else Type.FIGURES)
+            if (who != null) text(who, 24, Face.BELOW_Y, w - 48, Face.BELOW_H, Type.BELOW, bold = true)
+            else {
+                val label = "Hob is coming home."
+                val tw = g.getFontMetrics(font(Type.BELOW, false, true)).stringWidth(label)
+                val x = (w - 48 - 14 - tw) / 2
+                val cx = x + 24; val cy = Face.BELOW_Y + Face.BELOW_H / 2 + 6; val r = 18
+                g.color = Color(Paint.hob.argb.toInt(), true); g.fillOval(cx - r, cy - r, r * 2, r * 2)
+                g.color = ink; g.stroke = BasicStroke(2f); g.drawOval(cx - r, cy - r, r * 2, r * 2)
+                val cap = Path2D.Float().apply { moveTo(cx - r.toFloat(), cy - r * 0.45f); lineTo(cx + r * 0.15f, cy - r * 1.75f); lineTo(cx + r.toFloat(), cy - r * 0.45f); closePath() }
+                g.color = red; g.fill(cap); g.color = ink; g.draw(cap)
+                text(label, x + 62, Face.BELOW_Y, tw + 2, Face.BELOW_H, Type.BELOW, bold = true, left = true)
+            }
+        }
+        if (card.lost == null) {
+            button(Places.next, words.main, Type.NEXT, main = true)
+            button(Places.restart, "Restart")
+            button(Places.move, "Move the mountain", Type.MOVE)
+        } else {
+            button(Places.tryAgain, words.main, Type.NEXT, main = true)
+            button(Places.moveAlone, "Move the mountain")
+        }
+        button(Places.quit, "Quit", Type.QUIT, color = textRed)
+        save()
+    }
+
+    private fun won(level: Int, up: Int = 6, of: Int = 6) = ResultCard(
+        level, List(of) { it < up }, 0.16f, 114f, if (level == 0) "A new mountain. Higher than the last one." else diaries[level - 1])
+
+    @Test fun everyResultCard_fits() {
+        for (id in 1..7) result("result-$id", won(id))
+        result("result-8", won(8, 7, 7))
+        result("result-some", won(4, up = 4))
+        result("result-few", won(3, up = 2))
+        result("result-free", won(0))
+        result("result-dusk", ResultCard(3, List(6) { it < 2 }, 0.02f, 300f, lost = Lost.Dusk))
+        result("result-storm", ResultCard(8, List(7) { it < 3 }, 0.30f, 5999f, lost = Lost.Storm))
+        result("result-storm-none", ResultCard(8, List(7) { false }, 1.20f, 5999f, lost = Lost.Storm))
+        assertTrue(cut.joinToString("\n"), cut.isEmpty())
+    }
+
+    private fun journal(name: String, done: Int, best: Int) = Sheet(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).run {
+        title("ADA'S DIARY", Type.HEADING, 3)
+        val chosen = if (done == 0) null else done
+        val next = if (done < 8) done + 1 else null
+        for (i in 1..8) {
+            val p = Places.stamps[i - 1]; val x = left(p); val y = top(p); val climbed = i <= done
+            box(x, y, p.w, p.h, raised, if (i == next) red else if (climbed) ink else Color(0x152F4A).brighter().brighter(),
+                if (i == next) 6f else if (i == chosen) 5f else 2f)
+            if (climbed && File(dir, "photo-$i.png").exists()) {
+                g.color = Color.WHITE; g.fillRect(x + 10, y + 10, 132, 80); photo(i, x + 13, y + 13, 126, 74)
+            } else cuts(if (climbed) Art.picture(i) else Art.unclimbed(i), Art.W, Art.H, x + 7, y + 8, 138, 84)
+            text(names[i - 1], x + 10, y + 94, p.w - 20, p.h - 94, Type.STAMP, 22, 2, title = true)
+            if (i == next) {
+                val px = x + p.w - 30; val py = y - 14
+                val cloth = Path2D.Float().apply { moveTo(px + 9f, py + 4f); lineTo(px + 43f, py + 15f); lineTo(px + 9f, py + 27f); closePath() }
+                g.color = red; g.fill(cloth); g.color = ink; g.stroke = BasicStroke(4f); g.drawLine(px + 8, py + 3, px + 8, py + 54)
+            }
+        }
+        if (chosen == null) text("Nothing in the diary yet.", 24, 416, w - 48, 72, Type.LABEL)
+        else {
+            val n = Type.line(Type.CHOSEN)
+            text(names[chosen - 1], 32, 408 + (90 - 3 * n) / 2, 440, n, Type.CHOSEN, title = true, left = true)
+            text(diaries[chosen - 1], 32, 408 + (90 - 3 * n) / 2 + n, 440, 2 * n, Type.CHOSEN, maxLines = 2, left = true)
+            button(Places.climbAgain, "Climb again", Type.MOVE)
+        }
+        val f = Places.free
+        box(left(f), top(f), f.w, f.h, raised, ink)
+        photo(0, left(f) + 6, top(f) + 6, 100, 60)
+        text(if (best > 0) "Free Climb · Best $best" else "Free Climb", left(f) + 126, top(f), f.w - 132, f.h, Type.BUTTON, title = true, left = true)
+        button(Places.close, "Close")
+        save()
+    }
+
+    @Test fun journalAtEveryStage_fits() {
+        journal("journal-none", 0, 0)
+        journal("journal-three", 3, 0)
+        for (i in 4..7) journal("journal-chosen-$i", i, 9)
+        journal("journal-all", 8, 999)
+        assertTrue(cut.joinToString("\n"), cut.isEmpty())
+    }
+
+    @Test fun titleAndSettings_fit() {
+        for (more in listOf(false, true)) Sheet(if (more) "title-journal" else "title", PanelSize.TITLE_W, PanelSize.TITLE_H).run {
+            title("SMALL EXPEDITION", Type.TITLE, 4)
+            text("Hob went up early. He has not come back.", 16, 90, w - 32, 32, Type.SUB)
+            cuts(Art.title(), Art.W, Art.TITLE_H, 32, 134, 496, 176)
+            button(if (more) Places.beginBesideJournal else Places.begin, "BEGIN", main = true, spacing = 6)
+            if (more) button(Places.journal, "Ada's diary", Type.MOVE)
+            save()
+        }
+        Sheet("settings", PanelSize.SETTINGS_W, PanelSize.SETTINGS_H).run {
+            title("SETTINGS", Type.HEADING, 3)
+            for ((label, y) in listOf("Sound" to 100, "Music" to 188, "Hand" to 276)) text(label, 32, y, 76, 72, Type.LABEL, bold = true, left = true)
+            for ((row, value) in listOf(Places.sound to 4, Places.music to 0)) row.forEachIndexed { i, p ->
+                val x = left(p); val foot = top(p) + p.h - 12
+                if (i == 0) text("Off", x, top(p), p.w, p.h - 12 - 0, Type.LABEL, bold = value == 0)
+                else {
+                    val tall = 16 + i * 9
+                    if (i <= value) { g.color = red; g.fillRect(x + 6, foot - tall, p.w - 12, tall) }
+                    g.color = ink; g.stroke = BasicStroke(2f); g.drawRect(x + 6, foot - tall, p.w - 12, tall)
+                }
+                if (i == value) { g.color = red; g.fillRect(x + 6, foot + 4, p.w - 12, 5) }
+            }
+            button(Places.handLeft, "Left")
+            button(Places.handRight, "Right", main = true)
+            button(Places.done, "Done")
+            save()
+        }
+        assertTrue(cut.joinToString("\n"), cut.isEmpty())
+    }
+}

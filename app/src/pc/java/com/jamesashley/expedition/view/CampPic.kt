@@ -1,0 +1,45 @@
+package com.jamesashley.expedition.film
+
+import com.jamesashley.expedition.kit.SceneContext
+import com.jamesashley.expedition.levels.Pages
+import com.jamesashley.expedition.sim.*
+import com.jamesashley.expedition.view.Between
+import com.jamesashley.expedition.view.CampView
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.math.Vector3
+import java.awt.image.BufferedImage
+import java.io.File
+import com.jamesashley.expedition.terrain.Massif
+import com.jamesashley.expedition.view.PeakView
+import kotlinx.coroutines.runBlocking
+
+/** The place where the tent would go, for levels 1, 5, 7 and 8 on nothing and 1 on a table; and the whirl between two mountains at five moments. */
+fun main(a: Array<String>) {
+    if (a.size > 1) { over(a); return }
+    val w = 796; val h = 700; val r = Raster(w, h); val im = BufferedImage(w * 5, h * 2, 1); val eye = FOOT + P3(0f, .45f, .75f); val e = Eye(eye, FOOT + P3(0f, .30f, 0f), 72f); var n = 0
+    fun shot(root: Entity) { r.start(e, 0x8A8078); paintAll(root, r); r.into(im, n % 5 * w, n / 5 * h); n++ }
+    for ((id, on) in listOf(1 to Base.Cloud, 5 to Base.Cloud, 7 to Base.Cloud, 8 to Base.Cloud, 1 to Base.Top)) {
+        val l = Pages.all.first { it.level.id == id }.level; val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = Vector3(eye.x, eye.y, eye.z)
+        val v = CampView(ctx, root); runBlocking { v.build(l.sky, l) }; repeat(90) { v.draw(FOOT + P3(-.1f, .2f, .3f), false, false, Stand(FOOT, 0f, on), 1 / 60f, 1f) }; shot(root)
+    }
+    val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = Vector3(eye.x, eye.y, eye.z); val b = Between(ctx); b.build(); b.begin(Stand(FOOT, 0f, Base.Top), Sky.Dusk); var t = 0f
+    for (at in listOf(.2f, .8f, 2f, 3.5f)) { while (t < at) { b.draw(1 / 60f); t += 1 / 60f }; shot(root) }
+    b.end(); repeat(16) { b.draw(1 / 60f) }; shot(root)
+    javax.imageio.ImageIO.write(im, "png", File(a[0]))
+}
+
+/** From the camp to its mountain, across the change of chapter, as Place, Between and Climb do it: on a cloud and on a table. */
+private fun over(a: Array<String>) {
+    val w = 640; val h = 560; val r = Raster(w, h); val times = listOf(-.02f, .0f, .1f, .3f, .6f, .9f, 1.3f, 1.8f, 2.4f, 3.2f); val im = BufferedImage(w * 5, h * 4, 1); val seat = FOOT + P3(0f, .45f, .75f); val e = Eye(seat, FOOT + P3(0f, .26f, 0f), 66f); var n = 0
+    val page = Pages.all.first { it.level.id == a[1].toInt() }
+    for (on in listOf(Base.Cloud, Base.Top)) {
+        val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = Vector3(seat.x, seat.y, seat.z); fun shot() { r.start(e, 0x8A8078); paintAll(root, r); r.into(im, n % 5 * w, n / 5 * h); n++ }
+        val between = Between(ctx); between.build(); val own = Entity(); root.addChild(own); val camp = CampView(ctx, own); val s = Stand(FOOT, 0f, on); runBlocking { camp.build(page.level.sky, page.level) }
+        repeat(60) { camp.draw(FOOT + P3(-.1f, .2f, .3f), true, true, s, 1 / 60f, 1f) }; repeat(180) { camp.draw(FOOT + P3(-.1f, .2f, .3f), false, false, s, 1 / 60f, 1f - it / 180f, placed = s, camp = page.level.camp) }; shot()
+        between.take(camp); repeat(3) { between.draw(1 / 60f) }; shot()
+        val rock = Massif(page.level); val st = Stage(page, rock, on); val view = PeakView(ctx, root); runBlocking { view.build(st.run, rock, s) }; var t = 0f; var met = false; var fade = 0f; var most = 0; var own2 = 0
+        for (at in times.drop(2)) { while (t < at) { t += 1 / 60f; fade = (fade + 1 / 27f).coerceAtMost(1f); com.pico.spatial.core.ecs.resource.sentBytes = 0; between.draw(1 / 60f); own2 = maxOf(own2, com.pico.spatial.core.ecs.resource.sentBytes); view.draw(st.run, emptyList(), 1 / 60f, fade); most = maxOf(most, com.pico.spatial.core.ecs.resource.sentBytes); if (!met) { met = true; between.end() } }; shot() }
+        println("${a[1]} on $on: camp and mountain together at most ${most / 1024} KB a frame, the camp ${own2 / 1024} KB")
+    }
+    javax.imageio.ImageIO.write(im, "png", File(a[0]))
+}

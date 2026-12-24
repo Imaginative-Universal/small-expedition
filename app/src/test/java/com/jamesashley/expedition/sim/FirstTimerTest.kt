@@ -16,7 +16,7 @@ class FirstTimerTest {
         return if (c.kind == CueKind.GhostHand) key(c.at) + "-" + key(c.to!!) else c.kind.name + " " + key(c.at) }
 
     @Test fun theWayHome_marksTheCampAtOnce_andShowsTheOneSlide() {
-        val p = at(8, 3); p.frame(); assertEquals("camp", p.run.home?.key); p.wait(.2f); assertEquals("Anchor camp", p.shown())
+        val p = at(8, 3); p.frame(); assertEquals("camp", p.run.home?.key); p.wait(.2f); assertNull("nothing asks for a pinch at the camp", p.run.cue)
         assertTrue(p.until(3f) { p.run.cue?.kind == CueKind.GhostHand }); assertEquals("summit-camp", p.shown()); assertFalse(p.run.cue!!.flat)
         assertNotNull(p.hand("summit", "camp")); assertTrue(p.until(25f) { p.allAt("camp") }); assertNull(p.run.home); assertNull(at(8, 1).run.home)
     }
@@ -29,7 +29,7 @@ class FirstTimerTest {
                 val b = g.way[k]; val x = p.on(a) as Ledge; val y = p.on(b) as Ledge; if (t.w.connected(x, y)) { a = b; k++; continue }
                 p.look = p.away; var seen = "nothing"; var asked = 0
                 // Ropes that pulse come back first; the basket is another matter.
-                while (seen == "nothing" && asked++ < 12) { if (!p.until(20f) { t.leg != i || t.ropes.any { it.wasted > 0f } || t.cue?.kind == CueKind.GhostHand }) break
+                while (seen == "nothing" && asked++ < 12) { if (!p.until(20f) { p.shine(); t.leg != i || t.ropes.any { it.wasted > 0f } || t.cue?.kind == CueKind.GhostHand }) break
                     if (t.leg != i) break; if (t.ropes.any { it.wasted > 0f }) p.next() else seen = p.shown() }
                 if (t.leg != i) break
                 n++; if (seen != "$a-$b") { bad += "$name: shows $seen, the page has $a-$b, left ${t.meter}, helped ${t.helped}"; break }
@@ -59,5 +59,22 @@ class FirstTimerTest {
     @Test fun thePullAtTheBasket_copiedAsShown_winsANotchThatStays() {
         val p = at(7, 1); p.hand("stair", "lip"); assertTrue(p.until(30f) { p.run.cue.let { it != null && it.kind == CueKind.GhostHand && it.at.to(p.run.basket!!.handle) < .02f } }); val c = p.run.cue!!; val d = c.at.y - c.to!!.y; assertEquals(.26f, d, .005f)
         p.at[1] = c.at; p.frame(); assertEquals(Grab.Hold, p.grab(1)); p.slide(1, c.at + P3(0f, -d, 0f)); p.release(1); p.rest(1); p.wait(4f); assertEquals(1f / tu.haulNotches, p.run.basket!!.up, 1e-3f)
+    }
+
+    /** Pulls from [from] toward [to], is lost on the way for [gone] seconds, and comes back open, [off] beside [to]. */
+    private fun Player.lostOnTheWay(from: String, to: String, gone: Float, off: P3) {
+        rest(1); look = away; at[1] = on(from).at; frame(); assertEquals(Grab.Pull, grab(1)); val a = on(from).at; slide(1, a + (on(to).at - a) * .5f)
+        lost[1] = true; wait(gone); lost[1] = false; at[1] = on(to).at + off; run.move(1, at[1], eye, look); run.release(1); frame(); rest(1); wait(.2f)
+    }
+    @Test fun theFirstRope_aHandLostAndFoundOpenAtALedge_tiesThere() {
+        val p = at(1, 0); p.lostOnTheWay("camp", "knee", .3f, P3(.06f, 0f, .04f)); assertEquals(1, p.run.ropes.size); val r = p.trek.ropes.single(); assertEquals(setOf("camp", "knee"), setOf(r.a.key, r.b.key)); assertNull(p.run.pull)
+    }
+    @Test fun theFirstRope_aHandLostAndFoundElsewhere_orBackAtTheStart_orTooLate_springsBack() {
+        for ((gone, off) in listOf(.3f to P3(0f, 0f, .30f), .7f to P3.ZERO)) { val p = at(1, 0); p.lostOnTheWay("camp", "knee", gone, off); assertEquals("$gone $off", 0, p.run.ropes.size); assertNull(p.run.pull) }
+        val p = at(1, 0); p.lostOnTheWay("camp", "camp", .3f, P3(.01f, 0f, 0f)); assertEquals(0, p.run.ropes.size); assertNull(p.run.pull)
+    }
+    @Test fun afterTheFirstRope_aLostHandNeverTies_evenIfThatRopeIsGone() {
+        val p = at(1, 1); val n = p.run.ropes.size; p.lostOnTheWay("knee", "east", .3f, P3.ZERO); assertEquals(n, p.run.ropes.size); assertNull(p.run.pull)
+        assertNotNull(p.hand("knee", "east"))
     }
 }

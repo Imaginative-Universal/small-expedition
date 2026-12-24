@@ -2,7 +2,7 @@
 # Clumsy hands at their first rope on the PC (app/src/pc/.../play/FirstRope.kt), through the pinch code, Grabber and simulation that
 # ship. Compiles these over the last Gradle build, so a change to them counts at once; build first if other files have changed.
 #   SIM=<folder>: the simulation from there, when somebody is changing it.
-#   OLD=<folder>: Grabber.kt and Hands.kt from there instead, to compare.   KINDER=1: with the rule for lost hands that is proposed.
+#   NOLESSON=1: nothing is learned.   LEARNED=44: what the hands before this player taught, mm.   KINDER=1: with the rule for lost hands that is proposed.
 #   BREAKS=0: the system's pinch never breaks off by itself.   SHUT="25 35": how near the tips come as the tracker sees them, mm
 #   bash tools/studio/first-rope.sh       ROPES=100 LEVELS="1 2"   fewer      STORY="1 Fingers 17"   one, line by line
 set -u; export MSYS2_ARG_CONV_EXCL='*'
@@ -26,7 +26,7 @@ S=app/src/main/java/com/jamesashley/expedition; P=app/src/pc/java
 rm -rf $W/classes; mkdir -p $W/classes
 "$J" -Xmx768m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
   org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -Xfriend-paths=${B/;/,} -cp "$B;$L" -d $W/classes \
-  ${OLD:-kit/src/main/java/com/jamesashley/expedition/kit/platform}/Hands.kt kit/src/main/java/com/jamesashley/expedition/kit/platform/SystemPinch.kt kit/src/main/java/com/jamesashley/expedition/kit/PickTargets.kt ${SIM:-$S/sim} ${OLD:-$S/play}/Grabber.kt $S/play/CampPlacer.kt \
+  kit/src/main/java/com/jamesashley/expedition/kit/platform/Hands.kt kit/src/main/java/com/jamesashley/expedition/kit/platform/SystemPinch.kt kit/src/main/java/com/jamesashley/expedition/kit/platform/TipLesson.kt kit/src/main/java/com/jamesashley/expedition/kit/PickTargets.kt ${SIM:-$S/sim} $S/play/Grabber.kt $S/play/CampPlacer.kt \
   $P/stubs $P/com/jamesashley/expedition/play || { echo "FIRST ROPE: DOES NOT COMPILE"; exit 1; }
 # core.jar names a class only the headset has; nothing here calls it, so the check for it is off.
 "$J" -Xmx1g -XX:+UnlockDiagnosticVMOptions -XX:-BytecodeVerificationRemote -cp "$W/classes;$B;$L" org.junit.runner.JUnitCore com.jamesashley.expedition.play.FirstRopeTest 2>&1 | grep -vE "^\s+at (org.junit|java.base|jdk.internal)" | tee $W/result.txt

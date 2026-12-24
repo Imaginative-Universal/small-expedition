@@ -12,6 +12,7 @@ import com.jamesashley.expedition.kit.scene.smooth
 import com.jamesashley.expedition.kit.scene.yawQuat
 import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.LedgeSpec
+import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Sky
 import com.jamesashley.expedition.sim.Stand
@@ -37,13 +38,14 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     private val mat = meshes.keep(flat())
     private lateinit var folded: Prop; private lateinit var half: Prop
     private lateinit var tentOpen: Prop; private lateinit var lamp: Prop; private lateinit var bank: Prop; private val scraps = Scraps(24)
-    private lateinit var lines: Solids
+    private lateinit var lines: Solids; private var sketch: Sketch? = null
     private var t = 0f; private var swell = 1f; private var open = 0f
     /** The drawing's place glides after the offer's; [size] 0 none .. 1 whole. */
     private var x = 0f; private var y = 0f; private var z = 0f; private var yaw = 0f; private var size = 0f; private var on = Base.Top
 
-    /** [sky]: the light the mountain will have; its cloud is painted in it. */
-    suspend fun build(sky: Sky = Sky.Dawn) {
+    /** [sky]: the light the mountain will have; its cloud is painted in it. [level]: whose outline and ledges are sketched; none: any mountain. */
+    suspend fun build(sky: Sky = Sky.Dawn, level: Level? = null) {
+        sketch = level?.let { Sketch(it) }
         val shed = Shed(ctx.context); shed.load("tent_folded", "tent_half", "tent_open", "lantern")
         folded = Prop(meshes.keep(bake("tent folded") { it.model(shed["tent_folded"]) }), mat, root); delay(12)
         half = Prop(meshes.keep(bake("tent half") { it.model(shed["tent_half"]) }), mat, root); delay(12)
@@ -65,7 +67,9 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         open = (open + (if (held) dt else -dt) / 0.18f).coerceIn(0f, 1f)
         // It lies across the player's view and bobs a little until it is taken.
         val face = yawQuat(atan2(ctx.eye.x - tent.x, ctx.eye.z - tent.z)); val bob = if (held) 0f else 0.004f * sin(t * 2.2f)
-        if (placed != null) { stand(tent, placed, camp, dt, k); return }
+        // Put down, it stays whole whatever the chapters do, until its mountain has taken over ([stay], [leave]).
+        if (placed != null) { last = placed; lastCamp = camp; stand(tent, placed, camp, dt, 1f); return }
+        last = null; lastCamp = null; left = 0f
         down = 0f; tentOpen.hide(); lamp.hide()
         folded.put(tent.x, tent.y - 0.014f + bob, tent.z, if (open < 0.5f) (1f - 0.3f * open) * swell * BIG * k else 0f, face)
         half.put(tent.x, tent.y - 0.020f, tent.z, if (open >= 0.5f) (0.7f + 0.3f * open) * BIG * k else 0f, face)
@@ -79,6 +83,25 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         cloud(k)
         pen.shade = true; lines.send()
     }
+
+    private var last: Stand? = null; private var lastCamp: LedgeSpec? = null; private var left = 0f
+    /** The tent was put down: there is something to hand over to the mountain. */
+    val standing get() = last != null
+    /** The chapter has gone, the mountain is not drawn yet: tent, cloud and outline stay as they are. */
+    internal fun stay(dt: Float) { val s = last ?: return; if (!meshes.gone) stand(P3(fromX, fromY, fromZ), s, lastCamp, dt, 1f) }
+    /** The mountain draws its own tent from now on and rises into the outline, which goes from the foot up as the rock fills it. True when nothing is left. */
+    internal fun leave(dt: Float): Boolean {
+        if (meshes.gone || last == null) return true
+        left += dt; t += dt; folded.hide(); half.hide(); tentOpen.hide(); lamp.hide()
+        lines.begin(); val pen = lines.pen; pen.reset(); pen.eye(ctx.eye); pen.shade = false
+        if (on != Base.Cloud && left < 0.7f) foot(pen, 1f, on == Base.Wall)
+        height(pen, 1f); pen.shade = true; lines.send()
+        // The mountain's own cloud spreads over this one, which sinks into it.
+        if (on == Base.Cloud) { val q = 1f - smooth((left - 0.45f) / 0.45f); if (q > 0.02f) bank.grow(x, y, z, 0.97f, q, yawQuat(yaw)) else bank.hide() }
+        return left > GONE
+    }
+    /** How much of the outline is left at the height [h], 1 .. 0. */
+    private fun rest(h: Float) = if (left <= 0f) 1f else 1f - smooth((left - 0.45f - 2.0f * h) / 0.35f)
 
     /** Seconds since it was put down, and where from. */
     private var down = 0f; private var fromX = 0f; private var fromY = 0f; private var fromZ = 0f
@@ -115,7 +138,8 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     /** On nothing real: a low bank of cloud, breathing, in the mountain's own snow and shade, so that it is plainly no table. */
     private fun cloud(k: Float) {
         if (on != Base.Cloud || size <= 0.01f) { bank.hide(); return }
-        val s = k * (smooth(size) + 0.08f * sin(PI.toFloat() * size)); bank.grow(x, y, z, s * (1f + 0.006f * sin(t * 1.3f)), s * (1f + 0.030f * sin(t * 1.3f + 1f)), yawQuat(yaw))
+        // Smaller while it is only an offer; it spreads when the tent has landed.
+        val s = k * (smooth(size) + 0.08f * sin(PI.toFloat() * size)) * (OFFER + (1f - OFFER) * smooth(down / UP)); bank.grow(x, y, z, s * (1f + 0.006f * sin(t * 1.3f)), s * (1f + 0.030f * sin(t * 1.3f + 1f)), yawQuat(yaw))
     }
 
     private fun follow(o: Stand?, dt: Float) {
@@ -153,6 +177,15 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     /** The mountain to come, dashed against the room: one tall peak and its shoulder, with a snow line. */
     private fun height(pen: Pen, k: Float) {
         frame(pen, k); val back = if (on == Base.Wall) -DEEP * 0.6f else -0.04f; val up = 0.5f + 0.5f * smooth(size)
+        val own = sketch
+        if (own != null) {
+            val p = own.ridge; for (i in 0 until p.size / 2 - 1) dashes(pen, p[i * 2], p[i * 2 + 1] * up, p[i * 2 + 2], p[i * 2 + 3] * up, back, 0.0050f, 0f)
+            val q = own.snow; for (i in 0 until q.size / 4) stroke(pen, q[i * 4], q[i * 4 + 1] * up, back, q[i * 4 + 2], q[i * 4 + 3] * up, back, 0.0030f)
+            val h = own.hatch; for (i in 0 until h.size / 4) stroke(pen, h[i * 4], h[i * 4 + 1] * up, back, h[i * 4 + 2], h[i * 4 + 3] * up, back, 0.0024f)
+            // The ledges come one after another from the camp up.
+            val l = own.lips; val n = own.each; for (i in 0 until l.size / (n * 3)) { val w = smooth(size * 2.2f - i * 0.10f); if (w > 0f) for (j in 0 until n - 1) { val o = (i * n + j) * 3; stroke(pen, l[o], l[o + 1] * up, l[o + 2], l[o + 3], l[o + 4] * up, l[o + 5], 0.0042f * w) } }
+            return
+        }
         for (i in 0 until PEAK.size / 2 - 1) {
             val ax = PEAK[i * 2]; val ay = PEAK[i * 2 + 1] * up; val bx = PEAK[i * 2 + 2]; val by = PEAK[i * 2 + 3] * up
             dashes(pen, ax, ay, bx, by, back, 0.0050f, i * 0.4f)
@@ -160,14 +193,22 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         for (i in 0 until SNOWLINE.size / 2 - 1) dashes(pen, SNOWLINE[i * 2], SNOWLINE[i * 2 + 1] * up, SNOWLINE[i * 2 + 2], SNOWLINE[i * 2 + 3] * up, back, 0.0032f, 0f)
     }
     private fun dashes(pen: Pen, ax: Float, ay: Float, bx: Float, by: Float, z: Float, w: Float, from: Float) {
-        val dx = bx - ax; val dy = by - ay; val l = hypot(dx, dy); val ux = dx / l; val uy = dy / l; val n = (l / 0.036f).toInt().coerceAtLeast(1); val step = l / n
+        val dx = bx - ax; val dy = by - ay; val l = hypot(dx, dy).coerceAtLeast(1e-4f); val ux = dx / l; val uy = dy / l; val n = (l / 0.036f).toInt().coerceAtLeast(1); val step = l / n
         for (i in 0 until n) {
-            val a = step * (i + 0.12f); val b = step * (i + 0.80f); val nx = -uy * w / 2; val ny = ux * w / 2
+            val a = step * (i + 0.12f); val b = step * (i + 0.80f); val here = w * rest(ay + uy * a); if (here < 2e-4f) continue; val nx = -uy * here / 2; val ny = ux * here / 2
             val x0 = ax + ux * a; val y0 = ay + uy * a; val x1 = ax + ux * b; val y1 = ay + uy * b
             // Ink outside, snow inside: one of the two shows in any room.
             pen.paint(Paint.INK); pen.quad(x0 - nx * 1.9f, y0 - ny * 1.9f, z - 0.001f, x1 - nx * 1.9f, y1 - ny * 1.9f, z - 0.001f, x1 + nx * 1.9f, y1 + ny * 1.9f, z - 0.001f, x0 + nx * 1.9f, y0 + ny * 1.9f, z - 0.001f, 0f, 0f, 1f)
             pen.paint(Paint.SNOW); pen.quad(x0 - nx, y0 - ny, z, x1 - nx, y1 - ny, z, x1 + nx, y1 + ny, z, x0 + nx, y0 + ny, z, 0f, 0f, 1f)
         }
+    }
+
+    /** One line of snow with an ink edge, upright, whichever way it runs. */
+    private fun stroke(pen: Pen, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, wide: Float) {
+        val w = wide * rest((ay + by) / 2); if (w < 2e-4f) return
+        val dx = bx - ax; val dy = by - ay; val l = hypot(dx, dy).coerceAtLeast(1e-4f); val nx = -dy / l * w / 2; val ny = dx / l * w / 2; val e = 1.9f; val b = 0.001f
+        pen.paint(Paint.INK); pen.quad(ax - nx * e, ay - ny * e, az - b, bx - nx * e, by - ny * e, bz - b, bx + nx * e, by + ny * e, bz - b, ax + nx * e, ay + ny * e, az - b, 0f, 0f, 1f)
+        pen.paint(Paint.SNOW); pen.quad(ax - nx, ay - ny, az, bx - nx, by - ny, bz, bx + nx, by + ny, bz, ax + nx, ay + ny, az, 0f, 0f, 1f)
     }
 
     /** The front: a yellow arrow with an ink edge on the ground, that nods toward the player. */
@@ -183,7 +224,7 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     fun dispose() = meshes.close(root)
 
     private companion object {
-        const val CAP = 700; const val BIG = 1.25f
+        const val CAP = 800; const val OFFER = 0.72f; const val BIG = 1.55f; const val GONE = 2.6f
         /** Put down: when it has landed, and when the poles are up, seconds. */
         const val HOP = 0.40f; const val UP = 0.75f; const val LAMP_U = 0.004f; const val LAMP_V = 0.008f
         /** Half the foot's width and depth, metres (full-game.md: 0.9 by 0.5). */

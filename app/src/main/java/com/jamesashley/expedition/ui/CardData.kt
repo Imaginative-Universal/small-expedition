@@ -37,6 +37,23 @@ fun figures(ropeLeft: Float, seconds: Float): String {
     return String.format(Locale.US, "%s %d:%02d", rope, s / 60, s % 60)
 }
 
+/**
+ * Who is where, when not everybody reached the last flag: the fewer of the two lists by name. Null when all are up: the
+ * heading says so, and six names would say it again.
+ */
+fun below(there: List<Boolean>): String? {
+    val here = there.take(NAMES.size)
+    val up = here.indices.filter { here[it] }.map { NAMES[it] }
+    val down = here.indices.filter { !here[it] }.map { NAMES[it] }
+    fun list(l: List<String>) = if (l.size < 2) l.joinToString() else l.dropLast(1).joinToString() + " and " + l.last()
+    return when {
+        down.isEmpty() -> null
+        up.isEmpty() -> "Nobody reached the top."
+        up.size < down.size -> "At the top: ${list(up)}."
+        else -> "Still below: ${list(down)}."
+    }
+}
+
 fun cardWords(c: ResultCard): CardWords {
     when (c.lost) {
         Lost.Dusk -> return CardWords("THE LIGHT IS GONE", figures(c.ropeLeft, c.seconds), "Try again", "Everyone is safe at camp. The flag can wait.")

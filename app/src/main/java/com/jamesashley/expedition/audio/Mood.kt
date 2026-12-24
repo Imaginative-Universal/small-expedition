@@ -52,8 +52,8 @@ internal class Mood {
             Scene.Summit -> if (passes < 1) {
                 put(Part.HORN, 1f); put(Part.TUNE, 0.75f); put(Part.ZITHER, 0.8f); put(Part.WALTZ, 1f); put(Part.REEDS, 1f); put(Part.ANSWER, 0.9f)
             } else { put(Part.ZITHER, 0.9f); put(Part.REEDS, 0.5f) }
-            // His rope, cut; half his ski: nobody blows a horn after that.
-            Scene.Hushed -> { put(Part.ZITHER, 0.7f); put(Part.REEDS, 0.45f) }
+            // His rope, cut; half his ski: nobody cheers any more, and nobody plays. The mountain's air is left.
+            Scene.Hushed -> Unit
             // Hob is found, seven for tea: everything there is, and all of them sing.
             Scene.Seven -> if (passes < 1) {
                 put(Part.CHOIR, 1f); put(Part.HORN, 0.45f); put(Part.TUNE, 0.6f); put(Part.ZITHER, 0.7f); put(Part.WALTZ, 1f); put(Part.REEDS, 0.9f); put(Part.ANSWER, 0.8f)

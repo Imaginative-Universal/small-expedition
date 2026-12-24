@@ -36,6 +36,8 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     /** Something solid is in the way of a rope between these two. */
     internal open fun blocked(a: Ledge, b: P3) = false
     internal open fun blocked(a: Ledge, b: Ledge) = false
+    /** A hand lost in the pull of the first rope and found open at a ledge has let go there. */
+    internal open val forgives get() = false
     /** Whether a rope may be tied to [a] at all. */
     internal open fun holds(a: Ledge) = true
     /** The player could tie something now and does not: time for the ghost hand. */
@@ -165,10 +167,20 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         val h = hands[hand]; h.closed = false; val sure = h.tracked && !h.back
         when (h.mode) {
             Mode.Open -> {}
-            Mode.Pull -> if (!sure) recoil() else if (!called(pulling!!)) tieUp(pulling!!)
+            Mode.Pull -> if (!sure) { if (!found(pulling!!, h)) recoil() } else if (!called(pulling!!)) tieUp(pulling!!)
             Mode.Loose -> { val r = h.cord!!; letGo(h); if (sure && !r.held) r.leaving = true; w.age++ }
             else -> drop(h)
         }
+    }
+
+    /**
+     * Before the first rope of a climb ([forgives]): a hand that tracking lost and that comes back open right at a ledge has let go there, and ties
+     * (full-game-rules.md). By the hand only, not by the eyes, and not back at the start of the pull.
+     */
+    private fun found(p: Tow, h: Hand): Boolean {
+        if (!forgives || tied || p.far || !h.tracked || h.at.to(p.from.at) < tu.cancelR) return false
+        val to = magnet(p, h.at, tu.catchFirst)?.target ?: return false
+        knot(p, to, Tie.Anchor); return true
     }
 
     override fun cancel() { for (h in hands) drop(h) }
@@ -435,6 +447,9 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
             if (cost > w.left + 1e-5f) { recoil(); return }
             w.add(if (made == Tie.Peg) AnchorKind.Peg else AnchorKind.Catch, place.at, place.normal, place.real, rock = place.rock)
         }
+        knot(p, to, made)
+    }
+    private fun knot(p: Tow, to: Ledge, made: Tie) {
         end(p); tied = true; ghostHand = false
         val r = w.tie(p.from, to); w.events.add(Event.Tied(to.at, r.id, made, !r.climbable && !(r.zip && r.top === p.from)))
     }

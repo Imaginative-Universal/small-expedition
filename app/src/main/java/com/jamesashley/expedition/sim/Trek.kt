@@ -338,6 +338,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
 
     override fun ledgeOn(s: Spot?): Place? = ledgeOn(s, eye, tu)
     override val airPegs get() = false
+    override val forgives get() = true
     override val spare get() = Outlook.SLACK
     override val ring get() = tu.gazeRing
     override fun blocked(a: Ledge, b: P3) = deepest(surfaces, Curve(tu).also { it.set(a.at, b, a.end(b, tu), b) }, tu) > tu.rockDip
@@ -385,8 +386,6 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         if (pullNow && (ghostHand || !hoist!!.known)) hoist!!.shown.let { if (!it.held) return cue(CueKind.GhostHand, it.handle, it.handle + P3(0f, -tu.haulPull / tu.haulNotches * STROKE, 0f)) }
         for (c in party.all) if (c.dark && c.shade >= tu.lampHint && c.state == ClimberState.Freeze) return cue(CueKind.Anchor, c.at, null)
         for (c in party.all) if (c.stray >= tu.strayPulse) c.ledge?.let { return cue(CueKind.Anchor, it.at, null) }
-        // No flag to go to: the goal itself pulses until the ghost hand comes.
-        val h = home; if (h != null && !through && pulling == null) return cue(CueKind.Anchor, h.at, null)
         return if (!tied && pulling == null) cue(CueKind.Coil, w.coilOn.at, null) else null
     }
 

@@ -31,7 +31,24 @@ turns, and never sits in one ear only. **Varies**: how the same sound is kept fr
 | **found** | Found | the find | 0.30 | |
 | bell | DuskWarn; far off now and then | the flag; far | 0.34, 0.05 | the far one is tuned to the music (G) |
 | tumble, yelp, call | Fell, Slipped, hanging on a rope | the climber | 0.48, 0.32, 0.32 | one shape for all, by pitch: the player must know a cry for help at once. Tumble 0.48: it is low and short |
-| warm, gentle | Done, Done at dusk | everywhere | 0.32, 0.28 | |
+| warm, gentle | Done with the music turned off (else the band plays its fanfare), Done at dusk | everywhere | 0.32, 0.28 | |
+
+### While they wait
+
+Seven pastimes have a tiny sound, from where that climber stands. It comes at the moment it is seen to happen.
+
+| Sound | What is seen | Level |
+|---|---|---|
+| plop | the snowball lands behind whoever ducked | 0.17 |
+| pour | tea into a tin cup, the drops ring higher as it fills | 0.13 |
+| snore | one, and the breath let go; it stops if they are called away | 0.15 |
+| trip | Ada out of the tent over the guy rope: it twangs, "oh!", flat in the snow | 0.14 |
+| slap | the pancake back in the pan | 0.19 |
+| needles | knitting | 0.11 |
+| clack | the balanced ski falls off the nose | 0.19 |
+
+Never two within 4 s. None while somebody hangs, a rope ticks, wind blows, a hint shows where to pull, the player pulls, or the
+summit is won, nor for 1.5 s after. They are the first to be dropped when SoundPool is full.
 
 ## The seven voices
 
@@ -63,7 +80,7 @@ First to last: a cry for help, the weather's warning, the hand's own sounds, the
 | a wasted rope ticks | 0.60 |
 | horn, find | 0.45 for 1.5 s |
 | dusk bell | 0.30 for 3 s |
-| warm, gentle | silent, then starts again from its first bar |
+| fanfare, a summit's own bars, dawn, gentle | the theme is silent, then starts again from its first bar |
 
 Down in 0.15 s, back in about 1 s. Ridge wind falls to 0.3 in a gust. Twelve sounds at once at most (SoundPool): feet and
 creaks are dropped first, loops never. The music has its own output and takes none of the twelve. Menu, or away from the app:
@@ -89,7 +106,32 @@ The light decides between climbing, night and storm, and a stretch can change it
 | storm | a pulse, a bare fifth, splinters of the tune; with Hob found the zither and waltz come back over the pulse | -7 dB, -4 with Hob |
 | way home | the title's tune again, zither, waltz and harmonium under it, Hob's answer | -2 dB |
 | summit | from bar 1: everything, and the horn has the tune. After one pass it settles to zither and harmonium | +1.5 dB |
+| summits 4 and 6 | nobody, after their own bars: the mountain's air is left | silent |
+| summit 8 | everything, and all seven sing the tune for one pass; Hob comes in at the fifth bar, a little late | the loudest |
 | dusk result | zither alone, softly | -8 dB |
+
+### The summit
+
+All up: the band plays two bars (horn, harmonium, bass). When the figures have walked to their places, the scene's own bars begin,
+made of the theme's first notes (D G B A) and laid on what is seen; then the theme, except on 4 and 6.
+
+| Summit | Ada's line | Its bars |
+|---|---|---|
+| 1 mitten | "We follow." | music box skips off, the tune left open; 4.1 s |
+| 2 cold campfire | "His campfire is cold." | the tune turns to minor and shivers with whoever touched the ashes; 4.6 s |
+| 3 second mitten | "Best hurry." | two halves of the tune, left and right, meet as the mittens do, clap, and run; 4.9 s |
+| 4 cut rope | "Something has gone wrong." | one note with the rope from hand to hand; the tune's fourth never comes; 5.0 s |
+| 5 lantern | "He is out there in the dark." | glass climbs with the lantern, a horn far out while they listen; 4.7 s |
+| 6 half a ski | "We did not say much." | two chords, three notes down, one up as Ada lifts her head; 4.9 s |
+| 7 warm fire | "He is close." | harmonium glows, the kettle bubbles in the music box, the tune looks up; 4.8 s |
+| 8 Hob | "Seven for tea." | none of its own: the whole theme from bar 1, sung by all seven |
+| Free Climb | | the theme from bar 1; two or six voices with each of three hurrahs, Dot's with each toss |
+
+### Dawn on 8
+
+The flag on the summit ends the storm: no horn call then, and the drone and the pulse die in a second or two, the ridge wind with
+them. A breath, and bells come down with the light, one for each tenth of its way, over a harmonium that opens. They cheer
+softly. When the light is at the camp (4.5 s, `DAWN` in `Pieces.kt`, the same as in `view/PeakView.kt`) the theme begins from bar 1.
 
 ## Kept, not made again
 
@@ -99,9 +141,14 @@ and the number does not. The first launch makes the first minute's sounds first 
 
 ## The music's buffer
 
-A block is 11.6 ms of music. The worst seen on the emulator took 77 ms to make, so the music is made 279 ms ahead: a block may be
-24 times late before there is a gap. That would delay every duck by as much, so loudness is not in the buffer: it is set on
-the track itself and is heard at once. Layers coming in, and the theme's restart, do come 0.28 s late; the restart allows for it.
+A block is 11.6 ms of music. The worst seen on the emulator, on an overloaded PC, took 323 ms to make, so the music is made 464 ms
+ahead. That would delay every duck by as much, so loudness is not in the buffer: it is set on
+the track itself and is heard at once. Layers coming in, and the theme's restart, do come up to 0.46 s late.
+What is known ahead (the bars of a summit, the theme after them, the theme at dawn) allows for it and is on time. Heard of it: the old
+music goes on for half a second under the last flag's cheers, and the fanfare begins 0.5 s after the flag.
+
+A track that fails (the headset slept, the sound went elsewhere) is closed and made again after 0.4 s, then 0.8 s and so on, and
+the theme goes on. After eight failures in a row it stays quiet until the game has stood still once (`Reel.kt`).
 
 Every half minute the log says `music: a block of ... at least N ms were left to play; N gaps so far`. Only the headset can show
 the true N under hand tracking at full frame rate, whether the ducks are smooth, and how late a clink comes after the pinch.
@@ -114,5 +161,5 @@ sounds none is more than 6 dB from the middle one (`production/listen/loudness.m
 | Command (no Gradle) | What it does |
 |---|---|
 | `bash tools/studio/audio.sh` | tests, measures and draws every sound and scene: `shots/audio/` |
-| `bash tools/studio/audio.sh check` | the film's bot plays all eight expeditions; fails if an event was not heard |
-| `bash tools/studio/audio.sh listen` | `production/listen/`: a first expedition, a storm, the table of loudness |
+| `bash tools/studio/audio.sh check` | the film's bot plays all eight expeditions; fails if an event was not heard, two pastimes came within 4 s, or a summit lacked its bars |
+| `bash tools/studio/audio.sh listen` | `production/listen/`: a first expedition, a storm, the dawn after it, all eight summits, the pastimes, the table of loudness |

@@ -26,8 +26,8 @@ internal class Fader {
         /** Seconds to get most of the way down, up, and shut. */
         const val DOWN = 0.10f; const val UP = 0.45f; const val GATE = 0.03f
 
-        /** Frames the music is made ahead: 279 ms. The worst single block on the emulator took 77 ms, so it could take 3.6 times that. */
-        const val AHEAD = 12288
+        /** Frames the music is made ahead: 464 ms. The worst single block on the emulator took 323 ms, on an overloaded PC. */
+        const val AHEAD = 20480
         const val AHEAD_S = AHEAD / RATE.toFloat()
         const val BLOCK = 512
     }

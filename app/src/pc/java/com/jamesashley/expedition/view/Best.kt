@@ -9,7 +9,7 @@ import java.io.File
  * Frames for store pictures. "all": three candidates of each expedition, small. "best": the chosen ones, 1600 x 1200 each in
  * shots/view/best/, and the contact sheet. Rendered twice as large and made smaller, on plain paper: the room is not in them.
  */
-private val CHOSEN = intArrayOf(0, 1, 0, 1, 0, 1, 0, 1)
+private val CHOSEN = intArrayOf(0, 1, 0, 1, 0, 1, 1, 1)
 
 fun main(a: Array<String>) {
     val best = a[1] == "best"; val w = if (best) 1600 else 640; val h = w * 3 / 4; val r = Raster(w * 2, h * 2); val got = Array(8) { arrayOfNulls<BufferedImage>(3) }
@@ -28,14 +28,14 @@ fun main(a: Array<String>) {
             val e: Eye? = when (id) {
                 1 -> if (over > .3f) near(mid(ppl) + P3(0f, .03f, 0f), .42f, -.25f, -.05f) else null
                 2 -> if (zip.size >= 2 && zip.all { it.ropeT in .1f..(.9f) }) near(mid(zip) + P3(0f, .0f, 0f), .48f, .2f, -.05f) else null
-                3 -> if (over > .3f) near(mid(ppl) + P3(.02f, .015f, 0f), .36f, .3f, .0f) else null
+                3 -> if (over > .3f) near(mid(ppl) + P3(.17f, .0f, 0f), .72f, .12f, -.02f, 50f) else null
                 4 -> if (run.gust.stage == GustStage.Blow && on.size >= 3) near(mid(on) + P3(0f, .01f, 0f), .36f, .3f, -.2f) else null
                 5 -> if (over > .3f) near(mid(ppl) + P3(-.17f, -.02f, 0f), .66f, .1f, -.1f, 52f) else null
                 6 -> run.anchors.firstOrNull { it.crack in .3f..(.97f) && ppl.count { c -> c.at.to(it.at) < .08f } >= 2 }?.let { near(it.at + P3(.02f, .03f, 0f), .36f, -.25f, .1f) }
-                7 -> run.basket?.let { k -> if (k.up in .45f..(.9f)) near((k.at + mid(ppl)) * .5f + P3(0f, .02f, 0f), .52f, -.2f, -.25f) else null }
+                7 -> if (n < 2) run.basket?.let { k -> if (k.up in .45f..(.9f)) near(FOOT + P3(-.06f, .34f, 0f), .80f, -.15f, -.05f, 46f) else null } else if (over > .3f) near(mid(ppl) + P3(.02f, -.02f, 0f), .60f, .12f, -.08f, 50f) else null
                 else -> if (dawn > 2.0f) near(FOOT + P3(.02f, .40f, 0f), 1.0f, -.1f, -.1f, 50f) else null
             }
-            if (e != null) { got[id - 1][n++] = if (!best || n - 1 == CHOSEN[id - 1]) grab(root, e) else null; next = run.time + if (id == 6 || id == 4 || id == 7) 1.2f else .6f }
+            if (e != null) { got[id - 1][n++] = if (!best || n - 1 == CHOSEN[id - 1]) grab(root, e) else null; next = run.time + if (id == 7) 1.75f else if (id == 6 || id == 4) 1.2f else .6f }
         }
         println("$id: $n candidates")
     }

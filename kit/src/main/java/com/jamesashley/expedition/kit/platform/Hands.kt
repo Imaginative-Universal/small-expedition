@@ -29,10 +29,9 @@ import com.pico.spatial.tracking.hand.HandTrackingProvider
 class Hands(private val context: Context) {
     /**
      * [firm]: the pinch is fully closed (above 0.75), not on its way open; a carried thing follows only a firm pinch. [gap]: between
-     * the tips, metres, smoothed. [almost]: open, but the tips came together and stopped just short of closing: how near the headset
-     * ever shows them is not known, so a game may take it for a pinch where one is plainly meant, with the hand at the thing itself.
+     * the tips, metres, smoothed.
      */
-    class Pinch(val point: Vector3, val closed: Boolean, val firm: Boolean = closed, val gap: Float = if (closed) 0f else 1f, val almost: Boolean = false)
+    class Pinch(val point: Vector3, val closed: Boolean, val firm: Boolean = closed, val gap: Float = if (closed) 0f else 1f)
 
     /** The index fingertips this frame (left, right) in the frame [read] was given; null: not tracked. */
     val tips: Array<Vector3?> = arrayOf(null, null)
@@ -60,7 +59,9 @@ class Hands(private val context: Context) {
     private var retryAt = 0f
     private var clock = 0f
     private var said = ""
-    private val pinch = arrayOf(PinchReader(), PinchReader())
+    /** What was learned of each hand is a setting: it outlives Restart and the launch. */
+    private val pinch = Array(2) { PinchReader(TipLesson(com.jamesashley.expedition.kit.Save.float(LESSON + it))) }
+    private val kept = FloatArray(2) { pinch[it].lesson.touch }
     private val still = arrayOf(Still(), Still())
     // What arrived over the last 10 s, for the log: frames, frames with data, then per hand: tips seen, SDK pinch ready, closes, frames frozen.
     private val got = IntArray(10); private var gotClock = 0f; private val least = floatArrayOf(9f, 9f)
@@ -69,6 +70,7 @@ class Hands(private val context: Context) {
         if (gotClock < 10f) return
         fun mm(k: Int) = if (least[k] > 8f) "-" else "%.0f".format(least[k] * 1000)
         Log.i(Kit.TAG, "hands: of ${got[0]} frames ${got[1]} with data; tips L ${got[2]} R ${got[3]}; SDK pinch ready L ${got[4]} R ${got[5]}; closed L ${got[6]} R ${got[7]} times; closest tips L ${mm(0)} R ${mm(1)} mm; frozen L ${got[8]} R ${got[9]} frames")
+        for (k in 0..1) pinch[k].lesson.let { l -> if (got[2 + k] > 0) Log.i(Kit.TAG, "hands: ${"LR"[k]} touching reads %.0f mm after ${l.lessons} lessons, at rest %.0f; a pinch from %.0f mm at a thing, %.0f anywhere, open from %.0f".format(l.touch * 1000, l.rest * 1000, l.near * 1000, maxOf(l.closes, TipPinch.CLOSES) * 1000, l.opens * 1000)) }
         got.fill(0); gotClock = 0f; least.fill(9f)
     }
 
@@ -89,8 +91,11 @@ class Hands(private val context: Context) {
 
     fun stop() { runCatching { provider?.stop() }; started = false }
 
-    /** Left and right pinches this frame, in [frame]'s space; null for a hand that is not tracked. */
-    fun read(frame: Entity, dt: Float): List<Pinch?> {
+    /**
+     * Left and right pinches this frame, in [frame]'s space; null for a hand that is not tracked. [at]: which hands are at a thing that
+     * can be pinched, as the game said last frame; [system]: the system's own pinch is down. Both only for [TipLesson].
+     */
+    fun read(frame: Entity, dt: Float, at: BooleanArray, system: Boolean): List<Pinch?> {
         clock += dt
         tryStart()
         tips[0] = null; tips[1] = null
@@ -124,15 +129,22 @@ class Hands(private val context: Context) {
             val tip = tips[k]; val thumb = whole[k * WHOLE + 4]
             if (tip != null && thumb != null) got[2 + k]++
             val r = pinch[k].read(dt, tip, thumb, whole[k * WHOLE + 5], still[k].frozen,
-                if (ready) p!!.pinchPose.position.takeIf { it.x != 0f || it.y != 0f || it.z != 0f }?.let { frame.convertPositionFrom(it, null) } else null, if (ready) p!!.pinchValue else 0f)
+                if (ready) p!!.pinchPose.position.takeIf { it.x != 0f || it.y != 0f || it.z != 0f }?.let { frame.convertPositionFrom(it, null) } else null, if (ready) p!!.pinchValue else 0f, at[k], system)
             if (tip != null && thumb != null) least[k] = minOf(least[k], pinch[k].gap)
             if (pinch[k].closed && !was) got[6 + k]++
+            pinch[k].lesson.let { l ->
+                if (kotlin.math.abs(l.touch - kept[k]) > 0.0015f) {
+                    kept[k] = l.touch; com.jamesashley.expedition.kit.Save.put(LESSON + k, l.touch)
+                    Log.i(Kit.TAG, "hands: learned that ${"LR"[k]} reads %.0f mm when the tips touch".format(l.touch * 1000))
+                }
+            }
             r
         }
     }
 
     companion object {
         const val WHOLE = 6; const val JOINTS = 26
+        private const val LESSON = "set.tips."
         /** Pinch value above which an open pinch closes, and below which a closed one opens. */
         const val CLOSES = 0.85f; const val OPENS = 0.5f
         /** Must be at least the game's own grace for a lost hand. */
@@ -146,13 +158,16 @@ class Hands(private val context: Context) {
  * One hand's pinch from what the tracker gives of it each frame: the rules of [Hands] without the SDK, so that a test on the PC
  * plays them with hands as people have them (app/src/pc, play/FirstRope.kt).
  */
-class PinchReader {
+class PinchReader(val lesson: TipLesson = TipLesson()) {
     private val byTips = TipPinch()
     /** Seconds since the tips were last seen, and since the hand was. */
     private var blind = 99f; private var lost = 0f
     /** Seconds the tips have been apart since they were closed. */
     private var opening = 0f
+    /** Between the tips, smoothed; how far apart they were lately; how long they have been near. */
     private var even = 9f; private var apart = 0f; private var near = 0f
+    /** The pinch was closed by [TipLesson.near] or [TipLesson.closes]: the nearest the tips came since; else 0. */
+    private var soft = 0f
     var closed = false
         private set
     /** Between the tips when they were last seen, metres. */
@@ -160,20 +175,33 @@ class PinchReader {
 
     /**
      * This frame's fingertip, thumb tip and palm (null: not tracked); [frozen]: an old hand told again. [at] and [value]: the SDK's own
-     * pinch, null when it is not ready; it stands in once the tips have been missing for [Hands.HOLD].
+     * pinch, null when it is not ready; it stands in once the tips have been missing for [Hands.HOLD]. [thing]: the hand is at something
+     * that can be pinched, so tips that came together and stopped short of closing are a pinch too: how near the headset shows them
+     * differs, and there nobody means anything else. [system]: the system's own pinch is down.
      */
-    fun read(dt: Float, tip: Vector3?, thumb: Vector3?, palm: Vector3?, frozen: Boolean = false, at: Vector3? = null, value: Float = 0f): Hands.Pinch? {
+    fun read(dt: Float, tip: Vector3?, thumb: Vector3?, palm: Vector3?, frozen: Boolean = false, at: Vector3? = null, value: Float = 0f, thing: Boolean = false, system: Boolean = false): Hands.Pinch? {
         if (tip != null && thumb != null) {
             lost = 0f; blind = 0f
-            val firm = byTips.read(tip, thumb, palm, closed)
-            // One frame of noise is not letting go: open for a moment, or wide open.
-            opening = if (closed && !byTips.closed) opening + dt else 0f
-            closed = byTips.closed || closed && opening < OPENING && gap < WIDE
+            val was = closed; val firm = byTips.read(tip, thumb, palm, was)
             // How far apart they were lately, and how long they have been near.
             even = if (even > 1f) gap else even + (gap - even) * (dt / (dt + EVEN)); apart = maxOf(even, apart - dt * 0.01f)
-            near = if (even < NEAR) near + dt else 0f
-            return Hands.Pinch((tip + thumb) * 0.5f, closed, firm, even, !closed && near >= SETTLED && apart >= CAME)
+            near = if (even < lesson.near) near + dt else 0f
+            val together = apart >= maxOf(CAME, even + TipLesson.CAME)
+            if (!was) {
+                closed = byTips.closed
+                if (!closed && together && (palm == null || (tip - palm).len() > TipPinch.FIST) && (thing && near >= SETTLED || even < lesson.closes)) { closed = true; soft = even } else soft = 0f
+                opening = 0f
+            } else {
+                if (soft > 0f) soft = minOf(soft, even)
+                // One frame of noise is not letting go: open for a moment, or wide open.
+                val opens = maxOf(lesson.opens, if (soft > 0f) soft + TipLesson.PART else 0f)
+                opening = if (gap >= opens) opening + dt else 0f
+                closed = opening < OPENING && gap < opens + WIDE
+            }
+            lesson.see(dt, even, apart, thing, closed, system)
+            return Hands.Pinch((tip + thumb) * 0.5f, closed, closed && (firm || even < maxOf(lesson.touch, soft) + FIRM), even)
         }
+        lesson.forget()
         blind += dt
         if (blind <= Hands.HOLD || frozen || at == null) {
             // Remembered for a while, so that a hand that comes back half closed after a short dropout still reads closed: forgetting at once
@@ -187,10 +215,12 @@ class PinchReader {
     }
 
     companion object {
-        /** A closed pinch opens when the tips have been apart for this long, or this far apart at once: seconds, metres. */
-        const val OPENING = 0.04f; const val WIDE = 0.05f
-        /** Almost a pinch: the tips within [NEAR] for [SETTLED] s after they were [CAME] apart, so not a fist at rest. [EVEN]: smoothing, s. */
+        /** A closed pinch opens when the tips have been apart for this long, or this much further apart at once: seconds, metres. */
+        const val OPENING = 0.04f; const val WIDE = 0.015f
+        /** Almost a pinch, before anything was learned: the tips within [NEAR] for [SETTLED] s after they were [CAME] apart, so not a fist at rest. [EVEN]: smoothing, s. */
         const val NEAR = 0.032f; const val SETTLED = 0.15f; const val CAME = 0.040f; const val EVEN = 0.04f
+        /** Not on its way open: no further apart than this over what a touch reads, metres. */
+        const val FIRM = 0.006f
     }
 }
 

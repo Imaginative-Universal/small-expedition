@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -44,6 +46,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jamesashley.expedition.kit.pressName
@@ -64,13 +67,21 @@ import kotlinx.coroutines.delay
 
 private val CORNER = RoundedCornerShape(12.dp)
 
-/** A printed card: canvas paper, corners of 12 dp and an ink frame 12 dp inside the edge. */
+/** The line height that goes with [size] sp. */
+private fun line(size: Int) = Type.line(size).sp
+
+/**
+ * A printed card: canvas paper, corners of 12 dp and an ink frame 12 dp inside the edge. The system's font scale is held at
+ * 1: the card is a fixed board in the room with fixed places, its type is already large, and larger type would be cut off.
+ */
 @Composable
 private fun Card(content: @Composable () -> Unit) {
-    Plate(Modifier.fillMaxSize(), corner = 12.dp, opens = false) {
-        Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().padding(12.dp).border(2.dp, Ink.Text, RoundedCornerShape(4.dp)))
-            content()
+    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) {
+        Plate(Modifier.fillMaxSize(), corner = 12.dp, opens = false) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().padding(12.dp).border(2.dp, Ink.Text, RoundedCornerShape(4.dp)))
+                content()
+            }
         }
     }
 }
@@ -81,9 +92,9 @@ private fun Band(top: Int, height: Int, content: @Composable () -> Unit) =
     Box(Modifier.offset(y = top.dp).fillMaxWidth().height(height.dp), contentAlignment = Alignment.Center) { content() }
 
 @Composable
-private fun Title(text: String, size: Int = 32, spacing: Int = 3) {
-    Band(26, 48) {
-        Text(text, fontSize = size.sp, fontFamily = Display, fontWeight = FontWeight.Bold, color = Ink.Text,
+private fun Title(text: String, size: Int = Type.HEADING, spacing: Int = 3) {
+    Band(20, 56) {
+        Text(text, fontSize = size.sp, lineHeight = line(size), fontFamily = Display, fontWeight = FontWeight.Bold, color = Ink.Text,
             letterSpacing = spacing.sp, textAlign = TextAlign.Center, maxLines = 1)
     }
     Band(76, 4) { Box(Modifier.width(336.dp).height(4.dp).background(Ink.CyanDim)) }
@@ -96,7 +107,7 @@ private fun Modifier.at(place: Place, cw: Int, ch: Int) =
 /** A button at its place: red with canvas letters for the [main] one, pale with an ink line for the others. */
 @Composable
 private fun Push(
-    place: Place, cw: Int, ch: Int, label: String, main: Boolean = false, size: Int = 26, spacing: Int = 1,
+    place: Place, cw: Int, ch: Int, label: String, main: Boolean = false, size: Int = Type.BUTTON, spacing: Int = 1,
     ink: Color = Ink.Text, onClick: () -> Unit,
 ) {
     Button(
@@ -106,7 +117,7 @@ private fun Push(
         else ButtonDefaults.buttonColors(containerColor = Ink.Raised, contentColor = ink),
         contentPadding = PaddingValues(0.dp),
         shape = CORNER,
-    ) { Text(label, fontSize = size.sp, fontWeight = FontWeight.Bold, fontFamily = Display, letterSpacing = spacing.sp, maxLines = 1) }
+    ) { Text(label, fontSize = size.sp, lineHeight = line(size), fontWeight = FontWeight.Bold, fontFamily = Display, letterSpacing = spacing.sp, maxLines = 1) }
 }
 
 /** The name, one line, the picture and Begin. */
@@ -118,8 +129,8 @@ fun TitlePanel(begin: () -> Unit) = TitlePanel(begin, journal = null)
 fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?) {
     val w = PanelSize.TITLE_W; val h = PanelSize.TITLE_H
     Card {
-        Title("SMALL EXPEDITION", 44, 4)
-        Band(90, 32) { Text("Hob went up early. He has not come back.", fontSize = 22.sp, color = Ink.Text, maxLines = 1) }
+        Title("SMALL EXPEDITION", Type.TITLE, 4)
+        Band(90, 32) { Text("Hob went up early. He has not come back.", fontSize = Type.SUB.sp, lineHeight = line(Type.SUB), color = Ink.Text, maxLines = 1) }
         Band(132, 180) {
             Box(Modifier.width(496.dp).height(176.dp)) {
                 PosterPicture(Modifier.fillMaxSize())
@@ -127,7 +138,7 @@ fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?) {
             }
         }
         Push(if (journal == null) Places.begin else Places.beginBesideJournal, w, h, "BEGIN", main = true, spacing = 6, onClick = begin)
-        if (journal != null) Push(Places.journal, w, h, "Ada's diary", size = 24, onClick = journal)
+        if (journal != null) Push(Places.journal, w, h, "Ada's diary", size = Type.MOVE, onClick = journal)
     }
 }
 
@@ -158,13 +169,13 @@ fun JournalPanel(
             }
         }
         if (chosen == null) {
-            Band(416, 72) { Text("Nothing in the diary yet.", fontSize = 22.sp, color = Ink.Text, maxLines = 1) }
+            Band(416, 72) { Text("Nothing in the diary yet.", fontSize = Type.LABEL.sp, lineHeight = line(Type.LABEL), color = Ink.Text, maxLines = 1) }
         } else {
-            Column(Modifier.offset(32.dp, 416.dp).size(440.dp, 72.dp), verticalArrangement = Arrangement.Center) {
-                Text(chosen.name, fontSize = 18.sp, lineHeight = 22.sp, fontFamily = Display, fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
-                Text(chosen.diary, fontSize = 20.sp, lineHeight = 24.sp, color = Ink.Text, maxLines = 2)
+            Column(Modifier.offset(32.dp, 408.dp).size(440.dp, 90.dp), verticalArrangement = Arrangement.Center) {
+                Text(chosen.name, fontSize = Type.CHOSEN.sp, lineHeight = line(Type.CHOSEN), fontFamily = Display, fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
+                Text(chosen.diary, fontSize = Type.CHOSEN.sp, lineHeight = line(Type.CHOSEN), color = Ink.Text, maxLines = 2)
             }
-            Push(Places.climbAgain, w, h, "Climb again", size = 24) { choose(chosen.id) }
+            Push(Places.climbAgain, w, h, "Climb again", size = Type.MOVE) { choose(chosen.id) }
         }
         val f = Places.free
         Box(Modifier.at(f, w, h).background(Ink.Raised, CORNER).border(2.dp, Ink.Text, CORNER)) {
@@ -172,7 +183,7 @@ fun JournalPanel(
                 val picture = photos[0]
                 val thumb = Modifier.padding(start = 6.dp).width(100.dp).height(60.dp)
                 if (picture == null) Woodcut(0, thumb) else Image(picture, contentDescription = null, modifier = thumb, contentScale = ContentScale.Crop)
-                Text(if (freeBest > 0) "Free Climb · Best $freeBest" else "Free Climb", fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                Text(if (freeBest > 0) "Free Climb · Best $freeBest" else "Free Climb", fontSize = Type.BUTTON.sp, lineHeight = line(Type.BUTTON), fontWeight = FontWeight.Bold,
                     fontFamily = Display, color = Ink.Text, maxLines = 1)
             }
             Cover(f.name) { choose(0) }
@@ -201,7 +212,7 @@ private fun Stamp(place: Place, e: JournalEntry, next: Boolean, chosen: Boolean,
             else Woodcut(e.id, Modifier.width(138.dp).height(84.dp), climbed = e.done)
             // Two lines: the longest names do not fit one at the smallest size allowed.
             Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                Text(e.name, fontSize = 18.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, fontFamily = Display, color = Ink.Text,
+                Text(e.name, fontSize = Type.STAMP.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, fontFamily = Display, color = Ink.Text,
                     textAlign = TextAlign.Center, maxLines = 2)
             }
         }
@@ -246,7 +257,7 @@ private fun Pennant(place: Place) {
 
 /**
  * The end of an expedition; [card] null: nothing to show yet. Won: [next] (the last expedition's is Free Climb), [move],
- * [again] and [quit]. Lost: [again] as Try again, [move] and [quit]. [photo] fills the 280 x 168 place for the photograph.
+ * [again] and [quit]. Lost: [again] as Try again, [move] and [quit]. [photo] fills the 300 x 180 place for the photograph.
  */
 @Composable
 fun ResultPanel(
@@ -257,16 +268,17 @@ fun ResultPanel(
     val words = remember(card) { cardWords(card) }
     val w = PanelSize.RESULT_W; val h = PanelSize.RESULT_H
     key(card) {
-        ResultFace(words.heading, card.there, words.figures, words.story, photo, signed = card.lost == null) {
+        ResultFace(words.heading, card.there, words.figures, words.story, photo, signed = card.lost == null,
+            hob = card.lost == null && card.level == LAST) {
             if (card.lost == null) {
-                Push(Places.next, w, h, words.main, main = true, onClick = next)
+                Push(Places.next, w, h, words.main, main = true, size = Type.NEXT, onClick = next)
                 Push(Places.restart, w, h, "Restart", onClick = again)
-                Push(Places.move, w, h, "Move the mountain", size = 22, onClick = move)
+                Push(Places.move, w, h, "Move the mountain", size = Type.MOVE, onClick = move)
             } else {
-                Push(Places.tryAgain, w, h, words.main, main = true, onClick = again)
+                Push(Places.tryAgain, w, h, words.main, main = true, size = Type.NEXT, onClick = again)
                 Push(Places.moveAlone, w, h, "Move the mountain", onClick = move)
             }
-            Push(Places.quit, w, h, "Quit", size = 18, ink = Ink.Red, onClick = quit)
+            Push(Places.quit, w, h, "Quit", size = Type.QUIT, ink = Ink.Red, onClick = quit)
         }
     }
 }
@@ -282,40 +294,68 @@ fun ResultPanel(result: Result?, again: () -> Unit, quit: () -> Unit) {
     val w = PanelSize.RESULT_W; val h = PanelSize.RESULT_H
     ResultFace(words.heading, result.there.toList(), words.detail, "", { m -> Woodcut(1, m) }) {
         Push(Places.tryAgain, w, h, "Restart", main = true, onClick = again)
-        Push(Places.quit, w, h, "Quit", size = 18, ink = Ink.Red, onClick = quit)
+        Push(Places.quit, w, h, "Quit", size = Type.QUIT, ink = Ink.Red, onClick = quit)
     }
 }
 
 @Composable
 private fun ResultFace(
     heading: String, there: List<Boolean>, figures: String, story: String,
-    photo: @Composable (Modifier) -> Unit, signed: Boolean = false, buttons: @Composable () -> Unit,
+    photo: @Composable (Modifier) -> Unit, signed: Boolean = false, hob: Boolean = false, buttons: @Composable () -> Unit,
 ) {
     Card {
-        // The longest heading is wider than the frame at 32 sp with its spacing.
-        Title(heading, if (heading.length > 18) 30 else 32, if (heading.length > 18) 2 else 3)
+        // The longest heading is wider than the frame at full size with its spacing.
+        val long = heading.length > 18
+        Title(heading, if (long) Type.HEADING_LONG else Type.HEADING, if (long) 2 else 3)
         val alone = story.isEmpty()
-        val left = if (alone) (PanelSize.RESULT_W - PHOTO_W) / 2 else 32
-        Box(Modifier.offset(left.dp, 86.dp).size(PHOTO_W.dp, PHOTO_H.dp)) {
+        val left = if (alone) (PanelSize.RESULT_W - Face.PHOTO_W) / 2 else Face.PHOTO_X
+        Box(Modifier.offset(left.dp, Face.PHOTO_Y.dp).size(Face.PHOTO_W.dp, Face.PHOTO_H.dp)) {
             photo(Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().border(2.dp, Ink.Text))
         }
-        if (!alone) Column(Modifier.offset((32 + PHOTO_W + 24).dp, 86.dp).size((PanelSize.RESULT_W - PHOTO_W - 88).dp, PHOTO_H.dp),
+        if (!alone) Column(Modifier.offset(Face.WORDS_X.dp, Face.WORDS_Y.dp).size(Face.WORDS_W.dp, Face.WORDS_H.dp),
             verticalArrangement = Arrangement.Center) {
             Diary(story)
             // Who is writing: without it "we" is nobody.
-            if (signed) Text("Ada", fontSize = 20.sp, fontStyle = FontStyle.Italic, color = Ink.Text, modifier = Modifier.align(Alignment.End))
+            if (signed) Text("Ada", fontSize = Type.SIGN.sp, lineHeight = line(Type.SIGN), fontStyle = FontStyle.Italic, color = Ink.Text,
+                modifier = Modifier.align(Alignment.End))
         }
-        Band(258, 24) { Text(figures, fontSize = 22.sp, color = Ink.Text, maxLines = 1) }
-        // Air under the names: the main button starts at 376.
-        Band(286, 66) { RollCall(there) }
+        val who = below(there)
+        if (who == null && !hob) {
+            Band(Face.ALONE_Y, Face.ALONE_H) { Figures(figures, Type.FIGURES_ALONE) }
+        } else {
+            Band(Face.FIGURES_Y, Face.FIGURES_H) { Figures(figures, if (figures.length > 36) Type.FIGURES_LONG else Type.FIGURES) }
+            Band(Face.BELOW_Y, Face.BELOW_H) { if (who != null) Words(who) else HobIsBack() }
+        }
         buttons()
     }
 }
 
-/** The photograph, 5 to 3 like the wood-cuts. */
-private const val PHOTO_W = 280
-private const val PHOTO_H = 168
+@Composable
+private fun Figures(text: String, size: Int) =
+    Text(text, fontSize = size.sp, lineHeight = line(size), color = Ink.Text, maxLines = 1)
+
+@Composable
+private fun Words(text: String) =
+    Text(text, fontSize = Type.BELOW.sp, lineHeight = line(Type.BELOW), fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
+
+/** The one dot that is news, on the last card: his grey parka under the red cap. */
+@Composable
+private fun HobIsBack() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Canvas(Modifier.size(48.dp)) {
+            val r = 18.dp.toPx()
+            val at = Offset(size.width / 2f, size.height - r - 2.dp.toPx())
+            parka(Paint.hob, at, r, true)
+            val cap = Path().apply {
+                moveTo(at.x - r, at.y - r * 0.45f); lineTo(at.x + r * 0.15f, at.y - r * 1.75f); lineTo(at.x + r, at.y - r * 0.45f); close()
+            }
+            drawPath(cap, Color(Paint.RED.argb))
+            drawPath(cap, Color(Paint.INK.argb), style = Stroke(2.dp.toPx()))
+        }
+        Words("Hob is coming home.")
+    }
+}
 
 /** Handwriting's pace and the pause before the pen starts, in which the photograph is looked at. */
 private const val LETTERS_PER_SECOND = 14f
@@ -340,25 +380,9 @@ private fun Diary(line: String) {
             append(line.substring(0, n))
             withStyle(SpanStyle(color = Color.Transparent)) { append(line.substring(n)) }
         },
-        fontSize = 26.sp, lineHeight = 34.sp, color = Ink.Text, maxLines = 5,
+        fontSize = Type.DIARY.sp, lineHeight = Type.DIARY_LINE.sp, color = Ink.Text, maxLines = 5,
         modifier = Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { shown = line.length },
     )
-}
-
-/** Six or seven parka-coloured dots with their names; filled for those who reached the highest flag. */
-@Composable
-private fun RollCall(there: List<Boolean>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (i in 0 until there.size.coerceAtMost(NAMES.size)) {
-            val on = there[i]
-            Column(Modifier.width(64.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Canvas(Modifier.size(40.dp)) {
-                    parka(Paint.parkas.getOrElse(i) { Paint.hob }, Offset(size.width / 2f, size.height / 2f), size.minDimension / 2f - 2.dp.toPx(), on)
-                }
-                Text(NAMES[i], fontSize = 18.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) Ink.Text else Ink.Text2, maxLines = 1)
-            }
-        }
-    }
 }
 
 /** Sound and music in steps 0..5 and the hand. Every press calls [change] with all three; the caller keeps them. */
@@ -381,7 +405,7 @@ fun SettingsPanel(sound: Int, music: Int, leftHanded: Boolean, change: (sound: I
 @Composable
 private fun Label(text: String, top: Int) =
     Box(Modifier.offset(32.dp, top.dp).size(76.dp, 72.dp), contentAlignment = Alignment.CenterStart) {
-        Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
+        Text(text, fontSize = Type.LABEL.sp, lineHeight = line(Type.LABEL), fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
     }
 
 /**
@@ -404,7 +428,7 @@ private fun Step(place: Place, step: Int, value: Int, choose: () -> Unit) {
             if (step == value) drawRect(fill, Offset(pad, foot + 4.dp.toPx()), Size(size.width - pad * 2, 5.dp.toPx()))
         }
         if (step == 0) Box(Modifier.fillMaxSize().padding(bottom = 12.dp), contentAlignment = Alignment.BottomCenter) {
-            Text("Off", fontSize = 18.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = Ink.Text, maxLines = 1)
+            Text("Off", fontSize = Type.LABEL.sp, lineHeight = line(Type.LABEL), fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = Ink.Text, maxLines = 1)
         }
         Cover(place.name, choose)
     }

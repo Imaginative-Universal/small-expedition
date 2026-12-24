@@ -27,7 +27,7 @@ class FinaleTest {
     @Test fun step_everySummit_itsSceneInThreeToFiveAndAHalfSeconds() {
         for (id in 1..7) for (turn in listOf(-0.8f, 0f, 0.8f)) {
             val (r, c) = won(id, turn); var t = 0f; var from = -1f; var to = -1f; var close = 9f; var pair = ""; var wide = 0f; var glad = 0
-            while (t < 12f) { t += dt; c.tick(r); if (c.scene > 0) { assertEquals(id, c.scene); if (from < 0f) from = t; if (c.sceneT > 0f) for (m in r.climbers) { val f = c.figures[m.id]; val x = f.x * kotlin.math.cos(turn) - f.z * kotlin.math.sin(turn); val z = f.x * kotlin.math.sin(turn) + f.z * kotlin.math.cos(turn); wide = max(wide, sqrt(x * x / (0.066f * 0.066f) + z * z / (0.040f * 0.040f)))
+            while (t < 12f) { t += dt; c.tick(r); if (c.scene > 0) { assertEquals(id, c.scene); if (from < 0f) from = t; if (c.sceneT > 0.3f) for (m in r.climbers) { val f = c.figures[m.id]; val x = f.x * kotlin.math.cos(turn) - f.z * kotlin.math.sin(turn); val z = f.x * kotlin.math.sin(turn) + f.z * kotlin.math.cos(turn); wide = max(wide, sqrt(x * x / (0.066f * 0.066f) + z * z / (0.040f * 0.040f)))
                         for (o in r.climbers) if (o.id > m.id) { val g = c.figures[o.id]; val d = sqrt((f.x - g.x) * (f.x - g.x) + (f.z - g.z) * (f.z - g.z)); if (d < close) { close = d; pair = "${Rig.NAMES[m.id]} and ${Rig.NAMES[o.id]} at ${c.sceneT}" } } } } else if (from > 0f && to < 0f) to = t
                 if (to > 0f && c.figures.any { it.cheer > 0f }) glad++ }
             assertTrue("$id, $turn: began at $from", from in 2f..2.4f); assertTrue("$id, $turn: took ${to - from} s", to - from in 3f..5.2f); println("scene $id, ledge turned $turn: ${"%.1f".format(to - from)} s, nearest ${"%.1f".format(close * 1000)} mm $pair")

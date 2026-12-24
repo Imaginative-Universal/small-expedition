@@ -63,14 +63,16 @@ private class Head : Ear { var at = P3(0f, 0f, 0f); override val x get() = at.x;
 
 /** The app's MusicOut without a speaker. */
 private class Deck : Player {
-    val band = Band().apply { tune() }; private val fader = Fader(); private var level = 0f; private val out = FloatArray(FRAME * 2)
+    val band = Band().apply { tune() }; private val fader = Fader(); private var level = 0f
     override val pass get() = band.pass
     /** What was struck, and when the band began it. */
     val struck = ArrayList<Piece>()
-    override fun cue(wait: Float, hush: Float) = band.cue(wait, hush)
-    override fun strike(p: Piece?, wait: Float) { if (p != null) struck += p; band.strike(p, wait) }
+    override fun cue(wait: Float, hush: Float) = band.cue((wait - LATE).coerceAtLeast(0f), hush)
+    override fun strike(p: Piece?, wait: Float) { if (p != null) struck += p; band.strike(p, wait - LATE) }
+    /** What is made ahead, as in the app. */
+    private val ahead = ArrayDeque<FloatArray>()
     override fun feed(gains: FloatArray, level: Float) { band.want(gains); this.level = level }
-    fun mix(to: FloatArray) { val a = fader.now; val b = fader.step(true, level, DT); band.render(out, FRAME); for (i in 0 until FRAME) { val g = a + (b - a) * (i + 1) / FRAME; to[i * 2] += out[i * 2] * g; to[i * 2 + 1] += out[i * 2 + 1] * g } }
+    fun mix(to: FloatArray) { val a = fader.now; val b = fader.step(true, level, DT); while (ahead.size <= Fader.AHEAD / FRAME) ahead.addLast(FloatArray(FRAME * 2).also { band.render(it, FRAME) }); val out = ahead.removeFirst(); for (i in 0 until FRAME) { val g = a + (b - a) * (i + 1) / FRAME; to[i * 2] += out[i * 2] * g; to[i * 2 + 1] += out[i * 2 + 1] * g } }
 }
 
 /** One take: everything that plays goes to one strip. */
@@ -154,7 +156,7 @@ private fun mix(dir: File) {
     val dawn = b.log.first { it.second == "music: dawn" }.first; wav(File(dir, "dawn.wav"), b.strip(dawn - 6f, 6f + DAWN + 14f)); println("dawn: the flag at 6.0 s, the light at the camp at %.1f s".format(6f + DAWN))
     // Every summit: the last flag, the fanfare, the scene's own bars and the theme after them; 8 as long as they sing.
     for (id in 1..8) {
-        val t = Take(); val s = play(id, false, Skill.average, t, 1, rocks) { _, _, _ -> }; val end = t.clock; stay(s, t, if (id == 8) 52f else 20f)
+        val t = Take(); val s = play(id, false, Skill.average, t, 1, rocks) { _, _, _ -> }; stay(s, t, if (id == 8) 52f else 20f); val end = t.log.first { it.second == "music: Summit" }.first
         val at = t.log.firstOrNull { it.second.startsWith("music: scene") }; println("summit $id: ${at?.second} at %.1f s of the file".format((at?.first ?: 0f) - end + 1f)); wav(File(dir, "summit$id.wav"), t.strip(end - 1f, if (id == 8) 50f else 17f))
     }
     // The pastimes one by one, as loud as in the game, over the camp's air and its one voice.
@@ -163,6 +165,8 @@ private fun mix(dir: File) {
     println("pastimes: " + Idle.values().withIndex().joinToString { (i, x) -> "%.1f ${x.snd.label}".format(3f + 3.5f * i) }); wav(File(dir, "pastimes.wav"), c.strip(0f, c.clock))
 }
 private const val TITLE = 12
+/** Seconds the band's work lies ahead of the ear. */
+private const val LATE = (Fader.AHEAD / FRAME) * DT
 
 private fun said(t: Take, a: Float, b: Float) = t.log.filter { it.first in a..b && !it.second.startsWith("wind: N") }.joinToString("; ") { "%.0f %s".format(it.first - a, it.second.substringBefore(": near").substringBefore(", pan")) }
 

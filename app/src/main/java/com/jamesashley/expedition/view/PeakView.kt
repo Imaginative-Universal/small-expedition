@@ -129,7 +129,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         figures = OneMesh(root, FIGURES, centre, half); made++; delay(PAUSE)
         if (ctx.autoplay) { hands = dyn("peak hands", HAND_CAP, centre, half); delay(PAUSE) }
 
-        val bake = BakeMesh(); val tints = skies.map { Tint().set(it) }; val bands = withContext(Dispatchers.Default) { skies.map { rock.bands(it, stand.on) } }; val rims = HashMap<String, FloatArray>()
+        val bake = BakeMesh(); val tints = skies.map { Tint().set(it) }; val bands = withContext(Dispatchers.Default) { Depth.far(mesh).let { far -> skies.map { Depth.bands(mesh, rock.bands(it, stand.on), it, pieces, rock.level, far) } } }; val rims = HashMap<String, FloatArray>()
         for ((n, p) in pieces.withIndex()) {
             val coats = tints.mapIndexed { i, t -> prop(rockMesh(bake, "rock $n", p, t, bands[i], rock.level)).also { delay(PAUSE) } }
             rocks.add(Rock(p, coats, p.facets.minOf { f -> min(mesh.pos[f * 9 + 1], min(mesh.pos[f * 9 + 4], mesh.pos[f * 9 + 7])) }, p.facets.maxOf { f -> max(mesh.pos[f * 9 + 1], max(mesh.pos[f * 9 + 4], mesh.pos[f * 9 + 7])) }, p.facets.map { f -> (mesh.pos[f * 9 + 1] + mesh.pos[f * 9 + 4] + mesh.pos[f * 9 + 7]) / 3 }.sorted()[p.facets.size / 2])); if (p.part == Part.Ledge) rims[p.key] = turned(Cutter.rim(mesh, p))
@@ -154,7 +154,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
      */
     fun reset(run: Run) {
         if (meshes.gone) return
-        level = run.level ?: level; quick = true; rise = 0f; clock = 0f
+        level = run.level ?: level; quick = true; came = false; rise = 0f; clock = 0f
         cast = Cast(cast.figures.map { it.rig }); live.reset(cast)
         // Until the empty mesh has reached the screen, four sends long, the old ropes are out of sight.
         stillBody?.move(PARKED)
@@ -162,7 +162,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         for (r in rocks) { for (c in r.coats) c.hide(); r.now = home; r.from = -1; r.swell = 1f; r.fallen = 0f; r.tipped = false }
         for (p in pegs) { p.prop.hide(); spare.add(p.prop) }; pegs.clear(); promise.hide(); promised = false
         for (c in coils) c.hide(); coilOn = null; coilSize = 0f; coilShown = -1; coilHop = 0f
-        for (p in poles) p.hide(); poleSize.fill(0f); find?.hide(); foundSize = 0f; wooden.hide(); lamp.hide(); lampLit.hide(); tent.hide()
+        for (p in poles) p.hide(); poleSize.fill(0f); find?.hide(); mound?.hide(); foundSize = 0f; wooden.hide(); lamp.hide(); lampLit.hide(); tent.hide()
         basket?.hide(); block?.hide(); wheel?.hide(); gallows?.hide()
         for (p in suns) p.hide(); card?.hide(); bolt?.hide(); for ((p, _) in clouds) p.hide(); shown.fill(0f)
         skyNow = level.sky; paintSky(level.sky)
@@ -200,7 +200,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     private lateinit var lamp: Prop; private lateinit var lampLit: Prop
     private lateinit var wooden: Prop
     private var basket: Prop? = null; private var block: Prop? = null; private var wheel: Prop? = null; private var gallows: Prop? = null; private var wheelTurn = 0f
-    private var find: Prop? = null; private var foundSize = 0f
+    private var find: Prop? = null; private var mound: Prop? = null; private var foundSize = 0f
     private val coils = ArrayList<Prop>(); private var coilOn: Anchor? = null; private var coilSize = 0f; private var coilShown = -1; private var coilHop = 0f
     private val poles = ArrayList<Prop>(); private val poleSize = FloatArray(PeakLive.FLAGS)
     /** A peg or a hold in the room: a small ledge that comes and goes with its anchor. */
@@ -219,7 +219,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         val pole = baked("pennant pole") { it.model(shed["pennant"], stand.yaw) { p -> p == "pole" } }; repeat(level.legs.size) { poles.add(prop(pole)) }; delay(PAUSE)
         pegMesh = baked("peg ledge") { Scenery.peg(it); it.model(shed["tie_ring"], stand.yaw); it.push(); it.shift(0f, -10f, -20f); it.model(shed["peg"], stand.yaw); it.pop() }
         repeat(3) { spare.add(prop(pegMesh)) }; promise = prop(pegMesh); delay(PAUSE)
-        level.find?.let { f -> FINDS[f.what]?.let { find = model(it, byFind) } ?: Log.w(Kit.TAG, "peak: no model for the find '${f.what}'") }
+        level.find?.let { f -> FINDS[f.what]?.let { find = model(it, byFind) { p -> p != "mound" }; if (shed[it].parts.any { p -> p.name == "mound" }) mound = model(it, byFind) { p -> p == "mound" } } ?: Log.w(Kit.TAG, "peak: no model for the find '${f.what}'") }
         if (level.haul != null) { basket = model("basket", byBasket); block = model("pulley", byPulley) { it == "block" }; 
             // Baked about its own axle, which the model has 24 mm under the hook.
             wheel = prop(baked("pulley wheel") { it.shift(0f, AXLE, 0f); it.model(shed["pulley"], stand.yaw) { p -> p == "wheel" } }, byPulley); delay(PAUSE)
@@ -247,7 +247,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
 
     // ---- the frame
 
-    private var fade = 1f
+    private var fade = 1f; private var came = false
     /** Puts [p] at a place of the mountain's frame, turned with it by [more] beside, [size] times as big; [fade] draws all toward the foot. */
     private fun put(p: Prop, x: Float, y: Float, z: Float, size: Float, more: Float = 0f, turn: Quat? = null) {
         val c = cos(stand.yaw); val s = sin(stand.yaw); val k = fade
@@ -263,7 +263,9 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     /** Once a frame. [events] are this frame's, oldest first; [fade] 0..1 is the chapter coming in or going. */
     fun draw(run: Run, events: List<Event>, dt: Float, fade: Float) {
         if (meshes.gone) return // after Quit the kit still turns a few frames
-        clock += dt; this.fade = smooth(fade); val before = rise
+        clock += dt; val before = rise
+        // It comes by rising, not by growing from nothing as well: what stood there before it stands on. Only when it goes does it follow [fade].
+        this.fade = if (came) smooth(fade) else 1f; if (fade >= 1f) came = true
         rise += dt * if (quick) Rise.LONG / QUICK else 1f
         sky(run, dt); rock(run, dt, before); camp(run, dt); anchors(run, dt); coil(run, dt); things(run, dt); weather(run, dt)
         val night = night(run, dt); shades(night)
@@ -366,9 +368,10 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         val a = run.anchors.firstOrNull() ?: return; tentAt = a.at
         // The tent has stood since it was put down (CampView): the rock lifts it.
         for (i in rocks.indices) if (rocks[i].piece.key == a.key) { Rise.at(rocks[i].piece, rise, spot); break }
-        on(tent, a, TENT_U, TENT_V, 1f, up = if (risen) 0f else spot[1] - (a.at.y - stand.foot.y))
-        val night = skyNow == Sky.Night || level.day > 0f && run.daylight < 0.2f; val k = Rise.things(rise)
-        (if (night) lamp else lampLit).hide(); on(if (night) lampLit else lamp, a, LAMP_U, LAMP_V, k)
+        val up = if (risen) 0f else max(spot[1], if (stand.on == Base.Cloud) Bank.CAMP else 0f) - (a.at.y - stand.foot.y)
+        on(tent, a, TENT_U, TENT_V, 1f, up = up)
+        val night = skyNow == Sky.Night || level.day > 0f && run.daylight < 0.2f; 
+        (if (night) lamp else lampLit).hide(); on(if (night) lampLit else lamp, a, LAMP_U, LAMP_V, 1f, up = up)
         // The leg's flags, each behind its ledge's middle.
         for (i in run.anchors.indices) {
             val f = run.anchors[i]; if (f.flag <= 0) continue; val n = (f.flag - 1).coerceIn(0, poles.size - 1)
@@ -418,7 +421,8 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         find?.let { p ->
             val a = level.find?.let { anchor(run, it.ledge) }
             if (a != null && (a.planted || a.flag == 0 && run.phase == Phase.Done)) foundSize = (foundSize + dt / 0.4f).coerceAtMost(1f)
-            findAt = a?.at; if (a != null) on(p, a, 0.040f, -0.016f, Rise.pop(foundSize, 0.10f))
+            findAt = a?.at; if (a != null) { val k = Rise.pop(foundSize, 0.10f); mound?.let { on(it, a, 0.040f, -0.016f, k) }; val h = cast.held
+                if (h.on) { p.put(h.x, h.y, h.z, k * h.size * fade, yawQuat(h.yaw)); findAt = P3(h.x, h.y, h.z) } else on(p, a, 0.040f, -0.016f, k) }
         }
         val b = run.basket
         if (b != null) {

@@ -15,7 +15,9 @@ The full game's rules where they differ from `rope-and-party.md`; everything not
 3. A leg with `flag = false` plants and shows nothing, and is done in the same way.
 4. When the last goal is reached the party gathers there; when all stand on it the run is `Done`. A level with a `day` ends at dusk as well: then everybody is brought back to a ledge first, whatever they were doing, so nobody ends in the air, on a rope or in the basket.
 5. A run may start at any leg: the ways before are strung as far as ropes go, fixed, and their flags planted.
-6. Pace: `speed` x `trekPace` (0.06 m/s) while there is something left to string. Once the way to the goal is whole they go as quickly as it takes for the last of them to be there in about `trekSoon`, never slower than that and never quicker than `speed` x `trekHurry`. Slopes slow them by `trekSlow`, less than in the slice.
+6. Pace: `speed` x `trekPace` (0.06 m/s) while there is something left to string. Once the way to the goal is whole they go as quickly as it takes for the last of them to be there in about `trekSoon`, never slower than that and never quicker than `speed` x `trekHurry`. Slopes slow them by `trekSlow`, less than in the slice. While the player can tie nothing until they are across, they go at that hurried pace too, and those behind the others go at `speed` x `trekBehind`.
+7. When a flag is planted, only those cheer on the spot who have nowhere to go; whoever still has a way to it walks on at once, cheering.
+8. In the camp everybody has a place of their own, in front of the tent or beside it: clear of tent, lamp, coil and basket, and seen from the seat nobody hides another or the ring to pinch.
 
 ### Rope ends (decision 3)
 1. By hand, first match: a ledge or peg within `catchR` (`catchFirst` for the run's first rope); a surface within `catchR`, rock or room, whichever is nearer; else the rope recoils, free. By gaze: a ledge within `gazeWide`; else the surface looked at; else it recoils.
@@ -27,7 +29,8 @@ The full game's rules where they differ from `rope-and-party.md`; everything not
 7. A peg holds `pegRoom` climbers, whatever brings them there. The others queue on the rope before it, `spacing` apart, and turn round if the climb goes on elsewhere. Riders of a zip line brake and hang from it in the same row, moving up as places come free; cut off together with the peg, they come back together. The carved or open hand sets down no more than fit. Whoever would be put on a full peg is put on the ledge they came from.
 8. A ledge of snow takes no rope at either end.
 9. The ghost rope of a hand pull lights only on ledges and the real room, never on bare rock: eyes rest on rock all the time. The rope's end in free air does not keep it out, although the air takes no pegs here. What does: the end or the hand within `cancelR` of its start, the fingers at an anchor or at rock they may not tie to, a ledge the coil cannot reach, or one nearer to the eye than `ghostMin` (the hand reaches that itself).
-10. By gaze, what is nearer to the look is taken: a rope only when it is more than `gazeRing` nearer than a ledge, both within `gazeTight`. What lights is what a pinch takes.
+10. By gaze, what is nearer to the look is taken: a rope only when it is more than `gazeRing` nearer than a ledge, both within `gazeTight`. What lights is what a pinch takes; the basket's handle lights too (`Target.Basket`).
+11. Before the first rope of a climb is tied, a hand that tracking lost in a pull and that comes back open within `lossGrace`, `catchFirst` from a ledge a rope may go to, has let go there: the rope is tied. Not by gaze, not back at the start of the pull, and never after the first rope, even if that one is gone: from then on, as in the slice, a lost hand ties nothing. (Room lane, `production/qa/first-rope.md`; provisional.)
 
 ### No dead ends (decision 4)
 1. After every change of ropes or coil, and whenever somebody arrives at a ledge, the run looks for the way from the party to the goal that needs the least new rope. Ropes that hang are free; new ones count at their real length, only where they can be climbed and are clear of rock. New pegs are not counted.
@@ -36,7 +39,7 @@ The full game's rules where they differ from `rope-and-party.md`; everything not
 4. Without a way to the goal the party goes to the far end of the newest rope from which the coil can still reach the goal, along any further ropes that lead on from there, and waits. So two ropes in a row draw them to the end of the second, in whatever order they were tied.
 5. The climb goes on from the leg's start; if ropes behind the party were taken away, from the ledge where most of them stand, if the coil gets them on from there.
 6. Whoever is cut off from that ledge for `trekStrand` tumbles off, and after `respawn` comes out there, not at the camp: they lose seconds, not the mountain. The same after a fall.
-7. No pinch for `trekIdle` (`idleHint` before the first rope) with a rope to tie: the ghost hand shows the next one. It starts where the party gathers, and it shows only what can be done now: both ledges are there, the coil has the rope, nothing is in the way. A rope that has to come back first pulses instead. Whoever hangs for `hangHint` pulses too. So nobody waits 10 s without an offer, whatever is left to do.
+7. No pinch for `trekIdle` (`idleHint` before the first rope) with a rope to tie: the ghost hand shows the next one. It starts where the party gathers, and it shows only what can be done now: both ledges are there, the coil has the rope, nothing is in the way. It shows the level's own way as long as the rope for the rest of it is there, else the way that takes the least new rope. A rope that has to come back first pulses instead. Whoever hangs for `hangHint` pulses too. So nobody waits 10 s without an offer, whatever is left to do.
 8. If the next rope can only be tied from a ledge they have left, they walk back there; before that a too steep rope beside them is tugged at and comes off.
 9. Last resort: with all of the stretch's rope back on the coil and still too little for any way, the coil grows by what is missing.
 
@@ -59,7 +62,9 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 7. The look for dead ends asks at the start of a stretch whether ropes alone can do it. If not, the palm counts as a way between any two ledges within `palmFar`, no rope is ever marked, and the ghost hand shows an open palm (`Cue.flat`) until somebody has stood on one.
 8. Once the carved hand has set everybody down it goes after `woodDone`, and nobody steps on it again until it is called to that ledge.
 9. They step off, and do not step on, where a rope of this stretch leads on.
-10. Those left behind by the hand wait `palmStrand` for a second trip (their ledge pulses after `strayPulse`; the clock rests while the palm is in use), then come alone.
+10. A rope pulled away from its ledge and brought back to it by the eyes is a rope thought better of: it never calls the carved hand. Drawn on to another ledge from where the hand lies, it still sends it there.
+11. A hand somebody stands on that has not moved, with nobody stepping on or off, for `palmHint` shows the ghost palm from where it is to the goal, or to the next ledge if the goal is further than `palmFar`.
+12. Those left behind by the hand wait `palmStrand` for a second trip (their ledge pulses after `strayPulse`; the clock rests while the palm is in use), then come alone.
 
 ### Night (levels with `Idea.Night`, while the sky is Night)
 1. The sky is the level's, then that of the last leg begun that names one. Under any other sky nothing here applies and `Run.lantern` is null.
@@ -78,11 +83,12 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 ### Haul (levels with a `haul`)
 1. A basket hangs from a pulley over `top`, its load at `bottom`. The handle, or the rope above it, is taken within `haulGrab`, or by gaze within `gazeWide`, when no ledge, rope or hanging climber is nearer to the fingers or the look. When only the basket is missing it is favoured: by hand over ledges and ropes, by gaze by 2 degrees.
 2. Pulling down raises it: `haulPull` metres of rope for the whole way, `haulNotches` notches. Let go, it slips back by `haulSlip` a second to the last notch, never further. The other hand can take hold before the first lets go.
-3. It can be pulled from the start where it stands in the camp, else in the leg with `basket`. That leg is done when somebody is at the goal and the basket is up; when only the basket is missing the ghost hand pulls down from the handle.
+3. It can be pulled from the start where it stands in the camp, else in the leg with `basket`. That leg is done when somebody is at the goal and the basket is up; when only the basket is missing the ghost hand pulls down from the handle, 1.2 notches far, so that a pull copied from it holds.
 
 ### The seventh climber, and the way home
 1. Where the haul's `bottom` is not the camp, Hob (6) sits in the basket from the leg with `basket` on. When it is up he climbs out at `top` and goes with the others; he is then the last on every zip line.
 2. On a last leg with `flag = false` in a level with the palm, the run is `Done` when all of them stand on a palm at the goal: the player's, or the carved hand, which comes by itself `woodComes` after the first of them is home without a hand held out. They stay on it.
+3. A stretch without a flag names its goal from its first moment (`Run.home`): that ledge is marked at once, with a mark of its own and not with the "hand here" pulse, which asks for a pinch; and after `homeIdle` the ghost hand shows the level's own way there, on level 8 the one slide from the summit to the camp.
 
 ## Edge Cases
 - **Several ropes must go before any way opens**: all are marked together and go together.
@@ -95,18 +101,19 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 ## Tuning Knobs
 | Name | Value | Safe range | Affects |
 |---|---|---|---|
-| `trekPace`, `trekHurry` | 1.5, 3.8 | 1-2, 2.5-4 | pace of the climb; the quickest they hurry |
-| `trekSoon`, `trekSlow` | 7.5, 0.3 | 6-9, 0.2-0.6 | how long the last walk of a leg takes; how much slopes slow them |
+| `trekPace`, `trekHurry` | 1.5, 5 | 1-2, 2.5-6 | pace of the climb; the quickest they hurry |
+| `trekBehind` | 2.6 | 1.5-3 | pace of those behind while others wait |
+| `trekSoon`, `trekSlow` | 6, 0.3 | 5-9, 0.2-0.6 | how long the last walk of a leg takes; how much slopes slow them |
 | `zipPull`, `zipDrag` | 1.7, 1.4 | 0.8-2, 1-2.5 | how a zip line gathers speed |
 | `zipLeast`, `zipMost`, `zipGap` | 0.20, 0.55, 0.12 | 0.1-0.25, 0.4-0.8, 0.10-0.25 | slowest and fastest ride, distance between riders |
-| `flyTime`, `flyFar`, `flyUp`, `flyBack` | 4.5, 0.16, 0.05, 1 | 3.5-6, 0.10-0.25, 0.03-0.08, 1-3 | time and room to catch the last rider; what missing him costs |
+| `flyTime`, `flyFar`, `flyUp`, `flyBack` | 3.8, 0.16, 0.05, 0.5 | 3.5-6, 0.10-0.25, 0.03-0.08, 0.3-3 | time and room to catch the last rider; what missing him costs |
 | `palmTouch`, `palmDwell` | 0.12, 0.35 | 0.10-0.14, 0.2-0.6 | when a hand counts as beside a ledge |
 | `palmOn`, `palmOff`, `palmPause` | 0.45, 0.30, 2.5 | 0.3-0.7, 0.2-0.5, 1.5-4 | rhythm of stepping on and off |
 | `palmCalm`, `palmFast` | 0.32, 0.60 | 0.25-0.4, 0.45-0.8 | speed at which they stand, and all sit |
 | `palmFlat`, `palmTilt` | 0.45, 0.10 | 0.3-0.6, 0.05-0.2 | how flat a hand must be |
 | `palmFar`, `palmStrand` | 0.75, 10 | 0.6-1, 10-20 | what the solver trusts the palm with; when stragglers come alone |
 | `woodSpeed`, `woodOff`, `woodRest` | 0.24, 0.085, 6 | 0.15-0.3, 0.07-0.1, 4-10 | the carved hand |
-| `woodDone`, `woodComes` | 0.8, 10 | 0.5-1.5, 6-12 | when it goes once empty; when it comes by itself at the end |
+| `woodDone`, `woodComes` | 0.8, 5 | 0.5-1.5, 4-12 | when it goes once empty; when it comes by itself at the end |
 | `rimW`, `rimD`, `campW`, `campD`, `rimUp` | 0.072, 0.050, 0.086, 0.055, 0.0045 | as the rock is drawn | where ropes leave a ledge |
 | `pegW`, `pegD`, `pegRoom`, `pegDwell`, `pegNear` | 0.037, 0.027, 3, 0.4, 0.06 | as drawn, 2-4, 0.3-0.6, 0.04-0.08 | a peg's little ledge; how sure a peg has to be |
 | `lampWide`, `lampPool`, `lampGrace`, `lampHint` | 6, 0.11, 0.3, 3 | 5-8, 0.08-0.15, 0.2-0.6, 2-6 | the lantern |
@@ -118,6 +125,8 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 | `wasteTime` | 8 | 5-9 | how long a spoiling rope pulses |
 | `trekStrand` | 6 | 4-8 | help for whoever is cut off |
 | `trekIdle` | 8 | 5-9 | when the ghost hand helps |
+| `homeIdle` | 2.5 | 1.5-4 | the ghost hand on the way home |
+| `palmHint` | 4 | 3-6 | when a loaded hand is shown where to go |
 | `hangHint` | 4 | 3-8 | when somebody who hangs pulses |
 | `gazeRing` | 1 | 0.5-2 | degrees by which a rope must be nearer to the look than a ledge |
 | `ghostMin` | 0.50 | 0.50-0.70 | what the ghost rope leaves to the hand |

@@ -156,6 +156,8 @@ internal class Spill(private val m: Massif, private val top: Tabletop) {
         lap("cut"); val snow = Snow(); val sk = Skinner(snow, Skinner.THREADS, 0.0115f)
             .ready().skin(); lap("skin ${sk.tris}"); val want = min(MOST, sk.tris)
         val thin = Thin(sk) { _, _, _ -> false }.to(want); val sun = Tones.toward(m.level.sky)
+        // The thinning may push a corner a little under what lies below.
+        for (i in 0 until thin.points) if (thin.v[i * 3 + 1] < least) thin.v[i * 3 + 1] = least
         for (f in 0 until thin.tris) { fun p(k: Int) = thin.t[f * 3 + k].let { P3(thin.v[it * 3], thin.v[it * 3 + 1], thin.v[it * 3 + 2]) }
             o.snow(p(0), p(1), p(2), RockMesh.SNOW, sun) }
         val snowEnd = o.n; lap("thin"); icicles(o, thin, sun)

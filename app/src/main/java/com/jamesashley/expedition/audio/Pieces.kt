@@ -19,26 +19,26 @@ internal enum class Piece(val seconds: Float, vararg val lines: Line) {
 
     /** 1, "He dropped a mitten. We follow.": up it goes, everyone hops, and off, with the tune still open. */
     MITTEN(4.1f,
-        Line(Tool.Box, 0.44f, 0.10f, 0.35f, at("0.35:74:.7 .60:79:.8 .85:83:.9 1.15:81:1 1.70:83:.7 1.91:84:.7 2.12:86:.9 2.54:83:.6 2.75:79:.7 3.05:81:.7 3.32:86:1")),
-        Line(Tool.Bass, 0.44f, 0.20f, 0.20f, at("1.15:50:1 1.70:55:1 1.91:62:.5 2.12:59:.8 2.33:62:.5 2.54:52:.9 2.75:64:.5 3.05:57:.8 3.32:50:1 3.6:57:.4"))),
+        Line(Tool.Box, 0.44f, 0.10f, 0.35f, at("0.45:74:.7 .70:79:.8 .95:83:.9 1.25:81:1 1.70:83:.7 1.91:84:.7 2.12:86:.9 2.54:83:.6 2.75:79:.7 3.05:81:.7 3.32:86:1")),
+        Line(Tool.Bass, 0.44f, 0.20f, 0.20f, at("1.25:50:1 1.70:55:1 1.91:62:.5 2.12:59:.8 2.33:62:.5 2.54:52:.9 2.75:64:.5 3.05:57:.8 3.32:50:1 3.6:57:.4"))),
 
     /** 2, "His campfire is cold.": the tune sets out in the minor and shivers; the cup is empty. */
     COLD(4.6f,
-        Line(Tool.Zither, 0.42f, -0.10f, 0.45f, at("0.2:62:.8 .55:67:.8 .9:70:.9 1.35:69:.9") + shiver(1.45f, 1.5f, 81, 82)),
-        Line(Tool.Glass, 0.22f, 0.35f, 0.70f, at("0.9:91:.7 1.4:93:.8 2.9:86:.7")),
+        Line(Tool.Zither, 0.42f, -0.10f, 0.45f, at("0.4:62:.8 .65:67:.8 .9:70:.9 1.2:69:1") + shiver(1.35f, 1.55f, 81, 82)),
+        Line(Tool.Glass, 0.22f, 0.35f, 0.70f, at("0.9:91:.6 1.2:93:.9 2.9:86:.7")),
         Line(Tool.Reed, 0.09f, -0.30f, 0.60f, at("1.2:62:1:2.6 1.2:69:.6:2.4")),
         Line(Tool.Bass, 0.40f, 0.20f, 0.20f, at("3.0:55:.7 3.35:50:.9"))),
 
     /** 3, "His other mitten. Best hurry.": two halves of the tune, left and right, come together, clap, and run. */
     PAIR(4.9f,
-        Line(Tool.Box, 0.42f, -0.55f, 0.35f, at("0.35:74:.8 .95:83:.8 1.45:81:1 1.85:83:.7 2.2:83:.7 2.55:83:.7")),
-        Line(Tool.Zither, 0.46f, 0.55f, 0.30f, at("0.65:67:.8 1.2:71:.8 1.45:69:1 1.85:67:.7 2.2:67:.7 2.55:67:.7 2.95:74:.8 3.15:76:.8 3.35:78:.9 3.55:81:.9 3.75:84:1")),
-        Line(Tool.Bass, 0.44f, 0.10f, 0.20f, at("1.45:50:1 1.85:55:.9 2.2:55:.9 2.55:55:.9 2.95:52:.8 3.15:52:.6 3.35:50:.9 3.55:50:.7 3.75:50:1"))),
+        Line(Tool.Box, 0.42f, -0.55f, 0.35f, at("0.35:74:.8 .95:83:.8 1.5:81:1 1.85:83:.7 2.18:83:.7 2.5:86:.9")),
+        Line(Tool.Zither, 0.46f, 0.55f, 0.30f, at("0.65:67:.8 1.2:71:.8 1.5:69:1 1.85:67:.7 2.18:67:.7 2.5:71:.9 2.95:74:.8 3.15:76:.8 3.35:78:.9 3.55:81:.9 3.75:84:1")),
+        Line(Tool.Bass, 0.44f, 0.10f, 0.20f, at("1.5:50:1 1.85:55:.9 2.18:55:.9 2.5:55:1 2.95:52:.8 3.15:52:.6 3.35:50:.9 3.55:50:.7 3.75:50:1"))),
 
     /** 4, "His rope, cut.": one note goes with it from hand to hand, and the tune's fourth never comes. */
     CUT(5.0f,
-        Line(Tool.Zither, 0.48f, -0.10f, 0.55f, at("0.4:62:.8 1.2:67:.8 1.9:71:.9")),
-        Line(Tool.Reed, 0.11f, 0f, 0.55f, at("2.75:52:1:1.9 2.75:59:.8:1.9 2.95:64:.6:1.7"))),
+        Line(Tool.Zither, 0.48f, -0.10f, 0.55f, at("0.4:50:.5 1.0:62:.8 1.6:67:.8 2.3:71:.9")),
+        Line(Tool.Reed, 0.11f, 0f, 0.55f, at("3.0:52:1:1.7 3.0:59:.8:1.7 3.2:64:.6:1.5"))),
 
     /** 5, "His lantern, still lit.": it goes up and shines; a horn calls far out, and all listen. */
     LANTERN(4.7f,
@@ -49,13 +49,13 @@ internal enum class Piece(val seconds: Float, vararg val lines: Line) {
     /** 6, "Half of Hob's ski. We did not say much.": two chords, three notes down, and one up as Ada lifts her head. */
     SKI(4.9f,
         Line(Tool.Reed, 0.14f, 0f, 0.50f, at("0.3:60:.8:1.8 .3:64:.8:1.8 .3:67:.6:1.8 2.3:59:.8:2.1 2.3:62:.8:2.1 2.3:67:.7:2.1")),
-        Line(Tool.Zither, 0.42f, -0.10f, 0.55f, at("0.9:71:.7 1.6:69:.7 2.4:67:.8 3.6:74:.7"))),
+        Line(Tool.Zither, 0.42f, -0.10f, 0.55f, at("0.8:71:.7 1.6:69:.7 2.4:67:.8 3.6:74:.7"))),
 
     /** 7, "A fire, still warm. He is close.": the harmonium glows, the kettle bubbles, and the tune looks up. */
     WARM(4.8f,
         Line(Tool.Reed, 0.15f, 0.05f, 0.35f, at("0.1:60:.8:1.9 .1:64:.8:1.9 .1:67:.8:1.9 2.1:59:.9:1.0 2.1:62:.9:1.0 2.1:67:.8:1.0 3.2:60:.9:1.2 3.2:62:.9:1.2 3.2:66:.9:1.2")),
-        Line(Tool.Zither, 0.42f, -0.15f, 0.30f, at("0.4:67:.7 .8:72:.8 1.2:71:.7 1.6:67:.6 2.1:74:.8 2.6:71:.6")),
-        Line(Tool.Box, 0.26f, 0.35f, 0.45f, at("2.3:91:.5 2.52:95:.5 2.7:93:.5 2.95:98:.6 3.2:86:.8 3.45:88:.8 3.7:90:.9 3.95:93:1")),
+        Line(Tool.Zither, 0.42f, -0.15f, 0.30f, at("0.4:67:.7 1.0:72:.8 1.3:71:.7 1.6:67:.6 2.1:74:.8 2.6:71:.6")),
+        Line(Tool.Box, 0.26f, 0.35f, 0.45f, at("2.2:91:.5 2.42:95:.5 2.65:93:.5 2.9:98:.6 3.2:86:.8 3.45:88:.8 3.7:90:.9 3.95:93:1")),
         Line(Tool.Bass, 0.40f, 0.20f, 0.20f, at("0.1:48:1 .8:60:.4 1.2:55:.6 2.1:55:.9 2.6:62:.4 3.2:50:1 3.7:57:.5"))),
 
     /**
@@ -77,7 +77,7 @@ internal enum class Piece(val seconds: Float, vararg val lines: Line) {
 /** Seconds the light of the last morning takes from the summit to the camp: DAWN in view/PeakView.kt. */
 internal const val DAWN = 4.5f
 /** The first bell of [Piece.LIGHT], seconds: what is asked for now is heard only when the buffer has run out ([Fader.AHEAD_S]). */
-private const val FIRST_BELL = 0.32f
+private const val FIRST_BELL = 0.50f
 
 /** Notes from "second:midi:how hard:seconds held", the last only for what is blown. */
 private fun at(s: String): List<Note> = s.split(" ").map { n -> val w = n.split(":"); Note(w[0].toFloat(), w[1].toInt(), w[2].toFloat(), w.getOrNull(3)?.toFloat() ?: 1f) }.sortedBy { it.beat }

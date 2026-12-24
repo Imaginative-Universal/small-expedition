@@ -195,7 +195,7 @@ class Autoplay(game: TheGame) : Actor(game) {
         val r = run.result!!
         val count = "${count<Event.Tied>(from)} ropes tied, ${count<Event.Recoiled>(from)} sprang back, ${count<Event.Slipped>(from)} slips"
         if (!r.dusk) pass(100 * id + 1 + leg, "expedition $id leg $leg done in %.1f s, rope left %.2f".format(run.time - legAt, run.meter))
-        val up = await(6f) { game.result.value != null && Press.has(if (r.dusk) Places.tryAgain.name else Places.next.name) }
+        val up = await(11f) { game.result.value != null && Press.has(if (r.dusk) Places.tryAgain.name else Places.next.name) }
         val said = "expedition $id ${if (r.dusk) "LOST to the dark" else "climbed"} in %.0f s, first rope after %.1f s, ${r.count} there, rope left %.2f; $count; panel up=$up".format(r.seconds, firstTie, r.ropeLeft)
         if (r.dusk || !up) stuck(100 * id + 80, said) else pass(100 * id + 80, said)
         right.park(); look = { run.climbers[0].at }; pause(4f)

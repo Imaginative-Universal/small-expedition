@@ -92,6 +92,12 @@ For `D:/Source/Repos/FUI-LAB-FINDINGS.md`. Not copied there yet: the other arm o
 | 13:07 | Expeditions 1 to 4 in one run on the emulator |
 | 13:33 | Expedition 8 plays: night, storm, morning, seven home on the carved hand |
 | 13:46 | M1 closed: the mountain rises from the bed in the emulator's room, four standing places |
+| 13:50-14:20 | M2 and M3 closed: all eight expeditions and a Free Climb in one run, once by hand, once by gaze and pinch only |
+| 14:20-14:45 | A lead programmer who had written none of it read the code: three blocking faults and seven more, eight of the ten fixed the same hour |
+| 14:41 | 40 restarts on the emulator: 294 MB at the first, 274 MB at the last |
+| 14:52 | First ropes of 1000 simulated people through the real pinch code: 99.6 % of those using their fingers tie one within two tries |
+| 15:01 | Whole game by hand on the build with the review's fixes; a mountain made to fail gives the tent back instead of freezing |
+| 15:04 | First improvement cycle: a new player, a critic and an art director, all fresh, look at the pictures only |
 
 What this part taught, so far:
 
@@ -106,3 +112,10 @@ What this part taught, so far:
   it is built out of sight, 60 m below the floor, while the party cheers.
 - **A script that waits for a log line breaks when the line is reworded.** The survey stood still for ten minutes that way.
 - **Check that a build succeeded before copying its APK.** Once the old app was copied under the new name.
+- **Model the person, not only the player.** Bots that know the way won everything while the owner could not tie the
+  first rope. Hands with shaky, short or broken-off pinches, a thousand of them, found that a look one degree beside the
+  first ring hit nothing at all, which had swallowed 42 % of first pinches.
+- **Break it on purpose.** A flag file makes every other mountain fail to build. Nobody would have waited for that to
+  happen by itself, and before the review it froze the game.
+- **A PC that builds, tests and films at once starves the emulator.** All PC tools now run on two cores at low priority;
+  before that the game ran at 13 to 17 loops a second and the pictures were no use for judging movement.

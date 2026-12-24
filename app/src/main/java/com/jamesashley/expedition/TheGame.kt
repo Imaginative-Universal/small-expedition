@@ -38,6 +38,7 @@ import com.jamesashley.expedition.ui.ResultPanel
 import com.jamesashley.expedition.ui.SettingsPanel
 import com.jamesashley.expedition.ui.TitlePanel
 import com.jamesashley.expedition.ui.posterPalette
+import com.jamesashley.expedition.view.Between
 import com.jamesashley.expedition.view.Snapshot
 import com.jamesashley.expedition.view.TitleView
 
@@ -51,7 +52,7 @@ class TheGame : Game() {
             JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() })
         },
         Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
-            ResultPanel(result.value, next = { leave { onward() } }, move = { leave { if (result.value?.lost == null) trip.onward(); go(PLACE) } }, again = { leave { go(CLIMB) } }, quit = { ctx.quit() }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) })
+            ResultPanel(result.value, next = { leave { onward() } }, move = { leave { if (result.value?.lost == null) trip.onward(); go(PLACE) } }, again = { leave { ctx.show(RESULT, null); change() } }, quit = { ctx.quit() }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) })
         },
         Panel(HINT, PanelSize.HINT_W, PanelSize.HINT_H) { hint.value?.let { HintCard(it, !ctx.handsLive) } },
         Panel(CARDS, Gallery.W, Gallery.H) { if (card.intValue >= 0) GalleryPanel(card.intValue) },
@@ -70,6 +71,9 @@ class TheGame : Game() {
         private set
     /** Mountains made ready before they are needed. */
     internal val mountains = com.jamesashley.expedition.play.Mountains(this)
+    /** What is seen while one mountain has gone and the next is not there yet. */
+    internal lateinit var between: Between
+        private set
     val auto = Autoplay(this)
     val result = mutableStateOf<ResultCard?>(null)
     private val hint = mutableStateOf<Hint?>(null)
@@ -83,24 +87,27 @@ class TheGame : Game() {
         album = com.jamesashley.expedition.play.Album(ctx.context); ctx.scope.launch { album.load() }
         surfaces = RoomSurfaces(ctx).also { it.start() }
         sounds = Sounds(ctx).also { it.load() }
+        between = Between(ctx).also { it.build() }
     }
 
-    override fun always(dt: Float) = surfaces.poll(dt)
+    override fun always(dt: Float) { surfaces.poll(dt); between.draw(dt) }
 
-    /** The title once a launch; after it the menu's Restart, which begins a new frame for the room, asks for the camp again. */
     /** Beside the mountain, where one stands: ahead of the face it would open inside the rock. */
     override fun menuSpot() = Boards.menuSpot(ctx)
     override val settings: (@Composable (done: () -> Unit) -> Unit)? = { done ->
         var s by remember { mutableStateOf(Triple(trip.sound, trip.music, trip.leftHanded)) }
         SettingsPanel(s.first, s.second, s.third, { a, b, c -> val was = s; s = Triple(a, b, c); trip.set(a, b, c); if (a != was.first) sounds.sample(music = false) else if (b != was.second) sounds.sample(music = true) }, done)
     }
+    /** The title once a launch; after it the menu's Restart, which begins a new frame for the room, asks for the camp again. */
     override fun first() = if (begun) PLACE else 0
     override fun saves(i: Int) = false
 
+    /** The run has ended: kept at once, the card comes later ([showResult]). */
+    fun over(r: Result) { trip.over(r) }
     fun showResult(run: Run, r: Result) {
         val level = run.level
         val lost = if (!r.dusk) null else if (level?.sky == Sky.Storm) Lost.Storm else Lost.Dusk
-        trip.over(r); left = false
+        left = false
         result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost)
         Boards.settle(ctx, run.climbers.map { it.at })
         ctx.show(RESULT, Boards.result(ctx), Boards.resultScale)
@@ -110,12 +117,14 @@ class TheGame : Game() {
     private fun leave(how: () -> Unit) { if (left) return; left = true; how() }
     /** On to the next mountain. The old one and its party stay in sight until the new one is ready. */
     private fun onward() {
-        trip.onward(); ctx.show(RESULT, null)
+        val sky = trip.level.sky; trip.onward(); ctx.show(RESULT, null)
         ctx.scope.launch {
             val ready = runCatching { trip.think(); mountains.prepare(trip.id, Camps.fit(trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), trip.level)).await() }
-            ready.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "no next mountain", it); failed(CLIMB) } ?: go(CLIMB)
+            ready.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "no next mountain", it); failed(CLIMB) } ?: change(sky)
         }
     }
+    /** The mountain that stands sinks, in the snow of its [sky], and the next one rises. */
+    private fun change(sky: Sky = trip.level.sky) { trip.stand?.let { between.begin(it, sky) }; go(CLIMB) }
     /** A mountain that could not be made: the tent again; in Free Climb for the mountain after it. */
     override fun failed(i: Int) { if (i == CLIMB) { trip.passOver(); go(PLACE) } else super.failed(i) }
     fun hideResult() { ctx.show(RESULT, null); result.value = null }
@@ -138,6 +147,7 @@ class TheGame : Game() {
         super.dispose()
         // Closed, not started again from the menu: should the process live on, the next launch begins with the title.
         if (Kit.generation == born) { begun = false; Trip.left = null }
+        if (::between.isInitialized) between.dispose()
         mountains.clear(); surfaces.stop(); sounds.release() }
 
     companion object {

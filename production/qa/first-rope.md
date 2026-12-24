@@ -1,0 +1,63 @@
+# The first rope, by clumsy hands on the PC
+
+2026-12-24. `bash tools/studio/first-rope.sh` plays it again (seeded: the same numbers each time). Before: commit 2bc937a. After:
+the working tree on top of 61a09c7. Both with the simulation of 61a09c7. **No real hand has done this yet**: the people are a model.
+
+Real: the kit's pinch reading from joints, `Grabber`, `Trek` in the real rock, 3 s of rising. Made up: the joints, the system's pinch
+events, the eyes. From logs: 82 frames a second, eye 1.06 m up, 3 of the owner's 14 dragging pinches ended within 0.17 s. From the
+brief: noise 2-6 mm, tips never nearer than 8-25 mm, lost for 0.1-0.5 s, up to 6 cm beside and 4 cm before or behind. Guessed: 40 %
+reach for the coil and not for its ring, the app may not know the eyes of 20 %, 10 % left-handed. Expeditions 2 to 8 share their 200
+people, so they are not eight separate proofs. Expedition 3 asks for no rope at all (open palm); there it is turret to knob.
+
+"In time": a rope within two attempts and 12 s of the first reach. The goal is 95 %.
+
+| Pinch | Expedition | People | First pinch takes the rope | Tied at the first attempt | In time | Median s | 95th s | Never in 40 s or 8 tries |
+|---|---|---|---|---|---|---|---|---|
+| fingers | 1 | 1000 | 98.2% -> 99.5% | 90.4% -> 94.8% | 98.0% -> **99.6%** | 4.4 | 6.6 | 0.2% -> 0.0% |
+| fingers | 2 | 200 | 97.0% -> 99.5% | 87.5% -> 93.0% | 97.5% -> **99.5%** | 4.3 | 8.6 | 1.0% -> 0.0% |
+| fingers | 3 | 200 | 90.0% -> 91.0% | 81.0% -> 85.0% | 97.5% -> **98.5%** | 3.6 | 7.3 | 0.0% -> 0.0% |
+| fingers | 4 | 200 | 97.5% -> 99.0% | 88.0% -> 93.5% | 97.0% -> **99.5%** | 4.3 | 6.9 | 0.5% -> 0.0% |
+| fingers | 5 | 200 | 98.0% -> 98.5% | 89.5% -> 93.0% | 97.5% -> **98.5%** | 4.3 | 8.1 | 0.5% -> 0.5% |
+| fingers | 6 | 200 | 97.5% -> 99.5% | 88.5% -> 93.0% | 96.5% -> **99.0%** | 4.3 | 8.6 | 0.0% -> 0.0% |
+| fingers | 7 | 200 | 98.5% -> 99.5% | 90.0% -> 93.0% | 98.0% -> **98.5%** | 4.3 | 8.6 | 0.0% -> 0.0% |
+| fingers | 8 | 200 | 98.0% -> 99.5% | 90.0% -> 94.0% | 98.0% -> **99.5%** | 4.3 | 6.9 | 0.0% -> 0.0% |
+| system's pinch | 1 | 1000 | 58.4% -> 100.0% | 46.5% -> 78.3% | 57.6% -> **95.5%** | 4.7 | 7.8 | 3.2% -> 0.0% |
+| system's pinch | 2 | 200 | 62.0% -> 100.0% | 47.0% -> 74.5% | 60.0% -> **94.0%** | 4.9 | 8.2 | 2.0% -> 0.0% |
+| system's pinch | 3 | 200 | 85.0% -> 99.5% | 67.5% -> 79.0% | 83.5% -> **95.0%** | 3.7 | 6.6 | 0.0% -> 0.0% |
+| system's pinch | 4 | 200 | 63.0% -> 100.0% | 48.0% -> 71.0% | 60.5% -> **92.5%** | 5.0 | 8.7 | 2.0% -> 0.0% |
+| system's pinch | 5 | 200 | 62.0% -> 100.0% | 46.5% -> 73.5% | 60.0% -> **94.0%** | 4.9 | 8.3 | 2.0% -> 0.0% |
+| system's pinch | 6 | 200 | 61.5% -> 100.0% | 46.0% -> 74.0% | 58.5% -> **93.5%** | 4.9 | 8.3 | 2.0% -> 0.0% |
+| system's pinch | 7 | 200 | 62.0% -> 100.0% | 47.0% -> 74.0% | 60.0% -> **94.0%** | 4.9 | 8.2 | 2.5% -> 0.0% |
+| system's pinch | 8 | 200 | 62.0% -> 100.0% | 47.0% -> 73.5% | 60.0% -> **93.0%** | 4.9 | 8.3 | 2.0% -> 0.0% |
+| both at once | 1 | 1000 | 98.4% -> 99.2% | 87.3% -> 92.2% | 97.7% -> **99.0%** | 4.5 | 7.4 | 0.1% -> 0.0% |
+| both at once | 2 | 200 | 95.0% -> 95.0% | 84.0% -> 86.0% | 96.0% -> **96.5%** | 4.5 | 9.4 | 0.5% -> 0.0% |
+| both at once | 3 | 200 | 91.5% -> 91.0% | 82.0% -> 84.0% | 98.5% -> **99.0%** | 3.6 | 6.6 | 0.0% -> 0.0% |
+| both at once | 4 | 200 | 97.0% -> 97.5% | 85.5% -> 89.5% | 97.0% -> **98.0%** | 4.4 | 7.7 | 0.5% -> 0.0% |
+| both at once | 5 | 200 | 96.0% -> 94.5% | 85.5% -> 87.0% | 97.0% -> **97.5%** | 4.6 | 8.4 | 0.0% -> 0.0% |
+| both at once | 6 | 200 | 95.5% -> 95.0% | 85.0% -> 86.5% | 95.5% -> **96.5%** | 4.5 | 8.6 | 0.0% -> 0.0% |
+| both at once | 7 | 200 | 97.5% -> 97.5% | 87.0% -> 89.0% | 98.0% -> **97.5%** | 4.4 | 8.4 | 0.0% -> 0.0% |
+| both at once | 8 | 200 | 97.0% -> 97.0% | 87.5% -> 89.5% | 97.5% -> **98.0%** | 4.4 | 7.7 | 0.0% -> 0.0% |
+| look, pinch in the lap | 1 | 1000 | 84.3% -> 98.0% | 77.4% -> 90.8% | 85.0% -> **97.3%** | 4.5 | 7.7 | 7.8% -> 1.0% |
+| look, pinch in the lap | 2 | 200 | 80.5% -> 95.5% | 74.0% -> 86.0% | 80.0% -> **90.5%** | 4.4 | 7.7 | 11.5% -> 6.5% |
+| look, pinch in the lap | 3 | 200 | 90.5% -> 98.0% | 81.5% -> 88.0% | 90.5% -> **96.5%** | 3.6 | 7.3 | 4.0% -> 3.0% |
+| look, pinch in the lap | 4 | 200 | 78.5% -> 92.0% | 73.0% -> 86.5% | 81.0% -> **92.5%** | 4.4 | 7.4 | 11.0% -> 5.5% |
+| look, pinch in the lap | 5 | 200 | 82.0% -> 88.5% | 76.5% -> 84.0% | 83.5% -> **87.5%** | 4.4 | 7.3 | 11.0% -> 9.5% |
+| look, pinch in the lap | 6 | 200 | 83.0% -> 98.0% | 77.5% -> 93.5% | 85.0% -> **98.0%** | 4.4 | 7.0 | 7.0% -> 1.0% |
+| look, pinch in the lap | 7 | 200 | 83.5% -> 96.0% | 77.5% -> 92.0% | 84.5% -> **96.5%** | 4.4 | 7.3 | 8.0% -> 1.0% |
+| look, pinch in the lap | 8 | 200 | 82.0% -> 98.5% | 76.0% -> 91.5% | 83.0% -> **96.0%** | 4.4 | 7.3 | 10.0% -> 2.0% |
+
+**Goal met** by fingers and by both at once, everywhere. **By the system's pinch alone only on 1 and 3**: elsewhere 92.5 to 94. All
+that is missing there is the 3 in 14 that break off by themselves, taken from one log; without them it is 99.5 to 100 on every
+expedition. The lap was not in the goal: under 95 on 2, 4 and 5, where the app does not know the eyes.
+
+What went wrong at first attempts on Expedition 1, before -> after:
+- System's pinch: the look met nothing and the game was never told, 41.6 % -> 0. The ball that catches a look beside everything stood
+  behind the middle of the mountain; the look down at the camp passed under it. Fixed in `Grabber.targets`.
+- Fingers: sprang back though at the right ledge, 5.5 -> 4.0 %. The hand was lost just as it let go; the design says a lost hand never ties.
+- Fingers: never read as closed 1.7 -> 0.5 %; read as open while it held 1.1 -> 0.2 %; the fist in the lap took over 1.0 -> 0.2 %.
+
+How near the tips come decides everything, and no log has it yet (fingers, Expedition 1, in time): 8-25 mm 98.0 -> 99.6 %;
+25-30 mm 45.9 -> 97.6 %; 30-35 mm 1.7 -> 50.3 %.
+
+Proposed to the rules lane, not built: before the first rope, a hand that comes back open within `lossGrace` and within `catchFirst` of
+a ledge has let go there, and ties. By fingers on Expedition 1: tied at the first attempt 94.8 -> 98.3 %, in time 99.6 -> 100 %.

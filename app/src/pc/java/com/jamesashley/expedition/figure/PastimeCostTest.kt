@@ -18,4 +18,18 @@ class PastimeCostTest {
         val mx = java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean; val me = Thread.currentThread().id
         val was = mx.getThreadAllocatedBytes(me); for (i in 0 until 2000) c.tick(r); println("${(mx.getThreadAllocatedBytes(me) - was) / 2000} bytes a frame")
     }
+
+    /** What the ways of sdk/FigureDraw.kt would send in five minutes of waiting, by their own rules: one mesh (half as often while all rest), and movers and resters apart. */
+    @Test fun uploads_oneMeshOrTwo() {
+        for (head in listOf(0f, 0.05f)) { // the player's head still, and swaying by so much, m, in 6 s
+            val r = Fake(men()); val c = Cast(Kit.rigs); val b = Batch(6000); val dt = 1f / 72f; var t = 0f; var n = 0; var sentA = 0; var bytesA = 0L; var sentE = 0; var bytesE = 0L; var skipped = false; val calm = IntArray(7); val rests = BooleanArray(7); var toSend = 0; var turn = false; var movers = 0; var lx = 9f; var rest = 0L
+            fun size(on: (Int) -> Boolean): Int { b.begin(); for (f in c.figures) if (on(f.id)) f.write(b); return b.count * 64 }
+            while (t < 300f) { t += dt; val ex = head * kotlin.math.sin(t * 1.05f); c.step(r, dt, ex, 0.3f, 0.65f); b.eye(ex, 0.3f, 0.65f); if (t < 5f) continue; n++
+                val all = c.figures.all { it.resting }; if (all && !skipped) skipped = true else { skipped = false; sentA++; bytesA += size { true } }
+                var changed = kotlin.math.abs(ex - lx) > 0.03f; var going = 0; for (f in c.figures) { val i = f.id; calm[i] = if (f.resting) calm[i] + 1 else 0; val k = calm[i] > 20; if (k != rests[i]) { rests[i] = k; changed = true }; if (k) rest++ else going++ }
+                if (changed) { lx = ex; toSend = 4; turn = true }
+                if (toSend > 0 && turn) { turn = false; toSend--; sentE++; bytesE += size { rests[it] } } else { turn = true; if (going > 0 || movers > 0) { movers = if (going > 0) 4 else movers - 1; sentE++; bytesE += size { !rests[it] } } } }
+            println("head sways ${head * 1000} mm: one mesh sends in ${sentA * 100 / n}% of the frames, ${bytesA / n / 1024} KB a frame; two in ${sentE * 100 / n}%, ${bytesE / n / 1024} KB a frame; ${"%.1f".format(rest / n.toFloat())} of 7 rest")
+        }
+    }
 }

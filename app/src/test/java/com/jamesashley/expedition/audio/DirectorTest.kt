@@ -145,8 +145,16 @@ class DirectorTest {
             step(10); band.struck.clear(); r.result = won; step(130, Event.FlagPlanted(P3.ZERO, 1, 2), Event.Done(P3.ZERO, won)); assertEquals(listOf(Piece.UP), band.struck.map { it.first }); assertEquals("nothing holds the fanfare down", 1f, band.level, 0.01f)
             show.scene = id; show.sceneT = -walk; step(300)
             val p = Piece.of(id); assertEquals(2, band.struck.size); assertEquals(p, band.struck[1].first); assertEquals(walk, band.struck[1].second, 0.02f); assertEquals(walk + (p?.let { it.seconds + 0.4f } ?: 0f), band.cued, 0.02f)
-            assertEquals("all seven sing on the last summit", id == 8, band.loud[Part.CHOIR.ordinal] > 0f); if (id == 4 || id == 6) assertEquals("no horn", 0f, band.loud[Part.HORN.ordinal], 0f)
+            assertEquals("all seven sing on the last summit", id == 8, band.loud[Part.CHOIR.ordinal] > 0f); assertEquals("after the cut rope and the half ski the music is still", id == 4 || id == 6, band.loud.all { it == 0f })
             show.scene = 0; step(60); assertEquals("broken off: nothing begins again", 2, band.struck.size)
+        }
+    }
+
+    @Test fun the_free_climbs_summits_have_the_theme_and_their_voices() {
+        for ((scene, sound) in listOf(9 to null, 10 to Word.WHOOP.by(3), 11 to Word.JOY.by(5))) {
+            val band = Desk(); val b = Book(); val r = Fake(); val show = Play(); val d = Director(b, Head, band) {}; d.climb(r, emptyList(), DT, show); band.struck.clear(); r.result = won
+            show.scene = scene; show.sceneT = -0.3f; repeat(300) { d.climb(r, emptyList(), DT, show); show.sceneT += DT }
+            assertEquals(0.3f, band.cued, 0.01f); assertTrue(band.struck.all { it.first == null }); if (sound != null) assertNotNull("$scene", b[sound]) else assertTrue(b.names.none { it.startsWith("joy") })
         }
     }
 

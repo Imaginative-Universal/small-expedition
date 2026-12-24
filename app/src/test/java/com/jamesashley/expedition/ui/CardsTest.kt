@@ -55,6 +55,24 @@ class CardsTest {
         assertEquals("Not an inch to spare. 0:09", figures(0.01f, 9f))
     }
 
+    @Test fun below_namesTheFewer_andIsSilentWhenAllAreUp() {
+        fun there(vararg up: Int, of: Int = 6) = List(of) { it in up }
+        assertEquals(null, below(there(0, 1, 2, 3, 4, 5)))
+        assertEquals("Still below: Evan and Fitz.", below(there(0, 1, 2, 3)))
+        assertEquals("At the top: Ada and Bram.", below(there(0, 1)))
+        assertEquals("Still below: Dot, Evan and Fitz.", below(there(0, 1, 2)))
+        assertEquals("Nobody reached the top.", below(there(of = 7)))
+    }
+
+    @Test fun resultCard_nothingCoversTheButtons() {
+        val buttons = (PanelSize.RESULT_H / 2 - Places.next.up - Places.next.h / 2).toInt()
+        assertTrue(Face.ALONE_Y + Face.ALONE_H <= buttons)
+        assertTrue(Face.BELOW_Y + Face.BELOW_H <= buttons)
+        assertTrue(Face.PHOTO_Y + Face.PHOTO_H <= Face.FIGURES_Y && Face.WORDS_Y + Face.WORDS_H <= Face.FIGURES_Y)
+        assertTrue(Face.FIGURES_H >= Type.line(Type.FIGURES))
+        assertTrue(Face.BELOW_H >= Type.line(Type.BELOW))
+    }
+
     @Test fun noWordOnACard_hasADash() {
         val cards = listOf(card(1, 6), card(8, 7, 7), card(0, 1), card(1, 0, lost = Lost.Dusk), card(8, 0, 7, Lost.Storm))
         for (w in cards.map(::cardWords)) for (t in listOf(w.heading, w.figures, w.main, w.story))

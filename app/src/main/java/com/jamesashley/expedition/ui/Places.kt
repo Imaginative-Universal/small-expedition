@@ -15,6 +15,28 @@ object PanelSize {
     const val HINT_W = 200; const val HINT_H = 150
 }
 
+/**
+ * Type sizes in sp. Every text is given [line] as its line height and a band at least that high: a band lower than its line
+ * cuts the tails off p and g. Nothing is below 22 sp but the stamps' names and the diary line in the journal.
+ */
+internal object Type {
+    const val TITLE = 44; const val HEADING = 34; const val HEADING_LONG = 30; const val SUB = 22
+    const val DIARY = 26; const val SIGN = 22; const val FIGURES_ALONE = 28; const val FIGURES = 24; const val FIGURES_LONG = 22; const val BELOW = 24
+    const val NEXT = 30; const val BUTTON = 26; const val MOVE = 24; const val QUIT = 22
+    const val STAMP = 18; const val CHOSEN = 20; const val LABEL = 22
+    fun line(size: Int) = size * 5 / 4 + 1
+    const val DIARY_LINE = 32
+}
+
+/** Where the result card's things stand, dp from its top left. The buttons start at 376. */
+internal object Face {
+    const val PHOTO_X = 32; const val PHOTO_Y = 88; const val PHOTO_W = 300; const val PHOTO_H = 180
+    const val WORDS_X = 348; const val WORDS_Y = 82; const val WORDS_W = 244; const val WORDS_H = 192
+    /** The figures alone, when there is nothing more to say; else the figures and, under them, who is where. */
+    const val ALONE_Y = 284; const val ALONE_H = 72
+    const val FIGURES_Y = 278; const val FIGURES_H = 34; const val BELOW_Y = 316; const val BELOW_H = 52
+}
+
 /** Every button of every card. The cards are laid out from these, so autoplay and layout cannot drift apart. No Compose here. */
 object Places {
     /** From a top-left corner on a [cw] x [ch] card. */

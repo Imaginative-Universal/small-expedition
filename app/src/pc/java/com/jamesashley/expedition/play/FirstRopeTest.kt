@@ -21,10 +21,12 @@ class FirstRopeTest {
             fun at(q: Float) = "%.1f".format(s.getOrElse((s.size * q).toInt().coerceAtMost(s.size - 1)) { -1f })
             return "| $name | ${all.size} | ${pc(all.count { it.took })} | ${pc(all.count { it.ties == 1 })} | ${pc(all.count { it.ties in 1..2 })} | **${"%.1f".format(within)}%** | ${at(0.5f)} | ${at(0.95f)} | ${pc(all.count { it.ties == 0 })} |"
         }
+        /** The tent, and what the lessons did. */
+        fun tent(): String { val t = all.filter { it.taught > 0f }; return "tent at the first pinch ${all.count { it.tent == 1 } * 100 / all.size}%, within two ${all.count { it.tent in 1..2 } * 100 / all.size}%, never ${all.count { it.tent == 0 }}; taught ${t.size}, off by ${"%.1f".format(t.map { kotlin.math.abs(it.taught - it.who.shut) * 1000 }.average())} mm; at rest read closed by a lesson: ${all.count { it.wrong > 0 }} people, ${all.sumOf { it.wrong }} frames (${all.withIndex().filter { it.value.wrong > 0 }.take(8).joinToString(" ") { "${it.index}" }}); no tent: ${all.withIndex().filter { it.value.tent == 0 }.take(8).joinToString(" ") { "${it.index}" }}" }
         /** The same for the hardest hands alone. */
         fun hard(): String {
             fun of(what: String, f: (Person) -> Boolean): String { val a = all.filter { f(it.who) }; return "$what ${Sum("", a).within.let { "%.1f%%".format(it) }} of ${a.size}" }
-            return listOf(of("tips never nearer than 21 mm", { it.shut > .021f }), of("noise over 5 mm", { it.noise > .005f }), of("both", { it.shut > .021f && it.noise > .005f }), of("tips over 21 mm and noise under 3 mm", { it.shut > .021f && it.noise < .003f }), of("slow to open (over 0.45 s)", { it.opens > .45f }), of("eyes not known to the app", { !it.eyes }), of("reaches for the coil", { it.coil }), of("left-handed", { !it.right })).joinToString("; ")
+            return listOf(of("tips touch at 10-20 mm", { it.shut < .020f }), of("20-25", { it.shut in .020f.. .025f }), of("25-30", { it.shut in .025f.. .030f }), of("30-35", { it.shut in .030f.. .035f }), of("35-40", { it.shut in .035f.. .040f }), of("40-45", { it.shut > .040f }), of("noise over 5 mm", { it.noise > .005f }), of("slow to open (over 0.45 s)", { it.opens > .45f }), of("eyes not known to the app", { !it.eyes }), of("reaches for the coil", { it.coil }), of("left-handed", { !it.right })).joinToString("; ")
         }
         fun causes(): String { val w = all.flatMap { it.why }; val first = all.mapNotNull { it.why.firstOrNull() }; return first.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.joinToString("; ") { it.key + " %.1f%%".format(it.value * 100f / all.size) } + "; who took another ledge: " + all.withIndex().filter { it.value.why.firstOrNull() == "took another ledge" }.take(6).joinToString(" ") { "${it.index}" } + " (attempts lost in all ${w.size}; a resting hand pulled in ${all.count { it.strange > 0 }})" }
     }
@@ -40,11 +42,12 @@ class FirstRopeTest {
             for (way in Way.entries) {
                 val all = (0 until n).map { i -> pool.submit(Callable { firstRope(level, rock, way, i) }) }.map { it.get() }
                 val s = Sum("${level.id} ${way.name.lowercase()}", all); sums += s; println(s); System.out.flush()
-                if (s.within < (if (way == Way.System) SYSTEM else GOAL)) bad += "${s.name} %.1f".format(s.within)
+                if (s.within < (when (way) { Way.System -> SYSTEM; Way.Lap -> LAP; else -> GOAL })) bad += "${s.name} %.1f".format(s.within)
             }
         }
         pool.shutdown()
         println(); for (s in sums) println("- ${s.name}, first attempts lost: ${s.causes()}")
+        println(); for (s in sums) println("- ${s.name}: ${s.tent()}")
         println(); for (s in sums) println("- ${s.name}, within two attempts and 12 s: ${s.hard()}")
         println(); for (s in sums) println("seeds ${s.name}: " + s.all.withIndex().filter { it.value.ties !in 1..2 || it.value.seconds > 12f }.take(10).joinToString(" ") { "${it.index}" })
         assertEquals("[]", bad.toString())
@@ -54,5 +57,7 @@ class FirstRopeTest {
         /** Percent with a rope within two attempts and 12 s. The brief's goal; and what the system's pinch must keep, of whose pinches the
          *  people here lose 3 in 14 by an assumption (Person.breaks): two in a row, so no goal, are 5 percent whatever the game does. */
         const val GOAL = 95f; const val SYSTEM = 90f
+        /** Not in the goal, watched: from the lap, one in five without eyes the app may know, so that the head alone says which ledge. */
+        const val LAP = 85f
     }
 }

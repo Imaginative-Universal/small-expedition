@@ -114,6 +114,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         for (k in 0..1) {
             val p = ctx.pinches[k] ?: continue
             val near = at(p.point).to(tent) <= HAND
+            if (near) ctx.atThing[k] = true
             if (near || seen) hot = true
             if (!p.closed || shut[k] || stale[k]) continue
             if (near || seen) { hand = k; take(if (near) By.Hand else By.Look, if (near) tent - at(p.point) else P3.ZERO); return }

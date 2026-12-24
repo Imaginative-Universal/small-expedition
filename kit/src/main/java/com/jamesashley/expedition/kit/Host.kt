@@ -148,6 +148,8 @@ class SceneContext(val context: Context, val root: Entity, val sfx: Sfx, val wal
     val pinches: Array<Hands.Pinch?> = arrayOf(null, null)
     /** The system's own look-and-pinch on one of [targets]. Works without hand data; autoplay drives it by its `press`, `carry` and `lift`. */
     val pinch = com.jamesashley.expedition.kit.platform.SystemPinch()
+    /** Say it each frame: this hand (0 left, 1 right) is at something that can be pinched. Its pinch is then heard more readily, and learned from. */
+    val atThing = BooleanArray(2)
     /** What the system's look-and-pinch can take: say them anew each frame. */
     val targets = PickTargets(root)
     /** Set true in build() to get every hand joint each frame in [jointPos]/[jointRot] (see Hands.jointPos). */
@@ -250,6 +252,8 @@ const val BAR_WAKES = 2f
 const val MENU_WAKES = 1f
 /** How long the Stage must be without the system's focus before the game holds, s. */
 private const val FOCUS_GONE = 0.25f
+/** Seconds without the focus after which the game comes back paused. */
+private const val FOCUS_LONG = 5f
 /** After the player comes back the menu goes on following the face for this long, s: the headset may be on another head by then. */
 private const val BACK_FOLLOWS = 0.6f
 
@@ -456,7 +460,7 @@ private fun Host(make: () -> FuiScene) {
                     ctx.fakeLook?.let { ctx.look = it; ctx.lookFromEyes = true } // outside the block: read can return false
                     if (!floorFound && (ctx.time % 1f) < dt) runCatching { walls.floor(root) }.getOrNull()?.let { ctx.floor = it; floorFound = true; Log.i(Kit.TAG, "floor: %.2f".format(it)) }
                     hands.skeleton = ctx.skeleton
-                    val real = hands.read(root, dt)
+                    val real = hands.read(root, dt, ctx.atThing, ctx.pinch.down); ctx.atThing.fill(false)
                     ctx.jointPos = hands.jointPos; ctx.jointRot = hands.jointRot
                     ctx.tips[0] = hands.tips[0]; ctx.tips[1] = hands.tips[1]
                     val pinches = ctx.pinches
@@ -500,6 +504,8 @@ private fun Host(make: () -> FuiScene) {
                     if (touched[0]) { touched[0] = false; if (!focused) hadFocus = false }
                     unfocused = if (focused || !hadFocus) 0f else unfocused + dt
                     val away = left[0] || unfocused > FOCUS_GONE
+                    // A glance at a system panel goes on by itself; after a longer absence the player finds the menu, not a running game.
+                    if (unfocused > FOCUS_LONG && !menuOpen) { ask = ""; menuOpen = true }
                     if (Kit.away && !away) { backAt[0] = ctx.time }
                     if (Kit.away != away) { Kit.away = away; if (!left[0]) Log.i(Kit.TAG, if (away) "app: something else has the focus, the game holds" else "app: has the focus again") }
                     val hold = menuOpen || Kit.away

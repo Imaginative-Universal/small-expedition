@@ -7,6 +7,7 @@ import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.Stand
 import com.jamesashley.expedition.view.CampView
+import com.pico.spatial.core.ecs.Entity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -17,6 +18,8 @@ class Place(private val the: TheGame) : Chapter() {
     private lateinit var view: CampView
     private var went = false
     private var walled = false
+    /** The mountain comes next: tent, cloud and outline stay until it is drawn. */
+    private var rising = false
 
     override suspend fun build() {
         TheGame.begun = true
@@ -25,7 +28,9 @@ class Place(private val the: TheGame) : Chapter() {
         placer = CampPlacer(ctx, the.surfaces, the.trip.level)
         the.trip.stand?.let { placer.lift(it) }
         the.trip.rock(ctx.scope)
-        view = CampView(ctx, root).also { it.build(the.trip.level.sky) }
+        // Under the game's root, not the chapter's: it outlives the chapter by a second.
+        view = CampView(ctx, Entity().also { ctx.root.addChild(it) }).also { it.build(the.trip.level.sky, the.trip.level) }
+        the.between.end()
         Log.i(Kit.TAG, "place: the tent waits, expedition ${the.trip.id}, the room from ${the.surfaces.source}")
     }
 
@@ -44,7 +49,7 @@ class Place(private val the: TheGame) : Chapter() {
             went = true; the.trip.stand = s; Log.i(Kit.TAG, "place: put down, ${said(s)}")
             // The tent stands and waits until its mountain can rise.
             the.mountains.prepare(the.trip.id, s).invokeOnCompletion {
-                if (it == null) ctx.scope.launch { game.go(TheGame.CLIMB) }
+                if (it == null) ctx.scope.launch { rising = true; game.go(TheGame.CLIMB) }
                 else if (it !is kotlinx.coroutines.CancellationException) {
                     // The tent folds again, to be put down once more: never a camp that waits for ever.
                     Log.e(Kit.TAG, "place: no mountain", it)
@@ -54,7 +59,7 @@ class Place(private val the: TheGame) : Chapter() {
         }
     }
 
-    override fun dispose() { if (::view.isInitialized) view.dispose(); ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
+    override fun dispose() { if (::view.isInitialized) { if (rising) the.between.take(view) else view.dispose() }; ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
 
     companion object {
         fun said(s: Stand) = "on ${s.on} at %.2f %.2f %.2f, turned %.0f deg".format(s.foot.x, s.foot.y, s.foot.z, Math.toDegrees(s.yaw.toDouble()))

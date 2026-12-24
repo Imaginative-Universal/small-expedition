@@ -85,9 +85,21 @@ data class Bounds(
     val lift: Float = 0.10f,
     /** The party's last cheer is seen without turning the head: degrees to the side of the mountain's middle, at most. */
     val aside: Float = 40f,
+    /** Whoever cheers at the last flag is looked down on, or the rim hides their feet and what lies there: its ledge is this far under the eye. */
+    val below: ClosedFloatingPointRange<Float> = 0.08f..0.15f,
+    /** How far under the eye the foot of a mountain may be put where no real top says it (play/CampPlacer.kt, Camps.IDEAL and DEEPEST), and the least a goal is under the eye if it can be helped. */
+    val foot: ClosedFloatingPointRange<Float> = 0.45f..0.72f, val under: Float = 0.03f,
     /** Free Climb ends on top: the last goal is higher than every other ledge by [over], and a peak at most [beside] to its side goes up behind it by [peak]. */
     val over: Float = 0.02f, val beside: Float = 0.10f, val peak: Float = 0.08f,
 )
+
+/** The goal of the last leg with a flag: where the party cheers. After it they only go home. */
+internal val Level.summit: LedgeSpec get() = ledge(legs.last { it.flag }.goal)
+/** The eye over a mountain that is fitted to it, as a cloud or a wall is: the highest goal a little under it, and [Level.summit] by [Bounds.below]. */
+internal fun Bounds.fitted(v: Level): P3 {
+    val y = v.summit.at.y; val high = v.legs.maxOf { v.ledge(it.goal).at.y }
+    return P3(eye.x, (high + under).coerceIn(y + below.start, y + below.endInclusive).coerceIn(foot), eye.z)
+}
 
 /** Metres of whoever stands in the middle of [l] that its own rim hides from the eye. */
 internal fun Bounds.hides(l: LedgeSpec, camp: Boolean, tu: Tuning): Float = (l.at.y - eye.y) / max(Hang.run(l.at, eye, tu), 0.1f) * Hang.run(l.at, rim(l.at, l.out, camp, eye, tu), tu)
@@ -98,7 +110,8 @@ class Fault(val text: String, val by: Float) { override fun toString() = text }
 class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
             /** Leave the palm out when looking for dead ends, except where a leg's own way uses it. */ private val handsOff: Boolean = false,
             /** Whether a rope between two ledges, by name, hangs clear of the rock; heavy to know, so only the tests ask. */ private val clear: (String, String) -> Boolean = { _, _ -> true },
-            /** Whether the player sees who stands on a ledge, by name, past the rock; as heavy. */ private val seen: (String) -> Boolean = { true }) {
+            /** Whether the player sees who stands on a ledge, by name, past the rock; as heavy. */ private val seen: (String) -> Boolean = { true },
+            /** False for the first legs of a mountain that is being made: its end is not asked for. */ private val whole: Boolean = true) {
     /** Everything wrong with [page]'s level; empty when it stands. */
     fun faults(page: Page): List<Fault> {
         val out = ArrayList<Fault>()
@@ -162,16 +175,22 @@ class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
             val l = v.ledge(k); val hid = b.hides(l, l === v.camp, tu)
             if (hid > b.lip) out += Fault("the rim of $k hides %.0f mm of those on it".format(hid * 1000), (hid - b.lip) * 1000) else if (!seen(k)) out += Fault("$k is hidden from the eye by rock", 10f)
         }
-        val end = v.ledge(v.legs.last().goal); val away = Math.toDegrees(kotlin.math.atan2(abs(end.at.x - b.eye.x), b.eye.z - end.at.z).toDouble()).toFloat()
-        if (away > b.aside) out += Fault("${end.key}, the end, is ${away.s} degrees aside (at most ${b.aside.s})", away - b.aside)
-        if (v.id == 0) {
-            for (l in v.ledges) if (l !== end && l.at.y > end.at.y - b.over + 1e-4f) out += Fault("${l.key} is as high as ${end.key}, the end", (l.at.y - end.at.y + b.over) * 100)
-            if (v.peaks.none { abs(it.tip.x - end.at.x) <= b.beside && it.tip.y >= end.at.y + b.peak - 1e-4f && it.tip.z < end.at.z }) out += Fault("no peak goes up behind ${end.key}, the end", 5f)
-        }
+        if (whole) end(v, out)
         v.haul?.let {
             val h = v.ledge(it.top).at.y - v.ledge(it.bottom).at.y; if (h < b.lift) out += Fault("the basket rises ${h.s} only", (b.lift - h) * 100)
             if (v.legs.none { l -> l.basket && it.top in l.way }) out += Fault("no leg brings the party and the basket to ${it.top}", 100f)
         }
+    }
+
+    /** Where the climb ends: in sight, looked down on a little, and in Free Climb on top. */
+    private fun end(v: Level, out: MutableList<Fault>) {
+        val end = v.ledge(v.legs.last().goal); val away = Math.toDegrees(kotlin.math.atan2(abs(end.at.x - b.eye.x), b.eye.z - end.at.z).toDouble()).toFloat()
+        if (away > b.aside) out += Fault("${end.key}, the end, is ${away.s} degrees aside (at most ${b.aside.s})", away - b.aside)
+        val low = b.fitted(v).y - v.summit.at.y; val off = b.below.miss(low); if (off > 1e-4f) out += Fault("${v.summit.key}, the last flag, is ${low.s} under the eye (needs ${b.below.start.s} to ${b.below.endInclusive.s})", off * 100)
+        if (v.id != 0) return
+        for (l in v.ledges) if (l !== end && l.at.y > end.at.y - b.over + 1e-4f) out += Fault("${l.key} is as high as ${end.key}, the end", (l.at.y - end.at.y + b.over) * 100)
+        val down = v.legs.indices.filter { v.ledge(v.legs[it].goal).at.y < v.ledge(v.start(it)).at.y - 1e-4f }; if (down.size > 1) out += Fault("legs ${down.map { it + 1 }} all go down (one at most)", 20f)
+        if (v.peaks.none { abs(it.tip.x - end.at.x) <= b.beside && it.tip.y >= end.at.y + b.peak - 1e-4f && it.tip.z < end.at.z }) out += Fault("no peak goes up behind ${end.key}, the end", 5f)
     }
 
     private fun leg(page: Page, i: Int, s: Search, out: MutableList<Fault>) {

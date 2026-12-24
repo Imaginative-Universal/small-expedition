@@ -21,6 +21,13 @@ fun main(a: Array<String>) {
         for ((i, e) in eyes.withIndex()) { r.start(Eye(e, P3(0f, 0f, -.04f), 40f), 0xA7A096); var n = 0; val pen = Pen { p, c -> n++; val k = Ink.pack(c[0], c[1], c[2]); r.tri(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], k, true); r.tri(p[0], p[1], p[2], p[6], p[7], p[8], p[9], p[10], p[11], k, true) }; Mitts.hand(pen, jp, 1); if (i == 0) println("$n quads a hand"); r.into(im, i * w, 0) }
         javax.imageio.ImageIO.write(im, "png", File(a[0])); return
     }
+    if (a[1] == "seat") {
+        // Every expedition from the chair, the mountain just risen: eight pictures.
+        val im = BufferedImage(w * 4, h * 2, 1)
+        for (id in 1..8) { var done = false
+            playThrough(id, 0f) { st, _, root, _, _ -> if (!done && st.run.time > 1.5f) { done = true; r.start(st.scene.chair(FOOT + P3(0f, .45f, .75f), w.toFloat() / h), 0xA7A096); paintAll(root, r); r.into(im, (id - 1) % 4 * w, (id - 1) / 4 * h) } } }
+        javax.imageio.ImageIO.write(im, "png", File(a[0])); return
+    }
     if (a[1] == "load") {
         for (id in 1..8) { var most = 0; var at = 0f; var sum = 0L; var n = 0; com.pico.spatial.core.ecs.resource.sentBytes = 0
             playThrough(id, 2f) { st, _, _, _, _ -> val b = com.pico.spatial.core.ecs.resource.sentBytes; com.pico.spatial.core.ecs.resource.sentBytes = 0; if (n++ > 0) { sum += b; if (b > most) { most = b; at = st.run.time } } }

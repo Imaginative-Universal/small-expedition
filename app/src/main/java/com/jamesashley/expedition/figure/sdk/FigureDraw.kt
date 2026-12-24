@@ -186,7 +186,8 @@ class TwoMeshes(root: Entity, cap: Int, centre: Vector3, half: Vector3) : Figure
         for (i in 0 until n) { calm[i] = if (list[i]!!.resting) calm[i] + 1 else 0; val r = calm[i] > CALM; if (r != rests[i]) { rests[i] = r; changed = true }; if (!r) going++ }
         val dx = ex - lx; val dy = ey - ly; val dz = ez - lz; if (dx * dx + dy * dy + dz * dz > LOOK * LOOK) changed = true
         if (changed) { lx = ex; ly = ey; lz = ez; fill(still, true); toSend = SENDS; turn = true }
-        // Whoever changes over is for one frame in both or in the old one: the pose is the same, so it does not show.
+        // For the game two things are missing: [Figure] goes on breathing and turning its head while its picture here is frozen, so it would jump when it
+        // comes back (its clock must stop too); and in the frame of the change it is in both meshes or in the old one only.
         if (toSend > 0 && turn) { turn = false; writeNs = System.nanoTime() - t; taken++; return sent(still.send(), still).also { if (it) toSend-- else turn = true } }
         turn = true; if (going == 0 && movers == 0) { idle++; writeNs = System.nanoTime() - t; return true }
         fill(moving, false); movers = if (going > 0) SENDS else movers - 1; writeNs = System.nanoTime() - t

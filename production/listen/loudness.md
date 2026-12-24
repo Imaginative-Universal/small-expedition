@@ -1,14 +1,24 @@
 # Loudness
 
-Made by `bash tools/studio/audio.sh listen`. Both files are the game's own code playing a climb by the test bot, made on the PC;
+Made by `bash tools/studio/audio.sh listen`. The files are the game's own code playing climbs by the test bot, made on the PC;
 the volume is as in the game with both settings at full, so turn the PC up rather than expect a loud file. Nobody has listened to them yet.
 
 | File | | Peak, dBFS | Average, LUFS |
 |---|---|---|---|
-| First expedition, 90 s | `first.m4a` | -8.0 | -25.7 |
-| Storm, 60 s | `storm.m4a` | -3.2 | -22.8 |
+| First expedition, 90 s | `first.m4a` | -8.1 | -25.7 |
+| Storm, 60 s | `storm.m4a` | -5.0 | -23.0 |
+| Expedition 8: the storm stops, dawn comes down | `dawn.m4a` | -7.8 | -22.1 |
+| What they do while they wait, one by one | `pastimes.m4a` | -15.0 | -30.2 |
+| Summit 1: the mitten | `summit1.m4a` | -13.4 | -25.8 |
+| Summit 2: the cold campfire | `summit2.m4a` | -14.8 | -27.1 |
+| Summit 3: the second mitten | `summit3.m4a` | -14.1 | -26.2 |
+| Summit 4: the cut rope | `summit4.m4a` | -18.6 | -32.2 |
+| Summit 5: the lantern | `summit5.m4a` | -14.1 | -26.4 |
+| Summit 6: half a ski | `summit6.m4a` | -16.7 | -31.5 |
+| Summit 7: the warm fire | `summit7.m4a` | -12.9 | -26.1 |
+| Summit 8: seven for tea, all of them sing | `summit8.m4a` | -14.3 | -26.7 |
 
-No sound is more than 6 dB from the middle of its group. Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
+More than 6 dB from the middle of their group: trip +8.0. Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
 
 | Sound | Peak, dBFS | Average, dB | From its group |
 |---|---|---|---|
@@ -53,6 +63,14 @@ No sound is more than 6 dB from the middle of its group. Peak and average of eac
 | **The end** | | -29.0 | |
 | warm | -14.3 | -28.7 | +0.3 |
 | gentle | -15.5 | -29.3 | -0.3 |
+| **Pastimes** | | -35.6 | |
+| plop | -19.8 | -35.6 | +0.0 |
+| pour | -22.2 | -33.2 | +2.5 |
+| snore | -20.9 | -35.6 | +0.0 |
+| trip | -18.4 | -27.7 | +8.0 |
+| slap | -20.9 | -40.0 | -4.3 |
+| needles | -23.6 | -37.7 | -2.0 |
+| clack | -20.4 | -38.9 | -3.2 |
 | **Air (always there)** | | -36.6 | |
 | bed | -21.9 | -37.7 | -1.0 |
 | ridge | -22.9 | -35.6 | +1.0 |

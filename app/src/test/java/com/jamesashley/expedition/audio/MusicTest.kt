@@ -102,15 +102,14 @@ class MusicTest {
 
     @Test fun music_level_nought_is_silence() { val f = Fader(); repeat(400) { f.step(true, 1f, 0.0116f) }; repeat(400) { f.step(true, 0f, 0.0116f) }; assertEquals(0f, f.now, 0f) }
 
-    /** What the buffer is for: blocks that come as late as the worst seen on the emulator (77 ms), and later, are not heard. */
+    /** What the buffer is for: blocks that come as late as the worst seen on the emulator (323 ms, the PC overloaded) are not heard. */
     @Test fun a_late_block_is_not_heard() {
         fun least(stall: Float): Float { // seconds of music left when it was least; one block in 200 takes [stall]
             val block = Fader.BLOCK / RATE.toFloat(); var left = Fader.AHEAD_S; var low = left
             for (i in 1..2000) { val took = if (i % 200 == 0) stall else 0.0009f; left -= took; low = minOf(low, left); left = minOf(Fader.AHEAD_S, left + block) }
             return low
         }
-        assertTrue("77 ms leave ${least(0.077f)} s", least(0.077f) > 0.19f)
-        assertTrue("a quarter of a second leaves ${least(0.25f)} s", least(0.25f) > 0f)
+        assertTrue("323 ms leave ${least(0.323f)} s", least(0.323f) > 0.1f)
     }
 
     @Test fun the_volume_cards_music_is_as_loud_as_the_title() {

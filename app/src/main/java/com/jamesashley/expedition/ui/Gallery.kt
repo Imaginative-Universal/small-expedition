@@ -25,15 +25,16 @@ class GalleryCard(val name: String, val w: Int, val h: Int, val content: @Compos
 
 object Gallery {
     const val W = PanelSize.JOURNAL_W
-    const val H = PanelSize.RESULT_H
+    const val H = PanelSize.JOURNAL_H
 
     private val names = listOf("First Rope", "The Long Way Down", "A Helping Hand", "The Windy Ridge",
         "The Night Climb", "The Icefall", "The Heavy Load", "The Seventh Climber")
+    /** As levels/Pages.kt has them: the longest lines the cards must hold. */
     private val diaries = listOf(
-        "Found Hob's mitten on the ridge. Still warm. We go on.", "His campfire is cold. He did not stop long.",
-        "His other mitten. His hands will be cold. Hurry.", "Hob cut his rope here. He was in a hurry.",
-        "Hob's lantern, still lit. He is climbing without it.", "Half of Hob's ski. We did not say anything.",
-        "His fire is still warm. Bram put the kettle on.", "Found Hob. Ski broken, cheeks red. Seven of us go home.")
+        "Hob left before breakfast. He dropped a mitten. We follow.", "His campfire is cold. He never even finished his tea.",
+        "His other mitten. His hands will be freezing. Best hurry.", "His rope, cut. Something has gone wrong. Nobody said so.",
+        "His lantern, still lit. He is out there in the dark.", "Half of Hob's ski. We did not say much.",
+        "A fire, still warm. He is close. Bram filled the kettle.", "Found Hob. Very sorry about the ski. Seven for tea.")
 
     private fun entries(done: Int) = List(8) { JournalEntry(it + 1, names[it], it < done, diary = diaries[it]) }
 
@@ -43,14 +44,14 @@ object Gallery {
     private fun journal(name: String, done: Int, best: Int) =
         GalleryCard(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) { JournalPanel(entries(done), best, {}, {}) }
 
-    /** Stand-ins for the photographs: flat cards of colour, to see how they are pasted in. */
-    private fun journalWithPhotos() = GalleryCard("journal-photos", PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) {
+    /** Stand-ins for the photographs, flat cards of colour, to see how they are pasted in: expeditions 1..[done] and Free Climb. */
+    private fun journalWithPhotos(name: String, done: Int, best: Int) = GalleryCard(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) {
         val photos = remember {
-            listOf(0, 1, 2, 3).associateWith { i ->
-                Bitmap.createBitmap(560, 336, Bitmap.Config.ARGB_8888).apply { eraseColor(Paint.parkas[i].argb.toInt()) }.asImageBitmap()
+            (0..done).associateWith { i ->
+                Bitmap.createBitmap(560, 336, Bitmap.Config.ARGB_8888).apply { eraseColor(Paint.parkas[i % Paint.parkas.size].argb.toInt()) }.asImageBitmap()
             }
         }
-        JournalPanel(entries(3), 2, {}, {}, photos)
+        JournalPanel(entries(done), best, {}, {}, photos)
     }
 
     private fun result(name: String, card: ResultCard) =
@@ -71,7 +72,8 @@ object Gallery {
 
     val cards: List<GalleryCard> = listOf(
         title("title-first", null), title("title-journal", {}),
-        journal("journal-new", 0, 0), journal("journal-three", 3, 0), journal("journal-all", 8, 4), journalWithPhotos(),
+        journal("journal-new", 0, 0), journal("journal-three", 3, 0), journal("journal-all", 8, 4),
+        journalWithPhotos("journal-photos-three", 3, 0), journalWithPhotos("journal-photos-all", 8, 12),
     ) + (1..7).map { result("result-$it", won(it)) } + listOf(
         result("result-some", won(4, there = 4)),
         result("result-last", won(8, there = 7, of = 7)),

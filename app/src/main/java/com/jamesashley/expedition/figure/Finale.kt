@@ -60,7 +60,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
         for (i in 0 until N) if (free[i]) { val x = atX[i] - ox; val z = atZ[i] - oz; fromU[i] = (x * c - z * s) * 1000f; fromV[i] = (x * s + z * c) * 1000f; toU[i] = fromU[i]; toV[i] = fromV[i] }
         lead = cast(); if (scene in 1..7) spread()
         var most = 0.05f; for (i in 0 until N) if (there[i]) { val x = toU[i] - fromU[i]; val z = toV[i] - fromV[i]; need[i] = max(0.05f, sqrt(x * x + z * z) / PACE); most = max(most, need[i]); u[i] = fromU[i]; v[i] = fromV[i] }
-        walk = most; t = -walk; var end = 0f; for (i in 0 until N) deed[i]?.let { end = max(end, it.long) }; long = end
+        walk = most; t = -walk; long = deed[lead]?.long ?: 0f
     }
 
     /** [id], or if they are not there or have a part whoever is left; -1 for nobody. */
@@ -86,7 +86,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
 
     /** Where the ledge is narrow for the player's eye the places crowd at its rim: they push each other apart; the lead stays, and so does a fire. */
     private fun spread() {
-        repeat(24) {
+        repeat(90) {
             for (i in 0 until N) if (there[i]) {
                 for (o in 0 until N) if (there[o] && o != i) push(i, toU[o], toV[o], APART, if (i == lead) 0f else if (o == lead) 1f else 0.5f)
                 if (i != lead && (scene == 2 || scene == 6 || scene == 7)) push(i, FIND_U, FIND_V, 20f, 1f)
@@ -140,7 +140,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
                 val k = (clock / need[i]).coerceAtMost(1f); u[i] = fromU[i] + (toU[i] - fromU[i]) * k; v[i] = fromV[i] + (toV[i] - fromV[i]) * k
                 if (scene == RING && t > 0f && deed[i] == Deed.Ring) { val w = TAU * 1.05f * soft(t / 3.1f); val pu = toU[i]; val pv = toV[i] - MID; val r = 1f - 0.22f * soft((t - 3.0f) / 0.3f); u[i] = (pu * cos(w) - pv * sin(w)) * r; v[i] = MID + (pu * sin(w) + pv * cos(w)) * r }
                 if (scene == HURRAH && t > 2.45f) { val r = 1f + 0.3f * soft((t - 2.45f) / 0.25f); u[i] = toU[i] * r; v[i] = MID + (toV[i] - MID) * r }
-                if (t > (deed[i]?.long ?: 0f)) deed[i] = null
+                if (t > long || t > (deed[i]?.long ?: 0f)) deed[i] = null
             }
             val du = u[i] - bu; val dv = v[i] - bv; if (way) walked[i] += sqrt(du * du + dv * dv) * 0.001f
             val fu = (u[i] - fromU[i]) * 0.001f; val fv = (v[i] - fromV[i]) * 0.001f; offX[i] = c * fu + s * fv; offZ[i] = -s * fu + c * fv
