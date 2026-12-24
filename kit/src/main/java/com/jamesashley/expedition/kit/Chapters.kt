@@ -33,6 +33,8 @@ abstract class Chapter {
     open fun dragEnd() {}
     open fun hand(i: Int, p: Hands.Pinch?) {}
     open fun autoplay(t: Float, dt: Float) {}
+    /** The menu opened (see [FuiScene.paused]). */
+    open fun paused() {}
     open fun dispose() {}
 }
 
@@ -128,6 +130,7 @@ abstract class Game : FuiScene() {
     final override fun dragEnd() { if (live) current?.dragEnd() }
     final override fun hand(i: Int, p: Hands.Pinch?) { if (live) current?.hand(i, p) }
     final override fun autoplay(t: Float, dt: Float) { if (live && pending < 0) current?.autoplay(t, dt) }
+    final override fun paused() { if (live) current?.paused() }
     override fun dispose() { runCatching { current?.dispose() } }
 
     companion object { const val FADE = 0.45f }

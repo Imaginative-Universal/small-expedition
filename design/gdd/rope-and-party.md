@@ -104,7 +104,7 @@ Flag 1 is the wordless lesson: one rope by hand, inside 30 s for a newcomer. It 
 
 **14. Daylight.** `daylight` runs from the moment flag 2 appears. A paper sun slides down an arc; in the last `duskWarn` the lantern lights and the sun reddens.
 
-**15. Result, menu.** The result panel shows the highest flag planted and how many climbers reached it, rope left on the coil, and run time, with Restart and Quit. Its Restart starts a new run at the camp, not the title. The menu is the kit's button bar (its Restart goes to the title; Restart and Quit ask first). Opening it recoils any pull and pauses everything: party, daylight, wind, timers, sound. A pinch on a panel or the bar grabs nothing in the scene.
+**15. Result, menu.** The result panel shows the highest flag planted and how many climbers reached it, rope left on the coil, and run time, with Restart and Quit. Its Restart starts a new run at the camp, not the title. The menu is the kit's button bar (its Restart also starts at the camp once the title has been passed; Restart and Quit ask first). Opening it recoils any pull and pauses everything: party, daylight, wind, timers, sound. A pinch on a panel or the bar grabs nothing in the scene.
 
 **16. The six.** View and sound only, except the pinch below. File order out of the tent.
 

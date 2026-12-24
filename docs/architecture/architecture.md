@@ -27,8 +27,9 @@ interface Surfaces {                                        // sim asks, play an
     fun near(p: P3, r: Float): Spot?                        // nearest real surface point: at, normal (toward the eye), upFacing
     fun along(eye: P3, look: P3, max: Float): Spot?         // first real surface along the look line
 }
-class Expedition(surfaces: Surfaces, eyeHeight: Float, seed: Int, tuning: Tuning, startAt: Phase = Phase.Camp) : Run {
-    fun grab(hand: Int, at: P3?, eye: P3, look: P3): Grab   // what was grabbed, or Nothing
+// As built: sim/Api.kt is the truth (commands are the interface Hands; eye and yaw replace eyeHeight; coilOn is an Anchor).
+class Expedition(surfaces: Surfaces, eye: P3, yaw: Float, seed: Int, tuning: Tuning, startAt: Phase = Phase.Camp) : Run, Hands {
+    fun grab(hand: Int, at: P3, eye: P3, look: P3): Grab    // what was grabbed, or Nothing
     fun move(hand: Int, at: P3?, eye: P3, look: P3)         // every frame while held; at = null: hand not tracked
     fun release(hand: Int)                                  // the pinch opened: tie, let go or cancel
     fun step(dt: Float)

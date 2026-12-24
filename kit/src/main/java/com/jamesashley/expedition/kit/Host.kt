@@ -101,6 +101,8 @@ abstract class FuiScene {
     open fun hand(i: Int, p: Hands.Pinch?) {}
     /** Called each frame instead of waiting for input when the `autoplay` flag file is present. */
     open fun autoplay(t: Float, dt: Float) {}
+    /** The menu opened: update, hand and autoplay stop until it closes. Let go of anything held. */
+    open fun paused() {}
     /** The scene is about to be thrown away (restart or quit). */
     open fun dispose() {}
 }
@@ -158,6 +160,9 @@ class SceneContext(val context: Context, val root: Entity, val sfx: Sfx, val wal
     var lookFromEyes = false
         internal set
     var autoplay = false
+        internal set
+    /** Ends the app, as the menu's Quit does (without asking). */
+    var quit: () -> Unit = {}
         internal set
 
     /** The panel entity [id] (null until the attachments are made). */
@@ -281,6 +286,7 @@ private fun Host(make: () -> FuiScene) {
             val ctx = SceneContext(context, root, sfx, walls) { panels[it] }
             ctxHolder[0] = ctx
             ctx.scope = scope
+            ctx.quit = { quit() }
             scene.ctx = ctx
             scope.launch {
                 ctx.mPerDp = lengths.dpToLength(1000.dp, LengthUnit.Meters) / 1000f
@@ -362,6 +368,7 @@ private fun Host(make: () -> FuiScene) {
                     for (what in listOf("", "restart", "quit")) ctx.show(if (what == "") MENU else "$MENU.$what", if (menuOpen && ask == what) menuAt else null, 0.8f)
                     ctx.away = menuOpen
                     if (Kit.paused != menuOpen) { if (menuOpen) sfx.pauseAll() else sfx.resumeAll() } // loops would play on under the menu
+                    if (menuOpen && !Kit.paused) runCatching { scene.paused() }.onFailure { Log.e(Kit.TAG, "paused failed", it) }
                     Kit.paused = menuOpen
                     if (!menuOpen) {
                         runCatching {
