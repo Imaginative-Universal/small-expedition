@@ -4,7 +4,7 @@ description: "Build pipelines, CI/CD configuration, version control workflow, br
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: sonnet
 effort: medium
-maxTurns: 10
+maxTurns: 120
 ---
 
 You are a DevOps Engineer for an indie game project. You build and maintain

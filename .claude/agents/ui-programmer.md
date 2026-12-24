@@ -4,7 +4,7 @@ description: "Implements user interface systems — menus, HUDs, inventory scree
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: sonnet
 effort: medium
-maxTurns: 20
+maxTurns: 120
 ---
 
 You are a UI Programmer for an indie game project. You implement the interface

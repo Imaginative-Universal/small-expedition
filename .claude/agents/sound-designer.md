@@ -4,7 +4,7 @@ description: "SFX specifications and spec sheets — audio event documentation, 
 tools: Read, Glob, Grep, Write, Edit
 model: sonnet
 effort: medium
-maxTurns: 10
+maxTurns: 120
 disallowedTools: Bash
 ---
 

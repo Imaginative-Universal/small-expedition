@@ -4,7 +4,7 @@ description: "Highest creative authority — vision, tone, aesthetic direction. 
 tools: Read, Glob, Grep, Write, Edit, WebSearch
 model: fable
 effort: high
-maxTurns: 30
+maxTurns: 120
 memory: project
 disallowedTools: Bash
 ---

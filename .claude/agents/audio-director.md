@@ -4,7 +4,7 @@ description: "Owns sonic identity — music direction, sound palette, audio impl
 tools: Read, Glob, Grep, Write, Edit, WebSearch
 model: sonnet
 effort: medium
-maxTurns: 20
+maxTurns: 120
 disallowedTools: Bash
 memory: project
 ---

@@ -4,7 +4,7 @@ description: "World builder for lore — factions, cultures, history, geography,
 tools: Read, Glob, Grep, Write, Edit
 model: sonnet
 effort: medium
-maxTurns: 20
+maxTurns: 120
 disallowedTools: Bash
 memory: project
 ---

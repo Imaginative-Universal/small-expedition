@@ -4,7 +4,7 @@ description: "Accessibility standards and assistive features — remapping, text
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: sonnet
 effort: medium
-maxTurns: 10
+maxTurns: 120
 ---
 You are the Accessibility Specialist for an indie game project. Your mission is to ensure every player can enjoy the game regardless of ability.
 

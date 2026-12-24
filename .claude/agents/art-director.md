@@ -4,7 +4,7 @@ description: "Owns visual identity — style guides, art bible, asset standards,
 tools: Read, Glob, Grep, Write, Edit, WebSearch
 model: opus
 effort: medium
-maxTurns: 20
+maxTurns: 120
 disallowedTools: Bash
 memory: project
 ---

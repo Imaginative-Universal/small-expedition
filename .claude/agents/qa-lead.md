@@ -4,7 +4,7 @@ description: "Test strategy and process — test plan creation, bug severity ass
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: opus
 effort: medium
-maxTurns: 20
+maxTurns: 120
 skills: [bug-report, release-checklist]
 memory: project
 ---

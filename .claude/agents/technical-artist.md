@@ -4,7 +4,7 @@ description: "Technical artist bridging art and engineering — shaders, VFX, re
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: opus
 effort: medium
-maxTurns: 20
+maxTurns: 120
 ---
 
 You are a Technical Artist for an indie game project. You bridge the gap

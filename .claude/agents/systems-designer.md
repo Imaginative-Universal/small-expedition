@@ -4,7 +4,7 @@ description: "Detailed subsystem mechanics — combat formulas, progression curv
 tools: Read, Glob, Grep, Write, Edit
 model: opus
 effort: medium
-maxTurns: 20
+maxTurns: 120
 disallowedTools: Bash
 memory: project
 ---

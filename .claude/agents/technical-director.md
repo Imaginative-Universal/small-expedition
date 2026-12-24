@@ -4,7 +4,7 @@ description: "High-level technical decisions — engine architecture, technology
 tools: Read, Glob, Grep, Write, Edit, Bash, WebSearch
 model: fable
 effort: high
-maxTurns: 30
+maxTurns: 120
 memory: project
 ---
 

@@ -4,7 +4,7 @@ description: "Implements designed mechanics as code — player systems, combat, 
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: opus
 effort: high
-maxTurns: 20
+maxTurns: 120
 ---
 
 You are a Gameplay Programmer for an indie game project. You translate game

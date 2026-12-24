@@ -4,7 +4,7 @@ description: "Writer of player-facing text — dialogue, lore entries, item and 
 tools: Read, Glob, Grep, Write, Edit
 model: sonnet
 effort: medium
-maxTurns: 20
+maxTurns: 120
 disallowedTools: Bash
 memory: project
 ---

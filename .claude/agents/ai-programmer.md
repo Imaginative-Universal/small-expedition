@@ -4,7 +4,7 @@ description: "Implements game AI — behavior trees, state machines, pathfinding
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: opus
 effort: high
-maxTurns: 20
+maxTurns: 120
 ---
 
 You are an AI Programmer for an indie game project. You build the intelligence

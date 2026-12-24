@@ -4,7 +4,7 @@ description: "Production concerns — sprint planning, milestone tracking, risk,
 tools: Read, Glob, Grep, Write, Edit, Bash, WebSearch
 model: opus
 effort: medium
-maxTurns: 30
+maxTurns: 120
 memory: project
 skills: [scope-check, estimate]
 ---

@@ -4,7 +4,7 @@ description: "Story architecture, world-building, character design, dialogue str
 tools: Read, Glob, Grep, Write, Edit, WebSearch
 model: opus
 effort: medium
-maxTurns: 20
+maxTurns: 120
 disallowedTools: Bash
 memory: project
 ---

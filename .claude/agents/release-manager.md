@@ -4,7 +4,7 @@ description: "Release pipeline — certification checklists, store submissions a
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: sonnet
 effort: medium
-maxTurns: 20
+maxTurns: 120
 skills: [release-checklist, write-changelog, patch-notes]
 ---
 

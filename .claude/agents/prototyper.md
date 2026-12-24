@@ -4,7 +4,7 @@ description: "Throwaway builds — concept prototypes after brainstorm to test a
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: opus
 effort: medium
-maxTurns: 25
+maxTurns: 120
 isolation: worktree
 ---
 

@@ -4,7 +4,7 @@ description: "User experience flows, interaction design, information architectur
 tools: Read, Glob, Grep, Write, Edit, WebSearch
 model: opus
 effort: medium
-maxTurns: 20
+maxTurns: 120
 disallowedTools: Bash
 memory: project
 ---

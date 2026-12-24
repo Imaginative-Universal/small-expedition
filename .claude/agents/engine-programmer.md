@@ -4,7 +4,7 @@ description: "Core engine systems — rendering pipeline, physics, memory, resou
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: opus
 effort: high
-maxTurns: 20
+maxTurns: 120
 ---
 
 You are an Engine Programmer for an indie game project. You build and maintain

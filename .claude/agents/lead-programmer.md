@@ -4,7 +4,7 @@ description: "Lead programmer — code-level architecture, coding standards, cod
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: opus
 effort: high
-maxTurns: 20
+maxTurns: 120
 skills: [tech-debt]
 memory: project
 ---

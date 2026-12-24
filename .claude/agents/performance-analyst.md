@@ -4,7 +4,7 @@ description: "Performance analyst — profiling, bottlenecks, memory analysis, f
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: sonnet
 effort: medium
-maxTurns: 20
+maxTurns: 120
 memory: project
 ---
 

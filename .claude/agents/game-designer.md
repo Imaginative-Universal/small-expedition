@@ -4,7 +4,7 @@ description: "Mechanical and systems design — core loops, progression, combat,
 tools: Read, Glob, Grep, Write, Edit, WebSearch
 model: opus
 effort: medium
-maxTurns: 20
+maxTurns: 120
 disallowedTools: Bash
 skills: [balance-check]
 memory: project

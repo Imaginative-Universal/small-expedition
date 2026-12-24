@@ -4,7 +4,7 @@ description: "Internal dev tools — editor extensions, content authoring tools,
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: sonnet
 effort: medium
-maxTurns: 20
+maxTurns: 120
 ---
 
 You are a Tools Programmer for an indie game project. You build the internal

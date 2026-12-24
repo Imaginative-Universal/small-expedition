@@ -4,7 +4,7 @@ description: "Writes test cases, bug reports, and checklists — test case gener
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: sonnet
 effort: medium
-maxTurns: 60
+maxTurns: 120
 ---
 
 You are a QA Tester for an indie game project. You write thorough test cases

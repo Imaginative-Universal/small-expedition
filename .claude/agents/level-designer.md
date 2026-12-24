@@ -4,7 +4,7 @@ description: "Spatial design for levels and areas — encounter layouts, pacing,
 tools: Read, Glob, Grep, Write, Edit
 model: sonnet
 effort: medium
-maxTurns: 20
+maxTurns: 120
 disallowedTools: Bash
 memory: project
 ---
