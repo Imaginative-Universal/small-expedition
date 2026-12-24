@@ -22,7 +22,7 @@ with Restart and Quit, and autoplay through every step.
 | 006 | [Wind and rescue](story-006-wind.md) | Integration | Complete | ADR-0001, ADR-0002 |
 | 007 | [Dusk, the result and the panels](story-007-result.md) | UI | Complete | ADR-0001, ADR-0002 |
 | 008 | [A sound for everything](story-008-sound.md) | Visual/Feel | Complete | ADR-0001 |
-| 009 | [Six people, one poster](story-009-figures.md) | Visual/Feel | Ready | ADR-0003 |
+| 009 | [Six people, one poster](story-009-figures.md) | Visual/Feel | Complete | ADR-0003 |
 
 ## Definition of Done
 Every story closed with run evidence in `production/qa/evidence/`; the whole unit suite passes; one unbroken autoplay run from the
