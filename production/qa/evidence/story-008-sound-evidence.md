@@ -1,10 +1,10 @@
 # Evidence: A sound for everything
 
-**Pictures**: `production/qa/evidence/story-008-sound/` 01-wind-warning.png, 02-menu-open.png, 03-menu-open-in-the-wind.png; `log.txt` beside them (runs r7-full, r7-wind, r7-wide and r7-dusk, app code 7b9cc57)
-**Looked at by**: lead session, 2026-12-24 (pictures and log)
+**Pictures**: `production/qa/evidence/story-008-sound/` 01-wind-warning.png, 02-menu-open.png, 03-menu-open-in-the-wind.png; `log.txt` beside them (runs r8-full, r8-wind, r8-wide and r8-dusk, app code 79dc523)
+**Looked at by**: lead session, 2026-12-24 (pictures and log); qa-lead agent, 2026-12-24 (the same views and logs from the run before, app code 7b9cc57: both criteria COVERED)
 **What it shows**:
-- AC-S8a: "sounds: 26 ready, 0 failed" in every run. Taken together the four runs name all 26 sounds the first time each plays. No single run plays all of them: `dry` and `gentle` play only in r7-dusk, `recoil`, `knock` and `tumble` only in r7-wind.
-- AC-S8b: in r7-full the wind's volume is 0.003 when the warning begins, 0.283 when the blow begins and 0.354 when it ends, always at pan -0.80, the side the log names. Steps 12 and 26 open the menu, the second one during a warning, and the log shows the sounds paused.
+- AC-S8a: "sounds: 26 ready, 0 failed" in every run. Taken together the four runs name all 26 sounds the first time each plays. No single run plays all of them: `gentle` plays only in r8-dusk, `recoil`, `knock` and `tumble` only in r8-wind.
+- AC-S8b: in r8-full the wind's volume is 0.003 when the warning begins, 0.280 when the blow begins and 0.351 when it ends, always at pan -0.80, the side the log names. Steps 12 and 26 open the menu, the second one during a warning, and the log shows the sounds paused.
 - The pictures show the moments (a warning with wind streaks, the open menu), not the sound.
 **What it does not show**: how anything sounds. Nobody has listened: not the pitch, the loudness, the mix, nor whether the side can be heard.
 

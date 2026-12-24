@@ -49,7 +49,7 @@ STORIES = {
     "story-007-result": (
         ["TheGame.kt", "ui/Panels.kt", "ui/Poster.kt", "ui/ResultText.kt", "KIT/Host.kt", "KIT/ui/Heading.kt"], r"step (0|12|13|14|24|27|29|30|31|32) |^\S+ quit|press:|title:|Done",
         [(F, "title: ready", 2.6, "title"), (F, "'menu' at", 3.0, "menu"), (B, "autoplay: step 13 ", 1.5, "result"),
-         (F, "autoplay: step 14 ", 2.0, "camp-again-after-restart"), (N, "autoplay: step 27 ", 1.5, "result-at-dusk"),
+         (F, "autoplay: step 14 ", 1.0, "camp-again-after-restart"), (N, "autoplay: step 27 ", 1.5, "result-at-dusk"),
          (N, "'restart' at", 1.8, "asks-before-restart"), (N, "'quit' at", 1.8, "asks-before-quit"),
          (F, "autoplay: step 31 ", 0.8, "bar-restart-leads-to-the-camp")]),
     "story-008-sound": (

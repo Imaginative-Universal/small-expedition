@@ -1,30 +1,30 @@
-# emulator run r7-full, app code at commit 7b9cc57; lines matching: step (0|1|23) |event .*(Tied|Peg)|payout
-06:32:30.128 autoplay: step 0 (begin pressed)
-06:32:35.751 sound: payout
-06:32:37.068 event 7.0 Tied rope 0 Anchor steep=false meter=0.311
-06:32:37.177 autoplay: step 1 (first rope tied, meter as AC1: 0.750 to 0.311, climbable=true)
-06:32:48.702 event 18.5 Tied rope 1 Anchor steep=true meter=0.342
-06:33:12.240 event 42.0 Tied rope 2 Anchor steep=false meter=0.486
-06:33:14.474 event 44.3 Tied rope 3 Anchor steep=false meter=1.248
-06:33:39.941 event 69.7 Tied rope 4 Anchor steep=false meter=0.705
-06:33:42.499 event 72.3 Tied rope 5 Anchor steep=false meter=0.163
-# emulator run r7-wind, app code at commit 7b9cc57; lines matching: step (0|1|23) |event .*(Tied|Peg)|payout
-06:35:06.114 autoplay: step 0 (begin pressed)
-06:35:08.015 sound: payout
-06:35:08.636 event 2.6 Tied rope 3 Anchor steep=false meter=0.705
-06:35:10.369 event 4.4 Tied rope 4 Anchor steep=false meter=0.163
-06:35:51.189 event 45.2 Tied rope 5 Peg steep=false meter=0.291
-06:35:54.084 event 48.1 Tied rope 6 Anchor steep=false meter=0.026
-06:35:54.186 autoplay: step 23 (an empty rope to flag 3 taken back and strung shorter by a peg: 0.54 m is now 0.26 and 0.26 by a Peg, e 0.00 and 0.00, meter 0.026)
-# emulator run r7-wide, app code at commit 7b9cc57; lines matching: step (0|1|23) |event .*(Tied|Peg)|payout
-06:40:20.545 autoplay: step 0 (begin pressed)
-06:40:27.016 sound: payout
-06:40:27.714 event 7.2 Tied rope 0 Anchor steep=false meter=0.311
-06:40:27.835 autoplay: step 1 (first rope tied, meter as AC1: 0.750 to 0.311, climbable=true)
-06:40:38.964 event 17.9 Tied rope 1 Anchor steep=true meter=0.342
-06:41:01.721 event 40.7 Tied rope 2 Anchor steep=false meter=0.486
-06:41:03.465 event 42.4 Tied rope 3 Anchor steep=false meter=1.248
-06:41:29.858 event 68.8 Tied rope 4 Anchor steep=false meter=0.705
-06:41:32.800 event 71.8 Tied rope 5 Anchor steep=false meter=0.163
-# emulator run r7-dusk, app code at commit 7b9cc57; lines matching: step (0|1|23) |event .*(Tied|Peg)|payout
-06:42:58.824 autoplay: step 0 (begin pressed)
+# emulator run r8-full, app code at commit 79dc523; lines matching: step (0|1|23) |event .*(Tied|Peg)|payout
+06:56:33.343 autoplay: step 0 (begin pressed)
+06:56:39.026 sound: payout
+06:56:40.340 event 7.0 Tied rope 0 Anchor steep=false meter=0.311
+06:56:40.445 autoplay: step 1 (first rope tied, meter as AC1: 0.750 to 0.311, climbable=true)
+06:56:52.033 event 18.5 Tied rope 1 Anchor steep=true meter=0.342
+06:57:15.604 event 42.0 Tied rope 2 Anchor steep=false meter=0.486
+06:57:17.806 event 44.2 Tied rope 3 Anchor steep=false meter=1.248
+06:57:43.288 event 69.7 Tied rope 4 Anchor steep=false meter=0.705
+06:57:45.812 event 72.3 Tied rope 5 Anchor steep=false meter=0.163
+# emulator run r8-wind, app code at commit 79dc523; lines matching: step (0|1|23) |event .*(Tied|Peg)|payout
+06:59:37.220 autoplay: step 0 (begin pressed)
+06:59:39.239 sound: payout
+06:59:39.856 event 2.7 Tied rope 3 Anchor steep=false meter=0.705
+06:59:41.659 event 4.5 Tied rope 4 Anchor steep=false meter=0.163
+07:00:22.754 event 45.6 Tied rope 5 Peg steep=false meter=0.291
+07:00:25.656 event 48.5 Tied rope 6 Anchor steep=false meter=0.026
+07:00:25.816 autoplay: step 23 (an empty rope to flag 3 taken back and strung shorter by a peg: 0.54 m is now 0.26 and 0.26 by a Peg, e 0.00 and 0.00, meter 0.026)
+# emulator run r8-wide, app code at commit 79dc523; lines matching: step (0|1|23) |event .*(Tied|Peg)|payout
+07:04:51.390 autoplay: step 0 (begin pressed)
+07:04:57.782 sound: payout
+07:04:58.474 event 7.2 Tied rope 0 Anchor steep=false meter=0.311
+07:04:58.589 autoplay: step 1 (first rope tied, meter as AC1: 0.750 to 0.311, climbable=true)
+07:05:09.501 event 17.8 Tied rope 1 Anchor steep=true meter=0.342
+07:05:32.261 event 40.6 Tied rope 2 Anchor steep=false meter=0.486
+07:05:34.054 event 42.4 Tied rope 3 Anchor steep=false meter=1.248
+07:06:00.406 event 68.7 Tied rope 4 Anchor steep=false meter=0.705
+07:06:03.384 event 71.7 Tied rope 5 Anchor steep=false meter=0.163
+# emulator run r8-dusk, app code at commit 79dc523; lines matching: step (0|1|23) |event .*(Tied|Peg)|payout
+07:07:55.053 autoplay: step 0 (begin pressed)

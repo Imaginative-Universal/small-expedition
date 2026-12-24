@@ -20,6 +20,8 @@ Notes on how an AI studio of role agents built the first playable slice, kept as
 | 05:36-05:52 | Three more sessions: the menu opens in front of the mountain, the sun clears the summit flag, two more steps in the wind script |
 | 05:52 | Evidence reviewed by the art-director and qa-lead agents: one criterion failed, five only partly proven, one real bug |
 | 06:00 | Their findings fixed in one build; four more runs, every step of all three scripts reached |
+| 06:16-06:31 | Second check: the fix for the hidden climber did not hold once the wind dropped. Rewritten against the ledges as drawn, with a test that casts rays at them |
+| 06:51 | Third check: all criteria covered, three new faults. Fixed at 06:55 (122 tests); four last runs |
 
 ## What worked
 
@@ -39,6 +41,10 @@ Notes on how an AI studio of role agents built the first playable slice, kept as
 
 ## What did not
 
+- A test that asks the rule itself proves nothing. The first test for the hidden climber called the same function as the
+  fix, so it passed while the climber was still hidden. The second one compares with the geometry the view draws.
+- A picture taken at a well chosen moment misled the lead too: 0.8 seconds after the slip all looked right, and at 2
+  seconds the climber was gone.
 - Agents stop at a 20-turn limit. Two had to be told to go on.
 - The first wind run was recorded for 110 seconds, but the game's day lasts 150: its last step could not be reached.
 - The sun set behind the summit flag. No test looks at that; a screenshot showed it.
