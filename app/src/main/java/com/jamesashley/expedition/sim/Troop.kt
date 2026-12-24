@@ -4,7 +4,7 @@ package com.jamesashley.expedition.sim
 internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Unit) : Party(w, eyeNow, planted) {
     lateinit var trek: Trek
 
-    override val pace get() = if (trek.through) tu.trekHurry else tu.trekPace
+    override val pace get() = if (trek.through || trek.byHand) trek.hurry else tu.trekPace
     override val uphill get() = tu.trekSlow
     override val home get() = trek.main
     /** Along the ropes where a way is whole; else as the crow flies, behind everyone who has a way. */
@@ -12,15 +12,50 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         val g = w.goal ?: return 0f; val d = w.reach(g).dist[l.ix]; return if (d < FAR) d else NO_WAY + l.at.to(g.at)
     }
 
+    // ---- over the ledge to the rope, and queues ----
+
+    override val hop get() = HOP
+    override val stroll get() = tu.speed * maxOf(pace, tu.trekPace)
+    /** To the rim where [c]'s rope begins. */
+    private fun stepOut(c: Walker) { c.on!!.still(c.ropeT, f); c.stood = c.at; val x = f[0] - c.at.x; val z = f[2] - c.at.z; c.step = kotlin.math.sqrt(x * x + z * z); c.steps = maxOf(c.step, 1e-4f) }
+    /** Metres along [r] from the rim at [p]; less than 0 while still on the ledge. */
+    private fun way(o: Walker) = o.gone - o.step
+    /** Whether [c] may set out from [p] over [r] now: single file, `spacing` apart, counted from where each one stands. */
+    private fun mayGo(c: Walker, r: Cord, p: Ledge): Boolean {
+        r.still(if (r.a === p) 0f else 1f, f); val x = f[0] - c.at.x; val z = f[2] - c.at.z; val far = kotlin.math.sqrt(x * x + z * z)
+        for (o in all) if (o !== c && o.on === r && o.last === p && o.state != ClimberState.Zip && o.state != ClimberState.Tug && o.occupies && way(o) + far < tu.spacing) return false
+        return true
+    }
+    override fun setsOut(c: Walker, dt: Float): Boolean {
+        if (c.step <= 0f) return false
+        val r = c.on!!; if (r.leaving) { comeTo(c, c.last!!); return true }
+        for (o in all) if (o !== c && o.on === r && o.last === c.last && o.occupies && o.state != ClimberState.Zip && way(o).let { it > way(c) || it == way(c) && o.id < c.id } && way(o) - way(c) < tu.spacing * CROWD) return true
+        val m = stroll * dt; c.walked += minOf(m, c.step); c.step -= m
+        if (c.step > 0f) return true
+        c.step = 0f; return false
+    }
+    override fun small(l: Ledge) = l.kind == AnchorKind.Peg
+    /** A peg holds `pegRoom`; the others wait on the rope before it, and turn round when the climb goes on elsewhere. */
+    override fun queues(c: Walker): Boolean {
+        val r = c.on!!; val l = r.other(c.last!!)
+        if (r.leaving) { if (l === (r.to ?: l)) turn(c, r); return false }
+        if (c.queue) { val g = w.goal; val to = if (g != null && w.connected(l, g)) g else trek.gather; if (to !== l && w.connected(l, to) && w.reach(to).via[l.ix] === r) { turn(c, r); return false } }
+        for (o in all) if (o !== c && o.on === r && o.last === c.last && o.queue && o.gone >= c.gone && (o.gone > c.gone || o.id < c.id) && o.gone - c.gone < tu.spacing) return true
+        if (!small(l) || r.span - c.gone > tu.spacing) return false
+        var n = 0; for (o in all) if (o.ledge === l) n++
+        return n >= tu.pegRoom
+    }
+    private fun turn(c: Walker, r: Cord) { c.last = r.other(c.last!!); c.dir = -c.dir; c.gone = maxOf(0f, r.span - c.gone); c.queue = false }
+
     override fun plan(c: Walker, dt: Float) {
         val p = c.ledge ?: return; val g = w.goal ?: return; if (w.phase != Phase.Climb || p === g) return
         val to = if (w.connected(p, g)) g else trek.gather
         c.stray = if (to === p || w.connected(p, to)) 0f else c.stray + dt
         if (trek.carry.busy) c.stray = minOf(c.stray, tu.strayPulse)
         if (c.stray >= (if (trek.carry.on) tu.palmStrand else tu.trekStrand)) { c.ledge = null; c.state = ClimberState.Tent; c.out = tu.respawn; return }
-        if (to !== p) { w.reach(to).via[p.ix]?.let { if (it.zip && it.top === p) ride(c, it, p) else if (roomOn(it, p)) setOff(c, it, p) }; if (c.stray == 0f) return }
+        if (to !== p) { w.reach(to).via[p.ix]?.let { if (it.zip && it.top === p) toRide(c, it, p) else if (mayGo(c, it, p)) { setOff(c, it, p); stepOut(c) } }; if (c.stray == 0f) return }
         if (!firstAt(c, p)) return
-        for (r in w.ropes) if ((r.a === p || r.b === p) && trek.barred(r, p)) { goTug(c, r, p); return }
+        for (r in w.ropes) if ((r.a === p || r.b === p) && trek.barred(r, p)) { goTug(c, r, p); stepOut(c); return }
         c.pointing = if (c.tried) (trek.todo?.second ?: g).at else g.at
     }
     /** The lowest number on a ledge does the pointing and tugging there. */
@@ -31,23 +66,30 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
 
     // ---- zip lines ----
 
-    /** Lets go down [r], a gap behind the one before. Evan lets everybody else go first. */
-    private fun ride(c: Walker, r: Cord, p: Ledge) {
-        var last = true
-        for (o in all) {
-            if (o === c) continue
-            if (o.on === r && o.last === p && o.state == ClimberState.Zip && o.gone < tu.zipGap) return
-            if (o.ledge === p || o.on.let { it != null && o.state != ClimberState.Tug && it.other(o.last!!) === p }) last = false
-        }
-        if (c.id == EVAN && !last) return
-        head(c, r, p); c.state = ClimberState.Zip; c.speed = tu.zipLeast; c.wild = last; w.events.add(Event.Zipped(p.at, c.id, last))
+    /** Nobody but [c] is at [p], on the way to it, or on the way from it to the rim. */
+    private fun alone(c: Walker, p: Ledge): Boolean {
+        for (o in all) if (o !== c && (o.ledge === p || o.on.let { it != null && (o.last === p && (o.state == ClimberState.Tug || o.state == ClimberState.Walk && it.zip && it.top === p && o.gone == 0f) || o.last !== p && o.state != ClimberState.Tug && it.other(o.last!!) === p) })) return false
+        return true
+    }
+    /** To the rim of [p] where the zip line [r] begins. Evan lets everybody else go first. */
+    private fun toRide(c: Walker, r: Cord, p: Ledge) {
+        if (c.id == EVAN && !alone(c, p) || !mayGo(c, r, p)) return
+        head(c, r, p); c.state = ClimberState.Walk; stepOut(c)
+    }
+    override fun walk(c: Walker, dt: Float) {
+        val r = c.on!!; val p = c.last!!
+        if (!r.zip || r.top !== p || c.gone > 0f) { super.walk(c, dt); return }
+        // At the rim: lets go a gap behind the one before.
+        if (r.leaving) { comeTo(c, p); return }
+        for (o in all) if (o !== c && o.on === r && o.last === p && o.state == ClimberState.Zip && o.gone < tu.zipGap) return
+        c.state = ClimberState.Zip; c.speed = tu.zipLeast; c.wild = alone(c, p); w.events.add(Event.Zipped(p.at, c.id, c.wild))
     }
     override fun act(c: Walker, dt: Float) {
         when (c.state) {
             ClimberState.Zip -> {
-                val r = c.on!!; val s = r.slope(c.ropeT) * c.dir; val k = kotlin.math.sqrt(1 + s * s)
+                val r = c.on!!; val s = r.lean(c.ropeT) * c.dir; val k = kotlin.math.sqrt(1 + s * s)
                 c.speed = (c.speed + (-s / k * tu.zipPull - c.speed * tu.zipDrag) * dt).coerceIn(tu.zipLeast, tu.zipMost)
-                val m = c.speed * dt; c.gone += m; c.walked += m; c.ropeT = (c.ropeT + c.dir * m / (r.d * k)).coerceIn(0f, 1f)
+                val m = c.speed * dt; c.gone += m; c.walked += m; c.ropeT = (c.ropeT + c.dir * m / (r.run * k)).coerceIn(0f, 1f)
                 if (c.ropeT == (if (c.dir > 0) 1f else 0f)) { val l = r.other(c.last!!); if (c.wild) fly(c, r, l) else arrive(c, l) }
             }
             ClimberState.Fly -> if (c.clock >= tu.flyTime) { c.back = c.last; c.state = ClimberState.Tent; c.out = tu.flyBack }
@@ -91,6 +133,8 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     }
 
     private companion object { const val NO_WAY = 100f; const val BEHIND = 0.01f; const val EVAN = 4
+        /** The longest walk from a rim to a place on the ledge, metres; how near those who set out come to each other, of `spacing`. */
+        const val HOP = 0.2f; const val CROWD = 0.6f
         /** How far a flight turns toward the player, tried in turn; metres it keeps from the rock. */
         val LEANS = floatArrayOf(0.5f, 1.2f, 3f); const val CLEAR = 0.04f }
 }

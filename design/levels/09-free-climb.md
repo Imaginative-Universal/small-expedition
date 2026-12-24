@@ -49,3 +49,9 @@ Never below slack 1.08, gust gap 10 s or ice 8 s. After stage 10 only the mix ch
 
 ## Look
 Sky by seed, in the order Dawn, Noon, Dusk, Night (only with Night), Storm (stage 8 up). Peaks: two or three, placed behind the ledges (z -14 to -6), tips just above the ledge they back.
+
+## As built (`levels/Free.kt`)
+- Tries again until the mountain stands before the same checker as the eight, rock included; after 60 tries expedition 1, 2, 4 or 7, mirrored. In 2,000 seeds that was never needed.
+- One piece per leg: the haul first, the zip last. Decoys only where they fit. **Not built:** the short cut from stage 3.
+- `day` is a slow reckoning of the climb times 1.5 (stages 1 to 2), 1.2 (3 to 4), 1.0 (5 to 7), 0.8 (8 up).
+- A `Level` cannot say the gap between gusts or how long ice holds: whoever starts the run must set those in `Tuning` by stage.

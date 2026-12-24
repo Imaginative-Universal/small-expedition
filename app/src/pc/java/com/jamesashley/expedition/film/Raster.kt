@@ -12,7 +12,7 @@ import kotlin.math.tan
 
 /** The poster's colours in linear light, by their place in view.Paint; the parka is given by whoever draws. */
 internal object Ink {
-    private val hex = intArrayOf(0xD62B1F, 0x1F6FC0, 0xFFC914, 0x8A4FB0, 0x1E9E5A, 0xF0629A, 0xFF7A00, 0x5E7487, 0xF8FAFB, 0xF0E2BF, 0xB58A2C, 0x152F4A, 0x9ED9E8, 0x8C9296, 0x9A5B34)
+    val hex = intArrayOf(0xD62B1F, 0x1F6FC0, 0xFFC914, 0x8A4FB0, 0x1E9E5A, 0xF0629A, 0xFF7A00, 0x5E7487, 0xF8FAFB, 0xF0E2BF, 0xB58A2C, 0x152F4A, 0x9ED9E8, 0x8C9296, 0x9A5B34)
     const val RED = 0; const val YELLOW = 2; const val ROPE = 6; const val STONE = 7; const val SNOW = 8; const val CANVAS = 9; const val BRASS = 10; const val INK = 11; const val FELT = 13; const val WOOD = 14
     private val lin = FloatArray(hex.size * 3) { ((hex[it / 3] shr (16 - 8 * (it % 3)) and 255) / 255f).pow(2.2f) }
     private val curve = IntArray(4097) { ((it / 4096f).pow(1 / 2.2f) * 255).toInt() }

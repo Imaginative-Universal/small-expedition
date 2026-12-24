@@ -62,7 +62,7 @@ class Bot(val p: Player, private val gaze: Boolean, /** Seconds to find the next
     }
     private fun refuse(a: Anchor, b: Anchor, why: String) { refused.getOrPut("${a.key}-${b.key}") { why } }
     private fun why(a: Anchor, b: Anchor): String {
-        val d = deepest((run as Trek).surfaces, a.at, b.at, tu); return when { d > tu.rockDip -> "through rock, %.0f mm deep (15 allowed)".format(d * 1000); level.ledges.any { (it.key == a.key || it.key == b.key) && it.ground == Ground.Snow } -> "snow"; Hang.length(a.at, b.at, tu) > run.meter -> "coil too short"; gaze -> "not picked by gaze" ; else -> "?" }
+        val d = deepest((run as Trek).surfaces, level.rope(a.key, b.key, tu), tu); return when { d > tu.rockDip -> "through rock, %.0f mm deep (15 allowed)".format(d * 1000); level.ledges.any { (it.key == a.key || it.key == b.key) && it.ground == Ground.Snow } -> "snow"; Hang.length(a.at, b.at, tu) > run.meter -> "coil too short"; gaze -> "not picked by gaze" ; else -> "?" }
     }
     private fun free(r: Rope) = run.gust.stage == GustStage.None && run.climbers.none { it.rope == r.id }
     /** Takes a rope back. */

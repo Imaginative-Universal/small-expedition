@@ -22,7 +22,7 @@ fun real(level: Level, gaze: Boolean, dt: Float = 1f / 60, leg: Int = 0): Bot {
     val s = Stand(FOOT, 0f, Base.Top); return Bot(Player(Trek(level.placed(s.foot, s.yaw), Real.rock(level, s), EYE, startLeg = leg), dt), gaze)
 }
 fun main(args: Array<String>) {
-    val out = StringBuilder("# Every expedition, played by the simulation's bot\n\nWritten by `sim/LevelsReport.kt` (test tree) on each level's real `Massif`, by hand and by gaze only, with the page's way. A wait is time with nothing for the hands to do.\n\n| # | Name | by hand | by gaze | longest wait | ropes refused, and why |\n|---|---|---|---|---|---|\n")
+    val out = StringBuilder("# Every expedition, played by the simulation's bot\n\nWritten by `sim/LevelsReport.kt` (test tree) on each level's real `Massif`, by hand and by gaze only, with the page's way. A wait is time with nothing for the hands to do. Hands move at 0.4 m/s and each rope takes 1 s of looking.\n\n**Not built yet: Night, Ice, Haul, Hob.** Until they are, 5 and 7 are played without their idea and 6 and 8 cannot finish.\n\n| # | Name | by hand | by gaze | longest wait | ropes refused, and why |\n|---|---|---|---|---|---|\n")
     for (l in Real.levels) {
         if (args.isNotEmpty() && l.id.toString() !in args) continue
         val r = listOf(false, true).map { g -> val b = real(l, g); b to b.play(300f) }

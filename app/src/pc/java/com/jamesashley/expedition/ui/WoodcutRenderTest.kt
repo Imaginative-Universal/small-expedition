@@ -29,13 +29,17 @@ class WoodcutRenderTest {
 
         /** Covers the union of [shapes] (each x, y, x, y in pixels) with [argb], smoothed by 4 rows a pixel. */
         fun fill(shapes: List<FloatArray>, argb: Int) {
+            val low = FloatArray(shapes.size) { i -> shapes[i].filterIndexed { k, _ -> k % 2 == 1 }.min() }
+            val high = FloatArray(shapes.size) { i -> shapes[i].filterIndexed { k, _ -> k % 2 == 1 }.max() }
+            if (shapes.isEmpty()) return
             val cover = FloatArray(w)
-            for (y in 0 until h) {
+            for (y in maxOf(0, floor(low.min()).toInt()) until minOf(h, ceil(high.max()).toInt())) {
                 cover.fill(0f)
                 for (sub in 0 until 4) {
                     val sy = y + (sub + 0.5f) / 4f
                     val spans = ArrayList<Pair<Float, Float>>()
-                    for (p in shapes) {
+                    shapes.forEachIndexed { at, p ->
+                        if (sy < low[at] || sy > high[at]) return@forEachIndexed
                         val xs = ArrayList<Float>()
                         val n = p.size / 2
                         for (i in 0 until n) {

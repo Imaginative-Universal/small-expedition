@@ -9,8 +9,8 @@ import com.jamesashley.expedition.kit.scene.times
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
-import com.pico.spatial.core.math.minus
-import com.pico.spatial.core.math.plus
+import com.jamesashley.expedition.kit.scene.minus
+import com.jamesashley.expedition.kit.scene.plus
 import com.pico.spatial.tracking.hand.HandJoint
 import com.pico.spatial.tracking.hand.HandPinch
 import com.pico.spatial.tracking.hand.HandTrackingProvider

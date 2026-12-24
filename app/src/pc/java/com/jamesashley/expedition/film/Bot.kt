@@ -1,48 +1,62 @@
 package com.jamesashley.expedition.film
 
+import com.jamesashley.expedition.levels.Page
 import com.jamesashley.expedition.sim.*
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** How somebody plays. [think]: seconds before each thing they do. [off]: how far beside the mark the hand goes, metres. [drop]: how often a rope is let go in the air. [fooled]: tries the ropes that are too steep first. */
-internal enum class Skill(val think: Float, val off: Float, val drop: Float, val fooled: Boolean) { careful(1.0f, 0.008f, 0f, false), average(1.8f, 0.022f, 0.08f, true), clumsy(3.0f, 0.045f, 0.25f, true) }
+/** How somebody plays. [think]: seconds before each thing they do. [off]: how far beside the mark the hand goes, metres. [drop]: how often a rope is let go in the air. [fooled]: tries the ropes that are too steep first. [miss]: how often a flier is missed. */
+internal enum class Skill(val think: Float, val off: Float, val drop: Float, val fooled: Boolean, val miss: Float) { careful(1.0f, 0.008f, 0f, false, 0f), average(1.8f, 0.022f, 0.08f, true, 0.3f), clumsy(3.0f, 0.045f, 0.25f, true, 0.7f) }
 
-/** What the film's player does, frame by frame, with nothing but the commands a real hand has. [red]: hops that look right and are too steep. */
-internal class Bot(val run: Run, private val hands: Hands, private val step: (Float) -> Unit, private val foot: P3, private val gaze: Boolean, private val skill: Skill, seed: Int, private val red: List<Pair<String, String>>, private val each: (Bot) -> Unit) {
+/** What the film's player does, frame by frame, with nothing but the commands a real hand has and what [Run] shows. */
+internal class Bot(val run: Run, private val hands: Hands, private val step: (Float) -> Unit, private val foot: P3, private val gaze: Boolean, private val skill: Skill, seed: Int, private val page: Page, private val each: (Bot) -> Unit) {
+    private val level = run.level!!; private val tu = Tuning()
     private val rnd = Random(seed); private val home = foot + P3(0f, 0.45f, 0.75f)
     var eye = home; var look = P3(0f, -0.2f, -1f).unit(); private var aim = foot + P3(0f, 0.3f, 0f)
     private val rest = Array(2) { home + P3(if (it == 0) -0.20f else 0.20f, -0.40f, -0.20f) }
     val at = arrayOf(rest[0], rest[1]); val closed = BooleanArray(2)
-    val said = ArrayList<Pair<Float, String>>(); private val fresh = ArrayList<Event>()
-    /** Seconds since the camp appeared when something last happened, and when the hands last did something. */
+    /** The open palm of a hand, or null. */
+    val palm = arrayOfNulls<P3>(2)
+    val said = ArrayList<Pair<Float, String>>(); val fresh = ArrayList<Event>()
+    /** When the hands last did something, and the longest they had nothing to do, with when that began. */
     var busy = 0f; private set
+    var idle = 0f; private set
+    var idleAt = 0f; private set
+    /** Ropes let go at a ledge that did not hold, by the two ledges. */
+    val refused = LinkedHashMap<String, Int>()
     var stopped: String? = null; private set
     /** Where the eyes are, for the film's mark. */
     val mark get() = aim
-    private val dt = 1f / 60
+    val dt = 1f / 60
 
     private fun note(s: String) { said.add(run.time to s) }
     private fun off() = P3(rnd.nextFloat() - .5f, rnd.nextFloat() - .5f, rnd.nextFloat() - .5f) * (2 * skill.off)
     private fun frame() {
         val t = run.time; eye = home + P3(0.018f * sin(t * 0.43f) + 0.008f * sin(t * 1.1f), 0.008f * sin(t * 0.61f + 1f), 0.012f * sin(t * 0.37f + 2f))
         val want = (aim - eye).unit(); look = (look + (want - look) * minOf(1f, dt / 0.06f)).unit()
-        for (h in 0..1) hands.move(h, at[h], eye, look)
-        step(dt); fresh.clear(); run.drain(fresh); for (e in fresh) said(e); each(this)
+        for (h in 0..1) { hands.move(h, at[h], eye, look); hands.palm(h, palm[h], P3.UP, if (palm[h] != null) 0.9f else 0f) }
+        step(dt); fresh.clear(); run.drain(fresh); for (e in fresh) said(e)
+        if (closed[0] || closed[1] || palm[0] != null || palm[1] != null) busy = run.time
+        if (run.phase == Phase.Climb && run.time - busy > idle) { idle = run.time - busy; idleAt = busy }
+        each(this)
     }
     private fun wait(s: Float) { var t = 0f; while (t < s) { frame(); t += dt; if (run.result != null) return } }
+    private fun until(most: Float, done: () -> Boolean): Boolean { var t = 0f; while (!done()) { if (t > most || run.result != null) return done(); frame(); t += dt }; return true }
     private fun go(h: Int, to: P3, pace: Float = 0.55f, bow: Float = 0f) {
         val from = at[h]; val n = max(6, (max(0.22f, from.to(to) / pace) / dt).toInt())
-        for (i in 1..n) { val k = i / n.toFloat(); val e = k * k * k * (k * (k * 6 - 15) + 10); at[h] = from + (to - from) * e + P3(0f, bow * 4 * e * (1 - e), 0.5f * bow * 4 * e * (1 - e)); frame() }
+        for (i in 1..n) { val k = i / n.toFloat(); val e = k * k * k * (k * (k * 6 - 15) + 10); at[h] = from + (to - from) * e + P3(0f, bow * 4 * e * (1 - e), 0.5f * bow * 4 * e * (1 - e)); if (palm[h] != null) palm[h] = at[h]; frame() }
     }
-    private fun named(e: Anchor) = e.key.ifEmpty { e.kind.name.lowercase() }
-    private fun who(i: Int) = arrayOf("Ada", "Bram", "Cora", "Dot", "Evan", "Fitz", "Hob")[i]
+    private fun pinch(h: Int): Grab { closed[h] = true; busy = run.time; return hands.grab(h, at[h], eye, look) }
+    private fun open(h: Int) { hands.release(h); closed[h] = false; busy = run.time }
+    private fun name(a: Anchor) = a.key.ifEmpty { a.kind.name.lowercase() }
+    private fun who(i: Int) = Judge.WHO[i]
     private fun said(e: Event) {
         when (e) {
             is Event.Grabbed -> {}
-            is Event.DryClick -> note("pinched at nothing"); is Event.Tied -> note("rope tied: ${run.ropes.firstOrNull { it.id == e.rope }?.let { named(it.a) + " to " + named(it.b) } ?: "?"}${if (e.steep) ", TOO STEEP" else ""}")
+            is Event.DryClick -> note("pinched at nothing"); is Event.Tied -> note("rope tied: ${run.ropes.firstOrNull { it.id == e.rope }?.let { name(it.a) + " to " + name(it.b) } ?: "?"}${if (e.steep) ", TOO STEEP" else ""}")
             is Event.Recoiled -> note("rope sprang back"); is Event.TooSteep -> note("${who(e.climber)} tugs: too steep"); is Event.TakenBack -> note("rope taken back")
-            is Event.SteppedOn -> if (run.climbers.count { it.rope >= 0 } <= 1) note("${who(e.climber)} steps out") else return
+            is Event.SteppedOn -> if (run.climbers.count { it.rope >= 0 } <= 1) note("${who(e.climber)} steps out")
             is Event.FlagShown -> note("flag ${e.flag} appears"); is Event.FlagPlanted -> note("FLAG ${e.flag} PLANTED by ${who(e.climber)}"); is Event.GustWarn -> note("wind is coming"); is Event.GustBlow -> note("wind blows"); is Event.GustEnd -> note("wind is over")
             is Event.Slipped -> note("${who(e.climber)} slips"); is Event.Rescued -> note("${who(e.climber)} rescued"); is Event.Fell -> note("${who(e.climber)} falls"); is Event.Waved -> note("${who(e.climber)} waves"); is Event.DuskWarn -> note("dusk is near")
             is Event.Done -> note("DONE: flag ${e.result.flag}, ${e.result.count} there, ${"%.0f".format(e.result.seconds)} s"); is Event.Zipped -> note("${who(e.climber)} zips down${if (e.last) ", the last" else ""}"); is Event.Caught -> note("${who(e.climber)} caught")
@@ -50,60 +64,146 @@ internal class Bot(val run: Run, private val hands: Hands, private val step: (Fl
             is Event.Hauled -> note(if (e.up) "basket up a notch" else "basket slips"); is Event.Wasted -> note("wrong rope pulses: no way on with it"); is Event.Found -> note("found: ${e.what}")
         }
     }
+
+    // ---- what is where ----
+
     private fun anchor(key: String) = run.anchors.firstOrNull { it.key == key }
+    private fun by(c: Climber) = run.anchors.minByOrNull { it.at.to(c.at) }!!
+    private fun stands(c: Climber) = c.state == ClimberState.Wait || c.state == ClimberState.Cheer || c.state == ClimberState.Tug
+    private fun standing(a: Anchor) = run.climbers.count { it.rope < 0 && stands(it) && by(it) === a }
     private fun joined(a: String, b: String) = run.ropes.any { it.a.key == a && it.b.key == b || it.a.key == b && it.b.key == a }
+    /** All ledges of the page's way up to the end of this leg, camp first; where the leg starts in it; and how far each climber is. */
+    private val path get() = listOf(level.camp.key) + level.legs.take(run.leg + 1).flatMap { it.way }
+    private val start get() = path.size - 1 - level.legs[run.leg].way.size
+    private fun reached(c: Climber, path: List<String>): Int {
+        val r = if (c.rope >= 0) run.ropes.firstOrNull { it.id == c.rope } else null
+        return if (r != null) minOf(path.lastIndexOf(r.a.key), path.lastIndexOf(r.b.key)) else path.lastIndexOf(by(c).key)
+    }
+
+    // ---- ropes ----
 
     /** One rope from [a] to [b]; [air]: let go on the way. */
     private fun tie(a: Anchor, b: Anchor, air: Boolean): Boolean {
-        val was = run.ropes.size; val h = if ((a.at.x + b.at.x) / 2 < foot.x - 0.12f) 0 else 1
+        val was = run.ropes.map { it.id }.toSet(); val h = if ((a.at.x + b.at.x) / 2 < foot.x - 0.12f) 0 else 1
         aim = a.at; wait(0.3f); val to = if (air) a.at + (b.at - a.at) * 0.55f + P3(0f, 0.03f, 0.10f) else b.at + off()
-        if (gaze) { closed[h] = true; hands.grab(h, at[h], eye, look); wait(0.25f); aim = to; wait(0.75f) }
+        if (gaze) { pinch(h); wait(0.25f); aim = to; wait(0.75f) }
         else {
-            go(h, a.at + P3(0f, 0.012f, 0.012f) + off() * 0.6f); wait(0.1f); closed[h] = true
-            if (hands.grab(h, at[h], eye, look) != Grab.Pull) { wait(0.3f); hands.release(h); closed[h] = false; busy = run.time; return false }
+            go(h, a.at + P3(0f, 0.012f, 0.012f) + off() * 0.6f); wait(0.1f)
+            if (pinch(h) != Grab.Pull) { wait(0.3f); open(h); return false }
             aim = b.at; go(h, to, bow = 0.03f); wait(0.25f)
         }
-        closed[h] = false; hands.release(h); frame(); busy = run.time; wait(0.2f); if (!gaze) go(h, rest[h], 0.8f); return run.ropes.size > was
+        open(h); frame(); wait(0.2f); if (!gaze) go(h, rest[h], 0.8f)
+        val ok = run.ropes.any { it.id !in was }; if (!ok && !air) refused.merge("${name(a)}-${name(b)}", 1, Int::plus); return ok
     }
-    /** Nothing to string: look on, steady a rope in the wind, pull up who hangs. */
+    /** Pinches [q] in its middle, pulls it away and opens: it comes off. */
+    private fun take(q: Rope) {
+        note("player takes a rope back: ${name(q.a)} to ${name(q.b)}"); aim = q.at(.5f); wait(0.35f); if (!gaze) go(1, q.at(.5f)); pinch(1); frame()
+        go(1, at[1] + P3(0f, 0.09f, 0.14f)); open(1); frame(); if (!gaze) go(1, rest[1]) else at[1] = rest[1]
+    }
+
+    // ---- the palm ----
+
+    private fun beside(a: Anchor) = a.at + P3(eye.x - a.at.x, 0f, eye.z - a.at.z).unit() * 0.085f
+    private fun tap(a: Anchor) { aim = a.at; wait(0.35f); pinch(1); wait(0.15f); open(1); frame() }
+    /** They step on at [a] and off at [b]. The clumsy do not wait for all of them. */
+    private fun carry(a: Anchor, b: Anchor): Boolean {
+        val h = if (a.at.x < foot.x - 0.12f) 0 else 1; val on = { run.palm?.aboard ?: 0 }; val pace = if (skill == Skill.clumsy) 0.40f else 0.24f
+        note("player holds out ${if (gaze) "the carved hand" else "a palm"}: ${name(a)} to ${name(b)}"); aim = a.at + P3(0f, 0.02f, 0f)
+        if (gaze) tap(a) else { at[h] = beside(a) + P3(0f, -0.12f, 0.25f); palm[h] = at[h]; go(h, beside(a) + off() * 0.5f, 0.3f) }
+        val most = standing(a); until(if (skill == Skill.clumsy) 2.2f else 9f) { on() > 0 && standing(a) == 0 }; if (on() == 0) until(3f) { on() > 0 }
+        val got = on(); if (got == 0) { palm[h] = null; if (!gaze) go(h, rest[h]); note("nobody steps on (${most} wait)"); refused.merge("palm ${name(a)}-${name(b)}", 1, Int::plus); return false }
+        aim = b.at; if (gaze) tap(b) else go(h, beside(b) + off() * 0.5f, pace, 0.05f)
+        val all = until(9f) { on() == 0 }; if (!all) { note("${on()} still on the palm"); refused.merge("palm off at ${name(b)}", 1, Int::plus) }
+        palm[h] = null; frame(); if (!gaze) go(h, rest[h], 0.8f); return all
+    }
+
+    // ---- the basket ----
+
+    /** Down the rope in strokes, one hand and then the other. */
+    private fun haul(): Boolean {
+        val b = run.basket ?: return false; if (!level.legs[run.leg].basket || b.up >= 1f) return false
+        note("player hauls the basket (%.0f%%)".format(b.up * 100)); var h = 1; var n = 0; val up = b.up
+        while ((run.basket?.up ?: 1f) < 1f && n++ < 14 && run.result == null) {
+            val k = run.basket!!.handle; aim = k; wait(if (n == 1) 0.35f else 0.05f); if (!gaze) go(h, k + off() * 0.4f, 0.9f)
+            pinch(h); frame(); go(h, at[h] + P3(0f, -0.26f, 0.03f), if (skill == Skill.clumsy) 0.8f else 0.5f)
+            // The other hand takes hold before this one lets go; the clumsy let go first.
+            val o = 1 - h; if (skill != Skill.clumsy) { val k2 = run.basket?.handle ?: break; if (!gaze) go(o, k2, 1.2f); pinch(o); frame() }
+            open(h); if (gaze) at[h] = rest[h]; if (skill == Skill.clumsy) wait(0.4f); h = o
+        }
+        for (q in 0..1) if (closed[q]) open(q); if (!gaze) for (q in 0..1) go(q, rest[q], 0.9f)
+        val now = run.basket?.up ?: 1f; if (now <= up + 0.01f) { note("the basket does not move"); refused.merge("haul", 1, Int::plus) }; return now > up + 0.01f
+    }
+
+    // ---- while they climb ----
+
+    /** Nothing to string: catch who flies, pull up who hangs, steady a rope in the wind, light whoever has stopped in the dark; else look on. */
+    private val missed = HashSet<Pair<Int, Int>>()
     private fun watch() {
+        val f = run.climbers.firstOrNull { it.state == ClimberState.Fly && it.clock > skill.think * 0.4f }
+        if (f != null && missed.none { it.first == f.id && it.second == run.leg }) {
+            if (rnd.nextFloat() < skill.miss) { missed += f.id to run.leg; note("player misses ${who(f.id)}"); return }
+            aim = f.at; wait(0.25f); if (!gaze) go(0, f.at, 0.9f); pinch(0); wait(0.3f); open(0); frame(); if (!gaze) go(0, rest[0]); return
+        }
         val c = run.climbers.firstOrNull { it.state == ClimberState.Dangle }
         if (c != null && skill != Skill.clumsy) {
-            aim = c.at; wait(0.35f); val h = 1; if (!gaze) go(h, c.at); closed[h] = true
-            if (hands.grab(h, at[h], eye, look) == Grab.Lift) go(h, at[h] + P3(0f, 0.05f, 0f)); hands.release(h); closed[h] = false; busy = run.time; if (!gaze) go(h, rest[h]); return
+            aim = c.at; wait(0.35f); if (!gaze) go(1, c.at)
+            if (pinch(1) == Grab.Lift) go(1, at[1] + P3(0f, 0.05f, 0f)); open(1); if (!gaze) go(1, rest[1]) else at[1] = rest[1]; return
         }
-        val g = run.gust.stage; val r = run.ropes.firstOrNull { q -> !q.held && q.exposure > 0.05f && run.climbers.any { it.rope == q.id } }
-        if (g != GustStage.None && r != null && skill == Skill.careful) {
-            aim = r.at(.5f); wait(0.25f); if (!gaze) go(1, r.at(.5f)); closed[1] = true; hands.grab(1, at[1], eye, look); var t = 0f; while (run.gust.stage != GustStage.None && t < 8f) { frame(); t += dt }; hands.release(1); closed[1] = false; busy = run.time; if (!gaze) go(1, rest[1]); return
+        val r = run.ropes.firstOrNull { q -> !q.held && q.exposure > 0.05f && run.climbers.any { it.rope == q.id && it.state != ClimberState.Zip } }
+        if (run.gust.stage != GustStage.None && r != null && skill == Skill.careful) {
+            aim = r.at(.5f); wait(0.25f); if (!gaze) go(1, r.at(.5f)); pinch(1); until(8f) { run.gust.stage == GustStage.None }; open(1); if (!gaze) go(1, rest[1]); return
         }
-        val f = run.climbers.firstOrNull { it.front } ?: run.climbers[0]; aim = f.at + P3(0f, 0.02f, 0f); wait(0.1f)
+        val dark = run.climbers.firstOrNull { it.state == ClimberState.Freeze }
+        val g = dark ?: run.climbers.firstOrNull { it.front } ?: run.climbers[0]; aim = g.at + P3(0f, 0.02f, 0f); wait(0.1f)
     }
 
     fun play(most: Float) {
-        val level = run.level!!; aim = level.camp.at; while (run.phase == Phase.Camp && run.time < 8f) frame()
-        var leg = -1; val tried = HashSet<Pair<String, String>>(); var failed = 0; var unhelped = 0; var thought = false; val again = HashMap<Pair<String, String>, Int>()
+        aim = level.camp.at; while (run.phase == Phase.Camp && run.time < 8f) frame()
+        var leg = -1; val tried = HashSet<Pair<String, String>>(); var failed = 0; var unhelped = 0; var thought = false; val again = HashMap<Pair<String, String>, Int>(); var carries = 0; var hauls = 0
+        val zips = Idea.Zip in level.ideas; val palms = Idea.Palm in level.ideas; val ice = Idea.Ice in level.ideas
         while (run.result == null) {
             if (run.time > most) { stopped = "not done after ${most.toInt()} s"; break }
-            if (run.time - max(said.lastOrNull()?.first ?: 0f, busy) > 45f) { stopped = "nothing has happened for 45 s on leg ${run.leg + 1}"; break }
-            if (run.leg != leg) { leg = run.leg; failed = 0; thought = false; anchor(level.legs[leg].goal)?.let { aim = it.at } }
-            val from = if (leg == 0) level.camp.key else level.legs[leg - 1].goal; val way = listOf(from) + level.legs[leg].way
-            val hop = way.zipWithNext().firstOrNull { (a, b) -> !joined(a, b) }
+            if (run.time - max(said.lastOrNull { !it.second.endsWith(" waves") }?.first ?: 0f, busy) > 40f) { stopped = "nothing has happened for 40 s on leg ${run.leg + 1}"; break }
+            if (run.leg != leg) { leg = run.leg; failed = 0; carries = 0; hauls = 0; thought = false; anchor(level.legs[leg].goal)?.let { aim = it.at } }
+            val path = path; val s = start; val far = run.climbers.minOf { reached(it, path) }
+            val hop = (s until path.size - 1).firstOrNull { i -> i >= far && !joined(path[i], path[i + 1]) }?.let { path[it] to path[it + 1] }
             val steep = run.ropes.any { !it.fixed && (!it.climbable && !it.zip || it.wasted > 0f) }
-            if (hop == null || steep || run.gust.stage != GustStage.None || run.climbers.any { it.state == ClimberState.Dangle }) { watch(); continue }
+            if (steep || run.gust.stage != GustStage.None || run.climbers.any { it.state == ClimberState.Dangle || it.state == ClimberState.Fly }) { watch(); continue }
+            if (hop == null) {
+                // Whoever the palm left behind is fetched; then the basket.
+                val cue = run.cue; val lost = cue?.takeIf { palms && it.kind == CueKind.Anchor }?.let { q -> run.anchors.firstOrNull { it.at.to(q.at) < 0.01f } }; val goal = anchor(path.last())
+                if (lost != null && goal != null && lost !== goal && standing(lost) > 0 && carries++ < 4) { carry(lost, goal); continue }
+                if (hauls < 4 && run.basket != null && level.legs[leg].basket && run.basket!!.up < 1f) { hauls++; haul(); continue }
+                watch(); continue
+            }
             if (!thought) { wait(skill.think); thought = true; continue }
-            val lure = if (skill.fooled) red.firstOrNull { it !in tried && it.first in way && it.second in way && !joined(it.first, it.second) && way.indexOf(it.second) > way.indexOf(it.first) + 1 && it.first == hop.first } else null
-            val go = lure ?: hop; val a = anchor(go.first); val b = anchor(go.second); if (a == null || b == null) { stopped = "no ledge ${go.first} or ${go.second}"; break }
-            if (lure != null) tried += lure
+            val a = anchor(hop.first); val b = anchor(hop.second); if (a == null || b == null) { stopped = "no ledge ${hop.first} or ${hop.second}"; break }
+            val zip = zips && a.at.y - b.at.y >= tu.zipFall * Hang.run(a.at, b.at, tu); val long = Hang.length(a.at, b.at, tu)
+            if (hop in page.palms || palms && !zip && !Hang.climbable(a.at, b.at, tu)) {
+                val coming = run.climbers.any { it.rope >= 0 || it.state == ClimberState.Walk }
+                if (standing(a) == 0 || coming && skill != Skill.clumsy) { watch(); continue }
+                if (!carry(a, b) && ++carries >= 4) { stopped = "the palm could not carry them from ${hop.first} to ${hop.second} in 4 tries"; break }; thought = false; continue
+            }
+            if (ice && long > run.meter + 0.002f) {
+                // The rope behind them is the one to use again.
+                val q = run.ropes.firstOrNull { r -> run.climbers.none { it.rope == r.id } && max(path.lastIndexOf(r.a.key), path.lastIndexOf(r.b.key)).let { it in 0..far } }
+                if (q == null || failed >= 6) { if (failed >= 6) { stopped = "no rope comes back from behind"; break }; watch(); continue }
+                val n = run.ropes.size; take(q); until(1f) { run.ropes.size < n }; if (run.ropes.size == n) { failed++; refused.merge("take back ${name(q.a)}-${name(q.b)}", 1, Int::plus) }; continue
+            }
+            val way = path.subList(s, path.size)
+            val lure = if (skill.fooled) page.red.firstOrNull { it !in tried && it.first == hop.first && it.second in way && !joined(it.first, it.second) && way.indexOf(it.second) > way.indexOf(it.first) + 1 } else null
             // The same rope a third time, or two tries that sprang back: a person stops, looks, and does what the ghost hand shows.
             if (lure == null && ((again[hop] ?: 0) >= 2 || failed >= 2)) {
-                again.remove(hop); failed = 0; val from0 = run.time; note("player is stuck and waits for a hint; the party is at ${run.climbers.groupBy { c -> run.anchors.minByOrNull { it.at.to(c.at) }!!.let(::named) }.entries.joinToString { "${it.key} ${it.value.size}" }}")
-                while (run.time - from0 < 14f && run.cue?.let { it.kind == CueKind.GhostHand && it.to != null } != true) { frame(); if (run.result != null) return }
+                again.remove(hop); failed = 0; val from = run.time; note("player is stuck and waits for a hint; the party is at ${run.climbers.groupBy { name(by(it)) }.entries.joinToString { "${it.key} ${it.value.size}" }}")
+                until(14f) { run.cue?.let { it.kind == CueKind.GhostHand && it.to != null } == true }; if (run.result != null) break
                 val q = run.cue?.takeIf { it.kind == CueKind.GhostHand && it.to != null }; if (q == null) { note("NO HINT in 14 s (cue: ${run.cue?.kind})"); if (++unhelped >= 3) { stopped = "stuck, and no hint three times"; break }; continue }
                 val x = run.anchors.minByOrNull { it.at.to(q.at) }!!; val y = run.anchors.minByOrNull { it.at.to(q.to!!) }!!
-                note("the ghost hand shows ${named(x)} to ${named(y)}, after %.0f s".format(run.time - from0)); if (!tie(x, y, false)) { note("the hint did not work"); if (++unhelped >= 3) { stopped = "stuck, and the hint failed three times"; break } }; thought = false; continue
+                note("the ghost hand shows ${name(x)} to ${name(y)}, after %.0f s".format(run.time - from))
+                if (!(if (q.flat) carry(x, y) else tie(x, y, false))) { note("the hint did not work"); if (++unhelped >= 3) { stopped = "stuck, and the hint failed three times"; break } }; thought = false; continue
             }
-            val air = rnd.nextFloat() < skill.drop
-            if (!tie(a, b, air) && !air && lure == null) { if (++failed >= 4) { stopped = "could not string ${go.first} to ${go.second} in 4 tries (${"%.2f".format(run.meter)} m left of ${"%.2f".format(run.coil)})"; break } } else if (!air) { failed = 0; if (lure == null) again[hop] = (again[hop] ?: 0) + 1 }
+            if (lure != null) tried += lure
+            val air = rnd.nextFloat() < skill.drop; val to = lure?.let { anchor(it.second) } ?: b
+            if (!tie(a, to, air)) { if (!air && lure == null) failed++ } else if (!air) { failed = 0; if (lure == null) again[hop] = (again[hop] ?: 0) + 1 }
             thought = false; wait(0.15f)
         }
         val end = run.time; var t = 0f; while (t < 4f) { frame(); t += dt }; stopped?.let { said.add(end to "STOPPED: $it") }

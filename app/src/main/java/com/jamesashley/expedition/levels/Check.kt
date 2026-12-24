@@ -22,6 +22,8 @@ class Page(
     val wrong: List<Pair<String, String>> = emptyList(),
     /** Ropes nobody can walk, or the page's way would have a way round it; no margin to see. */
     val shut: List<Pair<String, String>> = emptyList(),
+    /** Ropes so long that a gust shakes somebody off them unless they are held: the lesson of the wind. */
+    val windy: List<Pair<String, String>> = emptyList(),
     /** Hops of a way ridden down as a zip line. */
     val zips: Set<Pair<String, String>> = emptySet(),
     /** Hops of a way made on the player's palm: no rope. */
@@ -40,9 +42,9 @@ class Page(
         (level.legs.indices.flatMap { hops(it, level.legs[it].way) } + pays.flatMap { hops(it.leg, it.way) }).filter { it !in palms }.toSet() + red + wrong
     private fun hops(leg: Int, way: List<String>) = (listOf(level.start(leg)) + way).zipWithNext()
     /** The same wishes for other numbers. */
-    fun with(ledges: List<LedgeSpec>, legs: List<Leg>, peaks: List<Peak> = level.peaks): Page {
+    fun with(ledges: List<LedgeSpec>, legs: List<Leg>, peaks: List<Peak> = level.peaks, seed: Int = level.seed): Page {
         val v = level
-        return Page(Level(v.id, v.name, v.ideas, v.sky, v.seed, ledges, peaks, legs, v.day, v.find, v.haul, v.diary), red, wrong, shut, zips, palms, far, pays, dear, slack)
+        return Page(Level(v.id, v.name, v.ideas, v.sky, seed, ledges, peaks, legs, v.day, v.find, v.haul, v.diary), red, wrong, shut, windy, zips, palms, far, pays, dear, slack)
     }
 }
 
@@ -64,6 +66,8 @@ data class Bounds(
     /** A rope that must fail is steeper than the limit by this factor at least (Tuning.directMin / climbLimit). */
     val steepBy: Float = 1.12f,
     val shutBy: Float = 1.02f,
+    /** A rope the wind takes: over the 0.454 m at which grip lasts one blow (rope-and-party.md, "Grip"). */
+    val windyFrom: Float = 0.48f,
     /** Fall over run from which a rope is a zip line; a zip of a way has [zipShare] times that. */
     val zipFall: Float = 0.2f,
     val zipShare: Float = 1.2f,
@@ -94,6 +98,7 @@ class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
             val m = steep(page.level, p, q); val least = tu.climbLimit * b.steepBy
             if (m < least) out += Fault("$p-$q should be too steep and has ${m.s} (needs ${least.s})", (least - m) * 50)
         }
+        for ((p, q) in page.windy) { val l = Hang.length(page.level.ledge(p).at, page.level.ledge(q).at, tu); if (l < b.windyFrom) out += Fault("$p-$q is ${l.s} long, too short for the wind (needs ${b.windyFrom.s})", (b.windyFrom - l) * 100) }
         for ((p, q) in page.shut) {
             val m = steep(page.level, p, q); val least = tu.climbLimit * b.shutBy
             if (m < least) out += Fault("$p-$q should be shut and has ${m.s} (needs ${least.s})", (least - m) * 50)
@@ -117,7 +122,7 @@ class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
             if (l.basket && v.haul == null) bad("leg ${i + 1} waits for a basket and there is no haul")
             from = l.goal
         }
-        for ((p, q) in page.red + page.wrong + page.shut + page.zips + page.palms) { known(p, "a wish"); known(q, "a wish") }
+        for ((p, q) in page.red + page.wrong + page.shut + page.windy + page.zips + page.palms) { known(p, "a wish"); known(q, "a wish") }
         for (o in page.pays + page.dear) { o.way.forEach { known(it, "another way") }; if (o.leg !in v.legs.indices || o.way.last() != v.legs[o.leg].goal) bad("another way ends at no goal: $o") }
         v.find?.let { known(it.ledge, "the find") }; v.haul?.let { known(it.top, "the haul"); known(it.bottom, "the haul") }
         if (v.diary.split(' ').count { it.isNotBlank() } > 12) bad("the diary line has more than twelve words")

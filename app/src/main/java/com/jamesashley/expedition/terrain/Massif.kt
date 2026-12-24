@@ -27,7 +27,7 @@ class RockMesh(val pos: FloatArray, val normal: FloatArray, val paint: ByteArray
 class Massif(val level: Level) {
     private val born = System.nanoTime()
     private val hits = ThreadLocal.withInitial { Near.Hit() }
-    private val shape = Shape(level)
+    private val shape: Shape
     internal val skin: Skin
     private val near: Near
     private val lips: List<Shelf>
@@ -42,8 +42,11 @@ class Massif(val level: Level) {
 
     init {
         var c = born; fun lap(s: String) { val n = System.nanoTime(); log.append("$s ${(n - c) / 1000000} ms; "); c = n }
-        lap("shape")
-        val sk = Skinner(shape); val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}")
+        // A ledge whose arm was cut through somewhere gets another, and at last a column of its own.
+        val ban = HashSet<String>(); var sh = Shape(level); var sk = Skinner(sh); var loose = sk.hanging(); var n = 0
+        while (loose.isNotEmpty() && n++ < 4) { for (k in loose) ban += if (n < 3) sh.picks[k]!! else "$k column"; sh = Shape(level, ban); sk = Skinner(sh); loose = sk.hanging() }
+        shape = sh; lap("shape, $n again")
+         val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}")
         skin = Thin(fine) { x, y, z -> shape.shelves.any { abs(y - it.c.y - Shape.TOP) < 0.002f && it.c.to(P3(x, y, z)) < 0.12f } }.to(ROCK); lap("thin ${skin.tris}")
         near = Near(skin); lap("near")
         lips = shape.shelves
@@ -59,6 +62,7 @@ class Massif(val level: Level) {
         return d
     }
 
+    internal fun parts(p: P3): String { val h = Near.Hit(); near.ask(p.x, p.y, p.z, h); return "rock ${h.d} facet ${h.f} at ${h.x} ${h.y} ${h.z}, slabs ${lips.map { it.slab(p.x, p.y, p.z) }.min()}" }
     /** The place on the rock nearest to [p], no further than [r]. */
     fun nearest(p: P3, r: Float): Spot? {
         val h = hits.get()!!; val d0 = near.ask(p.x, p.y, p.z, h); var at = P3(h.x, h.y, h.z); var n = P3(h.nx, h.ny, h.nz)
@@ -77,6 +81,7 @@ class Massif(val level: Level) {
             for (b in lips) if (b.slab(at.x, at.y, at.z) < -0.001f) { at = P3(at.x, b.c.y, at.z); n = P3.UP }
             if (near.ask(at.x, at.y, at.z, h) < -0.001f) { at = P3(h.x, h.y, h.z); n = P3(h.nx, h.ny, h.nz) }
         }
+        if (depth(at.x, at.y, at.z) < -0.001f) { val b = lips.minByOrNull { it.c.to(at) }!!; at = b.world(b.u(p).coerceIn(-0.05f, 0.05f), b.v(p).coerceIn(-0.035f, 0.035f), 0f); n = P3.UP }
         return if (at.to(p) <= r) Spot(at, n, room = false) else null
     }
 

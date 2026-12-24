@@ -1,5 +1,6 @@
 package com.jamesashley.expedition.view
 
+import com.jamesashley.expedition.figure.Cast
 import com.jamesashley.expedition.kit.scene.Pen
 import com.jamesashley.expedition.kit.scene.TAU
 import com.jamesashley.expedition.kit.scene.smooth
@@ -25,9 +26,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * All that moves on and round a mountain, drawn anew each frame with one [Pen]: the climbers, pennants, the signs on the
+ * All that moves on and round a mountain, drawn anew each frame with one [Pen]: pennants, the signs on the
  * ledges, cracks in the ice, the haul's ropes, wind and snow, and last the ropes, which take what is left of [budget] quads.
- * Knows nothing of meshes or entities. [level] stands in the root's frame; [rims] are the edges of its ledges by key
+ * It also moves and tints the climbers of [cast], whom the owner then draws. Knows nothing of meshes or entities. [level] stands in the root's frame; [rims] are the edges of its ledges by key
  * ([Cutter.rim]), turned like the mountain.
  */
 internal class PeakLive(budget: Int, private val stand: Stand, private val level: Level, private val rims: Map<String, FloatArray>, private val top: Float, private val cast: Cast) {
@@ -37,12 +38,15 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
     private val c = cos(stand.yaw); private val s = sin(stand.yaw)
     private var t = 0f; private var fade = 1f; private var eye = Vector3(0f, 0f, 0f)
     private var wind = 0f; private var side = 1
-    /** How much of the light a place gets: the lantern's pool at night, else 1. */
+    /** At night, how much of the lantern's pool a place gets. */
+    var night = false
     var lit: (Float, Float, Float) -> Float = { _, _, _ -> 1f }
     /** Snow blows by itself (the Storm sky). */
     var storm = false
     private val v = FloatArray(3)
-    private val waist: (Int, FloatArray, Int) -> Unit = cast::waist
+    private val waist: (Int, FloatArray, Int) -> Unit = { id, to, o -> cast.figures[id].waist(to, o) }
+    /** The sky's tint for the climbers, and the dark they have outside the lantern's light. */
+    val tint = floatArrayOf(1f, 1f, 1f)
 
     /**
      * Moves everything on by [dt] and draws it. [rise]: seconds since the mountain began to rise; nothing of the
@@ -58,12 +62,12 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         cords.begin(t, fade)
         for (i in events.indices) react(events[i])
 
-        val out = Rise.party(rise) * fade
-        cast.step(run, t, dt, eye); cast.draw(pen, t, eye, out, lit)
+        cast.step(run, dt, eye.x, eye.y, eye.z, Rise.party(rise) * fade)
+        for (i in cast.figures.indices) { val f = cast.figures[i]; val l = if (night) lit(f.x, f.y + 0.012f, f.z) else 0f; f.tintR = tint[0] + (1f - tint[0]) * l; f.tintG = tint[1] + (1f - tint[1]) * l; f.tintB = tint[2] + (1f - tint[2]) * l }
         for (i in run.climbers.indices) {
-            val k = run.climbers[i]
-            if (cast.landed(k.id)) { cast.where(k.id, v); scraps.puff(v[0], v[1] + 0.004f, v[2], 6, 0.09f, Paint.SNOW) }
-            if (k.state == ClimberState.Dangle) { cast.where(k.id, v); signs.ring(pen, eye, v[0], v[1] - 0.013f, v[2], k.left, t, fade) }
+            val k = run.climbers[i]; val f = cast.figures[k.id]
+            if (f.landed) scraps.puff(f.x, f.y + 0.004f, f.z, 6, 0.09f, Paint.SNOW)
+            if (k.state == ClimberState.Dangle) signs.ring(pen, eye, f.x, f.y - 0.013f, f.z, k.left, t, fade)
         }
         pen.reset(); cords.line(pen, run, waist)
         for (i in run.anchors.indices) { val a = run.anchors[i]; if (a.flag > 0) pennant(pen, a, dt, Rise.flag(rise)); if (a.crack > 0f && a.crack < 1f) cracks(pen, a) }

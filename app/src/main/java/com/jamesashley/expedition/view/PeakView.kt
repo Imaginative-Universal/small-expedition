@@ -1,6 +1,9 @@
 package com.jamesashley.expedition.view
 
 import android.util.Log
+import com.jamesashley.expedition.figure.Cast
+import com.jamesashley.expedition.figure.sdk.Models
+import com.jamesashley.expedition.figure.sdk.OneMesh
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.kit.scene.BakeMesh
@@ -49,7 +52,7 @@ import kotlin.math.sin
  *
  * The rock is baked in [Piece]s of at most 120 KB, once for every sky the level will have, and nothing of it is ever sent
  * again: a new sky sweeps over the mountain by showing the other baking of one piece after another. What moves is one mesh
- * a frame ([PeakLive]); ropes that hang still are a second, sent only when they change and never in the same frame; the
+ * a frame ([PeakLive]) and the figures another; ropes that hang still are a second, sent only when they change and never in the same frame; the
  * lantern's pool is a third, at night only. The mountain rises by itself from the first [draw]: until [risen] the
  * simulation should wait. Set [quick] before [build] for the short rise after a Restart.
  */
@@ -58,7 +61,8 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     /** [plain] shows colours as baked; [tinted] gives tent and props the sky's one tint. */
     private val plain = meshes.keep(flat()); private val tinted = meshes.keep(flat())
     private val shed = Shed(ctx.context)
-    private val cast: Cast = PuppetCast()
+    /** The seven, in a mesh of their own. */
+    private lateinit var cast: Cast; private var figures: OneMesh? = null
     private lateinit var level: Level; private lateinit var stand: Stand; private lateinit var mesh: RockMesh
     private lateinit var live: PeakLive
     private lateinit var moving: Solids; private lateinit var still: Solids
@@ -76,7 +80,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     // ---- making it
 
     /** A piece of rock in each of its bakings, by place in [skies]; [now] the one that shows. */
-    private class Rock(val piece: Piece, val coats: List<Prop>) { var now = 0; var swell = 1f; var fallen = 0f }
+    private class Rock(val piece: Piece, val coats: List<Prop>) { var now = 0; var swell = 1f; var fallen = 0f; var tipped = false }
     private val rocks = ArrayList<Rock>()
     private var skies: List<Sky> = emptyList()
 
@@ -101,6 +105,9 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         val centre = Vector3((stand.foot.x + ctx.eye.x) / 2, stand.foot.y + 0.5f, (stand.foot.z + ctx.eye.z) / 2); val half = Vector3(1.8f, 1.6f, 1.8f)
         moving = dyn("peak moving", CAP, centre, half); delay(PAUSE)
         still = dyn("peak still", STILL, centre, half); delay(PAUSE)
+        cast = Cast(withContext(Dispatchers.Default) { Models.rigs(ctx.context.assets) })
+        if (meshes.gone) throw kotlinx.coroutines.CancellationException("the view has gone")
+        figures = OneMesh(root, FIGURES, centre, half); made++; delay(PAUSE)
         if (ctx.autoplay) { hands = dyn("peak hands", HAND_CAP, centre, half); delay(PAUSE) }
 
         val bake = BakeMesh(); val tints = skies.map { Tint().set(it) }; val rims = HashMap<String, FloatArray>()
@@ -115,7 +122,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         }
         props(); scenery()
         paintSky(level.sky); skyNow = level.sky
-        Log.i(Kit.TAG, "peak: level ${level.id}, ${mesh.count} facets in ${pieces.size} pieces, ${skies.size} skies $skies, on ${stand.on}; $made entities, rock ${mesh.count * QUAD / 1024 * skies.size} KB once; at most ${(max(CAP, STILL) + (if (patch != null) POOL else 0) + (if (hands != null) HAND_CAP else 0)) * QUAD / 1024} KB a frame; built in ${(System.nanoTime() - t0) / 1000000} ms")
+        Log.i(Kit.TAG, "peak: level ${level.id}, ${mesh.count} facets in ${pieces.size} pieces, ${skies.size} skies $skies, on ${stand.on}; $made entities, rock ${mesh.count * QUAD / 1024 * skies.size} KB once; at most ${(max(CAP, STILL) + (if (patch != null) POOL else 0) + (if (hands != null) HAND_CAP else 0)) * QUAD / 1024 + FIGURES * 64 / 1024} KB a frame; built in ${(System.nanoTime() - t0) / 1000000} ms")
     }
 
     private fun dyn(name: String, cap: Int, centre: Vector3, half: Vector3): Solids {
@@ -172,7 +179,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
 
     private val suns = ArrayList<Prop>(); private var card: Prop? = null; private val clouds = ArrayList<Pair<Prop, P3>>(); private var bolt: Prop? = null; private var slabs: Prop? = null
     private suspend fun scenery() {
-        if (skies.any { it == Sky.Dawn || it == Sky.Noon || it == Sky.Dusk }) for (p in arrayOf(Paint.YELLOW, Paint.ROPE, Paint.RED)) { suns.add(prop(baked("sun $p") { it.scale(0.71f); Props.sun(it, p) })); delay(PAUSE) }
+        if (skies.any { it == Sky.Dawn || it == Sky.Noon || it == Sky.Dusk }) for (p in arrayOf(Paint.YELLOW, Paint.ROPE, Paint.RED)) { suns.add(prop(baked("sun $p") { it.scale(0.71f); it.shade = false; Props.sun(it, p) })); delay(PAUSE) }
         if (Sky.Night in skies) { card = prop(baked("night card") { Scenery.card(it, mesh, true) }); delay(PAUSE) }
         if (Sky.Storm in skies) {
             // Two of the five hang before the mountain, where no ledge is near behind them.
@@ -209,7 +216,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         rise += dt * if (quick) Rise.LONG / QUICK else 1f
         sky(run, dt); rock(run, dt, before); camp(run, dt); anchors(run, dt); coil(run, dt); things(run, dt); weather(run, dt)
         val night = night(run, dt)
-        moving.begin(); live.storm = skyNow == Sky.Storm
+        moving.begin(); live.storm = skyNow == Sky.Storm; live.night = night; tint.copyInto(live.tint)
         live.draw(moving.pen, run, events, dt, ctx.eye, this.fade, rise)
         send(night)
         tell(dt)
@@ -230,9 +237,11 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
                     if (a.crack > 0f || r.fallen > 0f) { turn = yawQuat(stand.yaw) * Quat(X, 0.07f * smooth((a.crack - 0.5f) * 4f) + 0.5f * r.fallen); y -= 0.25f * r.fallen * r.fallen; k *= 1f - r.fallen }
                     k *= r.swell
                 }
-                if (r.fallen > 0f || turn != null) r.now.let { put(r.coats[it], p.pivot.x, y, p.pivot.z, k, turn = turn); continue }
+                if (turn != null) { put(r.coats[r.now], p.pivot.x, y, p.pivot.z, k, turn = turn); r.tipped = true; continue }
+                // Whole again: level once more.
+                if (r.tipped) { r.tipped = false; turn = yawQuat(stand.yaw) }
             }
-            put(r.coats[r.now], p.pivot.x, y, p.pivot.z, k)
+            put(r.coats[r.now], p.pivot.x, y, p.pivot.z, k, turn = turn)
         }
     }
     private fun anchor(run: Run, key: String): Anchor? { for (i in run.anchors.indices) if (run.anchors[i].key == key) return run.anchors[i]; return null }
@@ -242,12 +251,15 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     private var skyNow = Sky.Dawn; private var skyClock = 9f; private val tint = FloatArray(3); private val tintTo = FloatArray(3) { 1f }
     /** The sky this moment asks for: the level's, or that of the last leg that brought its own. */
     private fun skyOf(run: Run): Sky { var s = level.sky; for (i in 0..run.leg.coerceAtMost(level.legs.size - 1)) level.legs[i].sky?.let { s = it }; return s }
-    private fun paintSky(s: Sky) { Tint.props(s).copyInto(tint); tint.copyInto(tintTo); tinted.setBaseColor(Color4(tint[0], tint[1], tint[2], 1f)) }
+    private fun paintSky(s: Sky) { Tint.props(s).copyInto(tint); tint.copyInto(tintTo); shine(s); tinted.setBaseColor(Color4(tint[0], tint[1], tint[2], 1f)) }
+
+    /** Turns the light on the figures to where the sky's comes from. */
+    private fun shine(s: Sky) { val l = Tones.toward(s); val c = cos(stand.yaw); val n = sin(stand.yaw); figures?.light?.from(c * l.x + n * l.z, l.y, -n * l.x + c * l.z) }
 
     /** A new sky sweeps from the light's side over the mountain in some two seconds; the day's end creeps over it in its last third. */
     private fun sky(run: Run, dt: Float) {
         val want = skyOf(run)
-        if (want != skyNow) { skyNow = want; skyClock = 0f; Tint.props(want).copyInto(tintTo) }
+        if (want != skyNow) { skyNow = want; skyClock = 0f; Tint.props(want).copyInto(tintTo); shine(want) }
         skyClock += dt
         val dusk = level.day > 0f && skyNow != Sky.Night && skyNow != Sky.Storm
         val late = if (dusk) ((0.40f - run.daylight) / 0.35f).coerceIn(0f, 1f) else 0f
@@ -354,10 +366,11 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
 
     // ---- night
 
+    private val litBy: (Float, Float, Float) -> Float = { x, y, z -> pool?.lit(x, y, z) ?: 1f }
     /** Moves the lantern's pool; false when it is not night. */
     private fun night(run: Run, dt: Float): Boolean {
         val p = pool ?: return false; val on = skyNow == Sky.Night && risen
-        live.lit = if (on) p::lit else ALL
+        if (on) live.lit = litBy
         if (!on) return false
         val l = run.lantern
         if (l != null) p.aim(l.eye, l.look, l.wide, dt) else p.aim(P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), P3(ctx.look.x, ctx.look.y, ctx.look.z), WIDE, dt)
@@ -367,7 +380,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     // ---- uploads
 
     private inline fun timed(send: () -> Boolean): Boolean { val t = System.nanoTime(); val ok = send(); uploadNs += System.nanoTime() - t; return ok }
-    private var drawn = 0; private var toSend = 0; private var turn = false; private var dark = 0
+    private var drawn = 0; private var toSend = 0; private var turn = false; private var dark = 0; private var pools = 0
     private var worst = 0; private var tellClock = 0f
 
     /**
@@ -379,10 +392,14 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         if (live.cords.changes != drawn) { drawn = live.cords.changes; still.begin(); live.cords.settled(still.pen); toSend = SENDS; turn = true }
         if (toSend > 0 && turn) { if (timed { still.send() }) { toSend--; turn = false; if (toSend == 0) live.cords.shown() }; bytes = still.sent }
         else { if (timed { moving.send() }) turn = true; bytes = moving.sent }
+        figures?.let { f ->
+            f.begin(ctx.eye); for (i in cast.figures.indices) f.add(cast.figures[i])
+            f.end(); uploadNs += f.callNs; bytes += f.bytes
+        }
         patch?.let { p ->
             // After the last of the night it is sent empty until every buffer has forgotten it.
             if (night) dark = SENDS + 1
-            if (dark > 0) { p.begin(); if (night) pool?.draw(p, fade); if (timed { p.end() } && !night) dark--; bytes += p.count * QUAD }
+            if (dark > 0) { p.begin(); if (night) pool?.draw(p, fade); if (timed { p.end() }) { if (!night) dark--; bytes += (if (pools < SENDS) POOL else p.count) * QUAD; pools++ } }
         }
         hands?.let { h ->
             h.begin(); if (ctx.faking) { h.pen.eye(ctx.eye); for (i in 0..1) if (ctx.fake[i] != null) Mitts.hand(h.pen, ctx.jointPos, i) }
@@ -393,12 +410,12 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
 
     private fun tell(dt: Float) {
         tellClock += dt; if (tellClock < 10f) return
-        Log.i(Kit.TAG, "peak: worst upload ${worst / 1024} KB a frame, now ${moving.count} moving, ${still.count} still, ${patch?.count ?: 0} pool quads, ${moving.lost + still.lost} lost; sky $skyNow, ${pegs.size} pegs")
+        Log.i(Kit.TAG, "peak: worst upload ${worst / 1024} KB a frame, now ${moving.count} moving, ${still.count} still, ${patch?.count ?: 0} pool quads, ${moving.lost + still.lost + (figures?.lost ?: 0)} lost; sky $skyNow, ${pegs.size} pegs")
         tellClock = 0f; worst = 0
     }
 
     /** Takes everything off the scene and frees it. */
-    fun dispose() { pegs.clear(); rocks.clear(); meshes.close(root) }
+    fun dispose() { pegs.clear(); rocks.clear(); meshes.close(root); figures?.close() }
 
     companion object {
         /** The place in the coils' list: 1, 1 tagged, 2, 2 tagged, 3 .. [LOOPS]; -1 for none. A full coil shows a loop a decimetre, six at most. */
@@ -411,10 +428,9 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         private val TAGS = booleanArrayOf(false, true); private val NO_TAG = booleanArrayOf(false)
         /** The model of each thing a level can hide. */
         internal val FINDS = mapOf("mitten" to "mitten", "campfire" to "campfire_cold", "rope end" to "rope_cut", "lantern" to "lantern_lit", "ski" to "ski_broken")
-        private val ALL: (Float, Float, Float) -> Float = { _, _, _ -> 1f }
         private val X = Vector3(1f, 0f, 0f); private val Z = Vector3(0f, 0f, 1f)
-        /** Quads a mesh, 176 bytes each: 1300 are 223 KB. */
-        private const val CAP = 1300; private const val STILL = 1000; private const val POOL = 900; private const val HAND_CAP = 320; private const val QUAD = 176
+        /** Quads a mesh, 176 bytes each: 1000 are 172 KB; the figures have 64 bytes a quad. */
+        private const val CAP = 1000; private const val STILL = 1000; private const val FIGURES = 3400; private const val POOL = 800; private const val HAND_CAP = 320; private const val QUAD = 176
         private const val SENDS = 4; private const val PAUSE = 12L; private const val QUICK = 1.2f; private const val SWEEP = 1.8f; private const val WIDE = 6f
         /** The tent stands at the left and back of the camp, its lamp beside the door; the coil has the right. */
         private const val TENT_U = -0.040f; private const val TENT_V = -0.032f; private const val LAMP_U = 0.004f; private const val LAMP_V = 0.008f

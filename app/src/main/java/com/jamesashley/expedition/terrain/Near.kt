@@ -16,7 +16,7 @@ internal class Near(private val s: Skin) {
     private val v = s.v; private val t = s.t; private val nt = s.tris
     val fn = FloatArray(nt * 3); private val vn = FloatArray(s.points * 3); private val en = FloatArray(nt * 9)
     private val ox: Float; private val oy: Float; private val oz: Float; private val nx: Int; private val ny: Int; private val nz: Int
-    private val near: IntArray; private val dist: FloatArray; private val first: IntArray; private val list: IntArray
+    private val near: IntArray; private val dist: FloatArray; private val inside: BooleanArray; private val first: IntArray; private val list: IntArray
 
     init {
         val edge = HashMap<Long, Int>(nt * 3)
@@ -40,7 +40,7 @@ internal class Near(private val s: Skin) {
         var x0 = 1e9f; var y0 = 1e9f; var z0 = 1e9f; var x1 = -1e9f; var y1 = -1e9f; var z1 = -1e9f
         for (i in v.indices step 3) { x0 = min(x0, v[i]); x1 = max(x1, v[i]); y0 = min(y0, v[i + 1]); y1 = max(y1, v[i + 1]); z0 = min(z0, v[i + 2]); z1 = max(z1, v[i + 2]) }
         ox = x0 - EDGE; oy = y0 - EDGE; oz = z0 - EDGE; nx = ((x1 + EDGE - ox) / H).toInt() + 2; ny = ((y1 + EDGE - oy) / H).toInt() + 2; nz = ((z1 + EDGE - oz) / H).toInt() + 2
-        val n = nx * ny * nz; near = IntArray(n) { -1 }; dist = FloatArray(n) { 1e9f }
+        val n = nx * ny * nz; near = IntArray(n) { -1 }; dist = FloatArray(n) { 1e9f }; inside = BooleanArray(n)
         // Facets by the cells their boxes touch.
         val cnt = IntArray(n + 1)
         fun cells(f: Int, go: (Int) -> Unit) {
@@ -65,6 +65,20 @@ internal class Near(private val s: Skin) {
             }
         }
         spread(false); spread(true)
+        // In or out, for each corner: how often a line along x has gone through the skin before it. (Rows are set off a hair, so none runs along an edge.)
+        val turn = IntArray(n)
+        for (f in 0 until nt) {
+            val a = t[f * 3] * 3; val b = t[f * 3 + 1] * 3; val c = t[f * 3 + 2] * 3
+            val ay = v[a + 1].toDouble(); val az = v[a + 2].toDouble(); val by = v[b + 1].toDouble(); val bz = v[b + 2].toDouble(); val cy = v[c + 1].toDouble(); val cz = v[c + 2].toDouble()
+            val area = (by - ay) * (cz - az) - (bz - az) * (cy - ay); if (area == 0.0) continue
+            for (k in max(((minOf(az, bz, cz) - oz) / H).toInt() - 1, 0)..min(((maxOf(az, bz, cz) - oz) / H).toInt() + 1, nz - 1)) for (j in max(((minOf(ay, by, cy) - oy) / H).toInt() - 1, 0)..min(((maxOf(ay, by, cy) - oy) / H).toInt() + 1, ny - 1)) {
+                val y = oy + j * H + 1.37e-5; val z = oz + k * H + 2.11e-5
+                val wa = ((by - y) * (cz - z) - (bz - z) * (cy - y)) / area; val wb = ((cy - y) * (az - z) - (cz - z) * (ay - y)) / area; val wc = 1 - wa - wb
+                if (wa < 0 || wb < 0 || wc < 0) continue
+                val i = kotlin.math.ceil((v[a] * wa + v[b] * wb + v[c] * wc - ox) / H).toInt(); if (i < nx) turn[(k * ny + j) * nx + max(i, 0)] += if (area > 0) 1 else -1
+            }
+        }
+        for (o in 0 until n) { if (o % nx > 0) turn[o] += turn[o - 1]; inside[o] = turn[o] != 0 }
     }
 
     /** Is facet [f] nearer to the point than h.q (squared)? Then h holds its nearest place. (After Ericson, closest point on a triangle.) */
@@ -85,11 +99,12 @@ internal class Near(private val s: Skin) {
             if (vc <= 0 && d1 >= 0 && d3 <= 0) { s = d1 / (d1 - d3); r = 0f; part = 4 }
             else if (vb <= 0 && d2 >= 0 && d6 <= 0) { s = 0f; r = d2 / (d2 - d6); part = 6 }
             else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { r = (d4 - d3) / ((d4 - d3) + (d5 - d6)); s = 1 - r; part = 5 }
+            else if (va + vb + vc < 1e-18f) { s = if (uu > 0f) (d1 / uu).coerceIn(0f, 1f) else 0f; r = 0f; part = 4 }
             else { val k = 1f / (va + vb + vc); s = vb * k; r = vc * k; part = 0 }
         }
         val qx = ax + ux * s + wx * r; val qy = ay + uy * s + wy * r; val qz = az + uz * s + wz * r
         val e = (x - qx) * (x - qx) + (y - qy) * (y - qy) + (z - qz) * (z - qz)
-        if (e >= h.q) return false
+        if (!(e < h.q)) return false  // also when a needle gives no number
         h.q = e; h.x = qx; h.y = qy; h.z = qz; h.f = f; h.part = part
         return true
     }
@@ -101,7 +116,9 @@ internal class Near(private val s: Skin) {
         h.q = 1e9f; h.f = -1; var last = -1
         for (c in 0..7) { val f = near[o + (c and 1) + (c shr 1 and 1) * nx + (c shr 2) * nx * ny]; if (f != last && f != h.f || c == 0) closer(f, px, py, pz, h); last = f }
         val r = sqrt(h.q)
-        if (r < 0.03f) {
+        // The corners' facets may miss a nearer one; look round unless a corner says that the rock is far.
+        var far = -1f; var sure = o; for (c in 0..7) { val a = o + (c and 1) + (c shr 1 and 1) * nx + (c shr 2) * nx * ny; val dx = x - ox - (i + (c and 1)) * H; val dy = y - oy - (j + (c shr 1 and 1)) * H; val dz = z - oz - (k + (c shr 2)) * H; val w = sqrt(dist[a]) - sqrt(dx * dx + dy * dy + dz * dz); if (w > far) { far = w; sure = a } }
+        if (r < 0.08f && (far < 0.012f || r < 0.02f)) {
             val i0 = max(((x - r - ox) / H).toInt(), 0); val i1 = min(((x + r - ox) / H).toInt(), nx - 1); val j0 = max(((y - r - oy) / H).toInt(), 0); val j1 = min(((y + r - oy) / H).toInt(), ny - 1); val k0 = max(((z - r - oz) / H).toInt(), 0); val k1 = min(((z + r - oz) / H).toInt(), nz - 1)
             for (c in k0..k1) for (b in j0..j1) for (a in i0..i1) { val q = (c * ny + b) * nx + a; for (e in first[q] until first[q + 1]) closer(list[e], px, py, pz, h) }
         }
@@ -113,7 +130,8 @@ internal class Near(private val s: Skin) {
         }
         val side = (px - h.x) * h.ax + (py - h.y) * h.ay + (pz - h.z) * h.az
         h.nx = fn[f * 3]; h.ny = fn[f * 3 + 1]; h.nz = fn[f * 3 + 2]
-        h.d = if (side < 0f) -sqrt(h.q) else sqrt(h.q)
+        // A corner farther from the skin than from the point is on the same side as the point; only close to the skin its slope must tell.
+        h.d = if (if (far > 0.002f) inside[sure] else side < 0f) -sqrt(h.q) else sqrt(h.q)
         return h.d
     }
     private companion object { const val H = 0.02f; const val EDGE = 0.10f }

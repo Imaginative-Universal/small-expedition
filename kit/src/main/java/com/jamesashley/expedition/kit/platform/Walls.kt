@@ -13,9 +13,9 @@ import com.jamesashley.expedition.kit.scene.normalized
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.lifecycle.Cancellable
 import com.pico.spatial.core.math.Vector3
-import com.pico.spatial.core.math.minus
-import com.pico.spatial.core.math.plus
-import com.pico.spatial.core.math.times
+import com.jamesashley.expedition.kit.scene.minus
+import com.jamesashley.expedition.kit.scene.plus
+import com.jamesashley.expedition.kit.scene.times
 import com.pico.spatial.sense.base.AnchorUpdate
 import com.pico.spatial.sense.base.SemanticLabelType
 import com.pico.spatial.sense.plane.PlaneAnchor

@@ -41,7 +41,7 @@ internal object Cutter {
                 if (u > wide || v < back || v > 0.064f) continue
                 val white = m.paint[f].toInt().let { it == RockMesh.SNOW || it == RockMesh.ICE }
                 val flat = m.normal[f * 3 + 1] > 0.98f && abs(h) < 0.001f; val lip = h < 0.001f && h > -0.012f && abs(m.normal[f * 3 + 1]) < 0.35f
-                if (white && (flat || lip) || m.band[f].toInt() == Tones.DEEP && h < -0.003f && m.shade[f * 3] == 1f) of[f] = i
+                if (white && (flat || lip) || m.paint[f].toInt() == RockMesh.STONE && m.band[f].toInt() == Tones.DEEP && h < -0.003f && m.shade[f * 3] == 1f) of[f] = i
             }
         }
         val low = level.ledges.sortedBy { it.at.y }.map { it.key }
@@ -85,6 +85,8 @@ internal object Cutter {
         val c = piece.pivot; val all = ArrayList<FloatArray>()
         for (f in piece.facets) {
             if (m.normal[f * 3 + 1] < 0.98f || m.band[f].toInt() != Tones.LIGHT) continue
+            // The top is a fan round its middle; flat snow behind the ledge is not.
+            if ((0..2).none { hypot(m.pos[f * 9 + it * 3] - c.x, m.pos[f * 9 + it * 3 + 2] - c.z) < 0.001f }) continue
             for (k in 0..2) {
                 val x = m.pos[f * 9 + k * 3] - c.x; val y = m.pos[f * 9 + k * 3 + 1] - c.y; val z = m.pos[f * 9 + k * 3 + 2] - c.z
                 if (abs(y) < 0.0006f && hypot(x, z) > 0.025f && all.none { hypot(it[0] - x, it[1] - z) < 0.002f }) all += floatArrayOf(x, z)

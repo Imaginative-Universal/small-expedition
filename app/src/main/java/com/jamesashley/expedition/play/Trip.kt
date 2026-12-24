@@ -29,6 +29,8 @@ class Trip(context: Context) {
         private set
     var seed = 1
         private set
+    /** The mountain that has been seen to rise: a Restart does it quickly. */
+    var seen = ""
     /** The most Free Climb mountains climbed in a row. */
     var best = kept.getInt("best", 0)
         private set

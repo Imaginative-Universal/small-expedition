@@ -128,8 +128,12 @@ internal class Skinner(private val shape: Shape) {
         return hn++
     }
 
-    fun skin(): Skin {
+    /** The ledges with no rock of the one great piece under them. */
+    fun hanging(): List<String> {
         sample(); knobs(); mend(); whole(); mend()
+        return shape.shelves.filter { s -> var i = 0; while (xs[i + 1] < s.c.x) i++; var k = 0; while (zs[k + 1] < s.c.z) k++; var j = 0; while (ys[j + 1] < s.c.y - 0.022f) j++; (0..7).count { f[corner(ix(i, j, k), it)] < 0 } < 8 }.map { it.spec.key }
+    }
+    fun skin(): Skin {
         val big = nx * ny; val ex = IntArray(f.size) { -1 }; val ey = IntArray(f.size) { -1 }; val ez = IntArray(f.size) { -1 }
         // In bricks, so that the shape is told only once where to look.
         val b = 5

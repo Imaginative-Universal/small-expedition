@@ -47,13 +47,19 @@ internal class Pool(private val rock: Massif, private val m: RockMesh, private v
     fun aim(eye: P3, look: P3, wide: Float, dt: Float) {
         val ox = eye.x - stand.foot.x; val oy = eye.y - stand.foot.y; val oz = eye.z - stand.foot.z
         ex = c * ox - s * oz; ey = oy; ez = s * ox + c * oz
-        val lx = c * look.x - s * look.z; val lz = s * look.x + c * look.z
+        // The way through the rock's shape is dear: asked every third frame, glided to in between.
+        if (!known || turn++ % 3 == 0) seek(P3(c * look.x - s * look.z, look.y, s * look.x + c * look.z), wide)
+        val k = if (known) (dt / 0.06f).coerceAtMost(1f) else 1f; known = true
+        px += (tx - px) * k; py += (ty - py) * k; pz += (tz - pz) * k
+    }
+    private var turn = 0; private var tx = 0f; private var ty = 0f; private var tz = 0f
+    private fun seek(look: P3, wide: Float) {
+        val lx = look.x; val lz = look.z
         var t = 0.05f; var best = 9f; var at = 0.5f; var i = 0
         while (t < FAR && i++ < 60) { val d = rock.depth(ex + lx * t, ey + look.y * t, ez + lz * t); if (d < best) { best = d; at = t }; if (d < 0.002f) break; t += max(d * 0.95f, 0.004f) }
         var x = ex + lx * at; var y = ey + look.y * at; var z = ez + lz * at
         if (best > 0.004f) rock.nearest(P3(x, y, z), 2f)?.let { x = it.at.x; y = it.at.y; z = it.at.z }
-        val k = if (known) (dt / 0.06f).coerceAtMost(1f) else 1f; known = true
-        px += (x - px) * k; py += (y - py) * k; pz += (z - pz) * k
+        tx = x; ty = y; tz = z
         // As wide as the rule's cone at that distance, near the bible's 7 and 10 cm.
         val r = (at * tan(wide * 0.01745f)).coerceIn(0.06f, 0.12f); r1 = r + 0.015f; r0 = r - 0.015f
     }

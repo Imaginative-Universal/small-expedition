@@ -12,7 +12,7 @@ The great mountain: three heads, the tallest of all, with a torn cornice.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| body | 0, 52, -14 | 0, -10 | 38 |
+| body | -1, 52, -14 | -1, -10 | 38 |
 | left head | -26, 62, -10 | -24, -8 | 18 |
 | right head | 36, 68, -10 | 30, -8 | 22 |
 
@@ -31,26 +31,28 @@ The great mountain: three heads, the tallest of all, with a torn cornice.
 ```
 
 ## Ledges
+Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -30 | 6 | 22 | Rock | start and home |
-| rib | -4 | 20 | 8 | Rock | calm two-rope way |
-| hut | 20 | 30 | 14 | Rock | flag 1 |
-| ice | -4 | 38 | 20 | Ice | crossing |
-| nook | -26 | 46 | 10 | Rock | flag 2, Hob |
-| ridge | -6 | 58 | 16 | Rock | pulley |
-| cornice | 30 | 50 | 18 | Snow | wrong way |
-| summit | 34 | 68 | 6 | Rock | flag 3, top of the zip |
+| camp | -30 | 5 | 20 | Rock | start and home |
+| rib | -4 | 19 | 10 | Rock | calm two-rope way |
+| hut | 22 | 28 | 13 | Rock | flag 1 |
+| ice | -5 | 37 | 21 | Ice | crossing |
+| nook | -28 | 39 | 9 | Rock | flag 2, Hob |
+| ridge | -5 | 57 | 16 | Rock | pulley |
+| cornice | 30 | 50 | 17 | Snow | wrong way |
+| summit | 30 | 70 | 12 | Rock | flag 3, top of the zip |
 
 ## Legs
 | Leg | goal | coil (m) | way | rope | mix |
 |---|---|---|---|---|---|
-| 1 | hut | 0.65 | camp, hut | 0.58 (or 0.60 by rib) | wind |
-| 2 | nook | 0.35 | hut, ice, nook | 0.52 | ice, night |
-| 3 | summit | 0.80 | nook, ridge, summit | 0.67 | haul, wind |
-| 4 | camp | 1.00 | summit, camp | 0.92 | zip; no new flag |
+| 1 | hut | 0.65 | camp, hut | 0.59 (or 0.59 by rib) | wind |
+| 2 | nook | 0.35 | hut, ice, nook | 0.56 | ice, night |
+| 3 | summit | 0.77 | nook, ridge, summit | 0.68 | haul, wind |
+| 4 | camp | 1.04 | summit, camp | 0.90 | zip; no new flag |
 
-Checks: camp-hut 0.98. camp-rib 0.77. rib-hut 0.65. hut-ice 0.57. ice-nook 0.57. nook-ridge 0.78. ridge-summit 0.65. summit-camp is a zip (drops 62 over 68).
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-hut 0.96. hut-ice 0.60. ice-nook 0.34. nook-ridge 0.99. ridge-summit 0.72. summit-camp zip, falls 65 over 61. also in leg 1: camp-rib-hut, 0.59 m. too dear in leg 2: hut-nook, 0.53 m.
 
 - Wrong way: the cornice under the summit. It is snow. No tie.
 - Short cut: leg 1, one long rope held in the gust instead of two calm ones.

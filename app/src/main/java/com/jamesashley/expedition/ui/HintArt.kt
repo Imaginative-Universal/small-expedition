@@ -83,32 +83,50 @@ object HintArt {
             for ((w, p) in parts) s.line(fill, w, *p)
         }
 
-        /** A hand whose thumb and forefinger meet at [x], [y], or, [closed] false, have just let go of it. */
-        fun pinch(x: Float, y: Float, closed: Boolean = true) {
-            val finger = if (closed) floatArrayOf(x + 14f, y + 9f, x + 8f, y + 1f, x + 1.6f, y - .8f)
-            else floatArrayOf(x + 14f, y + 9f, x + 7f, y - 3f, x - .5f, y - 6f)
-            val thumb = if (closed) floatArrayOf(x + 14f, y + 17f, x + 6.5f, y + 9f, x + 1f, y + 2.4f)
-            else floatArrayOf(x + 14f, y + 17f, x + 4f, y + 13f, x - 3f, y + 9f)
+        /**
+         * A hand whose thumb and forefinger meet at [x], [y], or, [closed] false, have just let go of it. It comes from
+         * the lower right, or from the lower left when [mirrored].
+         */
+        fun pinch(x: Float, y: Float, closed: Boolean = true, mirrored: Boolean = false) {
+            val side = if (mirrored) -1f else 1f
+            fun p(vararg d: Float) = FloatArray(d.size) { if (it % 2 == 0) x + side * d[it] else y + d[it] }
+            // Closed, the two arch apart and meet at their tips: the hole between them is what says "pinch".
+            val finger = if (closed) p(15f, 9f, 9f, -2.6f, 1.2f, -1f) else p(15f, 9f, 7f, -4f, -.5f, -6f)
+            val thumb = if (closed) p(15f, 17f, 4f, 11.6f, .8f, 1.8f) else p(15f, 17f, 4f, 13f, -3f, 9f)
             solid(skin,
-                4.2f to floatArrayOf(x + 20f, y + 10f, x + 17f, y + 4.5f),
-                4.4f to floatArrayOf(x + 17f, y + 9f, x + 12.5f, y + 4f),
-                11f to floatArrayOf(x + 15f, y + 13f, x + 19f, y + 18f),
-                4.6f to finger, 4.8f to thumb)
-            s.line(ink, 11.6f, x + 21f, y + 20f, x + 25f, y + 25f)
-            s.line(Paint.RED, 9.8f, x + 21f, y + 20f, x + 25f, y + 25f)
+                4.2f to p(21f, 10f, 18f, 4.5f),
+                4.4f to p(18f, 8.5f, 14f, 3f),
+                10f to p(16f, 13f, 19f, 18f),
+                9f to p(19f, 18f, 34f, 33f),
+                4.2f to finger, 4.4f to thumb)
+            s.poly(ink, *p(17.4f, 24.4f, 25.4f, 16.4f, 29.6f, 20.6f, 21.6f, 28.6f))
+            s.poly(Paint.RED, *p(18.6f, 24.4f, 25.4f, 17.6f, 28.4f, 20.6f, 21.6f, 27.4f))
         }
 
-        /** A flat open palm with its middle at [x], [y], fingers to the left: a hand's, or the carved one on its pole. */
+        /**
+         * A flat open hand, palm up with its top at [x], [y], thumb raised at the right: the wood-cut hand of
+         * "A Helping Hand", small; or the carved one on its pole.
+         */
         fun flat(x: Float, y: Float, carved: Boolean = false) {
+            val k = 0.62f
+            fun p(vararg d: Float) = FloatArray(d.size) { if (it % 2 == 0) x + (d[it] - 48f) * k else y + (d[it] - 32f) * k }
             val fill = if (carved) Paint.WOOD.hex() else skin
-            if (carved) solid(fill, 3.4f to floatArrayOf(x + 6f, y + 6f, x + 6f, H + 6f))
-            solid(fill,
-                6.4f to floatArrayOf(x - 14f, y + 1f, x + 4f, y + 2f),
-                8f to floatArrayOf(x - 2f, y + 3f, x + 9f, y + 2f),
-                5f to floatArrayOf(x + 9f, y + 3f, x + 14f, y - 6f),
-                *(if (carved) emptyArray() else arrayOf(10f to floatArrayOf(x + 6f, y + 6f, x + 10f, H + 6f))))
-            s.line(if (carved) Paint.SNOW.hex() else ink, .8f, x - 13f, y + 1f, x + 2f, y + 2f)
-            if (!carved) s.line(Paint.RED, 10f, x + 8.4f, y + 16f, x + 9f, y + 20f)
+            if (carved) solid(fill, 3.4f to floatArrayOf(x + 5f, y + 6f, x + 5f, H + 6f))
+            val outer = if (carved) p(23f, 33.2f, 27f, 30.6f, 40f, 31.4f, 58f, 31.2f, 66f, 29f, 68.6f, 21.4f, 73f, 19.6f, 76.2f, 23f,
+                76f, 32f, 72f, 40f, 62f, 45f, 48f, 45f, 38f, 43f, 29f, 39.6f, 23.4f, 37f)
+            else p(23f, 33.2f, 27f, 30.6f, 40f, 31.4f, 58f, 31.2f, 66f, 29f, 68.6f, 21.4f, 73f, 19.6f, 76.2f, 23f,
+                76f, 32f, 74f, 40f, 67f, 46f, 66f, 54f, 70f, 106f, 47f, 106f, 45.6f, 52f, 40f, 43.6f, 29f, 39.6f, 23.4f, 37f)
+            s.smooth(ink, *outer)
+            val inner = if (carved) p(24.8f, 33.8f, 28f, 32.2f, 40f, 33f, 58.4f, 32.8f, 67.4f, 30.4f, 70f, 22.6f, 72.8f, 21.4f, 74.4f, 23.8f,
+                74.2f, 32f, 70.6f, 38.8f, 61.6f, 43.4f, 48f, 43.4f, 38.4f, 41.4f, 29.6f, 38f, 25f, 36f)
+            else p(24.8f, 33.8f, 28f, 32.2f, 40f, 33f, 58.4f, 32.8f, 67.4f, 30.4f, 70f, 22.6f, 72.8f, 21.4f, 74.4f, 23.8f,
+                74.2f, 32f, 72.4f, 39.2f, 65.4f, 45.2f, 64f, 54f, 68f, 104f, 48.8f, 104f, 47.4f, 51.6f, 41.4f, 42f, 29.6f, 38f, 25f, 36f)
+            s.smooth(fill, *inner)
+            val line = if (carved) Paint.SNOW.hex() else ink
+            s.line(line, .8f, *p(27f, 35.6f, 37f, 36.4f, 50f, 36.2f))
+            s.line(line, .8f, *p(30f, 39f, 39f, 39.8f, 48f, 40f))
+            s.line(line, .8f, *p(68f, 30f, 63f, 36.6f, 56f, 39.6f))
+            if (!carved) s.poly(Paint.RED, *p(46f, 54f, 66f, 54f, 67f, 62f, 46.4f, 62f))
         }
 
         /** An eye at [x], [y] that looks at [tx], [ty]: a dotted sight line and a small mark where it lands. */
@@ -132,7 +150,7 @@ object HintArt {
                 0 -> { ring(a.first, a.second); pinch(a.first, a.second) }
                 1 -> { rope(a.first, a.second, b.first, b.second, 6f); ring(b.first, b.second); arrow(24f, 36f, 40f, 27f, Paint.SNOW.hex()); pinch(b.first, b.second) }
                 else -> { rope(a.first, a.second, b.first, b.second, 6f); rope(b.first, b.second, c.first, c.second, 6f); ring(c.first, c.second); climber(Paint.YELLOW, 35f, 50f); pinch(c.first, c.second) }
-            } else gazeRope(a, b, eyeX = 16f, eyeY = 17f, handX = 68f, handY = 53f)
+            } else gazeRope(a, b, eyeX = 16f, eyeY = 17f, handX = 68f, handY = 49f)
         }
 
         /** Look, pinch; look; open. */
@@ -153,11 +171,11 @@ object HintArt {
             if (f == 2) {
                 rope(a.first, a.second, b.first, b.second, 0f)
                 ring(b.first, b.second)
-                s.line(ink, 1f, 50f, 38f, 50f, 42f)
+                s.line(ink, 1f, 50f, 38f, 50f, 47f)
                 climber(Paint.YELLOW, 50f, 56f)
                 for (i in 0..2) s.line(ink, 1.2f, 30f + i * 2f, 37f + i * 5f, 40f + i * 2f, 41.6f + i * 5f)
-                if (gaze) { eye(84f, 17f, b.first, b.second); pinch(12f, 52f, closed = false) }
-            } else if (gaze) gazeRope(a, b, eyeX = 84f, eyeY = 17f, handX = 12f, handY = 52f)
+                if (gaze) { eye(84f, 17f, b.first, b.second); pinch(12f, 48f, closed = false) }
+            } else if (gaze) gazeRope(a, b, eyeX = 84f, eyeY = 17f, handX = 12f, handY = 48f)
             else if (f == 0) { ring(a.first, a.second); pinch(a.first, a.second) }
             else { rope(a.first, a.second, b.first, b.second, 2f); ring(b.first, b.second); arrow(48f, 24f, 70f, 34f); pinch(b.first, b.second) }
         }
@@ -171,7 +189,7 @@ object HintArt {
             flat(x, y, carved = gaze)
             if (f == 0) { climber(Paint.YELLOW, 14f, 39f); ring(x - 6f, y - 4f) } else climber(Paint.YELLOW, x - 5f, y - 2f)
             if (f == 2) arrow(34f, 22f, 60f, 16f, Paint.SNOW.hex())
-            if (gaze) { eye(17f, 17f, if (f == 2) x + 2f else x - 8f, y - 2f); pinch(70f, 53f, closed = f != 1) }
+            if (gaze) { eye(17f, 17f, if (f == 2) x + 2f else x - 8f, y - 2f); pinch(70f, 49f, closed = f != 1) }
         }
 
         // ---- Gust: hold the rope still; lift back whoever slips.
@@ -181,15 +199,15 @@ object HintArt {
             streak(4f, 14f, 34f); streak(52f, 18f, 26f); streak(16f, 62f, 28f)
             ledge(-6f, 30f, 18f); ledge(88f, 34f, 18f)
             rope(8f, 29f, 92f, 33f, 9f)
-            fun hand(x: Float, y: Float) = if (gaze) { eye(17f, 52f, x, y); pinch(66f, 52f) } else pinch(x, y)
+            fun hand(x: Float, y: Float, mirrored: Boolean = false) = if (gaze) { eye(17f, 52f, x, y); pinch(66f, 49f) } else pinch(x, y, mirrored = mirrored)
             when (f) {
                 0 -> { climber(Paint.YELLOW, 38f, 39f); arrow(60f, 52f, 82f, 52f); streak(20f, 46f, 14f) }
                 1 -> { climber(Paint.YELLOW, 38f, 39f); hand(58f, 40f) }
                 else -> {
                     s.line(ink, 1f, 46f, 40f, 46f, 45f)
                     s.climber(Paint.YELLOW, 46f, 46f, 2.6f)
-                    arrow(34f, 56f, 34f, 40f)
-                    hand(48f, 43f)
+                    arrow(60f, 56f, 60f, 40f)
+                    hand(43.6f, 45f, mirrored = true)
                 }
             }
         }
@@ -222,17 +240,17 @@ object HintArt {
                 0 -> {
                     rope(behindA.first, behindA.second, behindB.first, behindB.second, 5f)
                     ring(30f, 52f)
-                    if (gaze) { eye(17f, 18f, 30f, 52f); pinch(68f, 54f) } else pinch(30f, 52f)
+                    if (gaze) { eye(17f, 18f, 30f, 52f); pinch(68f, 50f) } else pinch(30f, 52f)
                 }
                 1 -> {
                     rope(behindA.first + 4f, 66f, 34f, 34f, -4f)
                     arrow(38f, 20f, 62f, 14f)
-                    if (gaze) { eye(17f, 18f, 34f, 34f); pinch(68f, 54f) } else pinch(34f, 34f)
+                    if (gaze) { eye(17f, 18f, 34f, 34f); pinch(68f, 50f) } else pinch(34f, 34f, mirrored = true)
                 }
                 else -> {
                     rope(ahead.first, ahead.second, top.first, top.second, 5f)
                     ring(top.first, top.second)
-                    if (gaze) { eye(17f, 18f, top.first, top.second); pinch(68f, 54f, closed = false) } else pinch(top.first, top.second)
+                    if (gaze) { eye(17f, 18f, top.first, top.second); pinch(68f, 50f, closed = false) } else pinch(top.first, top.second)
                 }
             }
         }

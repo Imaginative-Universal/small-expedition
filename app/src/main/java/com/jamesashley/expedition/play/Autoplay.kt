@@ -182,7 +182,8 @@ class Autoplay(game: TheGame) : Actor(game) {
     /** The leg's way, from the last goal. */
     private fun legWay(): List<Anchor> {
         val l = run.level ?: return emptyList(); val now = l.legs[run.leg]
-        return now.way.mapNotNull { k -> run.anchors.firstOrNull { it.key == k } }
+        val from = if (run.leg == 0) l.ledges[0].key else l.legs[run.leg - 1].goal
+        return (listOf(from) + now.way.filter { it != from }).mapNotNull { k -> run.anchors.firstOrNull { it.key == k } }
     }
 
     /** Strings the first rope missing on the leg's way; true when it hangs. */

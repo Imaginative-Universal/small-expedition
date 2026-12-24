@@ -14,9 +14,9 @@ A long knife ridge of leaning teeth, rising left to right.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| tooth 1 | -30, 24, -8 | -28, -6 | 15 |
-| tooth 2 | -6, 46, -10 | -10, -8 | 17 |
-| tooth 3 | 36, 66, -10 | 28, -8 | 22 |
+| tooth 1 | -30, 23, -8 | -28, -6 | 15 |
+| tooth 2 | -7, 51, -11 | -11, -9 | 17 |
+| tooth 3 | 36, 65, -9 | 28, -7 | 22 |
 
 ```
  y
@@ -33,28 +33,30 @@ A long knife ridge of leaning teeth, rising left to right.
 ```
 
 ## Ledges
+Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -36 | 10 | 18 | Rock | start |
-| gap | 14 | 16 | 20 | Rock | flag 1, over the notch |
-| shelter | -10 | 20 | 4 | Rock | the calm two-rope way (leg 1) |
-| fang | 34 | 34 | 10 | Rock | first step up |
-| notch | 10 | 40 | -6 | Rock | sheltered stop, leg 2 |
-| saddle | -14 | 46 | 8 | Rock | flag 2 |
-| horn | 10 | 54 | 18 | Rock | tempting, in leg 3 |
-| summit | 30 | 64 | 4 | Rock | flag 3 |
+| camp | -35 | 13 | 17 | Rock | start |
+| gap | 12 | 16 | 15 | Rock | flag 1, over the notch |
+| shelter | -9 | 21 | 10 | Rock | the calm two-rope way (leg 1) |
+| fang | 33 | 33 | 9 | Rock | first step up |
+| notch | 11 | 42 | 4 | Rock | sheltered stop, leg 2 |
+| saddle | -16 | 50 | 10 | Rock | flag 2 |
+| horn | 8 | 48 | 23 | Rock | tempting, in leg 3 |
+| summit | 29 | 65 | 9 | Rock | flag 3 |
 
 ## Legs
 | Leg | goal | coil (m) | way | rope used | wind |
 |---|---|---|---|---|---|
-| 1 | gap | 0.55 | camp, gap | 0.52 | one long rope, must be held |
-| 2 | saddle | 0.95 | gap, fang, saddle | 0.80 | the second rope is long |
-| 3 | summit | 0.52 | saddle, summit | 0.50 | one long rope, two gusts |
+| 1 | gap | 0.71 | camp, gap | 0.49 | one long rope, must be held |
+| 2 | saddle | 0.96 | gap, fang, saddle | 0.81 | the second rope is long |
+| 3 | summit | 0.53 | saddle, summit | 0.49 | one long rope, two gusts |
 
-Checks: camp-gap 0.62. gap-fang 1.03. fang-saddle 0.73. saddle-summit 0.85. camp-shelter-gap 0.64 and 0.42. fang-notch-saddle 0.50 and 0.49.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-gap 0.53. gap-fang 1.00. fang-saddle 0.84. saddle-summit 0.78. gap-saddle 1.48 (too steep to walk). gap-notch 2.46 (too steep to walk). also in leg 1: camp-shelter-gap, 0.51 m. also in leg 2: gap-fang-notch-saddle, 0.81 m. too dear in leg 3: saddle-horn-summit, 0.58 m.
 
-- Wrong way: in leg 3, saddle to horn to summit looks safe (two short ropes) but needs 0.54. The coil has 0.52. It stops just short. Take it back.
-- Short cut: in leg 2, one long rope saves 0.08 of rope. Or use the notch: longer, but the wind cannot take it.
+- Wrong way: in leg 3, saddle to horn to summit looks safe (two short ropes) but needs 0.58. The coil has 0.53. It stops just short. Take it back.
+- Short cut: none in rope. In leg 2 the notch costs the same as the one long rope, in two short ones the wind cannot take; in leg 1 the shelter does the same (0.51 m in all).
 
 ## Beats
 | s | What happens | Hands | |

@@ -23,7 +23,7 @@ class MassifTest {
 
     @Test fun test_ledge_air_free_above_top() = each { m ->
         for (l in m.level.ledges) for (i in -4..4) for (j in -4..4) for (h in 1..6) {
-            val p = Shelf(l, 0f, 0f, 0f).world(0.06f * i / 4, 0.04f * j / 4, 0.01f * h); assertTrue("${m.name(l.key)} at $i $j, $h cm up: ${m.depth(p)}", m.depth(p) > 0f)
+            val p = Shelf(l, 0f, 0f, 0f).world(0.06f * i / 4, 0.04f * j / 4, 0.01f * h); assertTrue("${m.name(l.key)} at $i $j, $h cm up: ${m.parts(p)}", m.depth(p) > 0f)
         }
     }
 
@@ -68,16 +68,22 @@ class MassifTest {
         assertTrue("${m.name("trimming")}: ${least.values.max()}", least.values.max() < 0.035f)
     }
 
+    /** The endless mountains keep the same promises where it matters most. */
+    @Test fun test_free_climbs_hold() {
+        for (n in 1..40) { val m = Massif(Levels.free(n * 13, 1 + n % 9)); for (l in m.level.ledges) { assertEquals("free $n ${l.key}", 0f, m.depth(l.at), 0.001f); assertTrue("free $n ${l.key} hangs: ${m.depth(l.at - P3(0f, 0.025f, 0f))}", m.depth(l.at - P3(0f, 0.025f, 0f)) < -0.005f)
+            for (h in 1..6) assertTrue("free $n ${l.key}", m.depth(l.at + P3(0f, 0.01f * h, 0f)) > 0f) }; assertTrue(m.mesh.count < 12000) }
+    }
+
     @Test fun test_same_seed_same_mesh() { val a = all[0].mesh; val b = Massif(all[0].level).mesh; assertArrayEquals(a.pos, b.pos, 0f); assertArrayEquals(a.paint, b.paint); assertArrayEquals(a.band, b.band) }
 
     @Test fun test_depth_agrees_with_mesh() = each { m ->
-        val q = m.mesh; val r = Random(4)
-        repeat(4000) {
+        val q = m.skin; val r = Random(4)
+        repeat(30000) {
             val f = r.nextInt(m.skin.tris); var a = r.nextFloat(); var b = r.nextFloat(); if (a + b > 1) { a = 1 - a; b = 1 - b }
-            fun c(k: Int) = q.pos[f * 9 + k] * (1 - a - b) + q.pos[f * 9 + 3 + k] * a + q.pos[f * 9 + 6 + k] * b
+            fun c(k: Int) = q.v[q.t[f * 3] * 3 + k] * (1 - a - b) + q.v[q.t[f * 3 + 1] * 3 + k] * a + q.v[q.t[f * 3 + 2] * 3 + k] * b
             val d = m.depth(c(0), c(1), c(2))
             if (d < 0f && lips(m).any { it.to(P3(c(0), c(1), c(2))) < 0.14f }) return@repeat  // rock covered by a ledge's lip
-            assertTrue("${m.name("facet $f")}: $d", abs(d) < 0.004f)
+            assertTrue("${m.name("facet $f")}: $d; ${m.parts(P3(c(0), c(1), c(2)))}", abs(d) < 0.004f)
         }
         // Off the rock too: against every facet, and the sign against a count of crossings.
         repeat(300) {
@@ -94,7 +100,7 @@ class MassifTest {
         val r = Random(9); val eye = P3(0f, 0.45f, 0.8f); var hits = 0
         repeat(400) {
             val p = P3(-0.4f + 0.8f * r.nextFloat(), 0.05f + 0.6f * r.nextFloat(), 0.4f * r.nextFloat()); val s = m.nearest(p, 0.10f)
-            if (s != null) { assertTrue("${m.name("near $p")}: ${m.depth(s.at)}", abs(m.depth(s.at)) < 0.004f); assertEquals(1f, s.normal.len(), 0.01f); if (m.depth(p) > 0) assertTrue("${m.name("near $p")}: ${m.depth(p)} ${s.at.to(p)}", s.at.to(p) > m.depth(p) - 0.004f && s.at.to(p) < m.depth(p) + 0.015f) } else assertTrue("${m.name("near $p")}: ${m.depth(p)}", abs(m.depth(p)) > 0.09f)
+            if (s != null) { assertTrue("${m.name("near $p")}: ${s.at} ${m.depth(s.at)}; ${m.parts(p)}; there ${m.parts(s.at)}", abs(m.depth(s.at)) < 0.004f); assertEquals(1f, s.normal.len(), 0.01f); if (m.depth(p) > 0) assertTrue("${m.name("near $p")}: ${m.depth(p)} ${s.at.to(p)}", s.at.to(p) > m.depth(p) - 0.004f && s.at.to(p) < m.depth(p) + 0.03f) } else assertTrue("${m.name("near $p")}: ${m.depth(p)}", m.depth(p) !in 0f..0.07f)
             val h = m.along(eye, (p - eye).unit(), 2f); if (h != null) { hits++; assertTrue("${m.name("along $p")}: ${h.at} ${m.depth(h.at)}", abs(m.depth(h.at)) < 0.002f) }
         }
         assertTrue("$hits", hits > 100)

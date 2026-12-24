@@ -7,8 +7,11 @@ internal class Draw(private val id: Int, private val name: String, private val s
     private val ledges = ArrayList<LedgeSpec>(); private val peaks = ArrayList<Peak>(); private val legs = ArrayList<Leg>()
     private val red = ArrayList<Pair<String, String>>(); private val zips = HashSet<Pair<String, String>>(); private val palms = HashSet<Pair<String, String>>()
     private val wrong = ArrayList<Pair<String, String>>(); private val shut = ArrayList<Pair<String, String>>()
+    private val windy = ArrayList<Pair<String, String>>()
     private val pays = ArrayList<Other>(); private val dear = ArrayList<Other>()
     var find: Find? = null; var haul: Haul? = null; var diary = ""
+    /** Which of its rocks: the shape around the same ledges. The tool Seeds.kt finds one that leaves every rope room. */
+    var seed = id * 101
 
     fun ledge(key: String, x: Int, y: Int, z: Int, ground: Ground = Ground.Rock) {
         // Every ledge looks away from a point behind the massif, so they fan out toward the player.
@@ -25,6 +28,8 @@ internal class Draw(private val id: Int, private val name: String, private val s
     fun wrong(s: String) { wrong += pairs(s) }
     /** Ropes nobody can walk, or there would be a way round. */
     fun shut(s: String) { shut += pairs(s) }
+    /** Ropes the wind must take. */
+    fun windy(s: String) { windy += pairs(s) }
     fun zip(s: String) { zips += pairs(s) }
     fun palm(s: String) { palms += pairs(s) }
     /** Another way in leg [leg] (from 1) that works; [dear]: one the coil does not pay for. */
@@ -32,7 +37,7 @@ internal class Draw(private val id: Int, private val name: String, private val s
     fun dear(leg: Int, way: String) { dear += Other(leg - 1, way.split(' ')) }
     private fun pairs(s: String) = s.split(' ').map { it.substringBefore('-') to it.substringAfter('-') }
 
-    fun page() = Page(Level(id, name, ideas.toSet(), sky, id * 101, ledges, peaks, legs, 0f, find, haul, diary), red, wrong, shut, zips, palms, emptySet(), pays, dear)
+    fun page() = Page(Level(id, name, ideas.toSet(), sky, seed, ledges, peaks, legs, 0f, find, haul, diary), red, wrong, shut, windy, zips, palms, emptySet(), pays, dear)
     private companion object { const val BACK = 0.45f }
 }
 

@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Films a climb on the PC: a bot plays a level against the real simulation, drawn from the player's eye. No Gradle, no emulator.
-#   bash tools/studio/film.sh <level id> [hands|gaze] [careful|average|clumsy] [seed]
-#   ... dry                              plays and prints the notes, draws nothing (seconds)
-#   bash tools/studio/film.sh trial [levels]   every kind of player on them, a line each, no pictures
+#   bash tools/studio/film.sh <level id> [hands|gaze] [careful|average|clumsy] [cloud] [seed]
+#   ... dry      plays and prints the notes, draws nothing (seconds)
+#   ... judge    shots/film/judge/<level>.png: the 8 most telling moments, no text, for a fresh eye (<level>.txt says which)
+#   bash tools/studio/film.sh trial [levels] [skills]   every kind of player on them, a line each, no pictures
+#   bash tools/studio/film.sh night       all of that into production/qa/film-table.md; prints which verdicts CHANGED
 #   bash tools/studio/film.sh ways        no film: every hop of every level against the rock as it is now
-# Writes shots/film/<level>[-gaze][-skill][-s<seed>]/: frames/, film.mp4, sheet.png (one picture every 3 s) and notes.txt.
+# A film goes to shots/film/<level>[-gaze][-skill][-cloud][-s<seed>]/: frames/, film.mp4, sheet.png (one picture every 3 s), notes.txt.
+# KEEP=game-<name> before it uses that build of the game (a folder in build/film), whatever others have saved since.
 # Only what changed is compiled. If the game's sources do not compile just now (others are at work in them), the last
 # classes that did are used, and it says so. Several may run at once, when nothing needs compiling.
 set -u
@@ -24,17 +27,22 @@ compile() {
   local ok=$?; [ $ok = 0 ] && { rm -rf ${MADE:?}; mv $new $MADE; } || grep -E 'error:' $new.txt | head -12
   rm -rf $new $new.txt $src; ls -dt $OUT/$name-* | tail -n +5 | xargs -r rm -rf; return $ok
 }
-until mkdir $OUT/lock 2>/dev/null; do sleep 0.5; [ -n "$(find $OUT/lock -maxdepth 0 -mmin +3 2>/dev/null)" ] && rmdir $OUT/lock; done; trap 'rmdir $OUT/lock 2>/dev/null' EXIT
-if ! compile game "" $(find $P/sim $P/levels $P/terrain -name '*.kt'); then
+# One compiles, the others wait; the lock of a run that was cut off is taken away, and what it left half made.
+unlock() { rm -f $OUT/lock/pid; rmdir $OUT/lock 2>/dev/null; }
+until mkdir $OUT/lock 2>/dev/null; do sleep 0.5; W=$(cat $OUT/lock/pid 2>/dev/null); if [ -n "$W" ]; then kill -0 $W 2>/dev/null || unlock; elif [ -n "$(find $OUT/lock -maxdepth 0 -mmin +3 2>/dev/null)" ]; then unlock; fi; done
+echo $$ > $OUT/lock/pid; trap unlock EXIT; rm -rf $OUT/new-* $OUT/src-*
+if [ -n "${KEEP:-}" ]; then MADE=$OUT/$KEEP; [ -d $MADE ] || { echo "FILM: no $MADE"; exit 1; }; touch $MADE
+elif ! compile game "" $(find $P/sim $P/levels $P/terrain $P/figure -name '*.kt' -not -path '*/sdk/*'); then
   MADE=$(ls -dt $OUT/game-* 2>/dev/null | head -1); [ -n "$MADE" ] || { echo "FILM: THE GAME DOES NOT COMPILE"; exit 1; }
   echo "FILM: THE GAME DOES NOT COMPILE JUST NOW; using its classes of $(date -r $MADE '+%F %H:%M')"
 fi
 GAME=$MADE
 compile film $GAME $(find app/src/pc/java/com/jamesashley/expedition/film -name '*.kt') || { echo "FILM: THE FILM TOOL DOES NOT COMPILE"; exit 1; }
-FILM=$MADE; rmdir $OUT/lock; trap - EXIT
+FILM=$MADE; unlock; trap - EXIT
+echo "game: $(basename $GAME)"
 [ "${1:-}" = compile ] && { echo "compiled ($SECONDS s)"; exit 0; }
-LOG=$OUT/log-$$.txt; "$J" -Xmx1800m -Djava.awt.headless=true -cp "$FILM;$GAME;$K/kotlin-stdlib.jar" com.jamesashley.expedition.film.Film "$@" 2>&1 | tee $LOG
-case " $* " in *" ways "*|*" trial "*|*" dry "*) DRY=1;; *) DRY=;; esac
+LOG=$OUT/log-$$.txt; "$J" -Xmx1800m -Djava.awt.headless=true "-Dgame=$(basename $GAME)" -cp "$FILM;$GAME;$K/kotlin-stdlib.jar" com.jamesashley.expedition.film.Film "$@" 2>&1 | tee $LOG
+case " $* " in *" ways "*|*" trial "*|*" night "*|*" props "*|*" judge "*|*" dry "*) DRY=1;; *) DRY=;; esac
 [ -n "$DRY" ] && { rm -f $LOG; echo "($SECONDS s)"; exit 0; }
 DIR=$(sed -n 's/^FILM \([^:]*\):.*/\1/p' $LOG); rm -f $LOG
 [ -z "$DIR" ] && { echo "FILM: FAILED"; exit 1; }

@@ -36,13 +36,15 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     internal var gather = w.camp; private set
     internal var todo: Pair<Ledge, Ledge>? = null; private set
     /** [todo] is a way for the palm. */
-    private var byHand = false
+    internal var byHand = false; private set
     /** Ropes alone do not do this leg: the way goes over the player's palm. */
     internal var helped = false; private set
     internal val carry = Carry(this, Idea.Palm in level.ideas)
     override val palm: Palm? get() = carry.shown
     /** The way to the goal is whole. */
     internal var through = false; private set
+    /** How they go once it is ([Tuning.trekSoon]). */
+    internal var hurry = tu.trekPace; private set
 
     init {
         for (p in party.all) { p.out = (p.id + 0.5f) * tu.campTime / party.all.size; p.at = w.camp.at }
@@ -118,13 +120,31 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     /** Everything that hangs on which ropes there are and who stands where. Not every frame: when either changes. */
     private fun reckon() {
         checked = w.age; party.moved = false; val g = w.goal
-        if (w.phase != Phase.Climb || g == null || over) { through = over; todo = null; for (r in w.ropes) r.waste = false; main = if (over) g!! else main; gather = main; return }
+        if (w.phase != Phase.Climb || g == null || over) { if (over && !through) hurry = tu.trekHurry; through = over; todo = null; for (r in w.ropes) r.waste = false; main = if (over) g!! else main; gather = main; return }
         val sight = outlook.look(g, false, helped)
-        main = body(sight); through = w.connected(main, g)
+        main = body(sight); val was = through; through = w.connected(main, g)
         todo = if (through) null else sight.first(main); byHand = todo?.let { sight.carry[it.first.ix] } == true
+        if (byHand && !through) hurry = HAND
+        if (through && !was) {
+            hurry = tu.trekPace; for (c in party.all) hurry = max(hurry, soon(c, g)); hurry = hurry.coerceAtMost(tu.trekHurry)
+        }
         spoiled(g, sight)
         for (r in w.ropes) if (r.to == null) r.to = ahead(r)
         gather = if (through) g else goOn(sight)
+    }
+
+    /** The pace that brings [c] to [g] in `trekSoon`, with the zip lines, the ledges to cross and those to wait for on the way. */
+    private fun soon(c: Walker, g: Ledge): Float {
+        var p = spot(c) ?: return 0f; val q = w.reach(g); if (q.dist[p.ix] >= FAR) return 0f
+        var walk = c.on?.let { if (c.state == ClimberState.Zip) 0f else max(0f, it.span - c.gone + c.step) } ?: 0f; var ride = 0f; var before = 0
+        for (o in party.all) if (o !== c && spot(o) === p) before++
+        var first = true
+        while (p !== g) {
+            val r = q.via[p.ix] ?: break; val zip = r.zip && r.top === p
+            if (zip) ride += r.span / RIDE + (if (first) before * tu.zipGap / tu.zipLeast else 0f) else walk += r.span + (if (first) before * tu.spacing else 0f)
+            walk += ACROSS; first = false; p = r.other(p)
+        }
+        return walk / (tu.speed * FLAT * max(tu.trekSoon - ride, tu.trekSoon / 3))
     }
 
     /** The ledge the climb goes on from: the leg's start while everybody hangs together with it, else where most of them are, if the coil gets them on from there. */
@@ -175,21 +195,24 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     /** From [p], [r] is a rope to tug at: too steep, not down it, and not there from its top either. */
     internal fun barred(r: Cord, p: Ledge) = !r.climbable && !r.tugged && !r.loose && !r.leaving && !r.fixed && !(r.zip && (r.top === p || w.connected(p, r.top)))
 
-    /** Marks the ropes without which the goal could be reached again; as few as will do, the steep ones and the newest first. */
+    /** Marks the ropes without which the goal could be reached again; as few as will do: a peg's before others, then those that leave the most to spare. */
     private fun spoiled(g: Ledge, sight: Outlook.Sight) {
         val off = HashSet<Cord>()
         if (!through && sight.need[main.ix] > coming + Outlook.SLACK) {
-            val may = w.ropes.filter { !it.fixed && !it.leaving && it.coil == w.serial }.sortedWith(compareBy<Cord> { it.climbable || it.zip }.thenByDescending { it.id })
-            fun does(set: Set<Cord>): Boolean {
+            val may = w.ropes.filter { !it.fixed && !it.leaving && it.coil == w.serial }
+            /** Rope over with [set] taken back; below 0: still no way. */
+            fun spare(set: Set<Cord>): Float {
                 var back = coming; for (r in set) back += r.length
                 for (a in w.anchors) if (a.kind == AnchorKind.Peg && a.coil == w.serial && a.ties > 0 && w.ropes.none { (it.a === a || it.b === a) && it !in set }) back += tu.pegCost
-                return outlook.look(g, false, helped) { it in set }.need[main.ix] <= back + Outlook.SLACK
+                return back - outlook.look(g, false, helped) { it in set }.need[main.ix] + Outlook.SLACK
             }
-            val one = may.firstOrNull { does(setOf(it)) }
+            val each = may.associateWith { spare(setOf(it)) }
+            val order = may.sortedWith(compareByDescending<Cord> { pegged(it) }.thenByDescending { each.getValue(it) }.thenByDescending { it.id })
+            val one = order.firstOrNull { each.getValue(it) >= 0f }
             if (one != null) off.add(one)
             else {
-                for (r in may) { off.add(r); if (does(off)) break }
-                for (r in off.toList()) { off.remove(r); if (!does(off)) off.add(r) }
+                for (r in order) { off.add(r); if (spare(off) >= 0f) break }
+                for (r in off.toList().sortedByDescending { order.indexOf(it) }) { off.remove(r); if (spare(off) < 0f) off.add(r) }
             }
         }
         for (r in w.ropes) {
@@ -198,11 +221,13 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         }
     }
 
+    private fun pegged(r: Cord) = r.a.kind == AnchorKind.Peg || r.b.kind == AnchorKind.Peg
+
     /** A marked rope comes off by itself after `wasteTime`, but not out of a hand, nor before those out on it or beyond it are back. */
     private fun waste(dt: Float) {
         for (r in w.ropes) {
             if (!r.waste || r.leaving) continue
-            r.wasted = minOf(1f, r.wasted + dt / tu.wasteTime); if (r.wasted < 1f || r.held || pulling != null || party.occupied(r)) continue
+            r.wasted = minOf(1f, r.wasted + dt / tu.wasteTime); if (r.wasted < 1f || r.held || pulling != null || party.crossed(r)) continue
             if (beyond(r)) continue
             r.leaving = true; r.recoil = true; w.age++
         }
@@ -218,7 +243,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
 
     override fun ledgeOn(s: Spot?): Place? = ledgeOn(s, eye, tu)
     override val airPegs get() = false
-    override fun blocked(a: P3, b: P3) = deepest(surfaces, a, b, tu) > tu.rockDip
+    override fun blocked(a: Ledge, b: P3) = deepest(surfaces, Curve(tu).also { it.set(a.at, b, a.end(b, tu), b) }, tu) > tu.rockDip
     override fun blocked(a: Ledge, b: Ledge) = !outlook.hop(a, b).clear
     override fun holds(a: Ledge) = a.ground != Ground.Snow
 
@@ -251,6 +276,8 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     }
 
     private companion object {
+        /** Pace to a hand that waits; the share of their pace that slopes leave them, about; metres over a ledge; a zip line's metres a second. */
+        const val HAND = 2.2f; const val FLAT = 0.85f; const val ACROSS = 0.09f; const val RIDE = 0.4f
         /** Level, across the player's view of the mountain, to the right. */
         fun acrossTo(level: Level, eye: P3): P3 {
             var x = 0f; var z = 0f; for (l in level.ledges) { x += l.at.x; z += l.at.z }

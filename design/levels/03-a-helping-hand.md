@@ -12,9 +12,9 @@ Three thin separate spires with sky between them.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| left spire | -30, 54, 4 | -30, 4 | 13 |
+| left spire | -30, 53, 4 | -30, 4 | 13 |
 | middle spire | 0, 20, 8 | 0, 6 | 11 |
-| right spire | 24, 64, -4 | 24, -2 | 14 |
+| right spire | 23, 66, -3 | 23, -1 | 14 |
 
 ```
  y
@@ -29,6 +29,8 @@ Three thin separate spires with sky between them.
 ```
 
 ## Ledges
+Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
 | camp | -32 | 12 | 20 | Rock | start, on the left spire |
@@ -45,7 +47,7 @@ Three thin separate spires with sky between them.
 | 2 | crown | 0.40 | turret, knob, crown | rope to knob (0.32). Knob to crown rises 36; one rope gains 31 at most. No rope left for a peg. |
 | 3 | bell | 0.25 | crown, bell | 45 cm of air |
 
-Checks: turret-knob 0.70. knob-crown is palm only. crown-bell is palm only.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): turret-knob 0.70. turret-bracket 1.62 (red). knob-crown 2.69 (too steep to walk). turret-crown 3.14 (too steep to walk).
 
 - Wrong way: turret to bracket. It looks like a stepping stone. The rope is red. It comes back.
 - Short cut: skip the knob. Lift them from the turret straight to the crown on the palm (51 cm). One big brave ride.

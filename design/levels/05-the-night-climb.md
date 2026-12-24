@@ -12,8 +12,8 @@ One crooked horn that hooks over to the left.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| base | -8, 40, -10 | -6, -8 | 32 |
-| hook | -4, 68, -6 | 14, -10 | 20 |
+| base | -8, 43, -11 | -6, -9 | 32 |
+| hook | 5, 70, -5 | 13, -9 | 20 |
 
 ```
  y
@@ -30,31 +30,34 @@ One crooked horn that hooks over to the left.
 ```
 
 ## Ledges
+Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
 | camp | -30 | 8 | 20 | Rock | start, tent lamp |
-| porch | 0 | 18 | 22 | Rock | flag 1 |
-| step | 28 | 30 | 14 | Rock | way up on the right |
-| hollow | -2 | 40 | 0 | Rock | hidden far back; the long way |
-| gleam | 8 | 38 | 20 | Rock | **short cut**, one small glint |
-| hook | 22 | 50 | 8 | Rock | flag 2 |
-| fang | 34 | 62 | 20 | Rock | wrong way, pale, looks like the summit |
-| well | -18 | 30 | 22 | Rock | bottom of the dark zip |
-| chin | -36 | 46 | 12 | Rock | climb back up |
-| tip | -14 | 64 | 6 | Rock | flag 3 |
+| porch | -3 | 13 | 22 | Rock | flag 1 |
+| step | 31 | 21 | 16 | Rock | way up on the right |
+| hollow | -2 | 33 | 2 | Rock | hidden far back; the long way |
+| gleam | 10 | 31 | 22 | Rock | **short cut**, one small glint |
+| hook | 25 | 41 | 9 | Rock | flag 2 |
+| fang | 30 | 63 | 13 | Rock | wrong way, pale, looks like the summit |
+| well | -18 | 29 | 20 | Rock | bottom of the dark zip |
+| chin | -39 | 44 | 11 | Rock | climb back up |
+| tip | 2 | 68 | 6 | Rock | flag 3 |
 
 ## Legs
 | Leg | goal | coil (m) | way | rope used | slack |
 |---|---|---|---|---|---|
-| 1 | porch | 0.50 | camp, porch | 0.32 | 0.18 |
-| 2 | hook | 1.15 | porch, step, hollow, hook | 0.95 (short cut 0.77) | 0.20 |
-| 3 | tip | 1.10 | hook, well, chin, tip | 1.05 (first is zip) | 0.05 |
+| 1 | porch | 0.51 | camp, porch | 0.28 | 0.23 |
+| 2 | hook | 1.25 | porch, step, hollow, hook | 1.04 (short cut 0.83) | 0.21 |
+| 3 | tip | 1.40 | hook, well, chin, tip | 1.23 (first is zip) | 0.17 |
 
-Checks: camp-porch 0.63. porch-step 0.70. step-hollow 0.64. hollow-hook 0.65. step-gleam 0.59. gleam-hook 0.84. hook-well zip. well-chin 0.98. chin-tip 1.02.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-porch 0.46. porch-step 0.58. step-hollow 0.69. hollow-hook 0.57. hook-well zip, falls 12 over 44. well-chin 0.89. chin-tip 0.99. hook-fang 3.50 (red). hook-tip 1.40 (too steep to walk). step-hook 2.26 (too steep to walk). porch-gleam 1.51 (too steep to walk). gleam-tip 2.25 (too steep to walk). also in leg 2: porch-step-gleam-hook, 0.83 m. also in leg 3: hook-chin-tip, 1.17 m.
 
-- Wrong way: hook to fang. Its pale cap catches the eye. From there the summit costs too much rope.
+- Wrong way: hook to fang. Its pale cap catches the eye. The rope is red.
 - Short cut: step, gleam, hook. Only a player who sweeps the light over the face finds it.
-- The hook's overhang must block a straight rope from hook to tip. If the rock cannot do this, leave it as a second short cut.
+- A straight rope from hook to tip is too steep, by the numbers and not by the rock: the hook is lower and nearer than first drawn.
+- Also allowed: hook straight across to chin, nearly level (1.17 m with the last rope, against 1.23). It is long and dull and skips the dark zip.
 
 ## Beats
 | s | What happens | Hands / eyes | |

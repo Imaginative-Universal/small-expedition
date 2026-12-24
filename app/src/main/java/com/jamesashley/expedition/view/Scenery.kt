@@ -17,7 +17,8 @@ internal object Scenery {
     /** A peg's ledge, 7 x 5 cm, on a plain brass bracket: a ledge's sign, only smaller. The top at y 0. */
     fun peg(pen: Pen) {
         val n = 10; pen.shade = false
-        fun x(i: Int, k: Float) = cos(TAU * i / n) * 35f * k; fun z(i: Int, k: Float) = sin(TAU * i / n) * 25f * k
+        fun x(i: Int, k: Float) = cos(TAU * i / n) * 35f * k
+        fun z(i: Int, k: Float) = sin(TAU * i / n) * 25f * k
         for (i in 0 until n) {
             val nx = cos(TAU * (i + 0.5f) / n); val nz = sin(TAU * (i + 0.5f) / n)
             pen.paint(Paint.SNOW); pen.quad(0f, 0f, 0f, x(i, 1f), 0f, z(i, 1f), x(i + 1, 1f), 0f, z(i + 1, 1f), 0f, 0f, 0f, 0f, 1f, 0f)

@@ -14,7 +14,7 @@ internal class Outlook(private val w: World, private val surfaces: Surfaces) {
     private val hops = HashMap<Long, Hop>()
     fun hop(a: Ledge, b: Ledge): Hop {
         val lo = minOf(a.id, b.id); val hi = max(a.id, b.id); val key = lo.toLong() shl 32 or hi.toLong()
-        return hops.getOrPut(key) { Hop(Hang.length(a.at, b.at, tu), Hang.climbable(a.at, b.at, tu), deepest(surfaces, a.at, b.at, tu) <= tu.rockDip) }
+        return hops.getOrPut(key) { Hop(Hang.length(a.at, b.at, tu), Hang.climbable(a.at, b.at, tu), deepest(surfaces, Curve(tu).also { it.set(a.at, b.at, a.end(b.at, tu), b.end(a.at, tu)) }, tu) <= tu.rockDip) }
     }
     /** The party could go from [a] to [b] by a new rope. */
     fun may(a: Ledge, b: Ledge): Boolean {

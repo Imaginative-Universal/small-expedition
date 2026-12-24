@@ -47,6 +47,10 @@ internal class Walker(override val id: Int, flags: Int = 3) : Climber {
     var fell = P3.ZERO
     /** Caught out of the air: how far the hand has carried them from [fell]. */
     var held = P3.ZERO
+    /** Metres still to go over the ledge to the rim where [on] begins, of [steps], from [stood]. */
+    var step = 0f; var steps = 1f; var stood = P3.ZERO
+    /** Waits on the rope because there is no room at its end. */
+    var queue = false
     /** Speed on a zip line; the one who does not brake; which way they fly; where they come back to; their place on the palm. */
     var speed = 0f; var wild = false; var flight = P3.ZERO; var back: Ledge? = null; var seat = 0; var rode = false
     /** Leftover of a change of place, faded out so that nobody jumps. */
@@ -74,6 +78,8 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
     val anyOut get() = all.any { it.occupies }
 
     fun occupied(r: Cord): Boolean { for (c in all) if (c.on === r && c.occupies) return true; return false }
+    /** The same but for those who only queue: they run back when it is taken. */
+    fun crossed(r: Cord): Boolean { for (c in all) if (c.on === r && c.occupies && !c.queue) return true; return false }
     fun standsOn(l: Ledge): Boolean { for (c in all) if (c.ledge === l) return true; return false }
     fun tugging(r: Cord): Walker? { for (c in all) if (c.on === r && c.state == ClimberState.Tug) return c; return null }
     fun hanging(): Int { var n = 0; for (c in all) if (c.on != null && (c.state == ClimberState.Dangle || c.state == ClimberState.Held)) n++; return n }
@@ -82,7 +88,7 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
     fun left(c: Walker): Float {
         c.ledge?.let { return leftFrom(it) }
         val r = c.on ?: return FAR
-        return if (c.state == ClimberState.Tug) leftFrom(c.last!!) else r.length - c.gone + leftFrom(r.other(c.last!!))
+        return if (c.state == ClimberState.Tug) leftFrom(c.last!!) else r.span - c.gone + c.step + leftFrom(r.other(c.last!!))
     }
 
     // ---- what the full game's party does otherwise ([Troop]) ----
@@ -94,6 +100,13 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
     protected open val uphill get() = tu.slopeSlow
     /** Where they come out again after a fall. */
     open val home get() = w.camp
+    /** Still on the ledge, on the way to the rope: moves [c] and says so. */
+    protected open fun setsOut(c: Walker, dt: Float) = false
+    /** No room at the end of the rope: stays where they are on it. */
+    protected open fun queues(c: Walker) = false
+    /** How far a step from rope to ledge may be, and its pace, metres a second; 0: it settles as quickly as it looks well. */
+    protected open val hop get() = tu.ledgeW
+    protected open val stroll get() = 0f
     protected open fun comeOut(c: Walker) { stand(c, home, ClimberState.Wait) }
     /** The states of the full game's ideas. */
     protected open fun act(c: Walker, dt: Float) {}
@@ -113,8 +126,8 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
                 ClimberState.Tent -> { c.out -= dt; if (c.out <= 0f && w.phase != Phase.Done) comeOut(c) }
                 ClimberState.Wait -> plan(c, dt)
                 ClimberState.Cheer -> if (c.clock >= tu.cheer) { c.state = ClimberState.Wait; plan(c, 0f) }
-                ClimberState.Walk, ClimberState.Crouch -> walk(c, dt)
-                ClimberState.Tug -> tug(c, dt)
+                ClimberState.Walk, ClimberState.Crouch -> if (!setsOut(c, dt)) walk(c, dt)
+                ClimberState.Tug -> if (!setsOut(c, dt)) tug(c, dt)
                 ClimberState.Dangle -> { c.left -= dt / c.hang; if (c.left <= 0f) fall(c) }
                 ClimberState.Held -> {}
                 ClimberState.Fall -> if (c.clock >= tu.respawn * DUSTED) { val rest = tu.respawn - c.clock; c.state = ClimberState.Tent; c.out = rest }
@@ -135,7 +148,7 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
     var moved = false
     /** Puts [c] on a ledge. */
     fun stand(c: Walker, l: Ledge, s: ClimberState) {
-        moved = true; c.on = null; c.ledge = l; c.last = l; c.stray = 0f; c.tried = false; c.slope = 0f; c.gone = 0f; c.state = s
+        moved = true; c.on = null; c.step = 0f; c.queue = false; c.ledge = l; c.last = l; c.stray = 0f; c.tried = false; c.slope = 0f; c.gone = 0f; c.state = s
         if (l.flag > 0) c.reached[l.flag] = true
     }
 
@@ -161,15 +174,15 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
         for (o in all) if (o.on === r && o.last === p && o.gone < tu.spacing && (o.state == ClimberState.Walk || o.state == ClimberState.Crouch || o.state == ClimberState.Freeze)) return false
         return true
     }
-    protected fun head(c: Walker, r: Cord, p: Ledge) { c.on = r; c.ledge = null; c.last = p; c.dir = if (r.a === p) 1 else -1; c.ropeT = if (c.dir > 0) 0f else 1f; c.gone = 0f }
+    protected fun head(c: Walker, r: Cord, p: Ledge) { c.on = r; c.ledge = null; c.last = p; c.dir = if (r.a === p) 1 else -1; c.ropeT = if (c.dir > 0) 0f else 1f; c.gone = 0f; c.step = 0f; c.queue = false }
     protected fun setOff(c: Walker, r: Cord, p: Ledge) { head(c, r, p); c.state = ClimberState.Walk; w.events.add(Event.SteppedOn(p.at, c.id)) }
 
     /** Moves along the rope, [way] 1 on or -1 back, at the rules' pace times [pace]; true at the end of it. */
     private fun creep(c: Walker, dt: Float, way: Int, pace: Float): Boolean {
-        val r = c.on!!; val s = r.slope(c.ropeT)
-        val v = tu.speed * max(0.1f, 1 - uphill * abs(s) / tu.climbLimit) * pace * this.pace
+        val r = c.on!!; val s = r.lean(c.ropeT)
+        val v = tu.speed * max(0.1f, 1 - uphill * abs(r.slope(c.ropeT)) / tu.climbLimit) * pace * this.pace
         val m = v * dt; c.gone = max(0f, c.gone + way * m); c.walked += m
-        c.ropeT += c.dir * way * m / (r.d * sqrt(1 + s * s))
+        c.ropeT += c.dir * way * m / (r.run * sqrt(1 + s * s))
         val end = if (c.dir * way > 0) c.ropeT >= 1f else c.ropeT <= 0f
         c.ropeT = c.ropeT.coerceIn(0f, 1f); return end
     }
@@ -183,7 +196,8 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
             val g = c.grip - r.exposure / tu.gripTime * dt
             c.grip = if (spared) max(g, min(c.grip, tu.gripFloor)) else max(0f, g)
         }
-        if (creep(c, dt, 1, if (!blown) 1f else if (victim) 0f else tu.crouch)) arrive(c, r.other(c.last!!))
+        c.queue = queues(c)
+        if (creep(c, dt, 1, if (c.queue) 0f else if (!blown) 1f else if (victim) 0f else tu.crouch) && !c.queue) arrive(c, r.other(c.last!!))
     }
 
     protected fun arrive(c: Walker, l: Ledge) {
@@ -358,8 +372,10 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
         for (c in all) {
             val r = c.on; val l = c.ledge; val key = r?.id ?: if (l != null) -10 - l.id else -1
             when {
+                r != null && c.step > 0f -> { r.point(c.ropeT, f); face(c, f[0] - c.stood.x, f[2] - c.stood.z); c.slope = 0f; val k = c.step / c.steps
+                    f[0] += (c.stood.x - f[0]) * k; f[1] += (c.stood.y - f[1]) * k; f[2] += (c.stood.z - f[2]) * k }
                 r != null -> { r.point(c.ropeT, f); val way = if (c.state == ClimberState.Tug && c.leg == 2) -c.dir else c.dir
-                    c.slope = r.slope(c.ropeT) * way; val a = c.last!!.at; val b = r.other(c.last!!).at; val k = c.dir * way; face(c, (b.x - a.x) * k, (b.z - a.z) * k) }
+                    c.slope = r.lean(c.ropeT) * way; val a = c.last!!.at; val b = r.other(c.last!!).at; val k = c.dir * way; face(c, (b.x - a.x) * k, (b.z - a.z) * k) }
                 l != null -> { slot(l, c.id); val g = w.goal
                     val to = c.pointing ?: if (g == null || l === g || w.phase == Phase.Done) eye else g.at; face(c, to.x - l.at.x, to.z - l.at.z) }
                 c.state == ClimberState.Fall -> {
@@ -369,10 +385,15 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
                 else -> if (!aloft(c)) { f[0] = home.at.x; f[1] = home.at.y; f[2] = home.at.z }
             }
             if (key != c.place) {
-                val jump = c.at - P3(f[0], f[1], f[2]); val walks = key != -1 && c.place != -1 && jump.len() < tu.ledgeW
+                val jump = c.at - P3(f[0], f[1], f[2]); val walks = key != -1 && c.place != -1 && jump.len() < hop
                 c.ox = if (walks) jump.x else 0f; c.oy = if (walks) jump.y else 0f; c.oz = if (walks) jump.z else 0f; c.place = key
             }
-            c.ox *= fade; c.oy *= fade; c.oz *= fade
+            val far = sqrt(c.ox * c.ox + c.oz * c.oz)
+            if (stroll > 0f && l != null && far > 0f) {
+                // To their place on foot, looking where they go.
+                val m = min(far, stroll * dt); val k = 1 - m / far; if (far > 0.004f) { face(c, -c.ox, -c.oz); c.walked += m }
+                c.ox *= k; c.oy *= fade; c.oz *= k
+            } else { c.ox *= fade; c.oy *= fade; c.oz *= fade }
             val x = f[0] + c.ox; val y = f[1] + c.oy; val z = f[2] + c.oz
             if (x != c.at.x || y != c.at.y || z != c.at.z) c.at = P3(x, y, z)
         }
@@ -386,16 +407,23 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
         val n = l.normal; val k = sqrt(n.x * n.x + n.z * n.z); val wall = (l.real || l.rock) && n.y < tu.upFacing && k > 0.1f
         f2[0] = if (wall) n.z / k else w.across.x; f2[1] = if (wall) -n.x / k else w.across.z; return wall
     }
+    /** A peg's small ledge, with room for `pegRoom`. */
+    protected open fun small(l: Ledge) = false
     /** Two rows of three, the back one half a place aside so that nobody hides behind another; along the wall where the ledge stands out from one, else across the player's view. */
     private fun slot(l: Ledge, i: Int) {
         along(l); val rx = f2[0]; val rz = f2[1]
+        if (small(l)) {
+            // In a row, the next one up where somebody has left.
+            var n = 0; for (o in all) if (o.ledge === l && o.id < i) n++
+            val s = (n % tu.pegRoom - (tu.pegRoom - 1) / 2f) * PEG_APART; f[0] = l.at.x + rx * s; f[1] = l.at.y; f[2] = l.at.z + rz * s; return
+        }
         val s = (i % 3 - 1) * tu.ledgeW / 3 + (if (i < 3) -1 else 1) * tu.ledgeW / 12; val d = (if (i < 3) 1 else -1) * tu.ledgeD / 4
         f[0] = l.at.x + rx * s - rz * d; f[1] = l.at.y; f[2] = l.at.z + rz * s + rx * d
     }
 
     private companion object {
         /** Looks only: how fast a step from ledge to rope settles; the fall's shares of `respawn`, depth and curl in metres. */
-        const val GLIDE = 9f; const val LANDED = 0.35f; const val DUSTED = 0.65f; const val DROP = 0.30f; const val CURL = 0.04f
+        const val GLIDE = 9f; /** Between two on a peg, metres. */ const val PEG_APART = 0.021f; const val LANDED = 0.35f; const val DUSTED = 0.65f; const val DROP = 0.30f; const val CURL = 0.04f
         /** Half sizes of a stone's rim as view/Props.kt draws it, with half a body more; the camp's against the others'. */
         const val ROCK_W = 0.085f; const val ROCK_D = 0.060f; const val CAMP_K = 1.6f; const val SKIDS = 50; const val STEPS = 24; const val LEAN = 0.86f; const val ALL = 33; const val WAIST = 20
         /** The drawn rim against [ROCK_W] and [ROCK_D], and the rings of a ledge in the air and on a wall: the lowest each can reach, its width. */

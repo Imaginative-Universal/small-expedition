@@ -165,11 +165,30 @@ data class Tuning(
     /** How deep a rope may dip into rock between its ends, and how near its ends that is not asked (the ledge's own rim). Safe: 0.01-0.03, 0.08-0.12. */
     val rockDip: Float = 0.015f,
     val rockEnds: Float = 0.10f,
+    /** Where ropes leave a ledge of the rock: half its width and depth to the rim, the camp's, and how far over the lip. As terrain/Shape.kt builds them. */
+    val rimW: Float = 0.072f,
+    val rimD: Float = 0.050f,
+    val campW: Float = 0.086f,
+    val campD: Float = 0.055f,
+    val rimUp: Float = 0.0045f,
+    /** The same of a peg's small ledge, and how many stand on it: the others queue on the rope. */
+    val pegW: Float = 0.037f,
+    val pegD: Float = 0.027f,
+    val pegRoom: Int = 3,
+    /** How near its seen ends a rope may touch rock. Safe: 0.015-0.03. */
+    val rimRock: Float = 0.02f,
+    /** A peg in bare rock: seconds the eyes must have rested on the spot, or how near the fingers must be. Safe: 0.3-0.6, 0.04-0.08. */
+    val pegDwell: Float = 0.4f,
+    val pegNear: Float = 0.06f,
     /** Seconds a rope that spoils every way pulses before it comes off by itself. Safe: 5-9. */
     val wasteTime: Float = 8f,
-    /** Pace of the full game's party against `speed`: on the way, and once the way to the flag is whole. Safe: 1-2, 1.5-3. */
+    /**
+     * Pace of the full game's party against `speed`: on the way; and once the way to the flag is whole as quick as it takes for the
+     * last of them to be there in `trekSoon` seconds, but no quicker than `trekHurry`. Safe: 1-2, 2.5-4, 6-9.
+     */
     val trekPace: Float = 1.5f,
-    val trekHurry: Float = 2.5f,
+    val trekHurry: Float = 3.8f,
+    val trekSoon: Float = 7.5f,
     /** How much steepness slows them there, against `slopeSlow`. Safe: 0.2-0.6. */
     val trekSlow: Float = 0.3f,
     /** Seconds until a climber cut off from the others comes back to them. Safe: 4-8. */
@@ -177,11 +196,11 @@ data class Tuning(
     /** Seconds without a pinch until the ghost hand shows the next rope. Safe: 5-9. */
     val trekIdle: Float = 8f,
     /** Zip lines: pull along the slope and what the air takes of the speed, the slowest and fastest ride, metres between riders. Safe: 0.8-2, 1-2.5, 0.1-0.2, 0.4-0.8, 0.10-0.25. */
-    val zipPull: Float = 1.2f,
+    val zipPull: Float = 1.7f,
     val zipDrag: Float = 1.4f,
-    val zipLeast: Float = 0.16f,
+    val zipLeast: Float = 0.20f,
     val zipMost: Float = 0.55f,
-    val zipGap: Float = 0.14f,
+    val zipGap: Float = 0.12f,
     /** The last rider's flight: seconds, metres out and up, and seconds until he has trotted back from the snow. Safe: 3.5-6, 0.10-0.25, 0.03-0.08, 1-3. */
     val flyTime: Float = 4.5f,
     val flyFar: Float = 0.16f,

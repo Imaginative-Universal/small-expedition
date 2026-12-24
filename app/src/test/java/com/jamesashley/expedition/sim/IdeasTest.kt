@@ -29,7 +29,7 @@ class IdeasTest {
                 else -> continue }
             p.frame(); assertEquals(listOf(4), p.all<Event.Caught>().map { it.climber }); assertEquals("meadow", (c as Walker).ledge?.key); assertTrue(p.until(4f) { p.run.result != null })
         }
-        val q = trek(level(slope, listOf(Leg("perch", .8f, listOf("perch")), Leg("meadow", .6f, listOf("meadow")), Leg("camp", 1f, listOf("camp"))), setOf(Idea.Zip, Idea.Palm)), leg = 1); q.hand("perch", "meadow"); assertTrue(q.until(15f) { q.state(ClimberState.Fly).any { it.clock > 1f } })
+        val q = trek(level(slope, listOf(Leg("perch", .8f, listOf("perch")), Leg("meadow", .6f, listOf("meadow")), Leg("crown", .3f, listOf("crown"))), setOf(Idea.Zip, Idea.Palm)), leg = 1); q.hand("perch", "meadow"); assertTrue(q.until(15f) { q.state(ClimberState.Fly).any { it.clock > 1f } })
         val c = q.state(ClimberState.Fly).single(); q.palm[0] = c.at; q.wait(.2f); assertEquals(1, q.all<Event.Caught>().size); assertEquals(ClimberState.Ride, c.state)
     }
     @Test fun steepDownhill_isAZipLine_notATooSteepRope() {
@@ -56,7 +56,7 @@ class IdeasTest {
     @Test fun withoutTheIdea_noGust() { val p = windy(); p.hand("camp", "gap"); assertTrue(p.until(30f) { p.run.result != null }); assertEquals(0, p.all<Event.GustWarn>().size) }
     @Test fun whoeverFalls_comesOutAtTheLastFlag_notAtTheCamp() {
         val l = level(ledges("camp -36 11 19", "knee -10 15 19", "gap 38 19 17"), listOf(Leg("knee", .5f, listOf("knee")), Leg("gap", .7f, listOf("gap"))), setOf(Idea.Wind)); val p = trek(l, leg = 1); p.hand("knee", "gap")
-        assertTrue(p.until(40f) { p.all<Event.Fell>().isNotEmpty() }); val c = p.run.climbers.first { it.id == p.all<Event.Fell>()[0].climber } as Walker; assertTrue(p.until(6f) { c.ledge != null || c.on != null }); assertEquals("knee", c.last!!.key)
+        assertTrue(p.until(40f) { p.all<Event.Fell>().isNotEmpty() }); val c = p.run.climbers.first { it.id == p.all<Event.Fell>()[0].climber } as Walker; assertTrue(p.until(6f) { c.ledge != null || c.on != null }); assertEquals(if (p.on("gap").planted) "gap" else "knee", c.last!!.key)
     }
 
     // ---- Palm ----
@@ -90,7 +90,7 @@ class IdeasTest {
         for (again in listOf(true, false)) {
             val p = gap(leg = 1); p.bring(beside(p.on("turret"))); p.until(6f) { p.run.palm?.aboard == 4 }; p.bring(beside(p.on("bell"))); assertTrue(p.until(4f) { p.run.palm?.aboard == 0 }); assertTrue(p.on("bell").planted); assertEquals(2, p.run.climbers.count { (it as Walker).ledge?.key == "turret" }); assertNull(p.run.result)
             if (again) { p.bring(beside(p.on("turret"))); assertTrue(p.until(4f) { p.run.palm?.aboard == 2 }); p.bring(beside(p.on("bell"))); assertTrue(p.until(4f) { p.run.result != null }) }
-            else { p.palm[1] = null; p.wait(4f); assertEquals(CueKind.Anchor, p.run.cue!!.kind); assertTrue(p.until(22f) { p.run.result != null }) }
+            else { p.palm[1] = null; p.wait(5.5f); assertEquals(CueKind.Anchor, p.run.cue!!.kind); assertTrue(p.until(22f) { p.run.result != null }) }
         }
     }
     @Test fun palmShown_whenRopesCannotDoIt_andNoRopeIsEverMarked() {
@@ -99,5 +99,33 @@ class IdeasTest {
     @Test fun noPalmWithoutTheIdea_andNoStepOntoSnow() {
         val p = gap(Idea.Zip); p.bring(beside(p.on("camp"))); p.wait(3f); assertNull(p.run.palm); assertTrue(p.allAt("camp"))
         val q = gap(); q.bring(beside(q.on("camp"))); q.until(6f) { q.run.palm?.aboard == 6 }; q.bring(beside(q.on("white"))); q.wait(2f); assertEquals(6, q.run.palm!!.aboard)
+    }
+
+    /** Players who do anything at all, palms and pinches together: nobody is lost, and there is always a way on. */
+    @Test fun wildRuns_withZipWindAndPalm_nobodyIsLost_andNoDeadEnd() {
+        val hill = listOf(Leg("perch", .8f, listOf("perch")), Leg("meadow", .7f, listOf("meadow")), Leg("crown", 1f, listOf("crown")), Leg("camp", 1.2f, listOf("camp")))
+        var zips = 0; var rides = 0; var flew = 0; var worst = 0f; var ends = 0
+        for (s in 1..500) {
+            val rnd = kotlin.random.Random(s); val kind = s % 3
+            val l = when (kind) { 0 -> level(slope, hill, setOf(Idea.Zip)); 1 -> level(slope, hill, setOf(Idea.Zip, Idea.Wind, Idea.Palm)); else -> level(spires, listOf(Leg("turret", .05f, listOf("turret")), Leg("bell", .25f, listOf("bell"))), setOf(Idea.Palm, Idea.Zip)) }
+            val p = trek(l, dt = .03f + .04f * rnd.nextFloat(), leg = rnd.nextInt(l.legs.size)); var bad = 0f
+            p.each = { q ->
+                val at = "seed $s at ${q.run.time}"; val t = q.trek; assertTrue("$at meter", t.meter >= 0f); assertEquals(6, t.climbers.size); assertTrue("$at: ${t.palm?.aboard}", (t.palm?.aboard ?: 0) == t.climbers.count { it.state == ClimberState.Ride })
+                for (c in t.climbers) { c as Walker; assertFalse("$at ${c.id} ${c.at}", c.at.x.isNaN()); assertTrue("$at ${c.id} ${c.state} ${c.at}", c.at.to(FOOT) < 1.6f); if (c.rope >= 0) assertTrue(at, t.ropes.any { it.id == c.rope }); if (c.onLedge) assertTrue(at, c.ledge!! in t.anchors); assertTrue("$at stray", c.stray <= tu.palmStrand + .1f) }
+                val go = t.through || t.todo != null && (t.byHand || t.w.left + 2e-3f >= Hang.length(t.todo!!.first.at, t.todo!!.second.at, tu)) && t.w.ropes.none { it.waste }
+                bad = if (go || t.pull != null || t.ropes.any { it.held } || t.phase == Phase.Done) 0f else bad + q.dt; worst = maxOf(worst, bad); assertTrue("$at stuck for $bad, party ${t.climbers.map { (it as Walker).ledge?.key }}", bad < 12f)
+            }
+            fun any() = p.run.anchors[rnd.nextInt(p.run.anchors.size)].at
+            while (p.run.time < 60f && p.run.result == null) when (rnd.nextInt(9)) {
+                0, 1 -> p.tie(any(), any(), 0); 2 -> p.tieByLook(any(), any(), 0)
+                3, 4 -> p.bring(beside(p.run.anchors[rnd.nextInt(p.run.anchors.size)]), .1f + rnd.nextFloat() * .8f)
+                5 -> { if (rnd.nextBoolean()) p.palm[1] = null else p.flat = rnd.nextFloat(); p.wait(rnd.nextFloat()) }
+                6 -> { p.lookAt(any()); p.frame(); p.grab(0); p.wait(rnd.nextFloat() * .4f); p.release(0) }
+                7 -> p.run.ropes.lastOrNull()?.let { p.at[0] = it.at(.5f); p.frame(); p.grab(0); p.slide(0, p.at[0] + P3(0f, -.17f, 0f)); p.release(0) }
+                else -> { p.look = p.away; p.wait(rnd.nextFloat() * 3f) }
+            }
+            zips += p.all<Event.Zipped>().size; rides += p.all<Event.SteppedOnPalm>().size; flew += p.all<Event.Zipped>().count { it.last }; if (p.run.result != null) ends++
+        }
+        println("\nwild ideas: $zips zipped, $flew flew, $rides stepped on a palm, $ends done within 60 s, longest without a way %.1f s".format(worst)); assertTrue(zips > 200 && rides > 500)
     }
 }

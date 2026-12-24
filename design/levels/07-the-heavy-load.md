@@ -29,12 +29,14 @@ A sheer square tower with a low apron at its feet.
 ```
 
 ## Ledges
+Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -30 | 6 | 18 | Rock | start, stove and basket |
+| camp | -30 | 7 | 18 | Rock | start, stove and basket |
 | stair | 6 | 20 | 22 | Rock | the party's way up |
-| lip | -10 | 32 | 12 | Rock | flag 1, basket arrives |
-| knob | 6 | 46 | 20 | Rock | **short cut** |
+| lip | -12 | 31 | 12 | Rock | flag 1, basket arrives |
+| knob | 6 | 48 | 19 | Rock | **short cut** |
 | gallery | 26 | 48 | 18 | Rock | the wide way up |
 | window | -32 | 50 | 16 | Snow | wrong way |
 | crown | -8 | 64 | 4 | Rock | flag 2 |
@@ -42,12 +44,12 @@ A sheer square tower with a low apron at its feet.
 ## Legs
 | Leg | goal | coil (m) | way | rope used | slack |
 |---|---|---|---|---|---|
-| 1 | lip | 0.75 | camp, stair, lip | 0.62 | 0.13 |
-| 2 | crown | 0.90 | lip, gallery, crown | 0.83 (short cut 0.51) | 0.07 |
+| 1 | lip | 0.76 | camp, stair, lip | 0.63 | 0.13 |
+| 2 | crown | 0.95 | lip, gallery, crown | 0.84 (short cut 0.52) | 0.11 |
 
 Flag 1 counts only when the party **and** the basket are up (provisional).
 
-Checks: camp-stair 0.75. stair-lip 0.82. lip-gallery 0.80. gallery-crown 0.80. lip-knob 0.96. knob-crown 1.07. lip-crown is red.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-stair 0.72. stair-lip 0.74. lip-gallery 0.83. gallery-crown 0.80. lip-crown 3.78 (red). camp-lip 1.45 (too steep to walk). also in leg 2: lip-knob-crown, 0.52 m.
 
 - Wrong way: the window. A soft white ledge, high on the left, looks like a step. It is snow. The rope will not tie and springs back.
 - Short cut: lip, knob, crown. Small ledge, two short ropes, nearly half the rope saved.

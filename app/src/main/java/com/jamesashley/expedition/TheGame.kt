@@ -20,6 +20,8 @@ import com.jamesashley.expedition.sim.Run
 import com.jamesashley.expedition.sim.Sky
 import com.jamesashley.expedition.ui.Gallery
 import com.jamesashley.expedition.ui.GalleryPanel
+import com.jamesashley.expedition.ui.Hint
+import com.jamesashley.expedition.ui.HintCard
 import com.jamesashley.expedition.ui.JournalEntry
 import com.jamesashley.expedition.ui.JournalPanel
 import com.jamesashley.expedition.ui.Lost
@@ -42,11 +44,12 @@ class TheGame : Game() {
         Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
             ResultPanel(result.value, next = { trip.onward(); go(CLIMB) }, move = { if (result.value?.lost == null) trip.onward(); go(PLACE) }, again = { go(CLIMB) }, quit = { ctx.quit() })
         },
-        Panel(CARDS, Gallery.W, Gallery.H) { GalleryPanel(card.intValue) },
+        Panel(HINT, PanelSize.HINT_W, PanelSize.HINT_H) { hint.value?.let { HintCard(it, !ctx.handsLive) } },
+        Panel(CARDS, Gallery.W, Gallery.H) { if (card.intValue >= 0) GalleryPanel(card.intValue) },
     )
     override val chapters: List<() -> Chapter> = listOf({ if (ctx.flag("cards")) Cards(this) else if (ctx.flag("bench")) com.jamesashley.expedition.figure.sdk.Bench() else Title(this) }, { Place(this) }, { Climb(this) })
-    /** The gallery's card, with the flag file `cards` ([Cards]). */
-    val card = mutableIntStateOf(0)
+    /** The gallery's card, with the flag file `cards` ([Cards]); -1: none, or its buttons would answer to the names of the real ones. */
+    val card = mutableIntStateOf(-1)
 
     lateinit var surfaces: RoomSurfaces
         private set
@@ -56,6 +59,7 @@ class TheGame : Game() {
         private set
     val auto = Autoplay(this)
     val result = mutableStateOf<ResultCard?>(null)
+    private val hint = mutableStateOf<Hint?>(null)
     private val pages = mutableStateOf<List<JournalEntry>>(emptyList())
 
     override suspend fun shared() {
@@ -81,13 +85,23 @@ class TheGame : Game() {
     }
     fun hideResult() { ctx.show(RESULT, null); result.value = null }
 
+    /** Beside the mountain, to its right and a little nearer: it hides nothing of the way up. */
+    fun showHint(h: Hint) {
+        val m = trip.stand?.foot ?: return; val e = ctx.eye
+        val a = kotlin.math.atan2(-(m.x - e.x), -(m.z - e.z)) - 0.72f
+        hint.value = h
+        ctx.show(HINT, com.pico.spatial.core.math.Vector3(e.x - kotlin.math.sin(a) * 0.72f, m.y + 0.42f, e.z - kotlin.math.cos(a) * 0.72f), 1f)
+        Log.i(Kit.TAG, "hint: $h")
+    }
+    fun hideHint() { if (hint.value != null) { ctx.show(HINT, null); hint.value = null } }
+
     private fun openJournal() { pages.value = trip.entries(); ctx.show(TITLE, null); ctx.show(JOURNAL, Boards.title(ctx)) }
     private fun closeJournal() { ctx.show(JOURNAL, null); ctx.show(TITLE, Boards.title(ctx)) }
 
     override fun dispose() { super.dispose(); surfaces.stop(); sounds.release() }
 
     companion object {
-        const val TITLE = "title"; const val RESULT = "result"; const val CARDS = "cards"; const val JOURNAL = "journal"; const val PLACE = 1; const val CLIMB = 2
+        const val TITLE = "title"; const val RESULT = "result"; const val CARDS = "cards"; const val JOURNAL = "journal"; const val HINT = "hint"; const val PLACE = 1; const val CLIMB = 2
         /** The title has been passed in this process. */
         var begun = false
     }

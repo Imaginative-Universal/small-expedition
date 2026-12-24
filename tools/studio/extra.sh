@@ -63,7 +63,7 @@ survey() {
   local n=0 plan
   $A install -r -g "$(cygpath -w "$1")" | tail -1
   while IFS='|' read -r what plan; do
-    n=$((n + 1)); $A shell am force-stop $PKG; pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1 < /dev/null
+    n=$((n + 1)); $A shell am force-stop $PKG < /dev/null; pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1 < /dev/null
     [ -n "$plan" ] && pico-cli capture camera move -d emulator-5554 --intent-json "{\"version\":1,\"steps\":[$plan]}" --format json > "$OUT/stand-$n.json" 2>&1 < /dev/null
     $A shell "mkdir -p $FILES; rm -f $FILES/soak $FILES/cards $FILES/leave $FILES/gaze $FILES/suggest; touch $FILES/autoplay $FILES/only1" < /dev/null
     $A logcat -c < /dev/null; front < /dev/null

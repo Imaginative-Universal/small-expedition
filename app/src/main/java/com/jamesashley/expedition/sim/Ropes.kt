@@ -38,25 +38,36 @@ internal fun angle(eye: P3, look: P3, x: Float, y: Float, z: Float): Float {
 }
 internal fun angle(eye: P3, look: P3, p: P3) = angle(eye, look, p.x, p.y, p.z)
 
-/** A drooping line between two points that may be moved ([set]); allocates nothing. */
+/**
+ * A drooping line between two points that may be moved ([set]); allocates nothing. What the rules ask ([length], [steepest], [slope],
+ * [d], [h]) goes from tie ring to tie ring; what is seen and walked ([point], [lean], [run], [span]) from rim to rim, where the ends differ.
+ */
 internal open class Curve(protected val tu: Tuning) : Line {
     private var ax = 0f; private var ay = 0f; private var az = 0f; private var dx = 0f; private var dz = 0f
     /** Horizontal distance (floored) and rise. */
     var d = tu.minRun; private set
     var h = 0f; private set
+    /** The same of the line as it is seen, and its length. */
+    var run = tu.minRun; private set
+    private var rise = 0f
+    var span = 0f; private set
     override var length = 0f; protected set
     override var steepest = 0f; protected set
     override val climbable get() = steepest <= tu.climbLimit
 
-    fun set(a: P3, b: P3) {
-        ax = a.x; ay = a.y; az = a.z; dx = b.x - a.x; dz = b.z - a.z
+    /** From ring [a] to ring [b]; seen from [from] to [to]. */
+    fun set(a: P3, b: P3, from: P3 = a, to: P3 = b) {
         d = Hang.run(a, b, tu); h = b.y - a.y
         length = Hang.length(d, h, tu); steepest = abs(h) / d + 4 * tu.droop * d
+        ax = from.x; ay = from.y; az = from.z; dx = to.x - from.x; dz = to.z - from.z
+        if (from === a && to === b) { run = d; rise = h; span = length } else { run = Hang.run(from, to, tu); rise = to.y - from.y; span = Hang.length(run, rise, tu) }
     }
     override fun point(t: Float, out: FloatArray, o: Int) {
         out[o] = ax + dx * t; out[o + 2] = az + dz * t
-        out[o + 1] = ay + h * t - 4 * max(tu.droop * d * d, MIN_SAG) * t * (1 - t)
+        out[o + 1] = ay + rise * t - 4 * max(tu.droop * run * run, MIN_SAG) * t * (1 - t)
     }
+    /** Slope of the line as it is seen. */
+    fun lean(t: Float) = rise / run + 4 * tu.droop * run * (2 * t - 1)
     override fun slope(t: Float) = h / d + 4 * tu.droop * d * (2 * t - 1)
     /** Part of the length that is too steep. */
     val red: Float get() {
@@ -79,6 +90,32 @@ internal fun deepest(s: Surfaces, a: P3, b: P3, tu: Tuning): Float {
     return worst
 }
 
+/** How deep the line [c] as it is seen dips into the rock, but for `rimRock` at its ends; 0 where it stays clear. */
+internal fun deepest(s: Surfaces, c: Curve, tu: Tuning): Float {
+    val a = c.at(0f); val b = c.at(1f); val n = (c.span / 0.01f).toInt().coerceIn(12, 100); var worst = 0f
+    for (i in 1 until n) { val p = c.at(i / n.toFloat()); if (p.to(a) >= tu.rimRock && p.to(b) >= tu.rimRock) worst = max(worst, -s.depth(p)) }
+    return worst
+}
+
+/**
+ * Where a rope toward [to] leaves a ledge of the rock: the point of its rim that faces there, a little over the lip. [at], [out]:
+ * the ledge's; between two ledges close together it stays short of the rim, so that ends never cross.
+ */
+internal fun rim(at: P3, out: P3, camp: Boolean, to: P3, tu: Tuning) = rim(at, out, if (camp) tu.campW else tu.rimW, if (camp) tu.campD else tu.rimD, to, tu)
+private fun rim(at: P3, out: P3, w: Float, f: Float, to: P3, tu: Tuning): P3 {
+    val x = to.x - at.x; val z = to.z - at.z; val d = sqrt(x * x + z * z); if (d < 1e-4f) return at
+    val k = sqrt(out.x * out.x + out.z * out.z); val ox = if (k > 0.1f) out.x / k else 0f; val oz = if (k > 0.1f) out.z / k else 1f
+    val u = abs(x * oz - z * ox) / d; val v = abs(x * ox + z * oz) / d
+    val r = min(min(w / max(u, 1e-4f), f / max(v, 1e-4f)), d * CLOSE) / d; return P3(at.x + x * r, at.y + tu.rimUp, at.z + z * r)
+}
+/** Most of the way to the other ledge that an end moves out to its rim. */
+private const val CLOSE = 0.35f
+
+/** The rope between two ledges of a level, as [Trek] hangs it: for whoever checks a level against its rock. */
+internal fun Level.rope(a: String, b: String, tu: Tuning = Tuning()): Curve {
+    val p = ledge(a); val q = ledge(b); return Curve(tu).also { it.set(p.at, q.at, rim(p.at, p.out, p === camp, q.at, tu), rim(q.at, q.out, q === camp, p.at, tu)) }
+}
+
 /** A ledge. [reach] caches the shortest climbable ways from it (see [World.reach]). */
 internal class Ledge(override val id: Int, override var kind: AnchorKind, override val at: P3, override val normal: P3,
                      override val real: Boolean, override var flag: Int, override val key: String = "", /** Part of the mountain's rock, or a peg in it. */ val rock: Boolean = false) : Anchor {
@@ -94,6 +131,8 @@ internal class Ledge(override val id: Int, override var kind: AnchorKind, overri
     var ties = 0
     var reach: Reach? = null
     var waitAt: Ledge? = null; var waitAge = -1
+    /** Where a rope toward [to] ends here. Holds in the room and the slice's stones have no rim. */
+    fun end(to: P3, tu: Tuning): P3 = if (!rock) at else if (kind == AnchorKind.Peg) rim(at, normal, tu.pegW, tu.pegD, to, tu) else rim(at, normal, kind == AnchorKind.Camp, to, tu)
 }
 
 /** Shortest climbable distances from one ledge to all, by [Ledge.ix], and the first rope to take from there back to it. */
@@ -102,7 +141,7 @@ internal const val FAR = 1e6f
 
 /** A tied rope. */
 internal class Cord(override val id: Int, override val a: Ledge, override val b: Ledge, val coil: Int, tu: Tuning, right: P3) : Curve(tu), Rope {
-    init { set(a.at, b.at) }
+    init { set(a.at, b.at, a.end(b.at, tu), b.end(a.at, tu)) }
     override var fixed = false
     override var held = false
     override var loose = false

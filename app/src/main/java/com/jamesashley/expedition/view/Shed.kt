@@ -2,10 +2,10 @@ package com.jamesashley.expedition.view
 
 import android.content.Context
 import com.jamesashley.expedition.figure.Sxm
+import com.jamesashley.expedition.figure.sdk.Models
 import com.jamesashley.expedition.kit.scene.Pen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.nio.ByteBuffer
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -14,7 +14,7 @@ import kotlin.math.sin
 internal class Shed(private val context: Context) {
     private val all = HashMap<String, Sxm>()
     /** Reads the files, away from the main thread. */
-    suspend fun load(vararg names: String) = withContext(Dispatchers.IO) { for (n in names) if (n !in all) all[n] = Sxm.read(ByteBuffer.wrap(context.assets.open("models/$n.sxm").use { it.readBytes() })) }
+    suspend fun load(vararg names: String) = withContext(Dispatchers.IO) { for (n in names) if (n !in all) all[n] = Models.read(context.assets, n) }
     operator fun get(name: String): Sxm = all.getValue(name)
 }
 

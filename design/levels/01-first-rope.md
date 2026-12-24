@@ -27,24 +27,26 @@ One round, friendly dome with a small shoulder on the right.
 ```
 
 ## Ledges
+Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -28 | 6 | 18 | Rock | tent, start |
+| camp | -28 | 6 | 19 | Rock | tent, start |
 | knee | 8 | 14 | 20 | Rock | flag 1, one easy rope |
-| east | 32 | 30 | 12 | Rock | the stepping stone |
-| shelf | -24 | 30 | 10 | Rock | wrong way: looks near the top, last rope is red |
-| nose | -8 | 42 | 20 | Rock | rescues the wrong way |
-| top | 0 | 54 | 4 | Rock | flag 2, summit |
+| east | 33 | 32 | 11 | Rock | the stepping stone |
+| shelf | -24 | 29 | 10 | Rock | wrong way: looks near the top, last rope is red |
+| nose | -10 | 42 | 22 | Rock | rescues the wrong way |
+| top | 0 | 54 | 5 | Rock | flag 2, summit |
 
 ## Legs
 | Leg | goal | coil (m) | way | rope used | slack |
 |---|---|---|---|---|---|
 | 1 | knee | 0.60 | camp, knee | 0.38 | 0.22 |
-| 2 | top | 1.00 | knee, east, top | 0.71 | 0.29 |
+| 2 | top | 1.00 | knee, east, top | 0.73 | 0.27 |
 
-Checks (m = rise/run + run, limit 1.11): camp-knee 0.58. knee-east 0.88. east-top 1.06. knee-shelf 0.81. shelf-top 1.22 (red). shelf-nose 0.82. nose-top 0.85.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-knee 0.58. knee-east 0.94. east-top 0.99. knee-top 2.52 (red). shelf-top 1.26 (red). knee-nose 1.73 (too steep to walk). also in leg 2: knee-shelf-nose-top, 0.83 m.
 
-- Wrong way: knee, shelf, then straight up. Red. Either take it back, or find the nose (0.82 m of rope in all, it fits).
+- Wrong way: knee, shelf, then straight up. Red. Either take it back, or find the nose (0.83 m of rope in all, it fits).
 - Short cut: none, on purpose. The first mountain has one lesson (provisional).
 
 ## Beats

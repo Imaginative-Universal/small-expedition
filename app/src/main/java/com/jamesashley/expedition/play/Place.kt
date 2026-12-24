@@ -5,11 +5,13 @@ import com.jamesashley.expedition.TheGame
 import com.jamesashley.expedition.kit.Chapter
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.sim.Stand
+import com.jamesashley.expedition.view.CampView
 
 /** The folded tent in front of the player: carried to a real surface and let go, it says where the mountain stands. */
 class Place(private val the: TheGame) : Chapter() {
     override val name get() = "place"
     private lateinit var placer: CampPlacer
+    private lateinit var view: CampView
     private var went = false
 
     override suspend fun build() {
@@ -17,6 +19,7 @@ class Place(private val the: TheGame) : Chapter() {
         placer = CampPlacer(ctx, the.surfaces)
         the.trip.stand?.let { placer.lift(it) }
         the.trip.rock(ctx.scope)
+        view = CampView(ctx, root).also { it.build() }
         Log.i(Kit.TAG, "place: the tent waits, expedition ${the.trip.id}, the room from ${the.surfaces.source}")
     }
 
@@ -24,12 +27,13 @@ class Place(private val the: TheGame) : Chapter() {
 
     override fun update(dt: Float) {
         placer.update(dt)
+        view.draw(placer.tent, placer.held, placer.hot, placer.offer, dt, game.fade)
         the.sounds.title(dt)
         val s = placer.placed ?: return
         if (!went) { went = true; the.trip.stand = s; Log.i(Kit.TAG, "place: put down, ${said(s)}"); game.go(TheGame.CLIMB) }
     }
 
-    override fun dispose() { ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
+    override fun dispose() { if (::view.isInitialized) view.dispose(); ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
 
     companion object {
         fun said(s: Stand) = "on ${s.on} at %.2f %.2f %.2f, turned %.0f deg".format(s.foot.x, s.foot.y, s.foot.z, Math.toDegrees(s.yaw.toDouble()))

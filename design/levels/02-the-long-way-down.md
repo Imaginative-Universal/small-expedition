@@ -12,8 +12,8 @@ Two peaks with a deep saddle: a tall one on the right, a low one on the left.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| right horn | 34, 56, -10 | 30, -8 | 24 |
-| left stump | -20, 36, -10 | -22, -8 | 24 |
+| right horn | 34, 60, -10 | 30, -8 | 24 |
+| left stump | -30, 25, -10 | -32, -8 | 24 |
 
 ```
  y
@@ -28,27 +28,28 @@ Two peaks with a deep saddle: a tall one on the right, a low one on the left.
 ```
 
 ## Ledges
+Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -32 | 8 | 16 | Rock | start |
-| perch | 0 | 30 | 14 | Rock | flag 1, top of the first zip |
-| meadow | 32 | 10 | 18 | Rock | flag 2, a grassy shelf |
-| rib | 18 | 26 | 4 | Rock | step up on the right |
-| crown | 40 | 45 | 2 | Rock | launch of the long zip |
-| hollow | -36 | 22 | 22 | Rock | flag 3, end of the long zip |
+| camp | -30 | 11 | 17 | Rock | start |
+| perch | 15 | 31 | 22 | Rock | flag 1, top of the first zip |
+| meadow | 38 | 10 | 22 | Rock | flag 2, a grassy shelf |
+| rib | 6 | 33 | 4 | Rock | step up, back toward the middle |
+| crown | 36 | 54 | 11 | Rock | launch of the long zip |
+| hollow | -42 | 35 | 23 | Rock | flag 3, end of the long zip |
 
 ## Legs
 | Leg | goal | coil (m) | way | rope used | slack |
 |---|---|---|---|---|---|
-| 1 | perch | 0.50 | camp, perch | 0.39 | 0.11 |
-| 2 | meadow | 0.55 | perch, meadow | 0.39 (zip) | 0.16 |
-| 3 | hollow | 1.60 | meadow, rib, crown, hollow | 1.39 (last is zip) | 0.21 |
+| 1 | perch | 0.67 | camp, perch | 0.51 | 0.16 |
+| 2 | meadow | 0.53 | perch, meadow | 0.31 (zip) | 0.22 |
+| 3 | hollow | 1.84 | meadow, rib, crown, hollow | 1.70 (last is zip) | 0.14 |
 
-Checks: camp-perch 1.01. perch-meadow zip (drops 20 over 32). meadow-rib 1.01. rib-crown 1.08. crown-hollow zip (drops 23 over 73), passes in front of the face at z 2 to 22.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-perch 0.89. perch-meadow zip, falls 21 over 23. meadow-rib 0.99. rib-crown 0.99. crown-hollow zip, falls 19 over 79. perch-meadow 1.14 (too steep to walk). meadow-crown 4.05 (too steep to walk). also in leg 3: meadow-rib-hollow, 0.98 m.
 
-- Wrong way: rib to hollow. It is almost level, so they walk it. No ride. The crown is where the fun is. The coil pays for either.
-- Short cut: walk back up the first zip to the perch, then one rope to the crown (0.47) instead of two (0.57).
-- Also allowed: a small zip from the perch to hollow. It is shorter and duller. Keep it.
+- Wrong way: rib to hollow (0.98 m in all). It is almost level, so they walk it. No ride. The crown is where the fun is. The coil pays for either.
+- No short cut over the perch: the first zip is too steep to walk back up, or one rope from the perch to hollow would skip the long ride. The rib is now left of the middle, so the way winds: right, left, right, and the long zip back to the left.
 
 ## Beats
 | s | What happens | Hands | |
