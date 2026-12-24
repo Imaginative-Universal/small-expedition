@@ -1,4 +1,6 @@
 Reviewed-Content-Hash: app/src/main/java/com/jamesashley/expedition/TheGame.kt fc106cc8f6f8b4e30472524937106922d531f01b
-Reviewed-Content-Hash: app/src/main/java/com/jamesashley/expedition/ui/Panels.kt 1ff50ea4307154873d9e7f7b9a9bcc968be0510c
+Reviewed-Content-Hash: app/src/main/java/com/jamesashley/expedition/ui/Panels.kt 3e5e7a057ea73ca487b25ff4363ee1362e141148
 Reviewed-Content-Hash: app/src/main/java/com/jamesashley/expedition/ui/Poster.kt 9a898fbba782904e0a35591b5e234055ecb3dbd5
 Reviewed-Content-Hash: app/src/main/java/com/jamesashley/expedition/ui/ResultText.kt cfbf6315c7a0890121ec5b65f3c79dd76a1a91df
+Reviewed-Content-Hash: kit/src/main/java/com/jamesashley/expedition/kit/Host.kt 8b2b896b42a484673c40c5de3b3d5741f61f6848
+Reviewed-Content-Hash: kit/src/main/java/com/jamesashley/expedition/kit/ui/Heading.kt 669a627567f898544af64d78dba0441a255fe041

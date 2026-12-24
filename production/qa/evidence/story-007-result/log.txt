@@ -1,30 +1,36 @@
-# emulator run r4-full, app code at commit 36d29e9; lines matching: step (0|12|13|14|24) |press:|title:|Done
-05:40:33.786 title: ready
-05:40:37.133 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
-05:40:38.798 autoplay: step 0 (begin pressed)
-05:42:02.663 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
-05:42:09.839 press: 'menu/Resume' at Rect.fromLTRB(80.0, 161.0, 1040.0, 297.0)
-05:42:09.909 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.2 s, daylight 0.5446 then 0.5446, climbers moved 0.00000 m, the presses took 0 things in the scene)
-05:42:32.180 event 106.2 Done flag 3, 6 there, rope left 0.16, dusk=false
-05:42:32.439 autoplay: step 13 (result shown: flag 3, 6 there, rope left 0.16, 106 s, dusk=false)
-05:42:36.302 press: 'again' at Rect.fromLTRB(180.0, 498.0, 1060.0, 658.0)
-05:42:37.489 autoplay: step 14 (Restart pressed, new run in Camp without the title; 6 in the tent)
-# emulator run r5-wind, app code at commit 36d29e9; lines matching: step (0|12|13|14|24) |press:|title:|Done
-05:48:14.738 title: ready
-05:48:18.039 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
-05:48:19.439 autoplay: step 0 (begin pressed)
-05:49:21.799 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
-05:49:25.963 press: 'menu/Resume' at Rect.fromLTRB(80.0, 161.0, 1040.0, 297.0)
-05:50:29.381 event 125.5 Done flag 3, 6 there, rope left 0.03, dusk=false
-05:50:29.429 autoplay: step 24 (result shown: flag 3, 6 there, rope left 0.03, 126 s, dusk=false)
-# emulator run r4-wide, app code at commit 36d29e9; lines matching: step (0|12|13|14|24) |press:|title:|Done
-05:42:59.733 title: ready
-05:43:03.087 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
-05:43:04.546 autoplay: step 0 (begin pressed)
-05:44:27.828 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
-05:44:35.313 press: 'menu/Resume' at Rect.fromLTRB(80.0, 161.0, 1040.0, 297.0)
-05:44:35.398 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.5 s, daylight 0.5480 then 0.5480, climbers moved 0.00000 m, the presses took 0 things in the scene)
-05:44:57.039 event 105.1 Done flag 3, 6 there, rope left 0.16, dusk=false
-05:44:57.313 autoplay: step 13 (result shown: flag 3, 6 there, rope left 0.16, 105 s, dusk=false)
-05:45:01.733 press: 'again' at Rect.fromLTRB(180.0, 498.0, 1060.0, 658.0)
-05:45:02.840 autoplay: step 14 (Restart pressed, new run in Camp without the title; 6 in the tent)
+# emulator run r6-full, app code at commit ac11086; lines matching: step (0|12|13|14|24|27) |press:|title:|Done
+06:02:27.462 title: ready
+06:02:30.798 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
+06:02:32.301 autoplay: step 0 (begin pressed)
+06:04:04.188 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
+06:04:11.333 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
+06:04:11.411 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.1 s, daylight 0.4918 then 0.4918, climbers moved 0.00000 m, the presses took 0 things in the scene)
+06:04:32.600 event 113.1 Done flag 3, 6 there, rope left 0.16, dusk=false
+06:04:32.871 autoplay: step 13 (result shown: flag 3, 6 there, rope left 0.16, 113 s, dusk=false)
+06:04:36.728 press: 'again' at Rect.fromLTRB(180.0, 498.0, 1060.0, 658.0)
+06:04:37.940 autoplay: step 14 (Restart pressed, new run in Camp without the title; 6 in the tent)
+# emulator run r6-wind, app code at commit ac11086; lines matching: step (0|12|13|14|24|27) |press:|title:|Done
+06:05:03.736 title: ready
+06:05:07.098 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
+06:05:08.333 autoplay: step 0 (begin pressed)
+06:06:10.339 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
+06:06:14.497 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
+06:07:18.300 event 125.5 Done flag 3, 6 there, rope left 0.03, dusk=false
+06:07:18.404 autoplay: step 24 (result shown: flag 3, 6 there, rope left 0.03, 125 s, dusk=false)
+# emulator run r6-wide, app code at commit ac11086; lines matching: step (0|12|13|14|24|27) |press:|title:|Done
+06:10:18.009 title: ready
+06:10:21.365 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
+06:10:22.679 autoplay: step 0 (begin pressed)
+06:11:54.434 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
+06:12:01.893 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
+06:12:01.970 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.5 s, daylight 0.4955 then 0.4955, climbers moved 0.00000 m, the presses took 0 things in the scene)
+06:12:22.503 event 112.1 Done flag 3, 6 there, rope left 0.16, dusk=false
+06:12:22.775 autoplay: step 13 (result shown: flag 3, 6 there, rope left 0.16, 112 s, dusk=false)
+06:12:27.197 press: 'again' at Rect.fromLTRB(180.0, 498.0, 1060.0, 658.0)
+06:12:28.479 autoplay: step 14 (Restart pressed, new run in Camp without the title; 6 in the tent)
+# emulator run r6-dusk, app code at commit ac11086; lines matching: step (0|12|13|14|24|27) |press:|title:|Done
+06:12:56.562 title: ready
+06:12:59.861 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
+06:13:01.053 autoplay: step 0 (begin pressed)
+06:15:31.325 event 150.0 Done flag 2, 6 there, rope left 1.25, dusk=true
+06:15:31.395 autoplay: step 27 (result shown: flag 2, 6 there, rope left 1.25, 150 s, dusk=true)

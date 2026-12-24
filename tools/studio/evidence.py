@@ -23,7 +23,7 @@ GONE = 0.54
 STORIES = {
     "story-001-rope": (
         ["sim/Ropes.kt", "sim/Expedition.kt", "play/Grabber.kt", "view/Live.kt"], r"step (0|1|23) |event .*(Tied|Peg)|payout",
-        [(B, "event .* Grabbed", 0.45, "pulling-the-first-rope"), (B, "autoplay: step 1 ", 0.6, "tied-at-flag-1"),
+        [(F, "event .* Grabbed", 0.70, "pulling-the-first-rope"), (B, "autoplay: step 1 ", 0.6, "tied-at-flag-1"),
          (W, "autoplay: step 23 ", 0.6, "peg-in-the-air")]),
     "story-002-party": (
         ["sim/Party.kt", "view/Puppet.kt"], r"step (1|2|6) |SteppedOn|FlagPlanted",
@@ -43,8 +43,8 @@ STORIES = {
     "story-006-wind": (
         ["sim/Weather.kt", "sim/Party.kt", "view/Live.kt", "view/ClimbView.kt"],
         r"step (9|10|11|21|22|23|24) |Gust|Slipped|Rescued|Fell|lifted|wind:|Dusk",
-        [(F, "Slipped", 0.8, "one-slipped"), (F, "Rescued", 0.3, "lifted-back"), (F, "GustBlow", 1.2, "the-gust-blows"),
-         (W, "Fell", 0.7, "falling"), (W, "DuskWarn", 1.5, "dusk")]),
+        [(F, "Slipped", 0.8, "one-slipped", "760:760:760:480"), (F, "Rescued", 0.3, "lifted-back", "760:760:760:480"), (F, "GustBlow", 1.2, "the-gust-blows"),
+         (W, "Fell", 0.7, "falling", "760:760:760:480"), (W, "DuskWarn", 1.5, "dusk")]),
     "story-007-result": (
         ["TheGame.kt", "ui/Panels.kt", "ui/Poster.kt", "ui/ResultText.kt", "KIT/Host.kt", "KIT/ui/Heading.kt"], r"step (0|12|13|14|24|27) |press:|title:|Done",
         [(F, "title: ready", 2.6, "title"), (F, "'menu' at", 3.0, "menu"), (B, "autoplay: step 13 ", 1.5, "result"),
