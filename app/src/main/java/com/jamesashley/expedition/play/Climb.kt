@@ -65,7 +65,7 @@ class Climb(private val the: TheGame) : Chapter() {
         if (ctx.autoplay) the.auto.saw(run, events)
         if (view.risen) hint(dt)
         run.result?.let {
-            if (it !== shown) { shown = it; since = 0f; the.showResult(run, it); ctx.scope.launch { the.photo.value = view.photograph(run, it) } }
+            if (it !== shown) { shown = it; since = 0f; the.showResult(run, it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
             // The next mountain is made while they cheer.
             val was = since; since += dt
             if (was < NEXT_AFTER && since >= NEXT_AFTER && !it.dusk) the.mountains.prepare(the.trip.after, Camps.fit(the.trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), the.trip.levelOf(the.trip.after)))

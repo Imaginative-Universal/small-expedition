@@ -26,7 +26,7 @@ The full game's rules where they differ from `rope-and-party.md`; everything not
 6. A far pull makes a peg only when the look has rested on that spot for `pegDwell`; a near one only with rock within `pegNear` of the fingers. Else the rope recoils.
 7. A peg holds `pegRoom` climbers. The others queue on the rope before it and turn round if the climb goes on elsewhere.
 8. A ledge of snow takes no rope at either end.
-9. The ghost rope of a hand pull lights only on ledges and the real room, never on bare rock: eyes rest on rock all the time.
+9. The ghost rope of a hand pull lights only on ledges and the real room, never on bare rock: eyes rest on rock all the time. The rope's end in free air does not keep it out, although the air takes no pegs here. What does: the end or the hand within `cancelR` of its start, the fingers at an anchor or at rock they may not tie to, a ledge the coil cannot reach, or one nearer to the eye than `ghostMin` (the hand reaches that itself).
 
 ### No dead ends (decision 4)
 1. After every change of ropes or coil, and whenever somebody arrives at a ledge, the run looks for the way from the party to the goal that needs the least new rope. Ropes that hang are free; new ones count at their real length, only where they can be climbed and are clear of rock. New pegs are not counted.

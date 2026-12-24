@@ -35,8 +35,8 @@ private class Clutter(things: List<Pair<P3, Float>>) : Surfaces {
 }
 
 /** [skill] plays [page] in its real [rock], turned a little, in made-up room number [seed]. */
-internal fun climb(page: Page, rock: Massif, skill: Skill, gaze: Boolean, seed: Int, limit: Float = 300f, each: (Trek) -> Unit = {}): Climbed {
-    val yaw = (Random(seed).nextFloat() - .5f) * .7f; val level = page.level.placed(FOOT, yaw); val tu = Tuning()
+internal fun climb(page: Page, rock: Massif, skill: Skill, gaze: Boolean, seed: Int, limit: Float = 300f, tu: Tuning = Tuning(), each: (Trek) -> Unit = {}): Climbed {
+    val yaw = (Random(seed).nextFloat() - .5f) * .7f; val level = page.level.placed(FOOT, yaw)
     val run = Trek(level, rock.placed(Stand(FOOT, yaw, Base.Top), room(seed)), FOOT + P3(0f, .45f, .75f), tu)
     val waits = Waits(run, tu)
     val bot = Bot(run, run, run::step, FOOT, gaze, skill, seed, page) { holds(run, tu, "level ${level.id} $skill gaze $gaze room $seed at ${run.time}"); waits.step(it.busy); each(run) }

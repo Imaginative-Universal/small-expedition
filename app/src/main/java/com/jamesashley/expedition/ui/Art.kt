@@ -19,6 +19,10 @@ object Art {
     const val W = 100f
     const val H = 60f
 
+    /** The title's picture is wider: 100 x 35.5, the 496 x 176 it is given on the card. */
+    const val TITLE_H = 35.5f
+    fun title(): List<Cut> = Sheet().also { it.title() }.cuts
+
     private fun ink() = Paint.INK.hex()
     private fun Paint.hex() = 0xFF000000.toInt() or srgb
     /** The paint under a linear tone, as the mountain's bands are made (art bible, section 3). */
@@ -153,6 +157,41 @@ object Art {
         fun star(x: Float, y: Float, r: Float, argb: Int) {
             val w = r * 0.22f
             poly(argb, x, y - r, x + w, y - w, x + r, y, x + w, y + w, x, y + r, x - w, y + w, x - r, y, x - w, y - w)
+        }
+
+        // ---- The title: six on the rope, the seventh far ahead under his own flag.
+        fun title() {
+            val sky = Paint.BLUE.hex()
+            poly(sky, 0f, 0f, W, 0f, W, TITLE_H, 0f, TITLE_H)
+            disc(Paint.YELLOW, 12f, 9f, 5.2f)
+            fun mount(x: Float, top: Float, half: Float, rock: Int) {
+                val foot = TITLE_H
+                poly(rock, x, top, x + half, foot, x - half, foot)
+                val y = top + (foot - top) * 0.28f; val c = half * 0.28f; val d = (y - top) * 0.17f
+                poly(Paint.SNOW, x, top, x + c, y, x + c * .66f, y - d, x + c * .42f, y + d, x + c * .14f, y - d,
+                    x - c * .12f, y + d * 1.5f, x - c * .40f, y - d * .6f, x - c * .68f, y + d, x - c, y)
+                // Gouges on the lit flank.
+                val len = hypot(half, foot - top); val ux = half / len; val uy = (foot - top) / len
+                for (i in 0 until 5) {
+                    val from = 0.40f + 0.11f * i; val deep = 0.9f + (i % 3) * 0.8f
+                    val px = x + ux * len * from - uy * deep; val py = top + uy * len * from + ux * deep
+                    val l = (foot - top) * 0.17f
+                    poly(sky, px, py, px + ux * l - uy * .4f, py + uy * l + ux * .4f, px + ux * l + uy * .4f, py + uy * l - ux * .4f)
+                }
+            }
+            mount(84f, 9f, 22f, Paint.STONE.hex())
+            mount(58f, 3.5f, 31f, ink())
+            mount(27f, 17f, 23f, Paint.PLUM.hex())
+            poly(Paint.SNOW, 0f, TITLE_H, 0f, 32f, 13f, 33.6f, 27f, 31.8f, 45f, 34f, 63f, 32.2f, 80f, 34.2f, 100f, 31.6f, 100f, TITLE_H)
+            val coats = listOf(Paint.RED, Paint.BLUE, Paint.YELLOW, Paint.PLUM, Paint.PINE, Paint.ROSE)
+            val at = floatArrayOf(14f, 27.4f, 22f, 24.8f, 30f, 23f, 38f, 21.4f, 45.5f, 18.8f, 52f, 15f)
+            line(Paint.ROPE, 0.9f, 6f, 31f, *FloatArray(at.size) { if (it % 2 == 0) at[it] else at[it] + 2.4f }, 58f, 4.5f)
+            coats.forEachIndexed { i, c -> climber(c, at[i * 2], at[i * 2 + 1], 1.7f, rim = Paint.SNOW.hex()) }
+            // Hob, alone on the far peak.
+            line(Paint.INK, 0.6f, 87f, 10f, 87f, 2f)
+            poly(Paint.RED, 87f, 2f, 93f, 3.8f, 87f, 5.6f)
+            climber(Paint.FELT, 83.4f, 7.2f, 1.5f, rim = Paint.SNOW.hex())
+            poly(Paint.RED, 81.9f, 6.4f, 82.4f, 5.2f, 84f, 4.8f, 85.4f, 5.6f, 85f, 6.6f, 83.4f, 6f)
         }
 
         // ---- 1. First Rope: a rope droops from the dark peak to the rose one, at dawn.

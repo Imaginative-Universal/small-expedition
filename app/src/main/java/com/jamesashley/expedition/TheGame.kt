@@ -1,5 +1,6 @@
 package com.jamesashley.expedition
 
+import kotlinx.coroutines.launch
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -61,6 +62,8 @@ class TheGame : Game() {
         private set
     lateinit var sounds: Sounds
         private set
+    internal lateinit var album: com.jamesashley.expedition.play.Album
+        private set
     lateinit var trip: Trip
         private set
     /** Mountains made ready before they are needed. */
@@ -75,6 +78,7 @@ class TheGame : Game() {
     override suspend fun shared() {
         ctx.skeleton = true
         trip = Trip(ctx.context).also { it.mix(); if (ctx.flag("lefty")) com.jamesashley.expedition.kit.Kit.leftHanded = true }
+        album = com.jamesashley.expedition.play.Album(ctx.context); ctx.scope.launch { album.load() }
         surfaces = RoomSurfaces(ctx).also { it.start() }
         sounds = Sounds(ctx).also { it.load() }
     }

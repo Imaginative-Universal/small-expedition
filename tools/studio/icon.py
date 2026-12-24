@@ -1,13 +1,15 @@
-"""Draws the launcher icon in the game's own palette (design/gdd/rope-and-party.md, Visual/Audio Requirements).
+"""Draws the launcher icon as one of the game's wood-cuts (design/art-bible.md, section 6): flat shapes, gouged flanks,
+six roped on the peak under the sun and the red flag, and the seventh, grey in a red cap, alone on the far one.
    python tools/studio/icon.py        writes app/src/main/res/mipmap-xxxhdpi/ic_spatial_launcher.png (1024 x 1024)
 Everything that matters is inside the middle circle, since a launcher may crop the corners off."""
 import math
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 S = 4  # drawn four times too large, then reduced
 N = 1024
 RED, BLUE, YELLOW, ROSE = "#D62B1F", "#1F6FC0", "#FFC914", "#F0629A"
+PLUM, PINE, FELT = "#8A4FB0", "#1E9E5A", "#8C9296"
 ORANGE, STONE, SNOW, INK = "#FF7A00", "#5E7487", "#F8FAFB", "#152F4A"
 SKIN = "#F0E2BF"
 
@@ -39,70 +41,61 @@ def line(d, ps, w, c):
         dot(d, x, y, w / 2, c)
 
 
-def peak(d, apex, left, right, foot, snow):
-    """A two-sided stone: lit on the left, shaded on the right, with a jagged snow cap `snow` deep."""
-    ax, ay = apex
-    ridge = (ax + 26, foot)
-    poly(d, [apex, (left, foot), ridge], mix(STONE, SNOW, 0.22))
-    poly(d, [apex, ridge, (right, foot)], mix(STONE, INK, 0.38))
-    at = lambda x1, t: (ax + (x1 - ax) * t, ay + (foot - ay) * t)
-    t = snow / (foot - ay)
-    lo, mid, hi = at(left, t), at(ridge[0], t * 1.18), at(right, t * 0.92)
-    a, b = at(left, t * 0.72), at(right, t * 0.66)
-    poly(d, [apex, lo, ((lo[0] * 2 + mid[0]) / 3, a[1] + 14), ((lo[0] + mid[0] * 2) / 3, mid[1] - 6),
-             (mid[0] - 10, a[1] + 34), mid], rgb(SNOW))
-    poly(d, [apex, mid, ((mid[0] + hi[0]) / 2, b[1] + 16), hi], mix(SNOW, BLUE, 0.26))
+def peak(d, x, top, half, rock, sky, foot=1024):
+    """A wood-cut peak: flat rock, a three-toothed snow cap, and gouges in the sky's colour down the lit flank."""
+    poly(d, [(x, top), (x + half, foot), (x - half, foot)], rock)
+    y = top + (foot - top) * 0.28
+    c = half * 0.28
+    n = (y - top) * 0.17
+    poly(d, [(x, top), (x + c, y), (x + c * .66, y - n), (x + c * .42, y + n), (x + c * .14, y - n),
+             (x - c * .12, y + n * 1.5), (x - c * .40, y - n * .6), (x - c * .68, y + n), (x - c, y)], SNOW)
+    length = math.hypot(half, foot - top)
+    ux, uy = half / length, (foot - top) / length
+    for i in range(5):
+        start, deep = 0.38 + 0.11 * i, 16 + (i % 3) * 16
+        px, py = x + ux * length * start - uy * deep, top + uy * length * start + ux * deep
+        run = (foot - top) * 0.15
+        poly(d, [(px, py), (px + ux * run - uy * 9, py + uy * run + ux * 9),
+                 (px + ux * run + uy * 9, py + uy * run - ux * 9)], sky)
 
 
-def climber(d, x, y, coat, h):
-    """Stands with the boots at (x, y), h high, facing right: round head, coat, ink pack and boots."""
-    u = h / 100
-    d.rounded_rectangle([(x - 36 * u) * S, (y - 66 * u) * S, (x - 8 * u) * S, (y - 24 * u) * S], 9 * u * S, fill=INK)
-    line(d, [(x - 10 * u, y - 22 * u), (x - 13 * u, y - 5 * u)], 13 * u, INK)
-    line(d, [(x + 9 * u, y - 22 * u), (x + 14 * u, y - 5 * u)], 13 * u, INK)
-    d.rounded_rectangle([(x - 21 * u) * S, (y - 68 * u) * S, (x + 21 * u) * S, (y - 15 * u) * S], 17 * u * S, fill=coat)
-    line(d, [(x + 8 * u, y - 50 * u), (x + 34 * u, y - 42 * u)], 12 * u, coat)
-    dot(d, x, y - 80 * u, 23 * u, coat)
-    dot(d, x + 6 * u, y - 79 * u, 16 * u, SKIN)
-    dot(d, x + 13 * u, y - 80 * u, 3.6 * u, INK)
+def climber(d, x, y, coat, r, cap=None):
+    """One of the party: a hood (or Hob's red cap) with a face, on a body, rimmed in snow. (x, y): the head."""
+    poly(d, [(x - r * 1.0, y + r * .2), (x + r * 1.0, y + r * .2), (x + r * 1.45, y + r * 2.3), (x - r * 1.45, y + r * 2.3)], SNOW)
+    poly(d, [(x - r * .72, y + r * .3), (x + r * .72, y + r * .3), (x + r * 1.1, y + r * 2.0), (x - r * 1.1, y + r * 2.0)], coat)
+    for side in (-1, 1):
+        line(d, [(x + side * r * .45, y + r * 2.2), (x + side * r * .55, y + r * 2.9)], r * .45, INK)
+    dot(d, x, y, r * 1.22, SNOW)
+    dot(d, x, y, r, coat)
+    dot(d, x, y + r * .14, r * .62, SKIN)
+    for side in (-1, 1):
+        dot(d, x + side * r * .22, y + r * .08, r * .11, INK)
+    if cap:
+        poly(d, [(x - r * 1.05, y - r * .25), (x - r * .7, y - r * 1.1), (x + r * .3, y - r * 1.3),
+                 (x + r * 1.5, y - r * .8), (x + r * 1.55, y - r * .1), (x + r * .8, y - r * .5)], cap)
 
 
 def draw():
-    im = Image.new("RGB", (N * S, N * S))
+    sky = rgb(BLUE)
+    im = Image.new("RGB", (N * S, N * S), sky)
     d = ImageDraw.Draw(im)
-    top, low = mix(BLUE, INK, 0.30), mix(BLUE, SNOW, 0.42)
-    for y in range(N * S):
-        t = y / (N * S)
-        d.line([(0, y), (N * S, y)], fill=tuple(round(a + (b - a) * t) for a, b in zip(top, low)))
-    dot(d, 322, 262, 108, YELLOW)
+    dot(d, 250, 262, 96, YELLOW)
 
-    a, b = (236, 596), (690, 312)          # the two ends of the rope
-    peak(d, b, 330, 1090, 1024, 210)
-    peak(d, a, -90, 560, 1024, 118)
+    peak(d, 832, 392, 290, STONE, sky)
+    peak(d, 566, 210, 440, INK, sky)
+    peak(d, 180, 610, 300, PLUM, sky)
+    poly(d, [(0, 1024), (0, 872), (150, 912), (300, 868), (470, 926), (650, 878), (830, 930), (1024, 866), (1024, 1024)], SNOW)
 
-    # The pennant stands out to one side, as in the game's wind.
-    line(d, [b, (690, 128)], 13, INK)
-    poly(d, [(694, 132), (868, 184), (694, 238)], RED)
+    heads = [(196, 748), (284, 672), (372, 606), (452, 528), (512, 440), (556, 344)]
+    line(d, [(120, 860)] + [(x, y + 40) for x, y in heads] + [(566, 224)], 19, ORANGE)
+    for (x, y), coat in zip(heads, (RED, BLUE, YELLOW, PLUM, PINE, ROSE)):
+        climber(d, x, y, coat, 30)
 
-    # The rope droops; its braid is a row of slanted darker marks.
-    q = lambda t: (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 4 * 92 * t * (1 - t))
-    rope = [q(i / 80) for i in range(81)]
-    shade = Image.new("L", im.size, 0)
-    line(ImageDraw.Draw(shade), [(x + 5, y + 15) for x, y in rope], 27, 105)
-    im.paste(Image.new("RGB", im.size, rgb(INK)), mask=shade.filter(ImageFilter.GaussianBlur(9 * S)))
-    line(d, rope, 27, ORANGE)
-    for i in range(1, 27):
-        (x, y), (x2, y2) = q(i / 27), q(i / 27 + 0.01)
-        k = math.atan2(y2 - y, x2 - x) - 0.95
-        line(d, [(x - 9 * math.cos(k), y - 9 * math.sin(k)), (x + 9 * math.cos(k), y + 9 * math.sin(k))], 5,
-             mix(ORANGE, INK, 0.28))
-    for x, y in (a, b):
-        dot(d, x, y, 21, "#B58A2C")
-        dot(d, x, y, 9, INK)
+    line(d, [(566, 216), (566, 104)], 14, INK)
+    poly(d, [(572, 106), (716, 148), (572, 194)], RED)
+    dot(d, 566, 104, 13, "#B58A2C")
 
-    for t, coat in ((0.24, ROSE), (0.50, YELLOW), (0.76, RED)):
-        x, y = q(t)
-        climber(d, x, y - 11, coat, 150)
+    climber(d, 832, 350, FELT, 30, cap=RED)  # the seventh
     return im.resize((N, N), Image.LANCZOS)
 
 

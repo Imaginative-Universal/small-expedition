@@ -136,6 +136,11 @@ class WoodcutRenderTest {
         }
     }
 
+    @Test fun title_drawsToPng() {
+        val dir = File(root(), "shots/cards").also { it.mkdirs() }
+        render(Art.title(), Art.W, Art.TITLE_H, 10f).png(File(dir, "title.png"))
+    }
+
     /** The hint cards, an idea a row, its frames left to right: by hands and by gaze. */
     @Test fun hints_drawToPng() {
         val dir = File(root(), "shots/cards").also { it.mkdirs() }

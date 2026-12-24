@@ -9,7 +9,7 @@ data class Place(val name: String, val dx: Float, val up: Float, val w: Int, val
 /** Card sizes in dp (art bible, section 6). */
 object PanelSize {
     const val TITLE_W = 560; const val TITLE_H = 432
-    const val JOURNAL_W = 720; const val JOURNAL_H = 544
+    const val JOURNAL_W = 720; const val JOURNAL_H = 592
     const val RESULT_W = 620; const val RESULT_H = 560
     const val SETTINGS_W = 560; const val SETTINGS_H = 480
     const val HINT_W = 200; const val HINT_H = 150
@@ -31,8 +31,10 @@ object Places {
     private fun book(name: String, left: Int, top: Int, w: Int, h: Int) = at(PanelSize.JOURNAL_W, PanelSize.JOURNAL_H, name, left, top, w, h)
     /** Expeditions 1..8, four to a row. */
     val stamps = List(8) { book("journal/${it + 1}", 32 + it % 4 * 168, 92 + it / 4 * 164, 152, 148) }
-    val free = book("journal/0", 32, 444, 440, 72)
-    val close = book("journal/close", 488, 444, 200, 72)
+    val free = book("journal/0", 32, 500, 440, 72)
+    val close = book("journal/close", 488, 500, 200, 72)
+    /** Beside the chosen diary line: climb that one once more. */
+    val climbAgain = book("journal/again", 488, 416, 200, 72)
 
     private fun end(name: String, left: Int, top: Int, w: Int) = at(PanelSize.RESULT_W, PanelSize.RESULT_H, name, left, top, w, 72)
     /** Next expedition, on a won card. */

@@ -1,11 +1,10 @@
 package com.jamesashley.expedition.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
@@ -33,37 +32,12 @@ fun posterPalette() = Palette(
     hover = Color(INK_HOVER), pressed = Color(INK_PRESSED), paper = true,
 )
 
-/** The title's picture: a sun, three peaks, a drooping rope and the six on it. Drawn to whatever room it is given. */
+/** The title's picture, a wood-cut like the others: six roped on the near peak, and one alone far up. */
 @Composable
-internal fun PosterPicture(modifier: Modifier) = Canvas(modifier) {
-    val w = size.width; val h = size.height
-    drawCircle(Color(Paint.YELLOW.argb), h * 0.17f, Offset(w * 0.73f, h * 0.22f))
-    peak(0.24f, 0.22f, 0.27f, Color(Paint.BLUE.argb))
-    peak(0.76f, 0.34f, 0.24f, Color(Paint.STONE.argb))
-    peak(0.50f, 0.02f, 0.27f, Color(Paint.INK.argb))
-    // The rope: a parabola between two pegs, as straight pieces.
-    fun on(t: Float) = Offset(w * (0.12f + 0.76f * t), h * (0.48f + 0.10f * t + 0.30f * 4f * t * (1f - t)))
-    for (i in 0 until ROPE_PIECES) drawLine(Color(Paint.ROPE.argb), on(i / ROPE_PIECES.toFloat()), on((i + 1f) / ROPE_PIECES), 4.dp.toPx())
-    for (t in floatArrayOf(0f, 1f)) drawCircle(Color(Paint.BRASS.argb), 5.dp.toPx(), on(t))
-    Paint.parkas.forEachIndexed { i, p -> parka(p, on((i + 1f) / (Paint.parkas.size + 1)), 9.dp.toPx(), true) }
+internal fun PosterPicture(modifier: Modifier) {
+    val cuts = remember { Art.title() }
+    Cuts(cuts, Art.W, Art.TITLE_H, modifier)
 }
-
-private const val ROPE_PIECES = 32
-
-/** A snow-capped peak standing on the foot of the picture; [x], [top] and [half] are fractions of its width or height. */
-private fun DrawScope.peak(x: Float, top: Float, half: Float, rock: Color) {
-    val w = size.width; val h = size.height
-    fun triangle(foot: Float, reach: Float, color: Color) = drawPath(Path().apply {
-        moveTo(w * x, h * top)
-        lineTo(w * (x + reach), foot)
-        lineTo(w * (x - reach), foot)
-        close()
-    }, color)
-    triangle(h, half, rock)
-    triangle(h * (top + (1f - top) * CAP), half * CAP, Color(Paint.SNOW.argb))
-}
-
-private const val CAP = 0.28f
 
 /** One climber's dot, ink-rimmed so that yellow and rose hold on canvas; hollow when [filled] is false. */
 internal fun DrawScope.parka(paint: Paint, at: Offset, r: Float, filled: Boolean) {

@@ -92,6 +92,8 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     /** The ropes of the way as they hang, every centimetre or so, with the ledges each belongs to. */
     private val lines = ArrayList<Triple<P3, P3, List<P3>>>()
     private val beads = ArrayList<P3>(); private val heads = ArrayList<P3>()
+    /** The highest any rock reaches. */
+    private var roof = 0f
     private val ribs = ArrayList<Block>()
     private val tight = ArrayList<Block>()
     /** Those of [tight] made by ropes: an arm they cross is cut in two. */
@@ -138,7 +140,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         val xs = level.peaks.flatMap { listOf(it.footX - it.radius * 1.35f, it.footX + it.radius * 1.35f, it.tip.x) } + shelves.flatMap { listOf(it.c.x - 0.13f, it.c.x + 0.13f) }
         val zs = level.peaks.flatMap { listOf(it.footZ - it.radius * 1.35f, it.footZ + it.radius * 1.35f, it.tip.z) } + shelves.flatMap { listOf(it.c.z - 0.13f, it.c.z + 0.13f) }
         x0 = xs.min() - 0.09f; x1 = xs.max() + 0.09f; z0 = max(zs.min() - 0.09f, -0.36f); z1 = min(zs.max() + 0.09f, 0.42f)
-        y1 = max(level.peaks.maxOf { it.tip.y }, shelves.maxOf { it.c.y }) + 0.05f
+        y1 = roof + 0.02f
         big.lay(x0, 0f, z0, x1, y1, z1); small.lay(x0, 0f, z0, x1, y1, z1)
     }
 
@@ -161,6 +163,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             val side = P3(-out.z, 0f, out.x); var nn = side.cross(tip + lie - at).unit(); if (nn dot out < 0) nn = nn * -1f
             c.through(nn, at, if (nn.y > 0.17f) load * (0.5f + 0.8f * rnd.nextFloat()) else 0f)
         }
+        roof = max(roof, tip.y + abs(tilt))
         chip(c, foot, foot + (tip - foot) * 0.9f, chips, load = load)
         c.plane(0f, 0f, -1f, BACK); body += c.block()
     }
@@ -276,10 +279,17 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     private fun wall(s: Shelf) {
         val hb = s.back
         val high = shelves.all { it.c.y <= s.c.y + 0.03f }
-        val side = r(-0.03f, 0.03f); val back = -hb - r(0.045f, 0.065f); val lx = r(0.025f, 0.05f)
-        // As high as the air of the other ledges allows.
+        var side = r(-0.03f, 0.03f); val back = -hb - r(0.045f, 0.065f); val lx = r(0.025f, 0.05f)
         var h = if (high) r(0.13f, 0.17f) else r(0.09f, 0.16f)
-        while (h > 0.045f && (0..3).any { val w = h * (1f - it * 0.22f); airy(s.world(side, back, w), 0.012f) || airy(s.world(side - lx, back, w), 0.006f) || airy(s.world(side + lx, back, w), 0.006f) }) h -= 0.012f
+        // As high as the air of the others allows; where a rope comes up behind the ledge, beside it.
+        val full = h; var best = 0f; var at = side
+        for (e in floatArrayOf(side, 0.05f, -0.05f, 0.08f, -0.08f, 0.105f, -0.105f)) {
+            var q = full
+            while (q > 0.045f && (0..3).any { val w = q * (1f - it * 0.22f); airy(s.world(e, back, w), 0.012f) || airy(s.world(e - lx, back, w), 0.006f) || airy(s.world(e + lx, back, w), 0.006f) }) q -= 0.012f
+            if (q > best + 0.02f) { best = q; at = e }
+            if (best > 0.085f) break
+        }
+        h = best; side = at
         val tip = s.world(side, back, h); val far = max(tip.y * r(0.34f, 0.44f), 0.10f)
         horn(tip, s.world(side * 1.5f, back - far * 0.30f, -s.c.y), far, 7, 7, if (high) 1.5f else 1f, s.r, lx)
     }
@@ -291,8 +301,10 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         s.cut(a, 0f, 0f, -1f, -TOP); s.cut(a, 0f, -1f, -0.16f, hb)
         s.cut(a, 1f, -0.45f, -0.22f, w + 0.45f * hb - 0.012f); s.cut(a, -1f, -0.45f, -0.22f, w + 0.45f * hb - 0.012f)
         s.cut(a, 0f, -1.1f, 1f, 0.082f + 1.1f * hb); s.cut(a, 0f, 1f, 0f, 0.4f)
+        // Rock well over the player's eye hides nothing: what stands behind a higher ledge further out may stay.
+        s.cut(a, 0f, 0f, 1f, max(0.12f, OVER - s.c.y))
         air += a.block()
-        val y = Cut(); s.cut(y, 0f, 0f, -1f, -0.03f); s.cut(y, 0f, -1f, -0.16f, hb); s.cut(y, 1f, -0.3f, -0.2f, w); s.cut(y, -1f, -0.3f, -0.2f, w)
+        val y = Cut(); s.cut(y, 0f, 0f, -1f, -0.03f); s.cut(y, 0f, -1f, -0.16f, hb); s.cut(y, 1f, -0.3f, -0.2f, w); s.cut(y, -1f, -0.3f, -0.2f, w); s.cut(y, 0f, 0f, 1f, max(0.12f, OVER - s.c.y))
         open += y.block()
         val b = Cut()
         s.cut(b, 0f, 0f, 1f, 0.004f); s.cut(b, 0f, -1.2f, -1f, -1.2f * (hf - 0.002f)); s.cut(b, 0f, 1f, 0f, 0.24f)
@@ -437,7 +449,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     }
     private fun hash(i: Int, j: Int): Float { var h = i * 374761393 + j * 668265263 + level.seed * 1274126177; h = (h xor (h ushr 13)) * 1274126177; return ((h xor (h ushr 16)) and 0xFFFF) / 65535f }
 
-    companion object { const val ROCK = 0; const val SNOW = 1; const val DEEP = 0.045f; const val BACK = 0.25f
+    companion object { const val ROCK = 0; const val SNOW = 1; const val DEEP = 0.045f; const val OVER = 0.56f; const val BACK = 0.25f
         /** The rock under a ledge ends this far below the ledge's top; lip and shadow line lie between. */
         const val TOP = -0.013f }
 }

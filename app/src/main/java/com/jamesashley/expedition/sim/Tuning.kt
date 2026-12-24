@@ -36,7 +36,7 @@ data class Tuning(
     /** Speed against accidents of the ghost rope. Safe: 0.2-0.5. */
     val ghostDwell: Float = 0.3f,
     /** What counts as out of reach. Safe: 0.50-0.70. */
-    val ghostMin: Float = 0.60f,
+    val ghostMin: Float = 0.50f,
     /** Feel of a far end. Safe: 0.05-0.30. */
     val farGlide: Float = 0.15f,
     /** Furthest real surface by gaze. Safe: 1.5-4. */

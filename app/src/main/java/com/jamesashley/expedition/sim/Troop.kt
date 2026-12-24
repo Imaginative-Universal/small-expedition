@@ -43,22 +43,36 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         if (c.queue) { val g = w.goal; val to = if (g != null && w.connected(l, g)) g else trek.gather; if (to !== l && w.connected(l, to) && w.reach(to).via[l.ix] === r) { turn(c, r); return false } }
         for (o in all) if (o !== c && o.on === r && o.last === c.last && o.queue && o.gone >= c.gone && (o.gone > c.gone || o.id < c.id) && o.gone - c.gone < tu.spacing) return true
         if (!small(l) || r.span - c.gone > tu.spacing) return false
-        var n = 0; for (o in all) if (o.ledge === l) n++
-        return n >= tu.pegRoom
+        return heads(l, c) >= tu.pegRoom
+    }
+    /** How many but [c] stand on [l], with those who have not left it yet or come back to it: a tug ends where it began. */
+    private fun heads(l: Ledge, c: Walker): Int { var n = 0; for (o in all) if (o !== c && (o.ledge === l || o.on != null && o.last === l && (o.state == ClimberState.Tug || o.gone <= 0f))) n++; return n }
+    /** Whether [c] still finds a place on [l]. */
+    fun roomy(l: Ledge, c: Walker) = !small(l) || heads(l, c) < tu.pegRoom
+    /** Never more on a peg than fit, whatever brings them there: else the ledge they came from, or where the others are. */
+    override fun seat(c: Walker, l: Ledge): Ledge {
+        if (roomy(l, c)) return l
+        for (i in 0..3) { val a = when (i) { 0 -> c.last; 1 -> home; 2 -> trek.start; else -> w.camp } ?: continue; if (a !== l && a in w.anchors && a.crack < 1f && roomy(a, c)) return a }
+        return w.camp
     }
     private fun turn(c: Walker, r: Cord) { c.last = r.other(c.last!!); c.dir = -c.dir; c.gone = maxOf(0f, r.span - c.gone); c.queue = false }
 
     override fun plan(c: Walker, dt: Float) {
         val p = c.ledge ?: return; val g = w.goal ?: return; if (w.phase != Phase.Climb || p === g) return
         val to = if (w.connected(p, g)) g else trek.gather
-        c.stray = if (to === p || w.connected(p, to) || c.id == HOB && p === trek.hoist?.top && !trek.over) 0f else c.stray + dt
-        if (trek.carry.busy) c.stray = minOf(c.stray, tu.strayPulse)
-        if (c.stray >= (if (trek.carry.on && !trek.over) tu.palmStrand else tu.trekStrand)) { c.ledge = null; c.state = ClimberState.Tent; c.out = tu.respawn; return }
+        if (strands(c, p, to, dt)) return
         if (c.dark && to !== p && c.stray == 0f) { c.state = ClimberState.Freeze; return }
         if (to !== p) { w.reach(to).via[p.ix]?.let { if (it.zip && it.top === p) toRide(c, it, p) else if (mayGo(c, it, p)) { setOff(c, it, p); stepOut(c) } }; if (c.stray == 0f) return }
         if (!firstAt(c, p)) return
         for (r in w.ropes) if ((r.a === p || r.b === p) && trek.barred(r, p)) { goTug(c, r, p); stepOut(c); return }
         c.pointing = if (c.tried) (trek.todo?.second ?: g).at else g.at
+    }
+    /** Counts how long [c], at [p] or in the row before it, is cut off from [to]; true: too long, back over the tent. */
+    private fun strands(c: Walker, p: Ledge, to: Ledge, dt: Float): Boolean {
+        c.stray = if (to === p || w.connected(p, to) || c.id == HOB && p === trek.hoist?.top && !trek.over) 0f else c.stray + dt
+        if (trek.carry.busy) c.stray = minOf(c.stray, tu.strayPulse)
+        if (c.stray < (if (trek.carry.on && !trek.over) tu.palmStrand else tu.trekStrand)) return false
+        c.ledge = null; c.on = null; c.state = ClimberState.Tent; c.out = tu.respawn; return true
     }
     /** The lowest number on a ledge does the pointing and tugging there. */
     private fun firstAt(c: Walker, p: Ledge): Boolean { for (o in all) if (o.id < c.id && o.ledge === p) return false; return true }
@@ -91,20 +105,32 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         // At the rim: lets go a gap behind the one before.
         if (r.leaving) { comeTo(c, p); return }
         for (o in all) if (o !== c && o.on === r && o.last === p && o.state == ClimberState.Zip && o.gone < tu.zipGap) return
-        r.ridden = true; c.state = ClimberState.Zip; c.speed = tu.zipLeast; c.wild = alone(c, r, p); w.events.add(Event.Zipped(p.at, c.id, c.wild))
+        r.ridden = true; c.state = ClimberState.Zip; c.speed = tu.zipLeast; c.wild = !small(r.other(p)) && alone(c, r, p); w.events.add(Event.Zipped(p.at, c.id, c.wild))
     }
     override fun act(c: Walker, dt: Float) {
         when (c.state) {
             ClimberState.Zip -> {
                 val r = c.on!!; val s = r.lean(c.ropeT) * c.dir; val k = kotlin.math.sqrt(1 + s * s)
                 c.speed = (c.speed + (-s / k * tu.zipPull - c.speed * tu.zipDrag) * dt).coerceIn(tu.zipLeast, tu.zipMost)
+                val l = r.other(c.last!!); val end = row(c, r, l)
+                if (end < FAR) {
+                    // No room on the peg: they hang from the rope in a row before it.
+                    c.speed = minOf(c.speed, maxOf(0f, end - c.gone) * BRAKE); val g = w.goal
+                    if (g != null && w.phase == Phase.Climb && strands(c, l, if (w.connected(l, g)) g else trek.gather, dt)) return
+                }
                 val m = c.speed * dt; c.gone += m; c.walked += m; c.ropeT = (c.ropeT + c.dir * m / (r.run * k)).coerceIn(0f, 1f)
-                if (c.ropeT == (if (c.dir > 0) 1f else 0f)) { val l = r.other(c.last!!); if (c.wild) fly(c, r, l) else arrive(c, l) }
+                if (c.ropeT == (if (c.dir > 0) 1f else 0f) && roomy(l, c)) { if (c.wild) fly(c, r, l) else arrive(c, l) }
             }
             ClimberState.Freeze -> if (!c.dark) c.state = if (c.ledge != null) ClimberState.Wait else ClimberState.Walk
             ClimberState.Fly -> if (c.clock >= tu.flyTime) { c.back = c.last; c.state = ClimberState.Tent; c.out = tu.flyBack }
             else -> {}
         }
+    }
+    /** How far down [r] a rider may come while the peg [l] has no place left for them, metres; FAR: all the way. */
+    private fun row(c: Walker, r: Cord, l: Ledge): Float {
+        if (!small(l)) return FAR
+        var n = heads(l, c); for (o in all) if (o !== c && o.on === r && o.last === c.last && o.state == ClimberState.Zip && (o.gone > c.gone || o.gone == c.gone && o.id < c.id)) n++
+        return if (n < tu.pegRoom) FAR else maxOf(0f, r.span - tu.spacing * (n - tu.pegRoom + 1))
     }
     /** Past the end of [r] at [l], out into the open: on the way they had, turned toward the player as far as the rock wants it. */
     private fun fly(c: Walker, r: Cord, l: Ledge) {
@@ -167,6 +193,8 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     private companion object { const val NO_WAY = 100f; const val BEHIND = 0.01f; const val EVAN = 4; const val HOB = 6; /** Metres over the basket's floor. */ const val ON_LOAD = 0.012f
         /** The longest walk from a rim to a place on the ledge, metres; how near those who set out come to each other, of `spacing`. */
         const val HOP = 0.2f; const val CROWD = 0.6f
+        /** How softly a rider comes to a halt in the row, 1 / seconds. */
+        const val BRAKE = 8f
         /** How far a flight turns toward the player, tried in turn; metres it keeps from the rock. */
         val LEANS = floatArrayOf(0.5f, 1.2f, 3f); const val CLEAR = 0.04f }
 }

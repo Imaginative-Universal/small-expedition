@@ -1,5 +1,6 @@
 package com.jamesashley.expedition.ui
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -11,7 +12,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
+import com.jamesashley.expedition.view.Paint
 
 /*
  * Debug only: every card in every state with made-up data, for pictures on the emulator. The lead wires it to the flag
@@ -40,6 +43,16 @@ object Gallery {
     private fun journal(name: String, done: Int, best: Int) =
         GalleryCard(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) { JournalPanel(entries(done), best, {}, {}) }
 
+    /** Stand-ins for the photographs: flat cards of colour, to see how they are pasted in. */
+    private fun journalWithPhotos() = GalleryCard("journal-photos", PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) {
+        val photos = remember {
+            listOf(0, 1, 2, 3).associateWith { i ->
+                Bitmap.createBitmap(560, 336, Bitmap.Config.ARGB_8888).apply { eraseColor(Paint.parkas[i].argb.toInt()) }.asImageBitmap()
+            }
+        }
+        JournalPanel(entries(3), 2, {}, {}, photos)
+    }
+
     private fun result(name: String, card: ResultCard) =
         GalleryCard(name, PanelSize.RESULT_W, PanelSize.RESULT_H) { ResultPanel(card, {}, {}, {}, {}) }
 
@@ -58,7 +71,7 @@ object Gallery {
 
     val cards: List<GalleryCard> = listOf(
         title("title-first", null), title("title-journal", {}),
-        journal("journal-new", 0, 0), journal("journal-three", 3, 0), journal("journal-all", 8, 4),
+        journal("journal-new", 0, 0), journal("journal-three", 3, 0), journal("journal-all", 8, 4), journalWithPhotos(),
     ) + (1..7).map { result("result-$it", won(it)) } + listOf(
         result("result-some", won(4, there = 4)),
         result("result-last", won(8, there = 7, of = 7)),

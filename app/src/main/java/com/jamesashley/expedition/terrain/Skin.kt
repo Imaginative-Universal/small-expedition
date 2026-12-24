@@ -108,6 +108,15 @@ internal class Skinner(private val shape: Shape) {
         for (c in list) if (c.none(::carries)) for (o in c) if (o / nx % ny >= 6) for (k in -2..2) for (j in -2..2) for (i in -2..2) if (i * i + j * j + k * k <= 6) { val q = o + i + j * nx + k * big; if (f[q] < 0) f[q] = 1e-4f }
     }
 
+    /** Takes needles and fins thinner than some 2 cm off the back and the flanks: what no ledge, no summit and no foot needs. */
+    private fun plane() {
+        val big = nx * ny; val core = BooleanArray(f.size); val keep = BooleanArray(f.size)
+        for (o in big until f.size - big) core[o] = f[o] < 0 && f[o - 1] < 0 && f[o + 1] < 0 && f[o - nx] < 0 && f[o + nx] < 0 && f[o - big] < 0 && f[o + big] < 0
+        for (k in 1 until nz - 1) for (j in 1 until ny - 1) for (i in 1 until nx - 1) { val o = ix(i, j, k); if (core[o]) for (c in -1..1) for (b in -1..1) for (a in -1..1) if (a * a + b * b + c * c <= 2) keep[o + a + b * nx + c * big] = true }
+        for (k in 1 until nz - 1) if (zs[k] < -0.05f) for (j in 1 until ny - 1) if (ys[j] > 0.05f) for (i in 1 until nx - 1) { val o = ix(i, j, k); if (f[o] >= 0f || keep[o]) continue
+            val x = xs[i]; val y = ys[j]; if (shape.level.peaks.any { y > it.tip.y - 0.07f && abs(x - it.tip.x) < 0.07f }) continue; f[o] = 1e-4f; mended++ }
+    }
+
     // Crossings: place and slope of the surface on every grid edge it cuts.
     private var hp = FloatArray(6 * 40000); private var hn = 0
     private fun cross(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, in0: Boolean): Int {
@@ -132,7 +141,7 @@ internal class Skinner(private val shape: Shape) {
 
     /** The ledges with no rock of the one great piece under them. */
     fun hanging(): List<String> {
-        sample(); knobs(); mend(); whole(); mend()
+        sample(); plane(); knobs(); mend(); whole(); mend()
         return shape.shelves.filter { s -> var i = 0; while (xs[i + 1] < s.c.x) i++; var k = 0; while (zs[k + 1] < s.c.z) k++; var j = 0; while (ys[j + 1] < s.c.y - 0.022f) j++; (0..7).count { f[corner(ix(i, j, k), it)] < 0 } < 8 }.map { it.spec.key }
     }
     /** For a camp at a wall: the slice each sample was carried back from. */

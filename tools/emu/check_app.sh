@@ -29,7 +29,7 @@ $A uninstall $PKG >/dev/null 2>&1  # a fresh start: the game resumes at its save
 $A install -r -g "$(cygpath -w "$APK")" | tail -1
 $A shell mkdir -p /sdcard/Android/data/$PKG/files
 $A shell touch /sdcard/Android/data/$PKG/files/autoplay
-$A logcat -G 16M
+$A logcat -G 64M
 play() { # <name> <seconds> <flag file or nothing> <WIDE or nothing>
   local APP=$1 SECS=$2 OUT=$ROOT/shots/$1 WIDE=${4:-}; mkdir -p "$OUT"
   [ -n "${3:-}" ] && $A shell touch /sdcard/Android/data/$PKG/files/$3

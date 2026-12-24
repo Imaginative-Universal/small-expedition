@@ -254,7 +254,7 @@ internal class Bot(val run: Run, private val hands: Hands, private val step: (Fl
                 note("the ghost hand shows ${name(x)} to ${name(y)}, after %.0f s%s".format(run.time - from, if (q.flat) "" else ": needs %.2f m, %.2f m left".format(Hang.length(x.at, y.at, tu), run.meter)))
                 val did = if (q.flat) carry(x, y) else tie(x, y, false)
                 // It worked: they look on while the party goes there, and at night light the way.
-                if (did && !q.flat) { val was = run.leg; val since = run.time; while (run.time - since < 14f && run.leg == was && run.result == null && standing(y) < run.climbers.size) watch() }
+                if (did && !q.flat) { val was = run.leg; val since = run.time; while (run.time - since < 14f && run.leg == was && run.result == null && standing(y) < run.climbers.size && !(ice && standing(y) > 0 && run.time - moved > 1.5f)) watch() }
                 if (!did) { note("the hint did not work"); if (++unhelped >= 3) { stopped = "stuck, and the hint failed three times"; break } } else unhelped = 0; thought = false; continue
             }
             if (lure != null) tried += lure

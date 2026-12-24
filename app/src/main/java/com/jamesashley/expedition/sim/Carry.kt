@@ -48,7 +48,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
         shyFor += dt; val s = shy; if (s != null && (at.to(s.at) > tu.palmTouch + LEAVE || shyFor >= tu.palmPause && trek.leg != shyLeg && trek.helped)) shy = null
         if (t == null || steady < STAND || !still()) { touchFor = 0f; return }
         touchFor += dt; beat -= dt; if (touchFor < tu.palmDwell || beat > 0f) return
-        if (aboard.isNotEmpty() && !trek.farewell && (t !== from || away || leads(t))) off(t) else if (aboard.size < SEATS && (t !== shy || news(t)) && (who != WOOD || asked === t)) { shy = null; aboard(t) }
+        if (aboard.isNotEmpty() && !trek.farewell && (t !== from || away || leads(t))) { if (trek.troop.roomy(t, aboard[0])) off(t) } else if (aboard.size < SEATS && (t !== shy || news(t)) && (who != WOOD || asked === t)) { shy = null; aboard(t) }
     }
 
     /** Which hand it is: the one they are on; else one near the mountain, before the carved one. */

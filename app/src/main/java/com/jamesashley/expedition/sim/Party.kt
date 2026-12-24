@@ -109,6 +109,8 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
     /** How far a step from rope to ledge may be, and its pace, metres a second; 0: it settles as quickly as it looks well. */
     protected open val hop get() = tu.ledgeW
     protected open val stroll get() = 0f
+    /** The ledge [c] is really set on when [l] is meant: another where [l] has no room. */
+    protected open fun seat(c: Walker, l: Ledge) = l
     protected open fun comeOut(c: Walker) { stand(c, home, ClimberState.Wait) }
     /** The states of the full game's ideas. */
     protected open fun act(c: Walker, dt: Float) {}
@@ -149,8 +151,8 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
     /** Somebody has come to a ledge since this was last cleared. */
     var moved = false
     /** Puts [c] on a ledge. */
-    fun stand(c: Walker, l: Ledge, s: ClimberState) {
-        moved = true; c.on = null; c.step = 0f; c.queue = false; c.ledge = l; c.last = l; c.stray = 0f; c.tried = false; c.slope = 0f; c.gone = 0f; c.state = s
+    fun stand(c: Walker, to: Ledge, s: ClimberState) {
+        val l = seat(c, to); moved = true; c.on = null; c.step = 0f; c.queue = false; c.ledge = l; c.last = l; c.stray = 0f; c.tried = false; c.slope = 0f; c.gone = 0f; c.state = s
         if (l.flag > 0) c.reached[l.flag] = true
     }
 
@@ -204,9 +206,9 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
 
     protected fun arrive(c: Walker, l: Ledge) {
         stand(c, l, ClimberState.Wait); if (w.phase == Phase.Done) return
-        if (l !== w.goal) { plan(c, 0f); return }
+        val on = c.ledge!!; if (on !== w.goal) { plan(c, 0f); return }
         c.state = ClimberState.Cheer; c.cheer = tu.cheer
-        atGoal(l, c)
+        atGoal(on, c)
     }
     /** Somebody stands at the goal. */
     protected open fun atGoal(l: Ledge, c: Walker) {

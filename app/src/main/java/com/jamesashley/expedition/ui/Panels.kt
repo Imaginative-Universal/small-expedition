@@ -1,6 +1,7 @@
 package com.jamesashley.expedition.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,10 +24,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -113,34 +119,59 @@ fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?) {
     val w = PanelSize.TITLE_W; val h = PanelSize.TITLE_H
     Card {
         Title("SMALL EXPEDITION", 44, 4)
-        Band(90, 32) { Text("Six climbers. Your room. One coil of rope.", fontSize = 22.sp, color = Ink.Text, maxLines = 1) }
-        Band(132, 180) { PosterPicture(Modifier.width(496.dp).height(176.dp)) }
+        Band(90, 32) { Text("Hob went up early. He has not come back.", fontSize = 22.sp, color = Ink.Text, maxLines = 1) }
+        Band(132, 180) {
+            Box(Modifier.width(496.dp).height(176.dp)) {
+                PosterPicture(Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().border(2.dp, Ink.Text))
+            }
+        }
         Push(if (journal == null) Places.begin else Places.beginBesideJournal, w, h, "BEGIN", main = true, spacing = 6, onClick = begin)
-        if (journal != null) Push(Places.journal, w, h, "Journal", onClick = journal)
+        if (journal != null) Push(Places.journal, w, h, "Ada's diary", size = 24, onClick = journal)
     }
 }
 
 /**
  * The expeditions as stamps, four to a row, and Free Climb. [choose] gets 1..8, or 0 for Free Climb. A stamp not yet
  * climbed is printed in ink on canvas; a climbed one has its colours and a heavier frame; the next one to climb wears
- * a red frame and a pennant. [freeBest] 0: nothing kept yet.
+ * a red frame and a pennant. [freeBest] 0: nothing kept yet. [photos]: the summit photographs by expedition, 0 for Free
+ * Climb; a climbed one that has its photograph shows it, pasted in. A first press on a climbed stamp chooses it (its name
+ * and diary line are written below); a second press, or "Climb again", starts it. One not yet climbed starts at once.
  */
 @Composable
-fun JournalPanel(entries: List<JournalEntry>, freeBest: Int, choose: (Int) -> Unit, close: () -> Unit) {
+fun JournalPanel(
+    entries: List<JournalEntry>, freeBest: Int, choose: (Int) -> Unit, close: () -> Unit,
+    photos: Map<Int, ImageBitmap> = emptyMap(),
+) {
     val w = PanelSize.JOURNAL_W; val h = PanelSize.JOURNAL_H
     Card {
-        Title("JOURNAL")
+        Title("ADA'S DIARY")
+        var picked by remember { mutableStateOf<Int?>(null) }
+        val chosen = entries.firstOrNull { it.done && it.id == picked } ?: entries.lastOrNull { it.done }
         val next = nextToClimb(entries)
         for (e in entries) {
             val place = Places.stamps.getOrNull(e.id - 1) ?: continue
-            key(e.id) { Stamp(place, e, e.id == next, choose) }
+            key(e.id) {
+                Stamp(place, e, e.id == next, e.id == chosen?.id, photos[e.id]) {
+                    if (!e.done || e.id == chosen?.id) choose(e.id) else picked = e.id
+                }
+            }
         }
-        val diary = entries.lastOrNull { it.done && it.diary.isNotEmpty() }?.diary ?: "Nothing written yet."
-        Band(410, 28) { Text(diary, fontSize = 18.sp, color = Ink.Text2, maxLines = 1) }
+        if (chosen == null) {
+            Band(416, 72) { Text("Nothing in the diary yet.", fontSize = 22.sp, color = Ink.Text, maxLines = 1) }
+        } else {
+            Column(Modifier.offset(32.dp, 416.dp).size(440.dp, 72.dp), verticalArrangement = Arrangement.Center) {
+                Text(chosen.name, fontSize = 18.sp, lineHeight = 22.sp, fontFamily = Display, fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
+                Text(chosen.diary, fontSize = 20.sp, lineHeight = 24.sp, color = Ink.Text, maxLines = 2)
+            }
+            Push(Places.climbAgain, w, h, "Climb again", size = 24) { choose(chosen.id) }
+        }
         val f = Places.free
         Box(Modifier.at(f, w, h).background(Ink.Raised, CORNER).border(2.dp, Ink.Text, CORNER)) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Woodcut(0, Modifier.padding(start = 6.dp).width(100.dp).height(60.dp))
+                val picture = photos[0]
+                val thumb = Modifier.padding(start = 6.dp).width(100.dp).height(60.dp)
+                if (picture == null) Woodcut(0, thumb) else Image(picture, contentDescription = null, modifier = thumb, contentScale = ContentScale.Crop)
                 Text(if (freeBest > 0) "Free Climb · Best $freeBest" else "Free Climb", fontSize = 26.sp, fontWeight = FontWeight.Bold,
                     fontFamily = Display, color = Ink.Text, maxLines = 1)
             }
@@ -161,21 +192,40 @@ private fun Cover(name: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Stamp(place: Place, e: JournalEntry, next: Boolean, choose: (Int) -> Unit) {
+private fun Stamp(place: Place, e: JournalEntry, next: Boolean, chosen: Boolean, photo: ImageBitmap?, press: () -> Unit) {
     Box(Modifier.at(place, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).background(Ink.Raised, CORNER)
-        .border(if (next) 6.dp else if (e.done) 3.dp else 2.dp, if (next) Ink.CyanDim else if (e.done) Ink.Text else Ink.Line, CORNER)) {
+        .border(if (next) 6.dp else if (chosen) 5.dp else 2.dp, if (next) Ink.CyanDim else if (e.done) Ink.Text else Ink.Line, CORNER)) {
         Column(Modifier.fillMaxSize().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Woodcut(e.id, Modifier.width(138.dp).height(84.dp), climbed = e.done)
+            if (e.done && photo != null) Pasted(photo, e.id)
+            else Woodcut(e.id, Modifier.width(138.dp).height(84.dp), climbed = e.done)
             // Two lines: the longest names do not fit one at the smallest size allowed.
             Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                 Text(e.name, fontSize = 18.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, fontFamily = Display, color = Ink.Text,
                     textAlign = TextAlign.Center, maxLines = 2)
             }
         }
-        if (e.open) Cover(place.name) { choose(e.id) }
+        if (e.open) Cover(place.name, press)
     }
     if (next) Pennant(place)
+}
+
+/** A photograph pasted into the book: a white edge, four ink corners, and never quite straight. */
+@Composable
+private fun Pasted(photo: ImageBitmap, id: Int) {
+    val ink = Ink.Text
+    Box(Modifier.width(138.dp).height(84.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.rotate(((id * 3) % 7 - 3) * 0.9f).size(132.dp, 80.dp).background(Color(Paint.SNOW.argb))) {
+            Image(photo, contentDescription = null, modifier = Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Crop)
+            Canvas(Modifier.fillMaxSize()) {
+                val c = 13.dp.toPx()
+                for ((x, y, dx, dy) in listOf(floatArrayOf(0f, 0f, 1f, 1f), floatArrayOf(size.width, 0f, -1f, 1f),
+                    floatArrayOf(0f, size.height, 1f, -1f), floatArrayOf(size.width, size.height, -1f, -1f))) {
+                    drawPath(Path().apply { moveTo(x, y); lineTo(x + dx * c, y); lineTo(x, y + dy * c); close() }, ink)
+                }
+            }
+        }
+    }
 }
 
 /** A red pennant planted on the stamp's top right corner, standing out above it: found by shape as well as colour. */
@@ -207,7 +257,7 @@ fun ResultPanel(
     val words = remember(card) { cardWords(card) }
     val w = PanelSize.RESULT_W; val h = PanelSize.RESULT_H
     key(card) {
-        ResultFace(words.heading, card.there, words.figures, words.story, photo) {
+        ResultFace(words.heading, card.there, words.figures, words.story, photo, signed = card.lost == null) {
             if (card.lost == null) {
                 Push(Places.next, w, h, words.main, main = true, onClick = next)
                 Push(Places.restart, w, h, "Restart", onClick = again)
@@ -239,7 +289,7 @@ fun ResultPanel(result: Result?, again: () -> Unit, quit: () -> Unit) {
 @Composable
 private fun ResultFace(
     heading: String, there: List<Boolean>, figures: String, story: String,
-    photo: @Composable (Modifier) -> Unit, buttons: @Composable () -> Unit,
+    photo: @Composable (Modifier) -> Unit, signed: Boolean = false, buttons: @Composable () -> Unit,
 ) {
     Card {
         // The longest heading is wider than the frame at 32 sp with its spacing.
@@ -250,7 +300,12 @@ private fun ResultFace(
             photo(Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().border(2.dp, Ink.Text))
         }
-        if (!alone) Box(Modifier.offset((32 + PHOTO_W + 24).dp, 86.dp).size((PanelSize.RESULT_W - PHOTO_W - 88).dp, PHOTO_H.dp), contentAlignment = Alignment.CenterStart) { Diary(story) }
+        if (!alone) Column(Modifier.offset((32 + PHOTO_W + 24).dp, 86.dp).size((PanelSize.RESULT_W - PHOTO_W - 88).dp, PHOTO_H.dp),
+            verticalArrangement = Arrangement.Center) {
+            Diary(story)
+            // Who is writing: without it "we" is nobody.
+            if (signed) Text("Ada", fontSize = 20.sp, fontStyle = FontStyle.Italic, color = Ink.Text, modifier = Modifier.align(Alignment.End))
+        }
         Band(258, 24) { Text(figures, fontSize = 22.sp, color = Ink.Text, maxLines = 1) }
         // Air under the names: the main button starts at 376.
         Band(286, 66) { RollCall(there) }

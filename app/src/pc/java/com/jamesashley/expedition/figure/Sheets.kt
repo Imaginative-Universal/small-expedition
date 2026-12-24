@@ -26,7 +26,7 @@ class Sheets {
             val e = page.open(f.x, f.y + sc.mid, f.z, sc.span, sc.yaw)
             if (sc.rope) { val l = 0.05f; val h = hypot(f.faceX, f.faceZ); val rx = f.faceX / h * l; val rz = f.faceZ / h * l; page.rod(f.x - rx, f.y - sc.slope * l, f.z - rz, f.x + rx, f.y + sc.slope * l, f.z + rz, 0.002f, 1f, 0.2f, 0.002f) }
             else if (sc.state != ClimberState.Fall || f.clock > 2f) if (sc.state != ClimberState.Fly) page.floor(f.x, f.y, f.z, 0.02f)
-            b.begin(); b.eye(e[0], e[1], e[2]); f.write(b); page.draw(b); page.close(first + c * next, if (c == 0) "$tag ${sc.name}" else "${f.face}")
+            b.begin(); b.eye(e[0], e[1], e[2]); f.write(b); page.draw(b); page.close(first + c * next, if (c == 0) "$tag ${sc.name}" else if (sc.name.length > 14) "" else "${f.face}")
             val until = t + sc.every; while (t < until) go()
         }
     }

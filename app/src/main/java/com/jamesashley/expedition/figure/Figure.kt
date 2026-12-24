@@ -301,7 +301,7 @@ class Figure(val rig: Rig) {
         val u = hauled * HEAVES; val strain = sin(own * 27f); val a = tri(u); val b = tri(u + 0.5f); val k = 0.5f - 0.5f * a
         hip(-1.4f - 1.2f * k, -1.4f * k); trunk(0.20f - 0.34f * k, 0.05f * strain); head(0.16f + 0.16f * k, 0.1f * sin(own * 1.3f))
         base.foot(false, 3.4f, 0f, 3.0f, -0.25f * k, 0.15f); base.foot(true, -3.2f, 0f, -2.4f, 0f, 0.25f)
-        base.hand(false, 1.4f, 14.6f + 6.4f * a + 0.25f * strain, 9.4f); base.hand(true, -1.4f, 14.6f + 6.4f * b - 0.25f * strain, 9.4f)
+        base.hand(false, 1.6f, 10.8f + 4.8f * a + 0.25f * strain, 10.4f); base.hand(true, -1.6f, 10.8f + 4.8f * b - 0.25f * strain, 10.4f)
         base[Pose.PACK] = -0.06f * k
     }
 
@@ -530,7 +530,7 @@ class Figure(val rig: Rig) {
             // At the place, and now and then at the giant: do you see it too?
             points && to != null && turnTaken > 0.28f -> { sight(to.x, to.y, to.z, dt, 0.12f); true }
             idle && turnTaken < (if (glad) 0.5f else 0.34f) -> { sight(ex, ey, ez, dt, 0.16f); true }
-            idle && pal != null && turnTaken in 0.5f..0.72f -> { sight(pal.x, pal.y, pal.z, dt, 0.16f, true); true }
+            idle && pal != null && turnTaken in 0.5f..0.72f -> { sight(pal.x, pal.y + EYES, pal.z, dt, 0.16f, true); true }
             else -> false
         }
         gazeK = ease(gazeK, on, dt, if (look != null) 0.10f else 0.18f)
@@ -647,6 +647,8 @@ class Figure(val rig: Rig) {
         private const val HIPS = 6.2f; private const val HANG = -21f
         /** Acts a state may have; how much longer than usual an arm gets in a cheer; how far from the player's eye a face turns to a friend, radians; pulls a haul. */
         private const val ACTS = 8; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
+        /** A friend's eyes over their feet, m. */
+        private const val EYES = 0.021f
         private const val APPEAR = 0.25f; private const val BLEND = 0.2f
         /** A gap over this is leapt, m; in this time; this high. */
         private const val JUMP = 0.12f; private const val LEAP_TIME = 0.45f; private const val LEAP_HIGH = 0.05f

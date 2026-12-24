@@ -25,7 +25,7 @@ class CardsTest {
     }
 
     @Test fun journalButtons_fit() =
-        fits(PanelSize.JOURNAL_W, PanelSize.JOURNAL_H, *(Places.stamps + Places.free + Places.close).toTypedArray())
+        fits(PanelSize.JOURNAL_W, PanelSize.JOURNAL_H, *(Places.stamps + Places.free + Places.close + Places.climbAgain).toTypedArray())
 
     @Test fun resultButtons_fit() {
         fits(PanelSize.RESULT_W, PanelSize.RESULT_H, Places.next, Places.move, Places.restart, Places.quit)
@@ -51,7 +51,8 @@ class CardsTest {
         assertEquals("SEVEN COME HOME", cardWords(card(8, 7, 7)).heading)
         assertEquals("Try again", cardWords(card(3, 2, lost = Lost.Dusk)).main)
         assertEquals("Next expedition", cardWords(card(3, 6)).main)
-        assertEquals("Rope left 0.16 m · 1:54", cardWords(card(3, 6)).figures)
+        assertEquals("16 cm of rope to spare. 1:54", cardWords(card(3, 6)).figures)
+        assertEquals("Not an inch to spare. 0:09", figures(0.01f, 9f))
     }
 
     @Test fun noWordOnACard_hasADash() {

@@ -18,9 +18,9 @@ internal object Pages {
     }
     val down = draw(2, "The Long Way Down", Sky.Noon, Idea.Zip) {
         seed = 237
-        ledge("camp", -30, 11, 17); ledge("perch", 15, 31, 23); ledge("meadow", 38, 10, 22); ledge("rib", 6, 33, 4); ledge("crown", 32, 50, 11); ledge("hollow", -36, 33, 23)
-        peak(34, 60, -10, 30, -8, 24); peak(-30, 25, -10, -32, -8, 24)
-        leg(0.66f, "perch"); leg(0.55f, "meadow"); leg(0.86f, "rib crown"); leg(0.86f, "hollow")
+        ledge("camp", -30, 11, 17); ledge("perch", 15, 31, 23); ledge("meadow", 38, 10, 22); ledge("rib", 6, 32, 4); ledge("crown", 31, 51, 11); ledge("hollow", -41, 33, 23)
+        peak(34, 59, -10, 30, -8, 24); peak(-31, 25, -10, -33, -8, 24)
+        leg(0.66f, "perch"); leg(0.50f, "meadow"); leg(0.87f, "rib crown"); leg(0.92f, "hollow")
         zip("perch-meadow crown-hollow"); shut("perch-meadow meadow-crown")
         find = Find("campfire", "hollow"); diary = "His campfire is cold. He did not stop long."
     }
@@ -42,13 +42,13 @@ internal object Pages {
         find = Find("rope end", "summit"); diary = "Hob cut his rope here. He was in a hurry."
     }
     val night = draw(5, "The Night Climb", Sky.Night, Idea.Night, Idea.Zip, Idea.Palm) {
-        seed = 216
-        ledge("camp", -31, 6, 20); ledge("porch", -3, 11, 22); ledge("step", 31, 21, 17); ledge("hollow", -2, 33, 3); ledge("gleam", 10, 31, 22); ledge("hook", 23, 37, 8)
-        ledge("fang", 37, 52, 14); ledge("well", -16, 27, 20); ledge("chin", -38, 44, 11); ledge("tip", 11, 59, 4); ledge("cairn", 18, 54, 26)
-        peak(-8, 43, -11, -6, -9, 32); peak(5, 70, -5, 13, -9, 20)
-        leg(0.50f, "porch"); leg(1.24f, "step hollow hook"); leg(0.60f, "well"); leg(0.95f, "chin tip"); leg(0.52f, "fang"); leg(0.29f, "cairn")
+        seed = 171
+        ledge("camp", -32, 6, 21); ledge("porch", -3, 11, 21); ledge("step", 31, 19, 16); ledge("hollow", -2, 33, 3); ledge("gleam", 10, 31, 22); ledge("hook", 23, 37, 8)
+        ledge("fang", 36, 52, 14); ledge("well", -16, 27, 20); ledge("chin", -35, 43, 12); ledge("tip", 10, 59, 5)
+        peak(-9, 43, -11, -7, -9, 32); peak(5, 70, -5, 13, -9, 20)
+        leg(0.52f, "porch"); leg(1.24f, "step hollow hook"); leg(0.62f, "well"); leg(0.95f, "chin tip"); leg(0.52f, "fang")
         zip("hook-well tip-fang"); red("well-tip"); shut("hook-fang hook-tip step-hook porch-gleam gleam-tip"); pays(2, "step gleam hook")
-        find = Find("lantern", "cairn"); diary = "Hob's lantern, still lit. He is climbing without it."
+        find = Find("lantern", "fang"); diary = "Hob's lantern, still lit. He is climbing without it."
     }
     val ice = draw(6, "The Icefall", Sky.Dawn, Idea.Ice, Idea.Zip, Idea.Palm) {
         seed = 29

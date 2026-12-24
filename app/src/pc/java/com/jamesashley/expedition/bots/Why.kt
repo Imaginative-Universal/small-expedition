@@ -2,13 +2,19 @@ package com.jamesashley.expedition.bots
 
 import com.jamesashley.expedition.film.Skill
 import com.jamesashley.expedition.levels.Pages
+import com.jamesashley.expedition.sim.Tuning
 import com.jamesashley.expedition.terrain.Massif
 
-/** A tool, not a test: the waits of over ten seconds on some levels, one line for each kind, the worst of it. Arguments: rooms, then levels. */
+/**
+ * A tool, not a test: the waits of over ten seconds on some levels, one line for each kind, the worst of it.
+ * Arguments: rooms, then levels; "hurry=5" and "soon=6" try other numbers for [Tuning.trekHurry] and [Tuning.trekSoon].
+ */
 fun main(a: Array<String>) {
-    val rooms = a[0].toInt(); val ids = a.drop(1).map { it.toInt() }.ifEmpty { (1..8).toList() }
+    val rooms = a[0].toInt(); val ids = a.drop(1).mapNotNull { it.toIntOrNull() }.ifEmpty { (1..8).toList() }
+    val t = Tuning(); val given = a.filter { "=" in it }.associate { it.substringBefore("=") to it.substringAfter("=").toFloat() }
+    val tu = t.copy(trekHurry = given["hurry"] ?: t.trekHurry, trekSoon = given["soon"] ?: t.trekSoon)
     for (id in ids) { val page = Pages.all[id - 1]; val rock = Massif(page.level)
-        val jobs = Skill.values().flatMap { s -> listOf(false, true).flatMap { g -> (0 until rooms).map { Triple(s, g, it) } } }; val all = jobs.zip(jobs.onTwo { (s, g, i) -> climb(page, rock, s, g, i) })
+        val jobs = Skill.values().flatMap { s -> listOf(false, true).flatMap { g -> (0 until rooms).map { Triple(s, g, it) } } }; val all = jobs.zip(jobs.onTwo { (s, g, i) -> climb(page, rock, s, g, i, tu = tu) })
         println("== $id ${page.level.name}: ${all.count { it.second.done }} of ${all.size}")
         for ((what, of) in listOf<Pair<String, (Climbed) -> Span?>>("IDLE" to { it.waits.idle }, "EMPTY" to { it.waits.empty }, "HANDS" to { it.waits.blind })) {
             val long = all.mapNotNull { (j, c) -> of(c)?.takeIf { it.long > 10f }?.let { j to it } }

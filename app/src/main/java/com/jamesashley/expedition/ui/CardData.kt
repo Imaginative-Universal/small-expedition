@@ -29,9 +29,12 @@ internal const val LAST = 8
 /** The card's heading, the line under the middle, and the main button's label. */
 data class CardWords(val heading: String, val figures: String, val main: String, val story: String)
 
+/** The line under the photograph: what was left over, and how long it took. */
 fun figures(ropeLeft: Float, seconds: Float): String {
     val s = seconds.toInt().coerceAtLeast(0)
-    return String.format(Locale.US, "Rope left %.2f m · %d:%02d", ropeLeft.coerceAtLeast(0f), s / 60, s % 60)
+    val cm = (ropeLeft.coerceAtLeast(0f) * 100f + 0.5f).toInt()
+    val rope = if (cm < 5) "Not an inch to spare." else "$cm cm of rope to spare."
+    return String.format(Locale.US, "%s %d:%02d", rope, s / 60, s % 60)
 }
 
 fun cardWords(c: ResultCard): CardWords {
