@@ -69,3 +69,24 @@ Reviewed-Content-Hash: design/registry/entities.yaml 674a459fb146b6a8669b2b59378
 Reviewed-Content-Hash: .claude/skills/design-review/SKILL.md 16e14dbd1b4698384a923cf30a6d5cf450de86c3
 Reviewed-Content-Hash: design/gdd/game-concept.md d277519884c57d37ff36dfc272514be6864b483e
 Reviewed-Content-Hash: design/game-brief.md 6770e445c0e18aa5911e4d63111ceb8616785cbc
+
+## Review — 2026-12-24 — Verdict: APPROVED (creative-director: NEEDS REVISION, six text edits, "no second review needed once they are in"; all are in)
+Review mode: lean, plus the creative-director · Workflow: standard
+Scope signal: L
+Specialists: creative-director (named agent), on the game-designer's second version
+Blocking items: 6 | Recommended: 5 (all applied)
+Summary: The four pillars are right; pillar 4 had no rule behind it, so the climbers were tokens. Added: the six with names and habits, everyone cheers, roped up, the pointing leader, ropes to flag 3 can be shortened, the peg cost is never cut.
+Prior verdict resolved: Yes
+Findings:
+- [BLOCKING] R1 rule 5: flag 3's ropes stay unfixed, so they can be shortened between gusts.
+- [BLOCKING] R2, R3, R4 rule 8: pointing, roped up, everyone cheers.
+- [BLOCKING] R5: rule 16 (the six) and a 12-colour palette with panel text.
+- [BLOCKING] R6: the peg surcharge leaves the cut order.
+- [RECOMMENDED] gustFirst 3; a pinch on a walking climber defined; snapping of flags 2-3 joins the cut order; a last cut that needs no new layout; a forced first gust in a furnished room.
+- Lead's change: "ghost rope at 50% alpha" became thinner, paler and dashed, because ADR-0003's material is opaque.
+- Accepted as they are: gusts about 33 s after flag 2 appears, the front climber plants flags 2 and 3, a clean run of 1:50-2:00, about 10 s of possible idling.
+Reviewed-Content-Hash: design/gdd/rope-and-party.md 1144a8e1a09709d14cc04569243827ebd0a87178
+Reviewed-Content-Hash: design/registry/entities.yaml 674a459fb146b6a8669b2b59378c17fce251d3ee
+Reviewed-Content-Hash: .claude/skills/design-review/SKILL.md 16e14dbd1b4698384a923cf30a6d5cf450de86c3
+Reviewed-Content-Hash: design/gdd/game-concept.md d277519884c57d37ff36dfc272514be6864b483e
+Reviewed-Content-Hash: design/game-brief.md 6770e445c0e18aa5911e4d63111ceb8616785cbc

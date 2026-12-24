@@ -38,9 +38,72 @@
 #   line in any other shape is reported as unsupported layout, with its number.
 
 version: 1
-last_updated: ""
+last_updated: "2026-12-24"
 
-requirements: []
+requirements:
+- id: TR-rope-and-party-001
+  system: rope-and-party
+  gdd: design/gdd/rope-and-party.md
+  requirement: "Ropes are strung by pinch, pull and release, droop by the formula, and are paid for from a coil that is the meter."
+  created: 2026-12-24
+  revised: ""
+  status: active
+- id: TR-rope-and-party-002
+  system: rope-and-party
+  gdd: design/gdd/rope-and-party.md
+  requirement: "Six climbers follow any climbable route, wait on ledges, and the front one plants the flag."
+  created: 2026-12-24
+  revised: ""
+  status: active
+- id: TR-rope-and-party-003
+  system: rope-and-party
+  gdd: design/gdd/rope-and-party.md
+  requirement: "Camp, flags, stones and rope ends sit on real surfaces where the rules still hold and in the air otherwise; the solver never fails."
+  created: 2026-12-24
+  revised: ""
+  status: active
+- id: TR-rope-and-party-004
+  system: rope-and-party
+  gdd: design/gdd/rope-and-party.md
+  requirement: "A rope steeper than the limit shows it while pulled, is refused by the party, and can be taken back."
+  created: 2026-12-24
+  revised: ""
+  status: active
+- id: TR-rope-and-party-005
+  system: rope-and-party
+  gdd: design/gdd/rope-and-party.md
+  requirement: "A rope end can be placed by looking, in a hand pull (ghost) and by gaze and pinch alone."
+  created: 2026-12-24
+  revised: ""
+  status: active
+- id: TR-rope-and-party-006
+  system: rope-and-party
+  gdd: design/gdd/rope-and-party.md
+  requirement: "Gusts shake long ropes; a held rope is safe; a slipped climber can be plucked back or walks again from the tent."
+  created: 2026-12-24
+  revised: ""
+  status: active
+- id: TR-rope-and-party-007
+  system: rope-and-party
+  gdd: design/gdd/rope-and-party.md
+  requirement: "Daylight ends the run; the result panel offers Restart at the camp and Quit; the menu pauses everything."
+  created: 2026-12-24
+  revised: ""
+  status: active
+- id: TR-rope-and-party-008
+  system: rope-and-party
+  gdd: design/gdd/rope-and-party.md
+  requirement: "Every action in the event list has a sound; the wind is heard before it blows."
+  created: 2026-12-24
+  revised: ""
+  status: active
+- id: TR-rope-and-party-009
+  system: rope-and-party
+  gdd: design/gdd/rope-and-party.md
+  requirement: "The party and its props read as a 1930s alpine model set, each climber told apart at a metre."
+  created: 2026-12-24
+  revised: ""
+  status: active
 
 # --- EXAMPLE ENTRIES (remove when first real entries are added) ---
 #
