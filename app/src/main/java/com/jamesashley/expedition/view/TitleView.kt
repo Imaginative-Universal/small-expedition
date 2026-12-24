@@ -22,6 +22,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
     private lateinit var ledge: Prop
     private lateinit var tent: Prop
     private lateinit var lamp: Prop
+    private val meshes = Meshes()
     private var t = 0f
     private var y = 0f
 
@@ -29,16 +30,20 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
         val mat = flat()
         y = ctx.eyeHeight - DOWN
         val at = Vector3(0f, y, -AHEAD)
-        mesh = Solids(CAP, at, Vector3(0.4f, 0.25f, 0.3f), "title six")
+        mesh = Solids(CAP, at, Vector3(0.4f, 0.25f, 0.3f), "title six"); meshes.keep(mesh.mesh)
         root.addChild(ModelEntity(mesh.mesh, mat).place(Vector3(0f, 0f, 0f)))
-        ledge = Prop(bake("title ledge", Props::titleLedge), mat, root)
-        tent = Prop(bake("title tent", Props::tent), mat, root)
-        lamp = Prop(bake("title lamp") { Props.lantern(it, true) }, mat, root)
+        ledge = Prop(meshes.keep(bake("title ledge", Props::titleLedge)), mat, root)
+        tent = Prop(meshes.keep(bake("title tent", Props::tent)), mat, root)
+        lamp = Prop(meshes.keep(bake("title lamp") { Props.lantern(it, true) }), mat, root)
         for (i in six.indices) six[i].apply { faceX = -0.12f * (i - 2.5f) / 2.5f; faceZ = 1f }
         Log.i(Kit.TAG, "title view: 4 mesh entities, largest upload ${CAP * 176 / 1024} KB")
     }
 
+    /** Takes everything off the scene and frees it. */
+    fun dispose() = meshes.close(root)
+
     fun draw(dt: Float, fade: Float) {
+        if (meshes.gone) return
         t += dt
         val k = smooth(fade)
         ledge.put(0f, y, -AHEAD, k); tent.put(TENT_X * k, y, -AHEAD - 0.012f, k * 0.92f)

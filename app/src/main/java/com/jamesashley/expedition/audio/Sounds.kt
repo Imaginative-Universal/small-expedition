@@ -140,6 +140,7 @@ class Sounds(private val ctx: SceneContext) {
             is Event.Waved -> play(Snd.HM, e.at, voice(e.climber))
             is Event.DuskWarn -> { play(Snd.BELL, e.at); after(1.7f, Snd.BELL, 1f, 0.75f, e.at) }
             is Event.Done -> if (e.result.dusk) after(0.8f, Snd.GENTLE, 1f, 1f, null) else { cheers(0, 0.1f); after(1.2f, Snd.WARM, 1f, 1f, null) }
+            else -> Unit // the full game's events: the sound lane's next job
         }
     }
 

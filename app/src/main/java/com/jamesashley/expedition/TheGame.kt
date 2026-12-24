@@ -73,5 +73,5 @@ class Title(private val the: TheGame) : Chapter() {
     }
     override fun update(dt: Float) { view.draw(dt, game.fade); the.sounds.title(dt) }
     override fun autoplay(t: Float, dt: Float) = the.auto.title(age, dt)
-    override fun dispose() { ctx.show(TheGame.TITLE, null); ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
+    override fun dispose() { if (::view.isInitialized) view.dispose(); ctx.show(TheGame.TITLE, null); ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
 }

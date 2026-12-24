@@ -8,6 +8,10 @@ WHY=$1; shift; TASKS=${*:-:app:assembleDebug}
 LOG=production/experiment-log.md
 others() { powershell.exe -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"name='java.exe'\" | Where-Object { \$_.CommandLine -match 'gradle' }).Count" | tr -d '\r'; }
 W0=$(date +%s)
+# Several agents share this folder: one at a time from here, by a folder only this script makes and removes.
+TURN=build/.gradle-turn; mkdir -p build
+until mkdir $TURN 2>/dev/null; do [ $(( $(date +%s) - W0 )) -gt 420 ] && { echo "still waiting for a turn after 7 min ($(cat $TURN/who 2>/dev/null)): run again"; exit 75; }; sleep 2; done
+echo "$WHY, $(date +%H:%M)" > $TURN/who; trap 'rm -f $TURN/who; rmdir $TURN 2>/dev/null' EXIT
 while n=$(others); [ -n "$n" ] && [ "$n" != "0" ]; do
   [ $(( $(date +%s) - W0 )) -gt 420 ] && { echo "still waiting for another Gradle after 7 min: run again"; echo "- $(date +%H:%M) Waited $(( $(date +%s) - W0 )) s for another Gradle, gave up this try ($WHY)" >> $LOG; exit 75; }
   sleep 5; done

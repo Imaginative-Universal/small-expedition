@@ -77,7 +77,7 @@ class Climb(private val the: TheGame) : Chapter() {
     }
 
     override fun dispose() {
-        the.sounds.quiet(); view.dispose(); the.hideResult()
+        the.sounds.quiet(); if (::view.isInitialized) view.dispose(); the.hideResult()
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 

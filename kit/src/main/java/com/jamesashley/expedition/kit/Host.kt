@@ -42,6 +42,9 @@ import com.jamesashley.expedition.kit.ui.Heading
 import com.jamesashley.expedition.kit.ui.Ink
 import com.jamesashley.expedition.kit.ui.KitTheme
 import com.jamesashley.expedition.kit.ui.Plate
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.math.Quat
@@ -216,6 +219,8 @@ const val MENU_SCALE = 0.6f
  * and the bar's middle is Restart (10 of 37 starts on the emulator had such a poke, up to 0.9 s after the build, 2 on the bar).
  */
 const val BAR_WAKES = 2f
+/** After the player comes back the menu goes on following the face for this long, s: the headset may be on another head by then. */
+private const val BACK_FOLLOWS = 0.6f
 
 @Composable
 private fun Host(make: () -> FuiScene) {
@@ -251,6 +256,21 @@ private fun Host(make: () -> FuiScene) {
         runCatching { scene.dispose() }
         runCatching { context.getSystemService(ActivityManager::class.java)?.appTasks?.forEach { it.finishAndRemoveTask() } }
         scope.launch { delay(400); Process.killProcess(Process.myPid()) }
+    }
+    // Not in front (ON_PAUSE), the game holds still, and goes on by itself if that was all: the system's own questions do that.
+    // Out of sight as well (ON_STOP: home, or the headset taken off), the menu is open when the player comes back.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> { Kit.away = true; Log.i(Kit.TAG, "app: not in front, the game holds") }
+                Lifecycle.Event.ON_STOP -> { Log.i(Kit.TAG, "app: left"); if (!menuOpen) { ask = ""; menuOpen = true } }
+                Lifecycle.Event.ON_RESUME -> { if (Kit.away) Log.i(Kit.TAG, "app: in front again" + if (menuOpen) ", menu open" else ""); Kit.away = false }
+                else -> {}
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
     DisposableEffect(Unit) { onDispose { runCatching { scene.dispose() }; walls.stop(); head.stop(); hands.stop(); sfx.release() } }
 
@@ -331,6 +351,7 @@ private fun Host(make: () -> FuiScene) {
                 var last = System.nanoTime()
                 var floorFound = false
                 var menuAt = Vector3(0f, 0f, 0f)
+                var follow = 0f
                 while (true) {
                     // Aim at the headset's 90 Hz: wait only for what the last update left of its 11 ms. (Bridge's fix: a flat
                     // delay(16) plus the work gave 48 updates a second on the headset.)
@@ -381,13 +402,15 @@ private fun Host(make: () -> FuiScene) {
                     // The menu button stands low on the left, in the room (not head-locked), where the player faced at launch.
                     ctx.show(MENU_BTN, if (menuOpen) null else Vector3(-0.74f, ctx.eyeHeight - 0.55f, -0.58f))
                     // The menu opens ahead of the face, nearer than anything a game shows, and stays where it opened.
-                    if (menuOpen && !ctx.away) menuAt = Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
+                    follow = if (Kit.away) BACK_FOLLOWS else (follow - dt).coerceAtLeast(0f)
+                    if (menuOpen && (!ctx.away || follow > 0f)) menuAt = Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
                     for (what in listOf("", "restart", "quit")) ctx.show(if (what == "") MENU else "$MENU.$what", if (menuOpen && ask == what) menuAt else null, MENU_SCALE)
                     ctx.away = menuOpen
-                    if (Kit.paused != menuOpen) { if (menuOpen) sfx.pauseAll() else sfx.resumeAll(); Log.i(Kit.TAG, if (menuOpen) "menu: open, all sounds paused" else "menu: closed, sounds go on") } // loops would play on under the menu
-                    if (menuOpen && !Kit.paused) runCatching { scene.paused() }.onFailure { Log.e(Kit.TAG, "paused failed", it) }
-                    Kit.paused = menuOpen
-                    if (!menuOpen) {
+                    val hold = menuOpen || Kit.away
+                    if (Kit.paused != hold) { if (hold) sfx.pauseAll() else sfx.resumeAll(); Log.i(Kit.TAG, if (!hold) "menu: closed, sounds go on" else if (menuOpen) "menu: open, all sounds paused" else "held: all sounds paused") } // loops would play on under the menu
+                    if (hold && !Kit.paused) runCatching { scene.paused() }.onFailure { Log.e(Kit.TAG, "paused failed", it) }
+                    Kit.paused = hold
+                    if (!hold) {
                         runCatching {
                             for (i in 0..1) scene.hand(i, pinches[i])
                             if (ctx.autoplay) scene.autoplay(ctx.time, dt)

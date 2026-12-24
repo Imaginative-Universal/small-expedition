@@ -92,6 +92,7 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
                 ClimberState.Dangle -> { c.left -= dt / c.hang; if (c.left <= 0f) fall(c) }
                 ClimberState.Held -> {}
                 ClimberState.Fall -> if (c.clock >= tu.respawn * DUSTED) { val rest = tu.respawn - c.clock; c.state = ClimberState.Tent; c.out = rest }
+                else -> {} // Trek's states; they do not happen in the slice's run
             }
             if (c.state != ClimberState.Crouch) c.grip = min(1f, c.grip + tu.gripBack * dt)
         }

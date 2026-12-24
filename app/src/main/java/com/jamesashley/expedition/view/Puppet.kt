@@ -131,6 +131,7 @@ internal class Puppet(val id: Int) {
             ClimberState.Dangle, ClimberState.Held -> dangle(own)
             ClimberState.Fall -> fall(own, dt)
             ClimberState.Cheer -> cheers(own)
+            else -> rest(own, moving)
         }
     }
 

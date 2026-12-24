@@ -21,8 +21,8 @@ data class P3(val x: Float, val y: Float, val z: Float) {
     companion object { val UP = P3(0f, 1f, 0f); val ZERO = P3(0f, 0f, 0f) }
 }
 
-/** A place on a real surface. [normal] is unit and turned toward the eye. */
-class Spot(val at: P3, val normal: P3)
+/** A place on a surface. [normal] is unit and turned toward the eye. [room]: on the real room, not on the mountain's own rock. */
+class Spot(val at: P3, val normal: P3, val room: Boolean = true)
 
 /** What the simulation may ask about the real room. "None" is always a legal answer. */
 interface Surfaces {
@@ -34,6 +34,8 @@ interface Surfaces {
     fun several(p: P3, r: Float, n: Int): List<Spot> = listOfNotNull(near(p, r))
     /** The first surface point along the unit line [look] from [eye], no further than [max]. */
     fun along(eye: P3, look: P3, max: Float): Spot?
+    /** Metres from [p] to the rock, negative inside it; far away where there is no rock. Cheap: asked along ropes every frame. */
+    fun depth(p: P3): Float = Float.MAX_VALUE
 }
 
 /** An empty room. */
@@ -43,8 +45,10 @@ object NoSurfaces : Surfaces {
     override fun along(eye: P3, look: P3, max: Float): Spot? = null
 }
 
-enum class Phase { Camp, First, Second, Third, Done }
-enum class AnchorKind { Camp, Stone, Flag, Catch, Peg }
+/** First, Second and Third are the slice's; a [Level] runs Camp, Climb, Done, and [Run.leg] says how far. */
+enum class Phase { Camp, First, Second, Third, Climb, Done }
+/** Stone: any ledge of the mountain. Catch: a hold on the real room. Peg: a hold in bare rock. Palm: the player's hand. */
+enum class AnchorKind { Camp, Stone, Flag, Catch, Peg, Palm }
 
 /** A ledge where ropes tie and climbers stand (rule 1). */
 interface Anchor {
@@ -60,6 +64,12 @@ interface Anchor {
     val flag: Int
     /** A flag that has been planted. */
     val planted: Boolean
+    /** The ledge of the [Level] this is, or "". */
+    val key: String get() = ""
+    /** An ice ledge: 0 whole .. 1 falls. */
+    val crack: Float get() = 0f
+    /** Night: the light on it now, 0..1. Always 1 where it is not night. */
+    val lit: Float get() = 1f
 }
 
 /** Anything that hangs like a rope: [t] runs 0..1 along the horizontal distance from its start. */
@@ -91,11 +101,16 @@ interface Rope : Line {
     val sway: Float
     /** 0..1, shaken by a climber's tug. */
     val tug: Float
+    /** Ends so much lower than it starts that they ride it down from [a] to [b] (or from b to a). */
+    val zip: Boolean get() = false
+    /** The rope to take back: with it out, no goal can be reached. Pulses; at 1 it comes off by itself. */
+    val wasted: Float get() = 0f
 }
 
-enum class ClimberState { Tent, Wait, Walk, Tug, Crouch, Dangle, Held, Fall, Cheer }
+/** Zip: riding down a rope. Fly: shot past its end. Ride: on the palm. Freeze: out of the lantern's light. */
+enum class ClimberState { Tent, Wait, Walk, Tug, Crouch, Dangle, Held, Fall, Cheer, Zip, Fly, Ride, Freeze }
 
-/** One of the six (rule 16): 0 Ada, 1 Bram, 2 Cora, 3 Dot, 4 Evan, 5 Fitz. */
+/** One of the party (rule 16): 0 Ada, 1 Bram, 2 Cora, 3 Dot, 4 Evan, 5 Fitz; 6 Hob, from where he is found. */
 interface Climber {
     val id: Int
     val state: ClimberState
@@ -188,7 +203,30 @@ sealed class Event(val at: P3) {
     class Waved(at: P3, val climber: Int) : Event(at)
     class DuskWarn(at: P3) : Event(at)
     class Done(at: P3, val result: Result) : Event(at)
+    /** A climber lets go down a zip line; [last]: the one who will not brake. */
+    class Zipped(at: P3, val climber: Int, val last: Boolean) : Event(at)
+    /** A flier or a faller was caught by a pinch or the palm. */
+    class Caught(at: P3, val climber: Int) : Event(at)
+    class SteppedOnPalm(at: P3, val climber: Int) : Event(at)
+    class SteppedOffPalm(at: P3, val climber: Int) : Event(at)
+    /** An ice ledge groans (0), cracks (1), falls (2). */
+    class Ice(at: P3, val stage: Int) : Event(at)
+    /** The basket passed a notch going up, or slipped back one. */
+    class Hauled(at: P3, val up: Boolean) : Event(at)
+    /** A rope is in the way of every goal: it will come off by itself unless it is taken back. */
+    class Wasted(at: P3, val rope: Int) : Event(at)
+    /** The level's find comes to light. */
+    class Found(at: P3, val what: String) : Event(at)
 }
+
+/** The hand they stand on (rule Palm). [at]: the middle of the palm; [normal]: out of it; [steady] 1 still and flat .. 0 they sit and hold on. [wooden]: the carved hand of the gaze way. */
+class Palm(val hand: Int, val at: P3, val normal: P3, val steady: Float, val aboard: Int, val wooden: Boolean)
+
+/** The haul (rule Haul): the basket's way up 0..1, where it and the pulley hang, and the notch it slips back to. */
+class Basket(val up: Float, val at: P3, val pulley: P3, val handle: P3, val notch: Float, val held: Boolean)
+
+/** The lantern's light (rule Night): from the eye along [look], [wide] degrees across half. */
+class Lantern(val eye: P3, val look: P3, val wide: Float)
 
 /** What a pinch took hold of. */
 enum class Grab { Nothing, Pull, Hold, Lift, Greet }
@@ -207,13 +245,20 @@ interface Run {
     /** Every anchor there is now, camp first. */
     val anchors: List<Anchor>
     val ropes: List<Rope>
-    /** Always six, by id. */
+    /** The party, by id: six, or seven once Hob is found. */
     val climbers: List<Climber>
     val pull: Pull?
     val hover: Hover?
     val cue: Cue?
     val gust: Gust
     val result: Result?
+    /** The expedition being climbed, in the root's frame; null in the slice's run. */
+    val level: Level? get() = null
+    /** Which of the level's legs is being climbed, from 0. */
+    val leg: Int get() = 0
+    val palm: Palm? get() = null
+    val basket: Basket? get() = null
+    val lantern: Lantern? get() = null
     /** The flags shown so far, in order, and the solver's stones before each: `way(2)` is [stone, flag 2]. */
     fun way(flag: Int): List<Anchor>
     /** Moves the waiting events to [to], oldest first. */
@@ -230,6 +275,8 @@ interface Hands {
     fun release(hand: Int)
     /** The menu opened: any pull recoils, any hold or lift lets go. */
     fun cancel()
+    /** Every frame for both hands: an open palm at [at], [normal] out of it, [flat] 0..1 how open and level; null when there is none. */
+    fun palm(hand: Int, at: P3?, normal: P3, flat: Float) {}
 }
 
 /*
@@ -243,4 +290,9 @@ interface Hands {
  * [startAt] Second or Third: the ways before it are already strung and fixed, the flags before it planted, and all six
  * stand at the last planted flag. Call order each frame: move for both hands (grab or release first where one
  * happened), then step(dt), then drain.
+  *
+ * The full game's run (sim/Trek.kt, rules lane), beside the slice's until the lead switches over:
+ *
+ * class Trek(level: Level (placed, root frame), surfaces: Surfaces (rock and room together), eye: P3, tuning: Tuning = Tuning(),
+ *            startLeg: Int = 0) : Run, Hands { fun step(dt: Float) }
  */

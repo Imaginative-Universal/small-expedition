@@ -42,6 +42,25 @@ internal fun bake(name: String, draw: (Pen) -> Unit): MeshResource {
     return checkNotNull(m.build(name)) { "nothing baked for $name" }
 }
 
+/** The meshes a view has made. The SDK keeps a mesh until it is closed, so a view closes them when it goes (TD-002). */
+internal class Meshes {
+    private val all = ArrayList<MeshResource>()
+    /** Closed: nothing may be drawn or sent any more. */
+    var gone = false
+        private set
+
+    fun keep(m: MeshResource): MeshResource { all.add(m); return m }
+    /** Takes [root] and all that hangs on it off the scene, then closes the meshes. A second call does nothing. */
+    fun close(root: Entity) {
+        if (gone) return
+        gone = true
+        runCatching { root.removeFromParent() }
+        val bad = all.count { m -> runCatching { m.close() }.isFailure }
+        Log.i(Kit.TAG, "view: ${all.size} meshes closed" + if (bad > 0) ", $bad failed" else "")
+        all.clear()
+    }
+}
+
 /** An entity that is only ever placed, turned and scaled; at size 0 it is parked, never scaled to nothing. */
 internal class Prop(mesh: MeshResource, mat: UnlitMaterial, root: Entity) {
     private val e: Entity = ModelEntity(mesh, mat).place(PARKED).also { root.addChild(it) }
@@ -72,6 +91,7 @@ class ClimbView(private val ctx: SceneContext, private val root: Entity) {
     private lateinit var still: Solids
     private var hands: Solids? = null
     private var made = 0
+    private val meshes = Meshes()
 
     /** A ledge in the room: grows when its anchor appears, shrinks when it goes. */
     private class Stand(val anchor: Anchor, val kind: Int, val ledge: Prop, val pole: Prop?, var size: Float) { var swell = 1f; var here = true }
@@ -87,6 +107,7 @@ class ClimbView(private val ctx: SceneContext, private val root: Entity) {
     private val suns = ArrayList<Prop>(); private var sunSize = 0f
     private var clock = 0f
 
+    private fun baked(name: String, draw: (Pen) -> Unit) = meshes.keep(bake(name, draw))
     private fun prop(mesh: MeshResource): Prop { made++; return Prop(mesh, mat, root) }
 
     /** Makes the meshes and entities under [root]. */
@@ -99,15 +120,15 @@ class ClimbView(private val ctx: SceneContext, private val root: Entity) {
         delay(30)
         val camp = campKind(run)
         for (k in intArrayOf(Props.FLAT, Props.WALL, Props.FLOAT, Props.PEG, camp)) {
-            val m = bake("ledge $k") { Props.ledge(it, k) }; ledges[k] = m
+            val m = baked("ledge $k") { Props.ledge(it, k) }; ledges[k] = m
             repeat(when (k) { camp -> 1; Props.FLOAT, Props.PEG -> 4; else -> 2 }) { spare[k].add(prop(m)) }
             if (k <= Props.PEG) previews[k] = prop(m)
         }
         delay(30)
-        tent = prop(bake("tent", Props::tent)); lampOff = prop(bake("lamp") { Props.lantern(it, false) }); lampOn = prop(bake("lamp lit") { Props.lantern(it, true) })
-        val pole = bake("pole", Props::pole); repeat(3) { poles.add(prop(pole)) }
-        for (p in arrayOf(Paint.YELLOW, Paint.ROPE, Paint.RED)) suns.add(prop(bake("sun") { Props.sun(it, p) }))
-        for (n in 1..MAX_LOOPS) { if (n % 4 == 1) delay(30); coils.add(prop(bake("coil $n") { Props.coil(it, n) })) }
+        tent = prop(baked("tent", Props::tent)); lampOff = prop(baked("lamp") { Props.lantern(it, false) }); lampOn = prop(baked("lamp lit") { Props.lantern(it, true) })
+        val pole = baked("pole", Props::pole); repeat(3) { poles.add(prop(pole)) }
+        for (p in arrayOf(Paint.YELLOW, Paint.ROPE, Paint.RED)) suns.add(prop(baked("sun") { Props.sun(it, p) }))
+        for (n in 1..MAX_LOOPS) { if (n % 4 == 1) delay(30); coils.add(prop(baked("coil $n") { Props.coil(it, n) })) }
         val most = CAP * QUAD_BYTES / 1024
         Log.i(Kit.TAG, "view: $made mesh entities made, at most ${made - (coils.size - 1) - (suns.size - 1) - 1 - previews.size + 1} drawn at once; largest upload $most KB a frame" +
             if (hands != null) " (and ${HAND_CAP * QUAD_BYTES / 1024} KB for the autoplay's hands)" else "")
@@ -115,7 +136,7 @@ class ClimbView(private val ctx: SceneContext, private val root: Entity) {
 
     private fun dyn(name: String, cap: Int, centre: Vector3, half: Vector3): Solids {
         made++
-        return Solids(cap, centre, half, name).also { root.addChild(ModelEntity(it.mesh, mat).place(Vector3(0f, 0f, 0f))) }
+        return Solids(cap, centre, half, name).also { meshes.keep(it.mesh); root.addChild(ModelEntity(it.mesh, mat).place(Vector3(0f, 0f, 0f))) }
     }
 
     private fun campKind(run: Run) = if (run.anchors.firstOrNull { it.kind == AnchorKind.Camp }?.real == true) Props.CAMP_FLAT else Props.CAMP_FLOAT
@@ -129,6 +150,7 @@ class ClimbView(private val ctx: SceneContext, private val root: Entity) {
 
     /** Once a frame. [events] are this frame's, oldest first; [fade] 0..1 is the chapter coming in or going. */
     fun draw(run: Run, events: List<Event>, dt: Float, fade: Float) {
+        if (meshes.gone) return // after Quit the kit still turns a few frames
         clock += dt
         val k = smooth(fade)
         ledges(run, dt, k); coil(run, dt, k); camp(run, dt, k)
@@ -264,8 +286,8 @@ class ClimbView(private val ctx: SceneContext, private val root: Entity) {
         suns[which].put(x, y, z, spring(sunSize) * fade * if (which == 2) 1.12f else 1f, if (suns[which].out) null else yawQuat(kotlin.math.atan2(dx, dz)))
     }
 
-    /** Everything is a child of the chapter's root, which the game removes. */
-    fun dispose() { stands.clear() }
+    /** Takes everything off the scene and frees it. */
+    fun dispose() { stands.clear(); meshes.close(root) }
 
     private companion object {
         /** Quads a mesh: 1136 x 176 bytes is just under 200 KB, the most any frame uploads. */

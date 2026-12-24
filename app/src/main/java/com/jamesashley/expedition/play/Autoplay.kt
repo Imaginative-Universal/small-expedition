@@ -492,20 +492,40 @@ class Autoplay(private val game: TheGame) {
             val m = mark(); val dp = ctx.mPerDp
             press(left, open, Boards.on(ctx, Boards.bar(ctx), x * dp, 0f))
             if (!await(4f) { Kit.paused }) return null
-            val day = wasDay; val at = wasAt.copyOf(); val t0 = clock; val time = run.time
-            pause(secs)
-            for (go in 0..2) {
-                press(left, close, Boards.on(ctx, Boards.menu(ctx), 0f, y * MENU_SCALE * dp))
-                if (await(3f) { !Kit.paused }) break
-                note("the menu did not close")
-            }
-            // This frame's climb() has been called and its step has not: the run is as the menu left it.
-            val moved = (0..5).maxOf { run.climbers[it].at.to(at[it]) }
-            val took = count<Event.DryClick>(m) + count<Event.Grabbed>(m)
-            val same = !Kit.paused && run.daylight == day && run.time == time && moved < 1e-5f
-            left.park(); watch()
-            return (if (same) "same" else "CHANGED") + ": open %.1f s, daylight %.4f then %.4f, climbers moved %.5f m, the presses took $took things in the scene".format(clock - t0, day, run.daylight, moved)
+            return closed(m, close, y) { pause(secs) }
         } finally { pump.cancel() }
+    }
+
+    /** With the game just paused: does [wait], closes the panel by its button [close], and says whether anything moved since. */
+    private suspend fun closed(m: Int, close: String, y: Float, wait: suspend () -> Unit): String {
+        val dp = ctx.mPerDp
+        val day = wasDay; val at = wasAt.copyOf(); val t0 = clock; val time = run.time
+        wait()
+        for (go in 0..2) {
+            if (!Kit.paused) break
+            press(left, close, Boards.on(ctx, Boards.menu(ctx), 0f, y * MENU_SCALE * dp))
+            if (await(3f) { !Kit.paused }) break
+            note("the menu did not close")
+        }
+        // This frame's climb() has been called and its step has not: the run is as the menu left it.
+        val moved = (0..5).maxOf { run.climbers[it].at.to(at[it]) }
+        val took = count<Event.DryClick>(m) + count<Event.Grabbed>(m)
+        val same = !Kit.paused && run.daylight == day && run.time == time && moved < 1e-5f
+        left.park(); watch()
+        return (if (same) "same" else "CHANGED") + ": open %.1f s, daylight %.4f then %.4f, climbers moved %.5f m, the presses took $took things in the scene".format(clock - t0, day, run.daylight, moved)
+    }
+
+    /** The app is left from outside, by the home key and then by the headset's sleep (tools/studio/extra.sh). Flag file `leave`. */
+    private suspend fun leaveSteps() {
+        for (how in listOf("home", "sleep")) {
+            val pump = pump()
+            try {
+                Log.i(Kit.TAG, "leave: ready for $how")
+                if (!await(60f) { Kit.paused }) { Log.i(Kit.TAG, "leave: round $how NOT PAUSED"); continue }
+                val said = closed(mark(), "menu/Resume", 6f) { await(60f) { !Kit.away }; pause(6f) }
+                Log.i(Kit.TAG, "leave: round $how $said")
+            } finally { pump.cancel() }
+        }
     }
 
     // ---- The scripts.
@@ -516,8 +536,23 @@ class Autoplay(private val game: TheGame) {
         while (now == null) frame()
         note("playing from ${run.phase}, ${if (ctx.flag("dusk")) "nightfall" else if (run.phase == Phase.Third) "the other outcomes" else "the slice"}")
         settle(5)
+        if (ctx.flag("soak")) { soak(); return }
+        if (ctx.flag("leave")) { leaveSteps(); return }
         if (ctx.flag("dusk")) nightfall() else if (run.phase == Phase.Third) outcomes() else slice()
         left.park(); right.park(); pause(1f)
+    }
+
+    /** The climb started again [SOAK] times, for the memory reading of tools/studio/extra.sh. Flag file `soak`. */
+    private suspend fun soak() {
+        for (n in 0..SOAK) {
+            pause(1f)
+            Log.i(Kit.TAG, "soak: round $n")
+            if (n == 0 || n == SOAK / 2 || n == SOAK) pause(8f) // the memory is read here
+            if (n == SOAK) return
+            val was = now
+            game.go(TheGame.CLIMB)
+            while (now === was) frame()
+        }
     }
 
     /** 33: a press on the bar right after the launch, as untracked hands make one, opens nothing (Host.BAR_WAKES). */
@@ -887,6 +922,7 @@ class Autoplay(private val game: TheGame) {
     }
 
     private companion object {
+        const val SOAK = 20
         /** Restart was pressed on the bar: the next scene's script goes on from there. */
         var leaving = false
         /** Seconds to close or open the fingers; seconds of travel per metre; how fast the eyes turn. */

@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
 import com.jamesashley.expedition.kit.Kit
+import com.jamesashley.expedition.kit.scene.len
+import com.jamesashley.expedition.kit.scene.minus
+import com.jamesashley.expedition.kit.scene.plus
+import com.jamesashley.expedition.kit.scene.times
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
@@ -14,8 +18,9 @@ import com.pico.spatial.tracking.hand.HandTrackingProvider
 /**
  * The hands, for the direct grab: a pinch closed right at a card, letter, orb or node takes it, the way the
  * gaze-and-pinch does from afar (the screen decides what is under the pinch). Each frame [read] gives, per hand,
- * the pinch point in a frame's space and whether the pinch is closed (with hysteresis: closes above 0.85, opens
- * below 0.5).
+ * the pinch point in a frame's space and whether the pinch is closed. It is read from the fingertips ([TipPinch]); the
+ * SDK's own pinch (closes above 0.85, opens below 0.5) stands in only while the tips are missing. In both headset plays of
+ * 2026-12-24 a game that went by the SDK's pinch alone, and waited for its `isReady`, saw no hand at all.
  *
  * The provider is made only once the hand-tracking permission is held (a provider made before stays refused for the
  * life of the process, found in Sister-pico), retried every 2 s. Headset only: the emulator has no hands.
@@ -51,6 +56,16 @@ class Hands(private val context: Context) {
     private var clock = 0f
     private var said = ""
     private val closed = booleanArrayOf(false, false)
+    private val byTips = arrayOf(TipPinch(), TipPinch())
+    // What arrived over the last 10 s, for the log: frames, frames with data, then per hand: tips seen, SDK pinch ready, closes.
+    private val got = IntArray(8); private var gotClock = 0f; private val least = floatArrayOf(9f, 9f)
+    private fun tell(dt: Float) {
+        gotClock += dt
+        if (gotClock < 10f) return
+        fun mm(k: Int) = if (least[k] > 8f) "-" else "%.0f".format(least[k] * 1000)
+        Log.i(Kit.TAG, "hands: of ${got[0]} frames ${got[1]} with data; tips L ${got[2]} R ${got[3]}; SDK pinch ready L ${got[4]} R ${got[5]}; closed L ${got[6]} R ${got[7]} times; closest tips L ${mm(0)} R ${mm(1)} mm")
+        got.fill(0); gotClock = 0f; least.fill(9f)
+    }
     /** Seconds each hand has been lost: a closed pinch survives a dropout of up to [HOLD]. */
     private val lost = floatArrayOf(0f, 0f)
     private var frameDt = 0f
@@ -80,7 +95,9 @@ class Hands(private val context: Context) {
         whole.fill(null)
         jointPos.fill(null); jointRot.fill(null)
         if (!started) return listOf(null, null)
+        got[0]++; tell(dt)
         val data = runCatching { provider?.latestData }.getOrNull() ?: return listOf(null, null)
+        got[1]++
         listOf(data.left, data.right).forEachIndexed { k, pose ->
             tips[k] = runCatching { pose?.joint(HandJoint.Index.INDEX_TIP)?.position }.getOrNull()
                 ?.takeIf { it.x != 0f || it.y != 0f || it.z != 0f }?.let { frame.convertPositionFrom(it, null) }
@@ -96,7 +113,19 @@ class Hands(private val context: Context) {
                     ?.takeIf { it.x != 0f || it.y != 0f || it.z != 0f }?.let { frame.convertPositionFrom(it, null) }
             }
         }
-        return listOf(data.leftPinch, data.rightPinch).mapIndexed { k, p -> one(frame, k, p) }
+        return listOf(data.leftPinch, data.rightPinch).mapIndexed { k, p ->
+            val was = closed[k]
+            if (p != null && runCatching { p.isReady }.getOrDefault(false)) got[4 + k]++
+            val tip = tips[k]; val thumb = whole[k * WHOLE + 4]
+            val r = if (tip != null && thumb != null) {
+                got[2 + k]++; lost[k] = 0f
+                val firm = byTips[k].read(tip, thumb, whole[k * WHOLE + 5], was)
+                closed[k] = byTips[k].closed; least[k] = minOf(least[k], byTips[k].gap)
+                Pinch((tip + thumb) * 0.5f, closed[k], firm)
+            } else one(frame, k, p)
+            if (closed[k] && !was) got[6 + k]++
+            r
+        }
     }
 
     private fun one(frame: Entity, k: Int, p: HandPinch?): Pinch? {
@@ -124,4 +153,26 @@ class Hands(private val context: Context) {
         /** Must be at least the game's own grace for a lost hand. */
         const val HOLD = 0.6f
     }
+}
+
+/**
+ * A pinch from the distance between thumb tip and forefinger tip: closes under 2.2 cm, opens over 3.5 cm (Eyrie's
+ * numbers, tuned on real hands on this headset). A fist also brings the two together, so it does not close with the
+ * forefinger's tip within 6 cm of the palm.
+ */
+class TipPinch {
+    var closed = false
+        private set
+    /** Between the tips, metres. */
+    var gap = 9f
+        private set
+
+    /** Takes this frame's points and whether it [was] closed; true while the pinch is firmly closed, not on its way open. */
+    fun read(index: Vector3, thumb: Vector3, palm: Vector3?, was: Boolean = closed): Boolean {
+        gap = (index - thumb).len()
+        closed = if (was) gap < OPENS else gap < CLOSES && (palm == null || (index - palm).len() > FIST)
+        return closed && gap < FIRM
+    }
+
+    companion object { const val CLOSES = 0.022f; const val OPENS = 0.035f; const val FIRM = 0.028f; const val FIST = 0.06f }
 }

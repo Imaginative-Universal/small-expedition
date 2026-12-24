@@ -112,6 +112,7 @@ class PartyTest {
                 ClimberState.Tug -> assertTrue("$at tug", r.ropes.any { it.id == c.rope && !it.climbable })
                 ClimberState.Wait, ClimberState.Cheer -> { assertTrue("$at ${c.id} stands nowhere", c.ledge!! in r.anchors); assertTrue("$at stranded ${c.stray}", c.stray <= tu.strandTime) }
                 ClimberState.Tent, ClimberState.Fall -> assertEquals(-1, c.rope)
+                else -> throw AssertionError("$at ${c.id}: ${c.state} does not happen in the slice's run")
             }
         }
     }

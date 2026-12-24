@@ -17,6 +17,8 @@ object Kit {
     /** Bumped by Restart: the whole Stage content is rebuilt. */
     var generation by mutableIntStateOf(0)
     var chinese by mutableStateOf(false)
-    /** True while the host's menu is open (the scene is paused): live sound ([audio.Voices]) fades out. */
+    /** True while the host's menu is open or the player is [away] (the scene is paused): live sound ([audio.Voices]) fades out. */
     @Volatile var paused = false
+    /** True while the app is not in front: the player went home, took the headset off, or the system asks something. */
+    @Volatile var away = false
 }
