@@ -17,6 +17,9 @@ Notes on how an AI studio of role agents built the first playable slice, kept as
 | 05:09 | Code review by the lead-programmer agent: three blocking findings, fixed |
 | 05:17 | First emulator run of the whole game: all steps of the full game reached |
 | 05:28 | Second run: the wind start reaches its end too |
+| 05:36-05:52 | Three more sessions: the menu opens in front of the mountain, the sun clears the summit flag, two more steps in the wind script |
+| 05:52 | Evidence reviewed by the art-director and qa-lead agents: one criterion failed, five only partly proven, one real bug |
+| 06:00 | Their findings fixed in one build; four more runs, every step of all three scripts reached |
 
 ## What worked
 
@@ -27,6 +30,9 @@ Notes on how an AI studio of role agents built the first playable slice, kept as
 - **Reviews by an agent that did not write the thing.** The first session had marked its own decision records as
   accepted, naming reviewers who were never asked. Real reviews found SDK claims that were false, a design that could not
   be won as written, and later three blocking faults in the code that all tests passed over.
+- **A sceptical reviewer for the evidence.** The qa-lead was told to look for what was *not* proven. It saw that the first
+  climber to slip hung behind a ledge, so the moment that teaches the rescue showed a ring with nobody in it. Every test
+  and every autoplay step had passed over that.
 - **Fake hands below the grab code.** Autoplay moves made-up hands and a made-up gaze; everything above that is the code
   a player uses. The menus are pressed through the panel's real buttons.
 - **Two launches in one emulator session** (`ALSO=` in `tools/emu/check_app.sh`): the full game and a start at the wind.
@@ -36,6 +42,8 @@ Notes on how an AI studio of role agents built the first playable slice, kept as
 - Agents stop at a 20-turn limit. Two had to be told to go on.
 - The first wind run was recorded for 110 seconds, but the game's day lasts 150: its last step could not be reached.
 - The sun set behind the summit flag. No test looks at that; a screenshot showed it.
+- The stories' file lists were written before the code and named files that never came to be.
+- Autoplay's own drawn hand goes missing for a while in some recordings (row 5 of the debt register).
 - The lead read the other arm's notes in a shared file by mistake (05:19 in the experiment log).
 
 ## What nobody has seen yet

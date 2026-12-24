@@ -41,8 +41,8 @@ internal class Walker(override val id: Int) : Climber {
     var leg = 0; var pulls = 0f; var scurry = 0f
     /** Has tugged at this ledge: points at the next stone, not at the flag. */
     var tried = false
-    /** Seconds a dangle lasts. */
-    var hang = 1f
+    /** Seconds a dangle lasts, and where on the rope they slipped. */
+    var hang = 1f; var slipT = 0f
     val reached = BooleanArray(4)
     var fell = P3.ZERO
     /** Leftover of a change of place, faded out so that nobody jumps. */
@@ -62,13 +62,13 @@ internal class Party(private val w: World, private val eye: P3, private val plan
     val climbers: List<Walker> = all.asList()
     lateinit var weather: Weather
     private val tu = w.tu
-    private val f = FloatArray(3)
+    private val f = FloatArray(3); private val f2 = FloatArray(2)
     val anyOut get() = all.any { it.occupies }
 
     fun occupied(r: Cord): Boolean { for (c in all) if (c.on === r && c.occupies) return true; return false }
     fun standsOn(l: Ledge): Boolean { for (c in all) if (c.ledge === l) return true; return false }
     fun tugging(r: Cord): Walker? { for (c in all) if (c.on === r && c.state == ClimberState.Tug) return c; return null }
-    private fun hanging(): Int { var n = 0; for (c in all) if (c.state == ClimberState.Dangle || c.state == ClimberState.Held) n++; return n }
+    fun hanging(): Int { var n = 0; for (c in all) if (c.state == ClimberState.Dangle || c.state == ClimberState.Held) n++; return n }
 
     /** Metres to the goal: rule 8's measure of who is in front and who is last. */
     fun left(c: Walker): Float {
@@ -199,37 +199,64 @@ internal class Party(private val w: World, private val eye: P3, private val plan
         }
     }
 
-    /** A slip behind a stone would leave a ring with nobody in it: they skid along the rope to the nearest place in the open. */
+    /**
+     * A slip behind a stone would leave a ring with nobody in it: they skid along the rope to the nearest place in the open.
+     * Where a rope has no such place, to the one that shows most of them once the wind is over.
+     */
     private fun skid(c: Walker) {
-        val r = c.on!!; val was = c.ropeT; if (inSight(r, was)) return
+        val r = c.on!!; val was = c.ropeT; c.slipT = was; var most = seen(r, was); var to = was
         for (i in 1..SKIDS) for (way in intArrayOf(c.dir, -c.dir)) {
-            val t = was + way * i / SKIDS.toFloat(); if (t !in 0f..1f || !inSight(r, t)) continue
-            r.point(t, f); c.ox = c.at.x - f[0]; c.oy = c.at.y - f[1]; c.oz = c.at.z - f[2]
-            c.ropeT = t; c.gone = max(0f, c.gone + (t - was) * c.dir * r.length); return
+            if (most == ALL) break
+            val t = was + way * i / SKIDS.toFloat(); if (t !in 0f..1f) continue
+            val n = seen(r, t); if (n > most) { most = n; to = t }
         }
+        if (to != was) slide(c, to)
+    }
+    /** Moves [c] along their rope to [t]; the way there is shown as a quick slide. */
+    private fun slide(c: Walker, t: Float) {
+        val r = c.on!!; r.point(t, f); c.ox = c.at.x - f[0]; c.oy = c.at.y - f[1]; c.oz = c.at.z - f[2]
+        c.gone = max(0f, c.gone + (t - c.ropeT) * c.dir * r.length); c.ropeT = t
     }
 
-    /** Whether the eye sees all of a body that hangs from [r] at [t], past every stone, as the wind bends it now and when it is still again. */
-    fun inSight(r: Cord, t: Float): Boolean { r.still(t, f); if (!clear()) return false; r.point(t, f); return clear() }
-    private fun clear(): Boolean {
+    /** How much of a body that hangs from [r] at [t] the eye sees past the stones: a digit for the rope when still, then one as the wind bends it now. */
+    fun seen(r: Cord, t: Float): Int { r.still(t, f); val calm = parts(); r.point(t, f); return calm * 10 + parts() }
+    /** Head, waist, boots: how many of them, from the head down, are in sight. */
+    private fun parts(): Int {
         val x = f[0]; val y = f[1]; val z = f[2]
-        for (a in w.anchors) if (a.kind != AnchorKind.Peg) { if (hides(a, x, y - CHEST, z) || hides(a, x, y - BOOTS, z)) return false }
-        return true
+        for (i in HANGS.indices) for (a in w.anchors) if (a.kind != AnchorKind.Peg && hides(a, x, y - HANGS[i], z)) return i
+        return HANGS.size
     }
-    /** Whether the line from the eye to a point meets the stone of [a], taken as a flat ellipsoid of the size it is drawn. */
+    /**
+     * Whether the line from the eye to a point passes through the stone of [a]: walked in short steps past the stone,
+     * against its outline as view/Props.kt draws it (widest at the snow's rim, then narrower down the rock) and half a body more.
+     */
     private fun hides(a: Ledge, x: Float, y: Float, z: Float): Boolean {
-        val k = if (a.kind == AnchorKind.Camp) CAMP_K else 1f; val rx = w.right.x; val rz = w.right.z
-        // In the stone's frame, each axis divided by its half size: the stone is then a ball of radius 1.
-        val ex = eye.x - a.at.x; val ey = (eye.y - a.at.y + ROCK) / ROCK; val ez = eye.z - a.at.z
-        val px = x - a.at.x; val py = (y - a.at.y + ROCK) / ROCK; val pz = z - a.at.z
+        val k = if (a.kind == AnchorKind.Camp) CAMP_K else 1f; val wall = along(a); val rx = f2[0]; val rz = f2[1]
+        val ex = eye.x - a.at.x; val ez = eye.z - a.at.z; val dx = x - eye.x; val dy = y - eye.y; val dz = z - eye.z
         val eu = (ex * rx + ez * rz) / (ROCK_W * k); val ev = (ez * rx - ex * rz) / (ROCK_D * k)
-        val du = (px * rx + pz * rz) / (ROCK_W * k) - eu; val dy = py - ey; val dv = (pz * rx - px * rz) / (ROCK_D * k) - ev
-        val s = (-(eu * du + ey * dy + ev * dv) / max(1e-6f, du * du + dy * dy + dv * dv)).coerceIn(0f, 1f)
-        val u = eu + du * s; val h = ey + dy * s; val v = ev + dv * s
-        return u * u + h * h + v * v < 1f
+        val du = (dx * rx + dz * rz) / (ROCK_W * k); val dv = (dz * rx - dx * rz) / (ROCK_D * k); val q = du * du + dv * dv
+        val near = -(eu * du + ev * dv) / max(1e-6f, q); val cu = eu + du * near; val cv = ev + dv * near; val c2 = cu * cu + cv * cv
+        if (c2 >= 1f) return false
+        val half = sqrt((1f - c2) / max(1e-6f, q)); val from = max(0f, near - half); val to = min(1f, near + half)
+        if (from >= to) return false
+        for (i in 0..STEPS) {
+            val s = from + (to - from) * i / STEPS; val u = eu + du * s; val v = ev + dv * s
+            // The rock under a ledge on a wall leans back to the wall.
+            val down = a.at.y - (eye.y + dy * s); val out = outline(down); val b = if (wall) v + LEAN * down.coerceIn(0f, 0.044f) / (ROCK_D * k) else v
+            if (u * u + b * b < out * out) return true
+        }
+        return false
+    }
+    /** How wide a stone is [down] metres below its top, 1 at the rim. */
+    private fun outline(down: Float): Float = when {
+        down < -0.004f || down > 0.052f -> 0f
+        down < 0.006f -> 1f
+        down < 0.013f -> 1f - 0.18f * (down - 0.006f) / 0.007f
+        else -> 0.82f - 0.62f * (down - 0.013f) / 0.036f
     }
 
-    fun rescue(c: Walker) { c.state = ClimberState.Walk; c.grip = 1f; c.left = 1f; c.wave = tu.waveTime; w.events.add(Event.Rescued(c.at, c.id)) }
+    /** Back on the rope where they slipped: a slip gains no ground. */
+    fun rescue(c: Walker) { slide(c, c.slipT); c.state = ClimberState.Walk; c.grip = 1f; c.left = 1f; c.wave = tu.waveTime; w.events.add(Event.Rescued(c.at, c.id)) }
     private fun fall(c: Walker) { w.events.add(Event.Fell(c.at, c.id)); c.fell = c.at; c.on = null; c.state = ClimberState.Fall; c.left = 0f }
 
     /** Dusk: whoever hangs, falls or is held is set down at the ledge they left. */
@@ -267,19 +294,24 @@ internal class Party(private val w: World, private val eye: P3, private val plan
         val l = sqrt(dx * dx + dz * dz); if (l < 1e-4f) return
         val x = dx / l; val z = dz / l; if (abs(x - c.facing.x) + abs(z - c.facing.z) > 1e-4f) c.facing = P3(x, 0f, z)
     }
-    /** Two rows of three; along the wall where the ledge stands out from one, else across the player's view. */
-    private fun slot(l: Ledge, i: Int) {
+    /** The level direction a ledge's long side runs, to [f2]: along its wall (then true), else across the player's view. */
+    private fun along(l: Ledge): Boolean {
         val n = l.normal; val k = sqrt(n.x * n.x + n.z * n.z); val wall = l.real && n.y < tu.upFacing && k > 0.1f
-        val rx = if (wall) n.z / k else w.right.x; val rz = if (wall) -n.x / k else w.right.z
-        val s = (i % 3 - 1) * tu.ledgeW / 3; val d = (if (i < 3) 1 else -1) * tu.ledgeD / 4
+        f2[0] = if (wall) n.z / k else w.right.x; f2[1] = if (wall) -n.x / k else w.right.z; return wall
+    }
+    /** Two rows of three, the back one half a place aside so that nobody hides behind another; along the wall where the ledge stands out from one, else across the player's view. */
+    private fun slot(l: Ledge, i: Int) {
+        along(l); val rx = f2[0]; val rz = f2[1]
+        val s = (i % 3 - 1) * tu.ledgeW / 3 + (if (i < 3) -1 else 1) * tu.ledgeW / 12; val d = (if (i < 3) 1 else -1) * tu.ledgeD / 4
         f[0] = l.at.x + rx * s - rz * d; f[1] = l.at.y; f[2] = l.at.z + rz * s + rx * d
     }
 
     private companion object {
         /** Looks only: how fast a step from ledge to rope settles; the fall's shares of `respawn`, depth and curl in metres. */
         const val GLIDE = 9f; const val LANDED = 0.35f; const val DUSTED = 0.65f; const val DROP = 0.30f; const val CURL = 0.04f
-        /** Half sizes of the stones as view/Props.kt draws them, the camp's against the others', and how far below the rope a hanging chest and boots are. */
-        const val ROCK_W = 0.066f; const val ROCK_D = 0.044f; const val ROCK = 0.018f; const val CAMP_K = 1.6f; const val CHEST = 0.015f; const val BOOTS = 0.045f
-        const val SKIDS = 50
+        /** Half sizes of a stone's rim as view/Props.kt draws it, with half a body more; the camp's against the others'. */
+        const val ROCK_W = 0.085f; const val ROCK_D = 0.060f; const val CAMP_K = 1.6f; const val SKIDS = 50; const val STEPS = 24; const val LEAN = 0.86f; const val ALL = 33
+        /** Head, waist and boots of a hanging body, metres below the rope. */
+        val HANGS = floatArrayOf(0f, 0.022f, 0.045f)
     }
 }

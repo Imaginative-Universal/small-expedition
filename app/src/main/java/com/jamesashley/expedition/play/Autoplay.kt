@@ -478,11 +478,14 @@ class Autoplay(private val game: TheGame) {
         return there
     }
 
+    /** The menu for [secs]. Menu is the bar's right-hand button: its middle is a button and a gap from the bar's. */
+    private suspend fun menu(secs: Float) = overlay("menu", 212f, "menu/Resume", 6f, secs)
+
     /**
-     * Opens the menu for [secs] and resumes; what changed meanwhile, or null when it did not open. The kit calls no scene
+     * Presses [open], [x] dp from the bar's middle, for [secs], then [close], [y] dp above its panel's middle; what changed meanwhile, or null when it did not open. The kit calls no scene
      * under the menu, so a coroutine of the scene's own turns the script's frames until it closes.
      */
-    private suspend fun menu(secs: Float): String? {
+    private suspend fun overlay(open: String, x: Float, close: String, y: Float, secs: Float): String? {
         val pump: Job = ctx.scope.launch {
             var last = System.nanoTime()
             while (true) {
@@ -493,13 +496,12 @@ class Autoplay(private val game: TheGame) {
         }
         try {
             val m = mark(); val dp = ctx.mPerDp
-            // Menu is the bar's right-hand button: its middle is a button and a gap from the bar's.
-            press(left, "menu", Boards.on(ctx, Boards.bar(ctx), 212f * dp, 0f))
+            press(left, open, Boards.on(ctx, Boards.bar(ctx), x * dp, 0f))
             if (!await(4f) { Kit.paused }) return null
             val day = wasDay; val at = wasAt.copyOf(); val t0 = clock; val time = run.time
             pause(secs)
             for (go in 0..2) {
-                press(left, "menu/Resume", Boards.on(ctx, Boards.menu(ctx), 0f, 6f * MENU_SCALE * dp))
+                press(left, close, Boards.on(ctx, Boards.menu(ctx), 0f, y * MENU_SCALE * dp))
                 if (await(3f) { !Kit.paused }) break
                 note("the menu did not close")
             }
@@ -705,10 +707,27 @@ class Autoplay(private val game: TheGame) {
 
     /** 27: nobody ties a rope to flag 3, so the light runs out (rule 14): the gentle end, reached flags kept. */
     private suspend fun nightfall() {
+        dryStep()
+        askStep("restart", 0f); askStep("quit", -212f)
         right.park(); watch()
         val over = await(tun.daylight + 15f) { run.result != null }
         if (over && run.result?.dusk != true) stuck(27, "the light ran out: the run ended another way")
         else endStep(27, over)
+    }
+
+    /** 28: a pinch at nothing, looking at nothing, clicks dry and does nothing else (rule 2). */
+    private suspend fun dryStep() {
+        step(28, "a pinch in the empty air clicked dry", 1f, { find<Event.DryClick>(0) { true } != null && count<Event.Grabbed>(0) == 0 }, { "" }) {
+            val up = local(0f, 0.8f, -0.8f); val spot = freeSpot(1); look = { up }
+            right.want = 0f; right.send { spot }; arrive(right); looked(); shut(right); loosen(right)
+        }
+    }
+
+    /** 29 and 30: the bar's Restart and Quit ask first, and "Keep playing" goes on with the same run. [x]: the button's place on the bar, dp. */
+    private suspend fun askStep(which: String, x: Float) {
+        val n = if (which == "restart") 29 else 30; val what = "$which asked first, then kept playing"; val old = run
+        val said = overlay(which, x, "menu/$which/Keep playing", -23f, 2f)
+        if (said != null && said.startsWith("same") && run === old) pass(n, "$what; $said") else stuck(n, "$what: ${said ?: "it did not open"}")
     }
 
     /** 25: a rope let go of where it began springs back to the coil (rule 3); its sound is heard nowhere else in the script. */

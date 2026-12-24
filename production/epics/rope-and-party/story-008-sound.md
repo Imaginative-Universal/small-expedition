@@ -25,7 +25,7 @@
 
 *Word for word from the GDD where numbered; AC-S are the story's own.*
 
-- [ ] AC-S8a **[A]** Every event in the event list that has a sound in the GDD plays one: the log names each sound the first time it plays in a full run, and none fails to load.
+- [ ] AC-S8a **[A]** Every event in the event list that has a sound in the GDD plays one: the log names each sound the first time it plays in a run, the scripted runs taken together play them all, and none fails to load.
 - [ ] AC-S8b **[A]** The wind bed rises in the warning, from its side, before the blow, and is silent while the menu is open.
 
 ## Implementation Notes

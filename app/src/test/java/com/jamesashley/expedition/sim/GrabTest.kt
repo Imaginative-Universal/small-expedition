@@ -34,7 +34,7 @@ class GrabTest {
     }
     @Test fun hand5_noAnchor_climberFromBelow_isLifted() {
         // Later gusts take climbers further out than the first one's last in line.
-        val p = withDangler(); fun out() = p.run.climbers.firstOrNull { c -> c.state == ClimberState.Dangle && p.run.anchors.all { it.at.to(c.at - up * .12f) > .15f } }
+        val p = withDangler(); fun out() = p.run.climbers.firstOrNull { c -> c.state == ClimberState.Dangle && c.clock > .5f && p.run.anchors.all { it.at.to(c.at - up * .12f) > .15f } }
         assertTrue(p.until(60f) { out() != null }); assertEquals(Grab.Lift, p.pinch(out()!!.at - up * .12f))
     }
 

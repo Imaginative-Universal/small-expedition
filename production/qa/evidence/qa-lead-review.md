@@ -63,3 +63,36 @@ a new run once that work is committed. The unit tests also need a new run. The e
 run), which could settle `gentle` in AC-S8a and show the dusk panel.
 
 Gaps in the stamps: story 004's omits `Party.kt`, which holds the tug; story 007's omits `Host.kt`, which draws the menu.
+
+## Second check
+
+2026-12-24, app code ac11086, runs r6-full, r6-wind, r6-wide, r6-dusk. Of the 5 earlier PARTLY criteria, **3 are now
+COVERED and 2 stay PARTLY**. The fix for the hidden climber **does not hold** (finding A). Unit tests: 118 run, 0 failed;
+no source file is newer. All nine stamps UNCHANGED; `commit.txt` says ac11086 for all four runs.
+
+| Criterion | Verdict | Why |
+|---|---|---|
+| AC-1 | COVERED | r6-full + r6-wide steps 1 and 2 (0.311, 8.6 s); only the bar's words show. The new wording is fair: rule 15 already made the bar the menu, and no play rule got weaker. But rule 15 does not say "always in view", as the decision log claims. The owner should be told, since the criterion changed after it failed |
+| AC-2 | COVERED | "climber 0 walked back to flag 1, the steep rope still tied" in both runs, 9.8 s after the tug; the recording agrees |
+| AC-S3a | PARTLY | Unchanged: every flag in all four runs logs "0 of 2". Needs a run with a surface in reach, or the headset |
+| AC-S8a | PARTLY | `gentle` now plays (r6-dusk), but `dry` does not play in any r6 run: 25 of 26 on this code. It was last logged in r4-wide, on older code. One full run still names 20. Needs one dry pinch in autoplay, and the text to allow several runs |
+| AC-S8b | COVERED | Volume sent to the player: 0.003 as the warning begins, 0.28 as the blow begins, 0.35 at its end; pan -0.80 or 0.80 by side. r6-wind: menu opened in a warning, sounds paused. Hearing it: DEFERRED |
+| AC-7 | COVERED | r6-full + r6-wide step 9, one slip; r6-wind step 21, held, none. The criterion does not ask that the climber be seen |
+| AC-8 | COVERED | Step 10 in both; r6-wind step 22: fell after 8.0 s, out 4.0 s later. Every r6 rescue was by gaze; lifting by hand is now shown only in `WindTest.lifted4cm_*` |
+| AC-9 | COVERED | Steps 13 and 14 in both; 007/03, 007/04. A real pinch on the button: DEFERRED |
+| AC-10 | COVERED | Step 12 in both with the new menu panel: 7.1 and 7.5 s, daylight equal, climbers moved 0.00000 m |
+| AC-15 | COVERED | The 0.5 s wait is fair: the criterion is about order, not timing. But the climber now hangs about 0.23 m from flag 2 (my calculation), so `hand1_danglingClimber_beatsRopeAndAnchor` no longer has an anchor in the hand zone: it proves "beats the rope" only. Pinching during the skid is untested |
+| AC-S7a | COVERED | 007/01, 007/02, 007/03 and the dusk panel 007/05: same heading, English. The changed "START AGAIN?" and "QUIT THE GAME?" panels have no picture |
+
+**What the fixes broke or left open**
+
+A. **The first climber to slip is still hidden once the wind drops.** r6-full recording, player's eye: Cora is in plain view
+   for about 1.4 s, then the rope swings back and flag 2's ledge covers her head and body; only the hem and boots show until
+   the rescue. 006/01 is taken 0.8 s after the slip, so it misses this. It breaks the new sentence in GDD rule 11.
+   *Why the test passes:* `whoeverSlips_inAnyRoom_*` asks `Party.inSight`, the function the skid itself uses. That models
+   the ledge as an ellipsoid, thin at the top, while `Props.stone` draws it widest at the top rim. *To settle:* model the
+   drawn rim with a margin, test against the drawn shape, and take a still 2 s after the slip.
+B. **The skid moves the slipped climber to the front.** Climber 2, last on the rope, passes the leader and plants flag 3 in
+   r6-full and r6-wide; in r4 it was climber 0. A slip now gains ground. The game designer should decide if that is wanted.
+C. **The first rescue is further away.** In r4-full autoplay reached the climber by hand; in r6-full she was out of its reach
+   and it used gaze. Check on the headset that a new player can still do it.

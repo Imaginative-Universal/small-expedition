@@ -60,3 +60,28 @@ AC-S9a passes at camp and flag 1. At flag 3 it does not hold as well: see item 2
 ## Not shown in these pictures
 
 - The dusk result ("DUSK · FOUR REACHED FLAG 2") and hollow roll-call dots.
+
+## Second look
+
+2026-12-24, new build (007 log: commit ac11086). Opened: 007/01-05, 006/01-05, 009/01-04, 004/02. Emulator only.
+
+- **AC-S7a: PASS.** Menu: ink capitals over one red rule on canvas (007/02). Title 007/01. Result 007/03 and dusk
+  result 007/05, whole and in English. Title to camp rests on the log ("begin pressed"), not on a picture.
+- **AC-S9a: still PASS**, by 004/02 (all six, rope, flags, tent) and 009/01. **Sign-off: 007 and 009 on these two.**
+
+**Settled:** 1 menu heading. 5 slipped climber: in the close-up 006/01 Cora hangs at (502, 820) inside the yellow ring.
+7 menu layout: paper fits, Resume is full red. "Not shown": the dusk result now is.
+**Partly settled:** 3 result panel: all of it is now seen, Ada's dot too, but only with the camera 0.5 m back.
+From the normal eye point it ran off the left edge; no new picture shows that view.
+**Stand, all polish:** 2 far climbers, 4 ledge rim (009/03, 006/01), 6 faint wind (006/03, 05), 8 heavy peg (006/05),
+9 mixed button lettering (007/02, 03), 10 coil by the Menu button (007/04), 11 mustard sun (004/02).
+
+**New, all polish, worst first:**
+1. Only three of the six show on a flag ledge at the end: 007/05 (513, 576) red, blue, yellow; 007/03 (673, 456)
+   the same. The back row seems to stand exactly behind the front row. This is probably the main cause of finding 2.
+   Fix: shift the back row half a space sideways. Do this first: it is the payoff picture.
+2. 006/01: the white "hand here" ring and the yellow rescue ring overlap round Cora, so two signals compete.
+   Hide the white ring while someone dangles.
+3. 007/05 (886, 526): the last sun is the same red as the flags, and sits over the shelf. Keep it orange-red.
+
+**Still not shown:** hollow roll-call dots (both results have all six there).

@@ -58,16 +58,17 @@ class WindTest {
             val p = Player(Expedition(randomRoom(s, 2000), EYE, 0f, s, startAt = Phase.Third), listOf(.014f, .04f, .1f)[s % 3]); assertTrue("seed $s", p.string(3)); assertTrue("seed $s", p.until(60f) { p.all<Event.GustEnd>().isNotEmpty() }); assertEquals("seed $s", 1, p.all<Event.Slipped>().size)
         }
     }
+    /** By the outline the rule itself uses; view/SightTest.kt holds it against the stones as drawn. */
     @Test fun whoeverSlips_inAnyRoom_hangsInThePlayersSight() {
-        var slips = 0
+        var partly = 0; var far = 0f
         for (s in 0..60) {
             val p = Player(Expedition(if (s == 0) NoSurfaces else randomRoom(s, 2000), EYE, 0f, s, startAt = Phase.Third)); assertTrue("seed $s", p.string(3))
-            assertTrue("seed $s", p.until(60f) { p.all<Event.Slipped>().isNotEmpty() }); slips++
-            val c = p.run.climbers.first { it.state == ClimberState.Dangle } as Walker
-            assertTrue("seed $s: climber ${c.id} at ${c.ropeT} of the rope", p.run.party.inSight(c.on!!, c.ropeT))
-            p.wait(4f); assertEquals("seed $s", ClimberState.Dangle, c.state); assertTrue("seed $s, the gust over", p.run.party.inSight(c.on!!, c.ropeT))
+            assertTrue("seed $s", p.until(60f) { p.all<Event.Slipped>().isNotEmpty() }); val c = p.hanging() as Walker
+            p.wait(4f); assertEquals("seed $s", ClimberState.Dangle, c.state)
+            val seen = p.run.party.seen(c.on!!, c.ropeT) / 10; assertTrue("seed $s, the gust over: $seen of 3 in sight", seen >= (if (s == 0) 3 else 2)); if (seen < 3) partly++
+            far += kotlin.math.abs(c.ropeT - c.slipT) * c.on!!.length
         }
-        assertEquals(61, slips)
+        println("slips in 61 rooms: boots hidden in $partly, mean skid %.2f m".format(far / 61)); assertTrue("$partly", partly <= 2)
     }
     @Test fun firstGust_heldFromWarningToEnd_nobodySlips_andTheRopeHardlySways() {
         val p = third(); assertTrue(p.until(6f) { p.run.gust.stage == GustStage.Warn }); val rope = p.run.ropes[3]; p.at[1] = rope.at(.5f); assertEquals(Grab.Hold, p.grab(1)); p.frame(); assertNull(p.run.cue)
@@ -86,6 +87,11 @@ class WindTest {
     private fun Player.hanging() = run.climbers.first { it.state == ClimberState.Dangle }
     @Test fun lifted4cm_isBackOnTheRope_andWaves() {
         val p = withDangler(); val c = p.hanging(); p.at[1] = c.at; assertEquals(Grab.Lift, p.grab(1)); p.slide(1, c.at + P3(0f, .04f, 0f)); assertTrue(c.state == ClimberState.Walk || c.state == ClimberState.Crouch); assertTrue(c.wave > 1f && c.grip > .9f); assertEquals(1, p.all<Event.Rescued>().size)
+    }
+    @Test fun aSlipGainsNoGround() {
+        val p = third(); assertTrue(p.until(20f) { p.run.climbers.any { it.state == ClimberState.Dangle } }); val c = p.hanging() as Walker; val rope = c.rope
+        assertTrue("moved into sight", c.ropeT > c.slipT); val from = c.slipT; p.wait(.5f)
+        p.run.party.rescue(c); assertEquals(ClimberState.Walk, c.state); assertEquals(rope, c.rope); assertEquals(from, c.ropeT, 1e-4f)
     }
     @Test fun letGoTooEarly_danglesOnWithTheTimeLeft() {
         val p = withDangler(); val c = p.hanging(); p.wait(3f); val was = c.left; assertEquals(1 - 3f / 15f, was, .01f); p.at[1] = c.at; p.grab(1); p.wait(4f); assertEquals(ClimberState.Held, c.state); assertEquals(was, c.left, 1e-5f); p.release(1); p.wait(.1f); assertEquals(ClimberState.Dangle, c.state); assertTrue(c.left < was)

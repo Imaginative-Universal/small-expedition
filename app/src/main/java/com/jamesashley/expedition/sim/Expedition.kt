@@ -489,7 +489,7 @@ class Expedition(private val surfaces: Surfaces, eye: P3, yaw: Float, seed: Int,
         if (w.phase == Phase.Done) return null
         val one = w.flags[1]
         if (ghostHand && !tied && pulling == null && one != null) return cue(CueKind.GhostHand, w.coilOn.at, one.at)
-        weather.lesson?.let { if (!it.steady) return cue(CueKind.Rope, restAt(it, 0.5f), null) }
+        weather.lesson?.let { if (!it.steady && party.hanging() == 0) return cue(CueKind.Rope, restAt(it, 0.5f), null) }
         // Flag 2 stands but the way up to it was taken away below: that is where a rope is missing.
         if (w.flags[2]?.planted == true && w.flags[3] == null && one != null) return cue(CueKind.Anchor, one.at, null)
         for (c in party.all) if (c.stray >= tu.strayPulse) c.ledge?.let { return cue(CueKind.Anchor, it.at, null) }
