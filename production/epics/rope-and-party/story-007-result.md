@@ -1,7 +1,7 @@
 # Story 007: Dusk, the result and the panels
 
 > **Epic**: rope-and-party
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Presentation
 > **Type**: UI
 > **Estimate**: M
@@ -25,10 +25,10 @@
 
 *Word for word from the GDD where numbered; AC-S are the story's own.*
 
-- [ ] AC-9 **[A]** A full run with all six at flag 3 shows the result panel. Its Restart, pressed by the fake hand, starts a new run in `Camp` without the title.
-- [ ] AC-10 **[A]** Opening the menu bar for 5 s changes neither daylight nor any climber's position.
-- [ ] AC-19 **[U]** Daylight reaching 0 in `Second` or `Third` gives `Done` with the right flag and count.
-- [ ] AC-S7a **[A]** The title shows the name of the game and leads to the camp; title, result and menu panels are in the poster theme, in English.
+- [x] AC-9 **[A]** A full run with all six at flag 3 shows the result panel. Its Restart, pressed by the fake hand, starts a new run in `Camp` without the title.
+- [x] AC-10 **[A]** Opening the menu bar for 5 s changes neither daylight nor any climber's position.
+- [x] AC-19 **[U]** Daylight reaching 0 in `Second` or `Third` gives `Done` with the right flag and count.
+- [x] AC-S7a **[A]** The title shows the name of the game and leads to the camp; title, result and menu panels are in the poster theme, in English.
 
 ## Implementation Notes
 
@@ -64,9 +64,21 @@
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/RunTest.kt`: must exist and pass
 - Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-007-result/`
 
-**Status**: [ ] Not yet created
+**Status**: [x] In `production/qa/evidence/story-007-result/`, app code 79dc523
 
 ## Dependencies
 
 - Depends on: `production/epics/rope-and-party/story-006-wind.md`
 - Unlocks: None
+
+## Completion Notes
+**Completed**: 2026-12-24
+**Criteria**: 4/4 passing (a real pinch on a panel button: pending owner headset review)
+**Deviations**: ADVISORY: the result panel is near the left edge of the view, and button lettering is mixed (TD-010). ADVISORY: leaving the app does not pause the game (TD-001)
+**Test Evidence**: RunTest (7) and ResultTextTest (9), all passing; autoplay steps 0, 12 to 14, 27 and 29 to 32 in `production/qa/evidence/story-007-result/log.txt`; pictures 01 to 08, opened; AC-S7a PASS by the art-director agent
+**Reviewed by**: /code-review (lead-programmer agent, 05:09: CHANGES REQUIRED; its blocking findings fixed before the first run); criteria checked three times by the qa-lead agent
+
+## Calls beyond the design
+- The menu opens 0.46 m away, in front of the mountain (`kit/Host.kt`) · kept by the lead, pending owner headset review, 2026-12-24
+- Restart and Quit ask first, the safe answer on top; Quit says "This climb will not be kept." (`kit/Host.kt`) · kept by the lead, pending owner headset review, 2026-12-24
+- Words of the result panel, such as "DUSK · FOUR REACHED FLAG 2" (`ui/ResultText.kt`) · kept by the lead, pending owner headset review, 2026-12-24
