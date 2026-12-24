@@ -1,0 +1,57 @@
+# How Small Expedition was built
+
+Notes on how an AI studio of role agents built the first playable slice, kept as it went. Times are local, 24 December
+2026. The full record, one line per event, is `production/experiment-log.md`; decisions are in
+`production/session-logs/decision-log.md`.
+
+## Course
+
+| Time | Step |
+|---|---|
+| 03:43 | Start, in the wrong folder; restarted in the repo root at 03:53, paused about 04:00, resumed 04:16 |
+| 03:47 | The untouched starter app runs on the emulator |
+| 03:47-04:27 | Design: concept, systems index, one system document, architecture, four decision records, nine stories. Reviewed by five roles; the system document was written three times |
+| 04:29 | First line of game code: the simulation's contract (`sim/Api.kt`), then frozen |
+| 04:31-04:58 | Five programmer agents side by side: simulation, view, input and autoplay, sound, panels |
+| 04:51 | First build of the whole game |
+| 05:09 | Code review by the lead-programmer agent: three blocking findings, fixed |
+| 05:17 | First emulator run of the whole game: all steps of the full game reached |
+| 05:28 | Second run: the wind start reaches its end too |
+
+## What worked
+
+- **One frozen contract.** The lead wrote the simulation's types and event list first. Five agents then worked at once
+  without a merge conflict, and the first full build had no errors.
+- **A simulation without the SDK.** The game's rules are plain Kotlin. `tools/studio/simtest.sh` compiles and tests them
+  in about 15 seconds without Gradle; 1,000 wild runs and hundreds of random rooms are part of the normal test run.
+- **Reviews by an agent that did not write the thing.** The first session had marked its own decision records as
+  accepted, naming reviewers who were never asked. Real reviews found SDK claims that were false, a design that could not
+  be won as written, and later three blocking faults in the code that all tests passed over.
+- **Fake hands below the grab code.** Autoplay moves made-up hands and a made-up gaze; everything above that is the code
+  a player uses. The menus are pressed through the panel's real buttons.
+- **Two launches in one emulator session** (`ALSO=` in `tools/emu/check_app.sh`): the full game and a start at the wind.
+
+## What did not
+
+- Agents stop at a 20-turn limit. Two had to be told to go on.
+- The first wind run was recorded for 110 seconds, but the game's day lasts 150: its last step could not be reached.
+- The sun set behind the summit flag. No test looks at that; a screenshot showed it.
+- The lead read the other arm's notes in a shared file by mistake (05:19 in the experiment log).
+
+## What nobody has seen yet
+
+- The game on a headset: real hands, real eyes, comfort, frame rate, how the camp's height feels.
+- An anchor on a real surface outside the unit tests. In the emulator's bedroom every ledge hung in the air.
+- The sounds. The log shows that they load and play; no one has listened to them.
+
+## Kit changes other games could take
+
+For `D:/Source/Repos/FUI-LAB-FINDINGS.md`. Not copied there yet: the other arm of the experiment can read that file.
+
+- `platform/Hands.kt`: a pinch survives a short tracking dropout, with separate distances for closing and opening.
+- `kit/Host.kt`: `ctx.fakeLook` (a made-up gaze next to the made-up hands), `ctx.quit`; `Chapter.paused()` in
+  `Chapters.kt` tells a chapter that the menu is open, so its loops can fall silent.
+- `kit/Press.kt`, and a menu that asks before Restart and Quit: taken from an earlier project.
+- `audio/Sfx.kt`: `loaded(id)`, so a sound that failed to load is seen in the log and not only missed by ear.
+- `scene/Solids.kt`: boxes, tubes, lathes and ropes as opaque flat-shaded quads in one dynamic mesh. Two such meshes, one
+  for what moves and one for what stands still, are never uploaded in the same frame.
