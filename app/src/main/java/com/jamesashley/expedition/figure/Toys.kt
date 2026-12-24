@@ -45,6 +45,13 @@ class Toys(private val paints: Paints) {
                 quad(paint, v) }
             return this
         }
+        /** A flat piece that looks to +z, its corners in a round, counter-clockwise: the paint, and a rim of ink [edge] wide behind it. */
+        fun flat(paint: Int, v: FloatArray, edge: Float = 1.3f): Shape {
+            val n = v.size / 2; var mx = 0f; var my = 0f; for (i in 0 until n) { mx += v[i * 2] / n; my += v[i * 2 + 1] / n }
+            for (lay in 0..1) { fun x(i: Int): Float { val d = v[i * 2] - mx; return v[i * 2] + if (lay == 0) (if (d > 0.01f) edge else if (d < -0.01f) -edge else 0f) else 0f }; fun y(i: Int): Float { val d = v[i * 2 + 1] - my; return v[i * 2 + 1] + if (lay == 0) (if (d > 0.01f) edge else if (d < -0.01f) -edge else 0f) else 0f }
+                val z = lay * 0.9f; var i = 1; while (i < n - 1) { val j = minOf(i + 2, n - 1); quad(if (lay == 0) INK else paint, floatArrayOf(x(0), y(0), z, x(i), y(i), z, x(i + 1), y(i + 1), z, x(j), y(j), z)); i += 2 } }
+            return this
+        }
         /** [bright]: takes no shade, as a lamp's glass. */
         fun done(bright: Boolean = false) = Flesh(0, name, pts.toFloatArray(), idx.toIntArray(), plane.toFloatArray(), rgb.toFloatArray(), BooleanArray(idx.size / 4) { bright })
     }
@@ -65,6 +72,12 @@ class Toys(private val paints: Paints) {
         .box(RED, -6.2f, 27.4f, 11.0f, -4.4f, 29.0f, 11.5f).box(RED, 4.4f, 27.4f, 11.0f, 6.2f, 29.0f, 11.5f).box(SNOW, -7.0f, 34.4f, 8f, 7.0f, 37.4f, 12.2f)
         .box(STONE, -10.5f, 0f, -4f, -1.2f, 4.2f, 12f).box(STONE, 1.2f, 0f, -4f, 10.5f, 4.2f, 12f).done()
     val paw = Shape("paw").box(SNOW, -3.2f, -13f, -3.2f, 3.2f, 1.5f, 3.2f).box(STONE, -3.8f, -18f, -3.8f, 3.8f, -13f, 3.8f).done()
+    /** The signs of [Strokes], round their middles, looking to +z: a ray, a bow beside a hand, a drop, a cloud, a jagged line. */
+    val ray = Shape("ray").flat(YELLOW, floatArrayOf(-1.2f, -5f, 1.2f, -5f, 2.0f, 5f, -2.0f, 5f)).done(true)
+    val bow = Shape("bow").flat(SNOW, floatArrayOf(0f, -6f, 2.4f, -6f, 4.6f, 0f, 2.2f, 0f)).flat(SNOW, floatArrayOf(2.2f, 0f, 4.6f, 0f, 2.4f, 6f, 0f, 6f)).done(true)
+    val drop = Shape("drop").flat(ICE, floatArrayOf(-2.6f, -1.6f, -1.2f, -3.8f, 1.2f, -3.8f, 2.6f, -1.6f, 0f, 4.6f)).done(true)
+    val puff = Shape("puff").flat(SNOW, floatArrayOf(-7f, -1f, -4f, -4.5f, 4f, -4.5f, 7f, -1f, 5f, 3.5f, 0f, 5.5f, -5f, 3.5f)).done(true)
+    val jag = Shape("jag").flat(ICE, floatArrayOf(-1.2f, 4f, 1.2f, 4f, 2.8f, 9f, 0.4f, 9f), 1.1f).flat(ICE, floatArrayOf(0.4f, -1f, 2.8f, -1f, 1.2f, 4f, -1.2f, 4f), 1.1f).flat(ICE, floatArrayOf(-1.2f, -6f, 1.2f, -6f, 2.8f, -1f, 0.4f, -1f), 1.1f).done(true)
     /** The spout goes to +x. */
     val kettle = Shape("kettle").drum(BRASS, -2.6f, 3.9f, 1.6f, 3.1f).drum(INK, 1.6f, 1.4f, 2.8f, 1.0f).box(BRASS, 3.2f, -0.6f, -0.8f, 6.6f, 1.2f, 0.8f).box(INK, -3.2f, 4.2f, -0.7f, 3.2f, 5.6f, 0.7f).box(INK, -3.4f, 1.2f, -0.7f, -2.0f, 5.6f, 0.7f).box(INK, 2.0f, 1.2f, -0.7f, 3.4f, 5.6f, 0.7f).done()
     val cup = Shape("cup").drum(RED, -2.0f, 1.7f, 2.0f, 2.5f, WOOD).done()
@@ -91,7 +104,7 @@ class Toys(private val paints: Paints) {
     val mitten = Shape("mitten").box(SNOW, -3.2f, -1.6f, -2.2f, 3.2f, 0.8f, 2.2f).box(RED, -2.8f, 0.8f, -1.8f, 2.8f, 7.4f, 1.8f).box(RED, -2.0f, 7.4f, -1.5f, 2.0f, 8.8f, 1.5f).box(RED, 2.8f, 2.2f, -1.4f, 5.0f, 5.6f, 1.4f).done()
 
     private companion object { // view/Paint.kt's order
-        const val RED = 0; const val BLUE = 1; const val YELLOW = 2; const val PINE = 4; const val ROPE = 6; const val STONE = 7; const val SNOW = 8; const val CANVAS = 9; const val BRASS = 10; const val INK = 11; const val WOOD = 14
+        const val RED = 0; const val BLUE = 1; const val YELLOW = 2; const val PINE = 4; const val ROPE = 6; const val STONE = 7; const val SNOW = 8; const val CANVAS = 9; const val BRASS = 10; const val INK = 11; const val ICE = 12; const val WOOD = 14
     }
 }
 
@@ -107,8 +120,13 @@ internal class Toybox(private val rig: Rig) {
     private var lent: Flesh? = null; private var away = false; private var kind = 0; private var k = 0f; private val at = FloatArray(6)
     val lentName: String? get() = lent?.name
     val count get() = n
+    /** The signs beside the figure: no things, and never in a hand. */
+    val strokes = Strokes(rig, this)
+    var signs = 0; private set
+    private val sWhat = arrayOfNulls<Flesh>(SIGNS); private val sHow = FloatArray(SIGNS * 6); private val sM = FloatArray(SIGNS * 12)
+    fun sign(f: Flesh, x: Float, y: Float, z: Float, ry: Float, rz: Float, s: Float) { if (signs >= SIGNS || s < 0.05f) return; sWhat[signs] = f; val o = signs * 6; sHow[o] = x; sHow[o + 1] = y; sHow[o + 2] = z; sHow[o + 3] = ry; sHow[o + 4] = rz; sHow[o + 5] = s; signs++ }
 
-    fun clear() { n = 0; lent = null; away = false }
+    fun clear() { n = 0; signs = 0; lent = null; away = false }
 
     /** [hand] [LEFT], [RIGHT] or [NONE] (from between the feet); (x, y, z) from there in the pose's millimetres; turned by [rz], then [rx], then [ry]; [s] times as big, [sy] along its height. */
     fun put(f: Flesh, hand: Int, x: Float, y: Float, z: Float, rx: Float = 0f, ry: Float = 0f, rz: Float = 0f, s: Float = 1f, sy: Float = s) {
@@ -126,6 +144,7 @@ internal class Toybox(private val rig: Rig) {
         for (i in 0 until n) { val o = i * 8; val q = i * 12
             root(m, q, hold[i], mittens, x, y, z, yaw, scale); mat.shift(m, q, how[o] * rig.size, how[o + 1] * rig.size, how[o + 2] * rig.size)
             mat.turnY(m, q, how[o + 4]); mat.turnX(m, q, how[o + 3]); mat.turnZ(m, q, how[o + 5]); val s = how[o + 6] * rig.size; mat.scale(m, q, s, how[o + 7] * rig.size, s) }
+        for (i in 0 until signs) { val o = i * 6; val q = i * 12; root(sM, q, NONE, mittens, x, y, z, yaw, scale); mat.shift(sM, q, sHow[o] * rig.size, sHow[o + 1] * rig.size, sHow[o + 2] * rig.size); mat.turnY(sM, q, sHow[o + 3]); mat.turnZ(sM, q, sHow[o + 4]); val s = sHow[o + 5]; mat.scale(sM, q, s, s, s) }
         val f = lent ?: return; val b = f.bone * 12
         if (kind == OWN) { bones.copyInto(to, 0, b, b + 12); mat.shift(to, 0, 0f, at[1], at[2]); mat.turnX(to, 0, at[3]); return }
         root(to, 0, kind, mittens, x, y, z, yaw, scale); mat.shift(to, 0, at[0] * rig.size, at[1] * rig.size, at[2] * rig.size)
@@ -139,8 +158,9 @@ internal class Toybox(private val rig: Rig) {
 
     fun write(b: Batch, r: Float, g: Float, bl: Float) {
         for (i in 0 until n) b.add(what[i]!!, m, i * 12, r, g, bl)
+        for (i in 0 until signs) b.add(sWhat[i]!!, sM, i * 12, 1f, 1f, 1f)
         val f = lent; if (f != null && !away) b.add(f, to, 0, r, g, bl)
     }
 
-    companion object { const val LEFT = 0; const val RIGHT = 1; const val NONE = 2; private const val OWN = 3; private const val MOST = 5 }
+    companion object { const val LEFT = 0; const val RIGHT = 1; const val NONE = 2; private const val OWN = 3; private const val SIGNS = 5; private const val MOST = 5 }
 }

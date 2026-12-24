@@ -34,7 +34,7 @@ class FigureTest {
             f.run(s, 6f) {
                 for (x in f.bones) assertTrue("${Rig.NAMES[rig.id]} $s", x.isFinite())
                 for ((a, b) in listOf(Bone.ArmL to rig.upper, Bone.ForeR to rig.fore, Bone.ThighL to rig.thigh, Bone.ShinR to rig.shin)) { val o = a.ordinal * 12; val m = f.bones
-                    var n = 0f; for (q in 0 until 3) for (r in 0 until 3) n = max(n, abs(m[o + r * 4 + q])); assertTrue("${Rig.NAMES[rig.id]} $s $a $b: $n", n < 0.001f * 1.25f * Skeleton.STRETCH * 1.05f) }
+                    var n = 0f; for (q in 0 until 3) for (r in 0 until 3) n = max(n, abs(m[o + r * 4 + q])); assertTrue("${Rig.NAMES[rig.id]} $s $a $b: $n", n < 0.001f * 1.25f * (Skeleton.STRETCH + if (a.ordinal < Bone.ThighL.ordinal) Figure.BIG else 0f) * 1.05f) }
             }
         }
     }

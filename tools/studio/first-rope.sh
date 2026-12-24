@@ -27,6 +27,6 @@ rm -rf $W/classes; mkdir -p $W/classes
 "$J" -Xmx768m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
   org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -module-name app_debug -Xfriend-paths=${B/;/,} -cp "$B;$L" -d $W/classes \
   kit/src/main/java/com/jamesashley/expedition/kit/platform/Hands.kt kit/src/main/java/com/jamesashley/expedition/kit/platform/SystemPinch.kt kit/src/main/java/com/jamesashley/expedition/kit/platform/TipLesson.kt kit/src/main/java/com/jamesashley/expedition/kit/PickTargets.kt ${SIM:-$S/sim} $S/play/Grabber.kt $S/play/CampPlacer.kt \
-  $P/stubs $P/com/jamesashley/expedition/play || { echo "FIRST ROPE: DOES NOT COMPILE"; exit 1; }
+  $P/stubs $P/com/jamesashley/expedition/play/{FirstRope,FirstRopeTest,PalmStart}.kt || { echo "FIRST ROPE: DOES NOT COMPILE"; exit 1; }
 # core.jar names a class only the headset has; nothing here calls it, so the check for it is off.
 "$J" -Xmx1g -XX:+UnlockDiagnosticVMOptions -XX:-BytecodeVerificationRemote -cp "$W/classes;$B;$L" org.junit.runner.JUnitCore com.jamesashley.expedition.play.FirstRopeTest 2>&1 | grep -vE "^\s+at (org.junit|java.base|jdk.internal)" | tee $W/result.txt

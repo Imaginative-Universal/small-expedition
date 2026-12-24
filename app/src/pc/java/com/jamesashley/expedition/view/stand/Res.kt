@@ -8,7 +8,7 @@ enum class MeshVertexAttributeType { FLOAT2, FLOAT3, FLOAT4, UBYTE4 }
 enum class PrimitiveType { TRIANGLES }
 enum class MaterialCullingMode { NONE }
 open class Material { fun close() {} }
-class UnlitMaterial : Material() { var c = Color4(1f, 1f, 1f); fun setBaseColor(x: Color4) { c = x }; fun setCullingMode(m: MaterialCullingMode) {}; fun setApplyToneMapping(b: Boolean) {}; companion object { fun create() = UnlitMaterial() } }
+class UnlitMaterial : Material() { var c = Color4(1f, 1f, 1f); var see = 1f; fun setOpacity(o: Float) { see = o }; fun setBaseColor(x: Color4) { c = x }; fun setCullingMode(m: MaterialCullingMode) {}; fun setApplyToneMapping(b: Boolean) {}; companion object { fun create() = UnlitMaterial() } }
 class RawMeshStreamLayout(val bufferSlot: Int, val stride: Int)
 class RawMeshStreamAttribute(val a: MeshVertexAttribute, val t: MeshVertexAttributeType, val isNormalized: Boolean = false, val recordByteOffset: Int = 0)
 class Desc(val stride: Int, val v: Int, val bytes: Boolean) : AutoCloseable { override fun close() {} }

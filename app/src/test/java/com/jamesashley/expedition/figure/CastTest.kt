@@ -9,8 +9,8 @@ class CastTest {
         override var clock = 0f; override var facing = P3(0f, 0f, 1f); override var slope = 0f; override var walked = 0f; override var rope = -1; override var ropeT = 0f; override var grip = 1f; override var left = 1f
         override var cheer = 0f; override var wave = 0f; override var pointing: P3? = null; override var gazing: P3? = null; override var front = false
     }
-    class Fake(override var climbers: List<Climber>) : Run {
-        override var phase = Phase.Climb; override var still = 0f; override val time = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f; override val coilOn: Anchor get() = error("not asked for"); var wires = emptyList<Rope>(); override val ropes get() = wires
+    class Fake(override var climbers: List<Climber>) : Run { override var leg = 0
+        override var phase = Phase.Climb; override var still = 0f; override val time = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f; var tied: Anchor? = null; override val coilOn: Anchor get() = tied ?: error("not asked for"); var wires = emptyList<Rope>(); override val ropes get() = wires
         override var level: Level? = null; override var palm: Palm? = null; override var pull: Pull? = null; override var hover: Hover? = null; override var cue: Cue? = null; override var gust = Gust(GustStage.None, 0f, 1, 0f); override var result: Result? = null; override var anchors: List<Anchor> = emptyList(); override var basket: Basket? = null
         override fun way(flag: Int) = emptyList<Anchor>(); override fun drain(to: MutableList<Event>) {}
     }
@@ -80,6 +80,6 @@ class CastTest {
     /** From the left (side -1) the scarf goes to the player's right. */
     @Test fun step_gustFromTheLeft_blowsScarfRight() {
         val r = Fake(listOf(Man(1))); val c = Cast(Kit.rigs); c.run(r, 0.5f); val o = Bone.Scarf3.ordinal * 12 + 3; val was = c.figures[1].bones[o]
-        r.gust = Gust(GustStage.Blow, 0f, -1, 1f); c.run(r, 1.5f); assertTrue(c.figures[1].bones[o] > was + 0.001f)
+        val h = Bone.Head.ordinal * 12 + 3; val hw = c.figures[1].bones[h]; r.gust = Gust(GustStage.Blow, 0f, -1, 1f); c.run(r, 1.5f); assertTrue("they lean against it", c.figures[1].bones[h] < hw - 0.001f); assertTrue(c.figures[1].bones[o] - c.figures[1].bones[h] > was - hw + 0.001f)
     }
 }

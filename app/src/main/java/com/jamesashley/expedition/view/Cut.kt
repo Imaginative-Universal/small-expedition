@@ -28,8 +28,8 @@ internal class Piece(val part: Part, val pivot: P3, val facets: IntArray, val ke
 
 /** Deals out the facets of a mountain, all in the mountain's own frame. Heavy enough for a thread of its own; knows no SDK. */
 internal object Cutter {
-    /** Facets a mesh: 700 x 176 bytes is 120 KB, what a change of sky uploads in one frame. */
-    const val MOST = 700
+    /** Facets a mesh. Each is made once and never sent again; on the emulator every one costs the main thread 20 to 35 ms, big or small, so few and big ones. */
+    const val MOST = 1400
     /** How high the foot reaches; the rest of the rock grows from there. */
     const val FOOT = 0.05f
     /** How thick a layer of rock is. */

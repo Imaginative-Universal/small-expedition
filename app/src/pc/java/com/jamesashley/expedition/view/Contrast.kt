@@ -28,14 +28,16 @@ fun main(a: Array<String>) {
             last = st.run.time; val eye = FOOT + P3(0f, .45f, .75f); r.start(st.scene.chair(eye, w.toFloat() / h), back); paintAll(root, r); r.into(im, 0, 0)
             for (rope in fresh) { seen += rope.id
                 for (i in 3..37) {
-                    rope.point(i / 40f, v, 0); val p = P3(v[0], v[1], v[2]); val s = r.spot(p) ?: continue; if (!r.open(p, .008f)) continue; rope.point((i + .3f) / 40f, v, 0); val q = r.spot(P3(v[0], v[1], v[2])) ?: continue
+                    rope.point(i / 40f, v, 0); val p = P3(v[0], v[1], v[2]); val s = r.spot(p)?.copyOf() ?: continue; if (!r.open(p, .008f)) continue; rope.point((i + .3f) / 40f, v, 0); val q = r.spot(P3(v[0], v[1], v[2])) ?: continue
                     val dx = q[0] - s[0]; val dy = q[1] - s[1]; val l = sqrt(dx * dx + dy * dy); if (l < .5f) continue; val nx = -dy / l; val ny = dx / l; var lo = 9.0; var hi = -1.0
                     fun at(u: Float, k: Float): Int { val x = (s[0] + dx / l * u + nx * k).toInt(); val y = (s[1] + dy / l * u + ny * k).toInt(); return if (x in 0 until w && y in 0 until h) im.getRGB(x, y) and 0xffffff else back }
-                    var orange = false
-                    for (u in -14..14) for (k in -3..3) { val p2 = at(u.toFloat(), k.toFloat()); if ((p2 shr 16 and 255) > 150 && (p2 and 255) < 60) orange = true }
-                    if (!orange) { missed++; continue }
+                    // Wind blows the drawn rope aside of the reckoned one: the middle of its own orange, across it.
+                    var near = 99; var sum = 0; var num = 0
+                    for (u in -14..14) for (k in -14..14) { val p2 = at(u.toFloat(), k.toFloat()); if ((p2 shr 16 and 255) > 150 && (p2 and 255) < 60 && (p2 shr 8 and 255) in 50..150) { sum += k; num++; near = min(near, kotlin.math.abs(k)) } }
+                    if (num < 6) { missed++; continue }
+                    val off = sum.toFloat() / num; s[0] += nx * off; s[1] += ny * off
                     for (u in -14..14) for (k in -1..1) { val c = lum(at(u.toFloat(), k.toFloat())); lo = min(lo, c); hi = max(hi, c) }
-                    for (k in floatArrayOf(-13f, 13f)) { val c = at(0f, k); if (c == back) continue; val b = lum(c); val best = max(ratio(hi, b), ratio(lo, b)); all += best; if (best < 3) poor += Triple(best, c, "${rope.a.key}-${rope.b.key}") }
+                    for (k in floatArrayOf(-13f, 13f)) { val c = at(0f, k); if (c == back) continue; val b = lum(c); val best = max(ratio(hi, b), ratio(lo, b)); all += best; if (best < 3) { poor += Triple(best, c, "${rope.a.key}-${rope.b.key}"); if (a.size > 1) println("  %s-%s at %d%% %.2f on %06X, rope %.2f to %.2f, beside %.3f, off %.1f, %s".format(rope.a.key, rope.b.key, i * 100 / 40, best, c, lo, hi, b, off, st.scene.sky(st.run.leg))) } }
                 } }
         }
         all.sort(); if (all.isEmpty()) { println("$id: no ropes"); continue }

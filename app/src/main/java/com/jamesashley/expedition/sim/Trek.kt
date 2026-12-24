@@ -29,7 +29,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
             val l = w.add(if (i == 0) AnchorKind.Camp else AnchorKind.Stone, s.at, s.out, false, 0, s.key, rock = true); l.ground = s.ground; ledges[s.key] = l
         }
         w.flags[0] = w.anchors[0]; w.coilOn = w.camp; w.coil = level.legs[0].coil
-        weather.dayLong = if (level.day > 0f) level.day else 1f; weather.blows = { Idea.Wind in level.ideas && w.phase == Phase.Climb }; weather.ahead = tu.gustAhead
+        weather.dayLong = if (level.day > 0f) level.day else 1f; weather.blows = { Idea.Wind in level.ideas && w.phase == Phase.Climb && !(over && !now.flag) }; weather.ahead = tu.gustAhead
     }
     /** Where the party's body is, where it goes to wait, and the next rope a player could tie ([reckon]). */
     internal var main = w.camp; private set
@@ -107,6 +107,10 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         if (now.flag) { if (g.kind == AnchorKind.Stone) g.kind = AnchorKind.Flag; g.flag = n + 1; g.planted = false; w.events.add(Event.FlagShown(g.at, n + 1, 0, w.ways[n + 1].size + 1)) }
     }
 
+    private fun begin() { w.phase = Phase.Climb; if (level.day > 0f) weather.day = 0f; show(0) }
+    /** A hand is there before they are: the climb begins, and those still in the tent come out as fast as they can step on. */
+    private fun hasten() { begin(); var k = 0; for (c in party.all) if (c.state == ClimberState.Tent) c.out = minOf(c.out, tu.palmOn * k++) }
+
     override fun way(flag: Int): List<Anchor> = if (flag in 1..w.last) w.ways[flag] else emptyList()
 
     // ---- the frame ----
@@ -114,7 +118,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     override fun slice(dt: Float) {
         if (w.phase != Phase.Done) {
             time += dt
-            if (w.phase == Phase.Camp && time >= tu.campTime) { w.phase = Phase.Climb; if (level.day > 0f) weather.day = 0f; show(0) }
+            if (w.phase == Phase.Camp && time >= tu.campTime) begin()
             for (r in w.ropes) r.steady = steady(r)
             if (still > 0f) withHob(dt) else { frost.step(dt); waste(dt) }
             groans = frost.ticks; leave(); if (stale()) reckon()
@@ -148,7 +152,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     override fun wants(at: P3, eye: P3, look: P3) = hoist?.let { if (!it.shown.held && it.meant(at, eye, look)) it.shown.handle else null }
     override fun letGoSpecial(hand: Int) { hoist?.letGo(hand) }
     override fun planted(flag: Ledge, by: Walker) {
-        val n = party.all.size; if (leg + 1 < level.legs.size) show(leg + 1) else over = true
+        val n = party.all.size; if (leg + 1 < level.legs.size) show(leg + 1) else { over = true; if (!now.flag) weather.hush() /* home: the storm is done */ }
         if (party.all.size > n) { still = tu.hobStill; hobFor = 0f; met = false; weather.hush() }
         reckon()
     }
@@ -375,7 +379,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     // ---- the palm ----
 
     override fun palm(hand: Int, at: P3?, normal: P3, flat: Float) { carry.feel(hand, at, normal, flat) }
-    override fun before(dt: Float) { lamp.step(dt); hoist?.step(dt); if (w.phase == Phase.Climb || farewell) carry.step(dt) }
+    override fun before(dt: Float) { lamp.step(dt); hoist?.step(dt); if (w.phase == Phase.Climb || farewell) carry.step(dt) else if (w.phase == Phase.Camp && carry.meets(w.camp, dt)) hasten() }
     override fun useless(r: Cord) = r.waste || !r.climbable && !r.zip
     /** By gaze: a ledge pinched and let go again without looking away, or a look from the carved hand's ledge to another. */
     override fun called(p: Tow): Boolean {
@@ -395,7 +399,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     override val idling get() = w.phase == Phase.Climb && (todo?.let { can(it) } == true || pullNow) && !carry.busy && still <= 0f && w.ropes.none { it.waste }
     /** Nothing but the basket is missing. */
     internal val pullNow get() = now.basket && !over && todo == null && hoist?.open == true
-    override val patience get() = if (groans) tu.iceIdle else if (home != null) tu.homeIdle else if (tied) tu.trekIdle else tu.idleHint
+    override val patience get() = if (groans) tu.iceIdle else if (home != null) tu.homeIdle else if (tied) tu.trekIdle else if (level.id == 1) tu.firstHint else tu.idleHint
 
     /** The player can do nothing more until they are over: the next rope is theirs that they still walk on. */
     internal val held get() = !through && !byHand && todo?.let { !can(it) } == true
@@ -414,7 +418,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         if (pullNow && (ghostHand || !hoist!!.known)) hoist!!.shown.let { if (!it.held) return cue(CueKind.GhostHand, it.handle, it.handle + P3(0f, -tu.haulPull / tu.haulNotches * STROKE, 0f)) }
         for (c in party.all) if (c.dark && c.shade >= (if (lamp.taught) tu.lampHint else tu.lampFirst) && c.state == ClimberState.Freeze) return cue(CueKind.Look, c.at, null)
         for (c in party.all) if (c.stray >= tu.strayPulse) c.ledge?.let { return cue(CueKind.Anchor, it.at, null) }
-        return if (!tied && pulling == null) cue(CueKind.Coil, w.coilOn.at, null) else null
+        return if (!tied && pulling == null && !carry.busy) cue(CueKind.Coil, w.coilOn.at, null) else null
     }
 
     private companion object {

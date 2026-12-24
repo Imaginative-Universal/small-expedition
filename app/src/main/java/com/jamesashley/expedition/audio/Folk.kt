@@ -69,6 +69,9 @@ internal val FOLK = arrayOf(
         "m-o -1 5 .40|o-m 5 -3 .55", "m 1 0 .12|_ 0 0 .06|o-m 2 -3 .34"),
 )
 
+/** Who that is, nobody says. B and G over the band's middle: a large mouth, hardly opened, and mostly breath. */
+internal val SOMEBODY = Person("somebody", 784f, 0.80f, 0.30f, 0.018f)
+
 /** [FOLK] by [Word], in that order. */
 private val SPOKEN = Array(FOLK.size * Word.values().size) { Spoken(it / Word.values().size, Word.values()[it % Word.values().size], it) }
 

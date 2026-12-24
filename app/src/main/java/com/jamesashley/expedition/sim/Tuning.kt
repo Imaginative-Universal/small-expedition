@@ -147,6 +147,8 @@ data class Tuning(
     val respawn: Float = 4f,
     /** When the ghost hand helps. Safe: 4-10. */
     val idleHint: Float = 6f,
+    /** The same on expedition 1, where nobody knows yet where to begin: at once, until the first rope is tied. Safe: 0-2. */
+    val firstHint: Float = 0f,
     /** Recovery in the lesson. Safe: 2-5. */
     val autoRecoil: Float = 3f,
     /** Threat of dusk. Safe: 120-240. */

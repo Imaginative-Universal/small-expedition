@@ -13,7 +13,7 @@ import kotlin.math.sqrt
 internal class Thin(s: Skin, private val threads: Int = Skinner.THREADS, private val heavy: (Float, Float, Float) -> Boolean) {
     private val nv = s.points; private val x = DoubleArray(nv * 3) { s.v[it].toDouble() }; private val t = s.t.copyOf()
     private val q = DoubleArray(nv * 10); private val of = arrayOfNulls<IntArray>(nv); private val deg = IntArray(nv)
-    private val alive = BooleanArray(t.size / 3) { true }; 
+    private val alive = BooleanArray(t.size / 3) { true }
     private val stamp = IntArray(nv); private val mark = IntArray(nv)
 
     private fun add(p: Int, a: Double, b: Double, c: Double, d: Double, w: Double) {
@@ -37,8 +37,8 @@ internal class Thin(s: Skin, private val threads: Int = Skinner.THREADS, private
         }
     }
 
-    /** One pair of hands: a heap of edges, cheapest first, and [left] facets of its own to take from. */
-    private inner class Lane(edges: Int, var left: Int, private var tick: Int) {
+    /** One pair of hands: a heap of edges, cheapest first, and [left] facets of its own to take from. With [own] it moves no point but those of strip [r]. */
+    private inner class Lane(edges: Int, var left: Int, private var tick: Int, private val own: IntArray? = null, private val r: Int = 0) {
         private var hc = DoubleArray(edges + 64); private var ha = IntArray(edges + 64); private var hb = IntArray(edges + 64); private var hs = IntArray(edges + 64); private var hn = 0
         val n = DoubleArray(3); private val at = DoubleArray(3)
 
@@ -121,12 +121,12 @@ internal class Thin(s: Skin, private val threads: Int = Skinner.THREADS, private
                 val l = of[a]!!; var m = 0; for (i in 0 until deg[a]) if (alive[l[i]]) l[m++] = l[i]; deg[a] = m
                 stamp[a]++
                 tick++; val me = tick
-                for (i in 0 until m) for (k in 0..2) { val p = t[l[i] * 3 + k]; if (p != a && mark[p] != me) { mark[p] = me; push(a, p) } }
+                for (i in 0 until m) for (k in 0..2) { val p = t[l[i] * 3 + k]; if (p != a && mark[p] != me) { mark[p] = me; if (own == null || own[p] == r) push(a, p) } }
             }
         }
     }
 
-    /** Strips of as many points each along x. A point with a neighbour in another strip stays (-1): so no two threads ever touch the same facet. */
+    /** Strips of as many points each along x. A point with a neighbour in another strip stays (-1), also when its neighbour has been merged: so no two threads ever touch the same facet, and what comes out does not depend on which is first. */
     private fun strips(): IntArray {
         val xs = DoubleArray(nv) { x[it * 3] }; xs.sort(); val cut = DoubleArray(STRIPS - 1) { xs[nv / STRIPS * (it + 1)] }
         val of = IntArray(nv) { p -> var r = 0; while (r < STRIPS - 1 && x[p * 3] >= cut[r]) r++; r }; val out = of.copyOf()
@@ -135,7 +135,7 @@ internal class Thin(s: Skin, private val threads: Int = Skinner.THREADS, private
     }
     private fun strip(r: Int, own: IntArray) {
         var mine = 0; for (f in 0 until t.size / 3) if (own[t[f * 3]] == r || own[t[f * 3 + 1]] == r || own[t[f * 3 + 2]] == r) mine++
-        val w = Lane(mine * 5, mine, 0)
+        val w = Lane(mine * 5, mine, 0, own, r)
         for (f in 0 until t.size / 3) for (k in 0..2) { val a = t[f * 3 + k]; val b = t[f * 3 + (k + 1) % 3]; if (a < b && own[a] == r && own[b] == r) w.push(a, b) }
         w.to((mine * FIRST).toInt())
     }

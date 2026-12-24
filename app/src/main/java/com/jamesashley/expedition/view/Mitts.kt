@@ -2,6 +2,12 @@ package com.jamesashley.expedition.view
 
 import com.jamesashley.expedition.kit.platform.Joint
 import com.jamesashley.expedition.kit.scene.Pen
+import com.jamesashley.expedition.kit.SceneContext
+import com.jamesashley.expedition.kit.scene.Solids
+import com.jamesashley.expedition.kit.scene.place
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.ModelEntity
+import com.pico.spatial.core.ecs.resource.Material
 import com.pico.spatial.core.math.Vector3
 import kotlin.math.sqrt
 
@@ -21,6 +27,18 @@ internal object Mitts {
         pen.paint(Paint.SNOW, 0.86f)
         pen.tube(8f, 10f, 56f, -3f, 1f - gap * 0.4f, 26f, 14f, 10f, 7); pen.tube(-3f, 1f - gap * 0.4f, 26f, 0f, -6f - gap * 0.5f, 1f, 10f, 7f, 7, 2)
         cuff(pen, 35f, 38f, 90f, 0.22f, 0.29f, 0.93f, 24f)
+    }
+
+    /**
+     * A right hand lying open, palm up, in millimetres: the frame's origin is the middle of the palm's skin, the fingers point away (-z), a little apart and
+     * a little bent up at their ends, the thumb to the right.
+     */
+    fun open(pen: Pen) {
+        pen.paint(Paint.SNOW); pen.ball(0f, -14f, 4f, 43f, 14f, 46f, 10, 4)
+        for (i in 0..3) { val x = -30f + 20f * i; val out = (i - 1.5f) * 6f; val long = if (i == 0) 0.78f else if (i == 3) 0.92f else 1f
+            pen.tube(x, -13f, -30f, x + out, -11f, -30f - 44f * long, 11.5f, 10.5f, 8, 0); pen.tube(x + out, -11f, -30f - 44f * long, x + 1.5f * out, -2f, -30f - 76f * long, 10.5f, 8f, 8, 2) }
+        pen.paint(Paint.SNOW, 0.86f); pen.tube(30f, -13f, 22f, 62f, -7f, -6f, 13f, 11f, 8, 0); pen.tube(62f, -7f, -6f, 72f, 0f, -28f, 11f, 8f, 8, 2)
+        cuff(pen, 0f, -14f, 56f, 0f, 0f, 1f, 27f)
     }
 
     /** Hand [k] (0 left, 1 right) from the kit's joints [jp], in metres. Nothing where the hand is not there. */
@@ -60,4 +78,16 @@ internal object Mitts {
         pen.tube(a.x - dx * k, a.y - dy * k, a.z - dz * k, c.x + dx * k, c.y + dy * k, c.z + dz * k, ra, rb, 6, lids)
     }
     private const val OVERLAP = 0.005f
+}
+
+/** The fake player's gloves, in a view of their own: made in autoplay only, for a real player sees real hands. Sent only while a hand is faked, and once more empty. */
+internal class Gloves(private val ctx: SceneContext, root: Entity, meshes: Meshes, mat: Material) {
+    private val m = Solids(CAP, ctx.eye.let { Vector3(it.x, it.y - 0.4f, it.z) }, Vector3(2f, 2f, 2f), "gloves").also { meshes.keep(it.mesh); root.addChild(ModelEntity(it.mesh, mat).place(Vector3(0f, 0f, 0f))) }
+    private var there = false
+    fun draw() {
+        val any = ctx.faking && (ctx.fake[0] != null || ctx.fake[1] != null); if (!any) { hide(); return }
+        m.begin(); m.pen.eye(ctx.eye); for (i in 0..1) if (ctx.fake[i] != null) Mitts.hand(m.pen, ctx.jointPos, i); m.pen.reset(); m.send(); there = true
+    }
+    fun hide() { if (!there) return; there = false; m.begin(); m.send() }
+    private companion object { const val CAP = 400 }
 }

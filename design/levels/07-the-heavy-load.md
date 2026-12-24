@@ -1,19 +1,19 @@
 # 7. The Heavy Load
 
-Sky: Dusk. Time: 90 s. Ideas: Haul, Palm and Zip allowed. Five flags. `haul`: top = lip, bottom = camp, weight 1.
+Sky: Dusk. Time: 90 s at most. Ideas: Haul; Palm allowed. Three flags. `haul`: top = lip, bottom = camp, weight 1.
 
 ## The one idea
-**Haul the stove up, hand over hand. Let go and it slips.**
+**Fitz has hurt his foot. Haul him up, hand over hand. Let go and he slips.**
 
-First 20 seconds: six try to lift a stove twice their size. It does not move. A basket sits under it, a rope goes up through a pulley and hangs down at the front with a red handle. Pull the handle down. The basket rises a notch, clunk. Let go and it creeps back to the notch.
+First 20 seconds: Fitz sits in a basket beside the tent, one foot in a bandage. A rope goes up from him to a pulley and comes down again to one bright handle in front of dark rock. Pull the handle down: he rises a notch, clunk. Let go and he creeps back to the notch.
 
 ## Silhouette and peaks
-A sheer square tower with a low apron at its feet.
+A sheer wall whose top leans out to the left over the basket's way (terrain lane, `Mark.Roof`).
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| tower | -8, 67, -10 | -8, -8 | 24 |
-| apron | 22, 30, -6 | 20, -4 | 24 |
+| behind the flag | 3, 67, -10 | 3, -8 | 26 |
+| apron | 26, 31, -6 | 26, -4 | 22 |
 
 The way as the player sees it from the chair: `production/qa/evidence/m5/ways-from-the-seat.jpg`.
 
@@ -22,50 +22,41 @@ Final numbers, proven in the real rock on 2026-12-24.
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -30 | 8 | 18 | Rock | start, stove and basket |
-| stair | 7 | 16 | 22 | Rock | flag 1 |
-| lip | -12 | 31 | 13 | Rock | flag 2, the basket arrives |
-| knob | 2 | 45 | 16 | Rock | **short cut** |
-| gallery | 36 | 46 | 12 | Rock | the wide way up |
-| window | -32 | 50 | 16 | Snow | wrong way |
-| crown | -7 | 59 | 3 | Rock | flag 5, the highest, Hob's fire |
-| hearth | 27 | 19 | 17 | Rock | flag 3, end of the ride |
-| den | 15 | 32 | 7 | Rock | flag 4 |
+| camp | -31 | 9 | 20 | Rock | start, Fitz in his basket |
+| porch | 7 | 15 | 22 | Rock | the party's way, low in the middle |
+| stair | 29 | 28 | 12 | Rock | flag 1, on the right |
+| lip | -18 | 41 | 12 | Rock | flag 2, straight over the camp: the party and the basket meet |
+| crown | 3 | 58 | 4 | Rock | flag 3, the highest, Hob's fire |
+
+The five ledges are one ring: the basket goes up the left side with nothing before it, the party goes round by the right, and the handle hangs in the open middle, just right of the lip and under it, about 55 cm from the seated eye.
 
 ## Legs
 | Leg | goal | coil (m) | way | rope used | note |
 |---|---|---|---|---|---|
-| 1 | stair | 0.59 | camp, stair | 0.39 |  |
-| 2 | lip | 0.45 | stair, lip | 0.26 | and the basket |
-| 3 | hearth | 0.66 | lip, hearth | 0.42 | zip |
-| 4 | den | 0.36 | hearth, den | 0.20 | strung while the last still ride |
-| 5 | crown | 0.80 | den, gallery, crown | 0.73 | short cut by the knob |
+| 1 | stair | 0.85 | camp, porch, stair | 0.67 | the basket can be pulled from the first second |
+| 2 | lip | 0.68 | stair, lip | 0.50 | and the basket |
+| 3 | crown | 0.42 | lip, crown | 0.28 | all six |
 
-Flag 2 counts only when the party **and** the basket are up (provisional).
+Flag 2 counts only when the party **and** the basket are up, and the way to flag 3 is not shown before: nobody goes on without Fitz (`Trek.reached`).
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-stair 0.59. stair-lip 0.92. lip-hearth zip, falls 12 over 39. hearth-den 0.99. den-gallery 0.86. gallery-crown 0.74. lip-crown 2.62 (red). camp-lip 1.42 (too steep to walk). den-crown 1.43 (too steep to walk). also in leg 5: den-knob-crown, 0.42 m.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-porch 0.54. porch-stair 0.78. stair-lip 0.75. lip-crown 0.98. camp-lip 2.25 (red). stair-crown 1.37 (red). porch-lip 1.23 (too steep to walk). also in leg 1: camp-stair, 0.67 m.
 
-- Wrong way: the window. A soft white ledge, high on the left, looks like a step. It is snow. The rope will not tie and springs back.
-- Short cut in the last leg: den, knob, crown instead of round by the gallery. Small ledge, two short ropes.
-- The order changed on 2026-12-24: the ride comes in the middle and the climb ends on the highest ledge, under the tower, where the party is seen whole.
+- Why the basket: straight up from the camp to the lip is far too steep for a rope. Whoever can walk goes round; Fitz cannot.
+- Short cut: one bold rope from the camp straight to the stair.
+- The old page had nine ledges and five flags, and three strangers called it a tangle (`production/reviews/c2-merged.md`). Gone: knob, gallery, window, hearth, den, and the ride down.
 
 ## Beats
-The table is the first sketch, kept for its jokes; places and order are those of the tables above.
+| What happens | Hands | |
+|---|---|---|
+| Fitz waves from the basket. The handle swings. | **pull down, stroke 1** | |
+| Clunk. Let go: he slips. All gasp. | other hand takes it | tension |
+| The others go round by the right while he rests on his notch. | two ropes, or one bold one | |
+| Flag 1. Back across the wall to the lip. | one rope | |
+| They lean over the lip and cheer each stroke. | the last strokes | rhythm |
+| He tips over the lip. Flag 2. | - | payoff |
+| One rope to the top. A fire ring, still warm. Flag 3. | one rope | |
 
-The film's bot, careful: 50 s by hand, 41 s by gaze. Flags 1, 4 and 5 are new; the beats below are the sketch's, and the ride down is part of the way now. Still short: a second load needs a second `Haul` in `Level`.
-
-| s | What happens | Hands | |
-|---|---|---|---|
-| 0 | Five push the stove. Fitz sits on it. | watch | joke |
-| 6 | The red handle swings. | **pull down, stroke 1** | |
-| 12 | Clunk. Let go: it slips. All six gasp. | other hand takes it | tension |
-| 18 | String camp to stair while the basket rests on its notch. | one rope | |
-| 25 | String stair to lip. | one rope | |
-| 30 | Climbers lean over the lip and cheer each stroke. | strokes 3 to 6 | rhythm |
-| 45 | Basket tips over the lip. The stove lands. Flag 1. | - | payoff |
-| 50 | Evan lights it. Six warm their mittens. | greet one | rest, short |
-| 56 | Leg 2. Try the window, or find the knob. | string | |
-| 76 | Flag 2. A fire ring, still warm. | - | |
+Times by the film's bot: `production/qa/levels-report.md`.
 
 ## Gaze and pinch only
 Look at the handle, pinch, drag down, open. Repeat. One stroke is about 10 cm of drag; six strokes lift it (provisional). Slip back is slow: 3 s per notch.

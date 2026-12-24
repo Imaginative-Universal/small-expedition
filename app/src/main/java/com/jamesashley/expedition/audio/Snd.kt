@@ -232,6 +232,20 @@ internal enum class Snd(
     /** Tea, too hot. */
     SLURP(0.62f, 0.14f, gapMs = 1000, make = { noise(0f, 0.42f, 0.6f, 900f, 3400f) { x -> x * (0.65f + 0.35f * sin(TAU * 13f * x)) }; bend(0.05f, 0.37f, 520f, 1250f, 0.12f) { x -> x }; bend(0.46f, 0.07f, 480f, 300f, 0.4f) { x -> 1f - x } }),
 
+    // Free Climb's own stories, and the six when their mountain comes.
+    /** All six at once: air in, and up it goes. */
+    GASP(0.42f, 0.24f, gapMs = 1000, priority = 3, make = {
+        for (p in 0..5) utter(FOLK[p], "_ 0 0 ${0.012f * ((p * 5) % 6)}|u-a ${p % 3} ${7 + p % 4} .10|a-e ${7 + p % 4} ${9 + p % 3} .15".split("|").map { Syllable(it) })
+        noise(0f, 0.26f, 1.2f, 700f, 3600f) { x -> x * (1f - x) * 4f }
+    }),
+    /** Two who cannot stop laughing, mittens before their mouths. */
+    GIGGLE(0.95f, 0.14f, gapMs = 1000, make = {
+        for ((p, y) in listOf(3 to "i 7 5 .07|_ 0 0 .05|i 6 4 .07|_ 0 0 .05|i 7 5 .07|_ 0 0 .06|i 4 2 .07|_ 0 0 .06|i 2 0 .12", 2 to "_ 0 0 .16|e 7 5 .08|_ 0 0 .06|e 6 4 .08|_ 0 0 .07|e 4 2 .08|_ 0 0 .07|e 2 -1 .13")) utter(FOLK[p], y.split("|").map { Syllable(it) })
+    }),
+    /** Somebody else. */
+    SHY(0.24f, 0.10f, gapMs = 1000, wobble = 0.03f, make = { utter(SOMEBODY, listOf(Syllable("u 1 3 .20"))) }),
+    SHY_WAVES(0.72f, 0.11f, gapMs = 1000, wobble = 0.03f, make = { utter(SOMEBODY, "m-u 3 3 .20|_ 0 0 .05|u 0 0 .42".split("|").map { Syllable(it) }) }),
+
     // From one mountain to the next.
     /** The old one goes down into the snow. */
     SINK(1.8f, 0.34f, priority = 4, wobble = 0.03f, make = {
@@ -277,7 +291,7 @@ internal enum class Snd(
     override fun render(): FloatArray = take(0)
     /** The [n]th take: from 1 on every layer is struck a little differently. */
     fun take(n: Int): FloatArray = Tape(seconds + seam, name.hashCode() + n, if (n == 0) 0f else 1f).also(make).close(seam, peak)
-    override val rest get() = when (this) { HORN, FLIT, OH, STAMP, PHEW, CHATTER -> REST; else -> 0f }
+    override val rest get() = when (this) { HORN, FLIT, OH, STAMP, PHEW, CHATTER, GIGGLE, SHY, SHY_WAVES -> REST; else -> 0f }
 
     override val label = name.lowercase()
 }

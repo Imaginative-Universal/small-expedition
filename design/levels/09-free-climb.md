@@ -28,7 +28,7 @@ Steps:
 3. No rope of the way crosses another in the picture, seated or standing, and none runs behind rock or a ledge.
 4. The way climbs, with at most one leg down. **The last flag is on the highest ledge**, with its own peak 12 cm above it close behind. Decoys stay 10 cm lower.
 5. Every leg: coil = sum of the way's ropes, times the slack below; more where somebody led astray would lack rope for the way on.
-6. A leg that finds no room is thrown again, then the one before it. After 30 throws one idea is left out, after 60 a second and one flag. After 120 an expedition (2, 4, 5 or 7), mirrored; never twice the same in one row.
+6. A leg that finds no room is thrown again, then the one before it. After 30 throws one idea is left out, after 60 a second and one flag. After 120 an expedition (2, 4 or 7; by night 5), mirrored.
 
 ## Getting harder
 | Stage | Ideas | Flags | Coil slack | Day, times a slow reckoning |
@@ -36,7 +36,7 @@ Steps:
 | 1 to 2 | one | 4 | 1.35 | 1.5 |
 | 3 to 4 | two | 5 | 1.25 | 1.35 |
 | 5 to 7 | three | 5 | 1.18 | 1.25 |
-| 8 and up | four | 5 | 1.10 | 1.1 |
+| 8 and up | four | 5 | 1.10 | 1.25 |
 
 ## Rules for mixing
 - Never Ice with Haul in one leg.
@@ -47,7 +47,7 @@ Steps:
 - No idea appears in Free Climb before the player has reached its expedition (provisional).
 
 ## Look
-Sky by seed, in the order Dawn, Noon, Dusk, Night (only with Night), Storm (stage 8 up). Peaks: up to three, each 12 cm above the highest ledge of its side and 14 cm behind it.
+Sky by row and stage (`Skies` in `levels/Free.kt`): never the same twice running; one night among the first three mountains of a row, then one in every four; from stage 8 storms too. Night always comes with the lantern idea, and the lantern never without night. Peaks: up to three, each 12 cm above the highest ledge of its side and 14 cm behind it.
 
 ## As built (`levels/Free.kt`)
 - Judged by the same checker as the eight (`levels/Check.kt`); the numbers of the last long run are in `production/qa/levels-report.md`. Twelve mountains with their ways: `production/qa/evidence/m5/free-climb-ways.jpg` (rides by hand are drawn as ropes there).

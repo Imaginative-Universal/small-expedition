@@ -2,6 +2,7 @@ package com.jamesashley.expedition.figure
 
 import com.jamesashley.expedition.sim.ClimberState
 import com.jamesashley.expedition.sim.P3
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,6 +54,39 @@ class CrewTest {
         val c = Crew(rigs); c.play(2f); c.play(1f, held = true); c.play(0.9f, down = 0f)
         for (f in c.figures) { assertTrue(hypot(f.x - spot.x, f.z - spot.z) in 0.050f..0.105f); assertEquals(1f, f.big, 0.03f) }
         c.play(1.9f, down = 0.9f); assertTrue(c.away); c.play(1.5f); assertEquals(6, c.figures.count { it.visible && it.size > 0.9f })
+    }
+
+    /** The mountain is late: they wait for it outside, never all at the same thing, and are gone before it has them. */
+    @Test fun step_mountainNotThere_stayOutUntilItComes() {
+        val c = Crew(rigs); val peak = spot + P3(-0.05f, 0.5f, -0.3f); val was = HashMap<Int, P3>(); var most = 0f; val seen = HashSet<Deed>(); var pointed = 0; c.play(2f); c.play(1f, held = true)
+        fun go(s: Float, from: Float, rising: Float, each: (Float) -> Unit = {}) { for (i in 1..(s / dt).toInt()) { c.step(dt, spot, false, false, spot, 0.4f, from + i * dt, 0f, 1.2f, 0f, 1f, if (rising < 0f) -1f else rising + i * dt, peak); for (f in c.figures) { if (f.visible) { val p = P3(f.x, f.y, f.z); was[f.id]?.let { most = maxOf(most, it.to(p) / dt) }; was[f.id] = p } else was.remove(f.id); f.deed?.let { seen += it }; if (f.pointing === peak) pointed++ }; each(i * dt) } }
+        go(2f, 0f, -1f); go(9f, 2f, -1f) { assertEquals(6, c.figures.count { it.visible && it.size > 0.9f }); assertTrue("all alike", c.figures.map { it.deed }.toSet().size > 1) }
+        assertFalse(c.away); assertTrue("$seen", seen.containsAll(listOf(Deed.Cold, Deed.High))); assertTrue(pointed > 100); assertFalse(Deed.Boo in seen)
+        go(0.25f, 11f, 0f); assertEquals("${c.figures.map { it.deed }}", 6, c.figures.count { it.deed == Deed.Boo }); go(0.95f, 11.25f, 0.25f); assertTrue("${c.figures.map { it.visible to it.size }}", c.away); assertTrue("$most m/s", most < 3.2f)
+    }
+
+    private fun Crew.ride(seconds: Float, p: Perch, at: P3? = spot, way: (Float) -> P3, look: (Float) -> Unit = {}) { for (i in 1..(seconds / dt).toInt()) { val t = i * dt; p.at = way(t); step(dt, p.at, true, false, at, 0.4f, -1f, 0f, 1.2f, 0f, perch = p); look(t) } }
+
+    @Test fun step_onThePalm_allOnItApartAndDotOnTheRoll() {
+        for (right in listOf(true, false)) { val c = Crew(rigs); val p = Perch(normal = P3(0.1f, 1f, 0f).unit(), ahead = P3(0.3f, 0f, -1f).unit(), right = right); c.play(2f); val was = HashMap<Int, P3>(); var most = 0f; for (f in c.figures) was[f.id] = P3(f.x, f.y, f.z)
+            c.ride(2f, p, way = { rest }) { for (f in c.figures) { val q = P3(f.x, f.y, f.z); most = maxOf(most, was[f.id]!!.to(q) / dt); was[f.id] = q } }; assertTrue("$most m/s", most < 3.2f); assertTrue(c.aboard)
+            for (a in c.figures) { assertTrue("${a.id}", hypot(a.x - rest.x, a.z - rest.z) < 0.065f); assertTrue(a.y > rest.y - 0.008f); for (b in c.figures) if (b.id > a.id) assertTrue("${a.id} and ${b.id}", P3(a.x, a.y, a.z).to(P3(b.x, b.y, b.z)) > 0.026f) }
+            assertTrue(c.figures[Figure.DOT].y > rest.y + 0.02f); assertEquals(1f, c.pack, 0f); assertEquals(1f, c.packBig, 0.001f) }
+    }
+
+    @Test fun step_palmGoesFast_theyHoldOnAndLetGoWhenItIsStill() {
+        val c = Crew(rigs); val p = Perch(); c.play(1f); c.ride(1.5f, p, way = { rest }); assertFalse(c.clings); c.ride(0.6f, p, way = { rest + P3(0.7f * it, 0f, 0f) }); assertTrue(c.clings); assertTrue(c.figures.all { it.deed == Deed.Cling })
+        c.ride(1f, p, way = { rest + P3(0.42f, 0f, 0f) }); assertFalse(c.clings)
+    }
+
+    @Test fun step_palmOverTheOutline_fourOrMorePointAtIt() { val c = Crew(rigs); val p = Perch(); c.play(1f); c.ride(3f, p, way = { spot + P3(0f, 0.08f, 0.05f) }); var most = 0; c.ride(3f, p, way = { spot + P3(0f, 0.08f, 0.05f) }) { most = maxOf(most, c.figures.count { it.pointing != null }) }; assertTrue("$most", most >= 4) }
+
+    @Test fun step_setDownOffThePalm_theyLeapRoundTheTentAndGoIn() {
+        val c = Crew(rigs); val p = Perch(); c.play(1f); c.ride(2f, p, way = { spot + P3(0f, 0.08f, 0.05f) }); c.play(0.9f, down = 0f); assertFalse(c.aboard); for (f in c.figures) assertTrue(hypot(f.x - spot.x, f.z - spot.z) in 0.050f..0.105f); c.play(1.9f, down = 0.9f); assertTrue(c.away)
+    }
+
+    @Test fun step_handComesNear_theyCallItAndStopWhenItLeaves() {
+        val c = Crew(rigs); c.play(3f); assertTrue(c.calls < 0f); c.near(rest + P3(0.1f, -0.2f, 0.1f)); c.play(1f); assertTrue(c.figures.count { it.deed == Deed.Come } >= 5); c.near(rest + P3(0.4f, -0.3f, 0.3f)); c.play(0.1f); assertTrue(c.calls < 0f)
     }
 
     @Test fun write_night_fitsTheMesh() {

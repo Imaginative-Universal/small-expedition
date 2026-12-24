@@ -41,13 +41,22 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     /** What the player's hand [hand] is now; [p] null: no open palm. */
     fun feel(hand: Int, p: P3?, normal: P3, flat: Float) { val o = open[hand]; o.at = p; if (p != null) { o.normal = normal.unit(); o.flat = flat } }
 
-    fun step(dt: Float) {
-        if (!on) return
+    private fun track(dt: Float) {
         for (o in open) {
             val p = o.at; if (p == null) { o.known = false; continue }
             val v = if (o.known) p.to(o.last) / dt else 0f; o.speed += (v - o.speed) * (1 - exp(-dt / SMOOTH)); if (!o.known) o.speed = 0f; o.last = p; o.known = true
         }
-        glide(dt); choose(dt); rests(dt)
+    }
+    private var metFor = 0f
+    /** Before the climb begins: an open palm has lain still beside [l] for `palmDwell`, so that they need not be waited for. */
+    fun meets(l: Ledge, dt: Float): Boolean {
+        if (!on) return false
+        track(dt); choose(dt); val yes = who in 0..1 && at.to(l.at) <= tu.palmTouch && steady >= STAND && still(); if (!yes) who = -1; metFor = if (yes) metFor + dt else 0f; return metFor >= tu.palmDwell
+    }
+
+    fun step(dt: Float) {
+        if (!on) return
+        track(dt); glide(dt); choose(dt); rests(dt)
         if (who < 0) { touch = null; return }
         catch()
         val t = beside(); if (t !== touch) { touch = t; touchFor = 0f; beat = 0f }

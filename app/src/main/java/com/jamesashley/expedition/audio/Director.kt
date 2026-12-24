@@ -159,7 +159,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         if (snd === Snd.PAT) boot(r, p, rate, gain) else { play(snd, p, rate, gain); idleAt = maxOf(idleAt, clock + IDLE_GAP) }
     } }
 
-    private val taleside = Taleside { snd, who, rate, gain -> seen?.climbers?.getOrNull(who)?.at?.let { play(snd, it, rate, gain); idleAt = maxOf(idleAt, clock + IDLE_GAP) } }
+    private val taleside = Taleside({ snd, p -> play(snd, p) }) { snd, who, rate, gain -> seen?.climbers?.getOrNull(who)?.at?.let { play(snd, it, rate, gain); idleAt = maxOf(idleAt, clock + IDLE_GAP) } }
 
     /** Once a frame while the six are at the folded tent, also while the mountain rises already; [fresh]: another tent, they greet again. */
     fun camp(dt: Float, camp: Camp, fresh: Boolean) { if (fresh) tentside.reset(); tentside.step(dt, camp) }
@@ -184,7 +184,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     }
 
     private fun begin(run: Run) {
-        seen = run; clock = 0f; baseYaw = 0f; whirling = false; whirled = 0f; stillTill = 0f; barsTill = 0f; upAt = 0f; whistleIn = WHISTLE_FIRST; strained = null; met = true; palmside.reset(); taleside.reset()
+        seen = run; clock = 0f; cry = 0f; baseYaw = 0f; whirling = false; whirled = 0f; stillTill = 0f; barsTill = 0f; upAt = 0f; whistleIn = WHISTLE_FIRST; strained = null; met = true; palmside.reset(); taleside.reset()
         rising = emit(Snd.RISE, Snd.RISE.level, 0f, 1f); risen = false
         pulling = false; wasTaut = false; speed = 0f; creakIn = 0f; stepIn = 0f
         trodden.fill(0f); roped.fill(false); callAt.fill(0f); was.fill(null); from.fill(null); greeted.fill(false)
@@ -221,9 +221,9 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
                 }
             }
             is Event.GustWarn -> { windSide = e.side; log("wind: rises from the ${if (e.side < 0) "left" else "right"}, pan %.2f".format(sidePan())); if (!rushed) emit(Snd.RUSH, Snd.RUSH.level, sidePan(), 1f); rushed = false; worry(onRope(run), 0.8f) }
-            is Event.GustBlow -> { windSide = e.side; emit(Snd.GUST, Snd.GUST.level, sidePan(), 1f); creakIn = 0.4f }
+            is Event.GustBlow -> { windSide = e.side; gust = emit(Snd.GUST, Snd.GUST.level, sidePan(), 1f); creakIn = 0.4f }
             is Event.GustEnd -> strained?.let { p -> strained = null; place(Snd.EASE, p.x, p.y, p.z, 1f, 1f); val c = onRope(run); if (c >= 0) after(0.45f, Word.THANKS.by(c), 1f, 0.7f, null, c) } // the wind falls by itself
-            is Event.Slipped -> play(Snd.YELP, e.at, voice(e.climber))
+            is Event.Slipped -> { play(Snd.YELP, e.at, voice(e.climber)); cry = CRY }
             is Event.Rescued -> { say(Word.THANKS, e.climber, e.at); after(0.85f, Word.JOY.by(e.climber), 1f, 0.7f, e.at, e.climber) }
             is Event.Fell -> { play(Snd.YELP, e.at, voice(e.climber) * 0.88f, 0.6f); play(Snd.TUMBLE, e.at) }
             is Event.Waved -> say(Word.HELLO, e.climber, e.at)
@@ -248,7 +248,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             }
             is Event.Hauled -> if (e.up) play(Snd.RATCHET, run.basket?.pulley ?: e.at, 0.88f + 0.4f * (run.basket?.up ?: 0f)) else play(Snd.SLIPBACK, e.at)
             is Event.HobFound -> found(run)
-            is Event.Wasted -> tickIn = 0f // [ticks] does the rest, for as long as it pulses
+            is Event.Wasted -> { tickIn = 0f; ticked = 0 } // [ticks] does the rest; another rope says it again
             is Event.Found -> if (clock >= stillTill) { play(Snd.FOUND, e.at); duck(0.45f, 2f) } // Hob is the find himself
         }
     }
@@ -501,6 +501,9 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     }
 
     /** The warning swells on the gust's own side; the blow fills in from the other side too. */
+    /** Seconds for which the wind gives way to a cry for help; the gust's own stream. */
+    private var cry = 0f; private var gust = 0
+
     private fun wind(run: Run, dt: Float) {
         val g = run.gust
         val stage = if (run.result == null) g.stage else GustStage.None // no wind under the result
@@ -514,9 +517,11 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             GustStage.Blow -> { val k = g.strength.coerceIn(0f, 1f); a = 0.65f + 0.35f * k; b = 0.25f + 0.35f * k; rate = 1.05f + 0.15f * k; windSide = g.side }
         }
         val side = sidePan()
-        val glide = if (stage == GustStage.None) 0.7f else 0.2f
-        near.feed(dt, a * Snd.WIND.level, side, rate, glide)
-        body.feed(dt, b * Snd.WIND.level, -side * 0.6f, rate * 0.78f, glide)
+        val give = if (cry > 0f) GIVES else 1f
+        val glide = if (cry > 0f) 0.03f else if (stage == GustStage.None) 0.7f else 0.2f
+        if (cry > 0f) { cry -= dt; out.volume(gust, Snd.GUST.level * Mix.sound * (if (cry > 0f) GIVES else 1f), side) }
+        near.feed(dt, a * give * Snd.WIND.level, side, rate, glide)
+        body.feed(dt, b * give * Snd.WIND.level, -side * 0.6f, rate * 0.78f, glide)
         if (stage != windStage) { // measured, for the log: how loud each wind was as the stage before it ended
             log("wind: $windStage ends, $stage begins: near %.3f, body %.3f, pan %.2f".format(near.volume, body.volume, side)); windStage = stage
         }
@@ -577,7 +582,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             any = true
             if (clock < callAt[i]) continue
             callAt[i] = clock + 0.95f + 1.0f * c.left + 0.25f * rnd.nextFloat()
-            play(Snd.CALL, c.at, VOICE[i] * (1.06f - 0.06f * c.left), 1.2f - 0.3f * c.left)
+            play(Snd.CALL, c.at, VOICE[i] * (1.06f - 0.06f * c.left), 1.2f - 0.3f * c.left); cry = CRY
         }
         return any
     }
@@ -700,6 +705,8 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         const val TOSS = 10
         const val HURRAH = 11
         const val WAITING = 32
+        /** How long the wind gives way to a cry, seconds, and to how much. */
+        const val CRY = 0.45f; const val GIVES = 0.5f
         const val RIDES = 3
         const val WORRY_GAP = 6f
         /** How many cheer for a flag; how many ticks for a rope that is wrong, and how far gone it is when they begin again. */

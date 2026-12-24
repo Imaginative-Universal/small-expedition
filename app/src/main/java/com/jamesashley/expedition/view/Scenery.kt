@@ -52,7 +52,7 @@ internal object Scenery {
 
     /**
      * The night card behind the mountain: ink, flat and opaque, its edge 9 cm outside the outline in eleven soft scallops,
-     * open at the foot; on it stars and a moon. z 0 is its own plane.
+     * open at the foot; on it stars and a moon, or without them the slate sky of a storm. z 0 is its own plane.
      */
     fun card(pen: Pen, m: RockMesh, stars: Boolean) {
         val n = 66; val cy = 0.12f; val r0 = outline(m, n, cy); val span = PI.toFloat() - 2 * LOW; pen.shade = false
@@ -64,7 +64,7 @@ internal object Scenery {
         // Four sheets, each a little wider and one step lighter than the one before it, all of them dark: the sky ends thinly, and never looks like a wall of snow round a cave.
         for (q in 3 downTo 0) {
             val out = STEP * q; val z = -1.5f * q
-            if (q == 0) pen.paint(Paint.INK, 0.45f) else if (q == 1) pen.paint(Paint.INK, 0.80f) else { val b = if (q == 2) Tones.DEEP else Tones.SHADE; pen.color(Paint.SNOW.r * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 0), Paint.SNOW.g * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 1), Paint.SNOW.b * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 2)) }
+            if (!stars) pen.paint(Paint.STONE, 0.13f + 0.06f * q) else if (q == 0) pen.paint(Paint.INK, 0.45f) else if (q == 1) pen.paint(Paint.INK, 0.80f) else { val b = if (q == 2) Tones.DEEP else Tones.SHADE; pen.color(Paint.SNOW.r * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 0), Paint.SNOW.g * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 1), Paint.SNOW.b * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 2)) }
             fun px(i: Int): Float { val a = LOW + span * i / (n - 1); return x(i) + cos(a) * out * (1f + 0.35f * sin(i * 0.9f + q * 2f)) }
             fun py(i: Int): Float { val a = LOW + span * i / (n - 1); return (y(i) + sin(a) * out * (1f + 0.35f * sin(i * 0.9f + q * 2f))).coerceAtLeast(0f) }
             for (i in 0 until n - 1) pen.quad(0f, cy * 1000f, z, px(i), py(i), z, px(i + 1), py(i + 1), z, 0f, cy * 1000f, z, 0f, 0f, 1f)

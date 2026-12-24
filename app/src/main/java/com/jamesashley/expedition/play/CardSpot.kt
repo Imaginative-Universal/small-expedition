@@ -1,6 +1,8 @@
 package com.jamesashley.expedition.play
 
+import com.jamesashley.expedition.sim.AnchorKind
 import com.jamesashley.expedition.sim.P3
+import com.jamesashley.expedition.sim.Run
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -14,10 +16,11 @@ import kotlin.math.sin
 /**
  * A mountain as one eye sees it: how far away the nearest drawn rock, snow or cloud is in each direction. Made from the triangles
  * that are drawn ([pos], nine numbers each, in the mountain's frame, its foot at [foot], turned [yaw]), so it knows ledges, trimming and
- * cloud too. [posts], in the room's frame: where flags, climbers and tents stand up from the rock. Some milliseconds to make: never
- * on the main thread every frame. No SDK; any thread.
+ * cloud too. [posts], in the room's frame: where flags, climbers and tents stand up from the rock. [things], in the room's frame:
+ * whatever else is drawn and must not be before a card ([CardSpot.strung]). Some milliseconds to make: never on the main thread every
+ * frame. No SDK; any thread.
  */
-internal class Sight(pos: FloatArray, foot: P3, yaw: Float, val eye: P3, posts: List<P3> = emptyList()) {
+internal class Sight(pos: FloatArray, foot: P3, yaw: Float, val eye: P3, posts: List<P3> = emptyList(), things: List<CardSpot.Ball> = emptyList()) {
     /** The way to the foot, level: radians, 0 is -z, positive to the left. */
     val ahead = atan2(-(foot.x - eye.x), -(foot.z - eye.z))
     private val rx = cos(ahead); private val rz = -sin(ahead); private val fx = -sin(ahead); private val fz = -cos(ahead)
@@ -37,13 +40,17 @@ internal class Sight(pos: FloatArray, foot: P3, yaw: Float, val eye: P3, posts: 
             if (!gone) fill(u, v, w)
             i += 9
         }
-        for (p in posts) {
-            val dx = p.x - eye.x; val dz = p.z - eye.z; val n = dx * fx + dz * fz - POST; if (n < 0.05f) continue
-            val a = dx * rx + dz * rz; val b = p.y - eye.y; w.fill(n)
-            for (half in 0..1) {
-                u[0] = ((a - POST) / n + WIDE) / CELL; v[0] = (b / n + LOW) / CELL; u[1] = ((a + POST) / n + WIDE) / CELL; v[1] = ((b + TALL) / n + LOW) / CELL
-                u[2] = if (half == 0) u[1] else u[0]; v[2] = if (half == 0) v[0] else v[1]; fill(u, v, w)
-            }
+        for (p in posts) box(p, POST, 0f, TALL, u, v, w)
+        for (b in things) box(b.at, b.r, -b.r, b.r, u, v, w)
+    }
+
+    /** A flat box that faces the eye, [half] to each side of [p] and from [low] to [high] of it, [half] nearer than [p]. */
+    private fun box(p: P3, half: Float, low: Float, high: Float, u: FloatArray, v: FloatArray, w: FloatArray) {
+        val dx = p.x - eye.x; val dz = p.z - eye.z; val n = dx * fx + dz * fz - half; if (n < 0.05f) return
+        val a = dx * rx + dz * rz; val b = p.y - eye.y; w.fill(n)
+        for (k in 0..1) {
+            u[0] = ((a - half) / n + WIDE) / CELL; v[0] = ((b + low) / n + LOW) / CELL; u[1] = ((a + half) / n + WIDE) / CELL; v[1] = ((b + high) / n + LOW) / CELL
+            u[2] = if (k == 0) u[1] else u[0]; v[2] = if (k == 0) v[0] else v[1]; fill(u, v, w)
         }
     }
 
@@ -112,13 +119,112 @@ internal object CardSpot {
         return best
     }
 
-    private fun judge(sight: Sight, c: P3, w: Float, h: Float, look: P3, keep: List<Ball>, cost0: Float, limit: Float): Spot? {
-        val e = sight.eye; val a = atan2(e.x - c.x, e.z - c.z); val rx = cos(a); val rz = -sin(a); val nx = sin(a); val nz = cos(a)
-        // The far corner first: it costs least to know.
+    // ---- the result card
+
+    /** The most from the summit to the far corner of the result card, radians (47 degrees). */
+    const val CARD_TURN = 0.82f
+    /** And the most when there is no place within that, radians (66 degrees). */
+    private const val LAST_TURN = 1.15f
+    /** Beside: its middle at least so far round from the summit, radians (20 degrees); and the highest a last resort goes over the eye, metres. */
+    private const val BESIDE_FROM = 0.35f; private const val ABOVE = 0.38f
+    /**
+     * From the eye to the result card's middle, level: one distance, so that the card is one size on every mountain. The others only
+     * where something drawn is so near that there is no other place.
+     */
+    private val CARD_AWAY = floatArrayOf(0.46f, 0.43f, 0.40f)
+    /** Beside the mountain: at most this share of the card has any of it behind. */
+    private const val BESIDE = 0.2f
+
+    /**
+     * The result card, upright and turned to the eye, with nothing that [sight] knows before it and nobody of [keep] behind it:
+     * beside the mountain, on the side with more room ([side] only breaks a tie); where neither side has room, before the mountain
+     * and low, under the party on the [summit]. All of it within [CARD_TURN] of the summit, and none of it below [floor], the height
+     * of the mountain's foot, where the table is.
+     */
+    fun card(sight: Sight, w: Float, h: Float, summit: P3, keep: List<Ball>, side: Float, floor: Float): Spot? {
+        val e = sight.eye; val dx = summit.x - e.x; val dz = summit.z - e.z; val rise = (summit.y - e.y) / max(0.1f, hypot(dx, dz))
+        for (d in CARD_AWAY) {
+            // Its top just under the party as the eye sees them.
+            // Its top just under the party as the eye sees them; its middle never over the summit, neither beside it nor before it.
+            val low = (rise * d - h / 2 - 0.03f).coerceIn(-0.55f, -0.16f); val level = rise * d
+            search(sight, d, w, h, summit, keep, floor, level, BESIDE_FROM, CARD_TURN, BESIDE) { i, y, turn, over -> over + 0.3f * turn + 0.4f * abs(y - max(low, -0.22f)) + if (i * side < 0f) 0.02f else 0f }?.let { return it }
+            search(sight, d, w, h, summit, keep, floor, level, 0f, CARD_TURN, 1f) { i, y, turn, over -> abs(y - low) + 0.25f * over + 0.15f * turn + if (i * side < 0f) 0.02f else 0f }?.let { return it }
+        }
+        // A table so high that nothing above holds: a longer turn of the head rather than anything in front of the card.
+        for (d in CARD_AWAY) search(sight, d, w, h, summit, keep, floor, ABOVE, 0f, LAST_TURN, 1f) { _, y, turn, _ -> turn + 0.2f * abs(y + 0.2f) }?.let { return it }
+        return null
+    }
+
+    /** The cheapest clear place [d] from the eye; [price] of the step to the side, the height under the eye, the turn and the share with rock behind. */
+    private inline fun search(sight: Sight, d: Float, w: Float, h: Float, look: P3, keep: List<Ball>, floor: Float, /** The highest its middle may be, under the eye; the least step to the side, radians. */ top: Float, from: Float, most: Float, behind: Float, price: (Int, Float, Float, Float) -> Float): Spot? {
+        val e = sight.eye; val mid = atan2(-(look.x - e.x), -(look.z - e.z)); var best: Spot? = null
+        for (i in -STEPS..STEPS) {
+            if (abs(i * STEP) < from) continue
+            val a = mid + i * STEP
+            for (k in 0..34) {
+                val y = ABOVE - 0.03f * k; if (y > top) continue; if (e.y + y - h / 2 < floor) break
+                val c = P3(e.x - sin(a) * d, e.y + y, e.z - cos(a) * d)
+                val turn = turn(e, c, w, h, look); val limit = best?.cost ?: 1e9f
+                if (turn > most || price(i, y, turn, 0f) >= limit || covers(e, c, w, h, keep) > 0) continue
+                val over = over(sight, c, w, h); if (over < 0f || over > behind) continue
+                val cost = price(i, y, turn, over); if (cost < limit) best = Spot(c, turn, over, 0, cost)
+            }
+        }
+        return best
+    }
+
+    /** What the result card may not cover: the [party], half as big again as on the way, the ledge of the last flag [top] and its flag. */
+    fun guard(party: List<P3>, top: P3?): List<Ball> = party.map { Ball(it + P3(0f, 0.025f, 0f), 0.035f) } +
+        (top?.let { listOf(Ball(it + P3(0f, 0.03f, 0f), 0.08f), Ball(it + P3(0f, 0.09f, 0f), 0.05f)) } ?: emptyList())
+
+    /**
+     * All that is drawn on the mountain besides its rock, as balls in the room's frame, for [Sight]: ropes with their knots, pegs,
+     * the flags' cloth (to both sides, as the wind turns it), home's banner, the tent, the basket with its pulley and gallows, and
+     * the climbers. A copy: read on the thread that steps [run], then used on any. Sizes as view/PeakLive and view/PeakView draw them.
+     */
+    fun strung(run: Run, eye: P3): List<Ball> {
+        val out = ArrayList<Ball>(600)
+        fun line(a: P3, b: P3, r: Float) { val n = max(1, (a.to(b) / THREAD).toInt()); for (k in 0..n) out += Ball(a + (b - a) * (k / n.toFloat()), r) }
+        for (rope in run.ropes) { val n = max(8, (rope.length / THREAD).toInt()); for (k in 0..n) out += Ball(rope.at(k / n.toFloat()), ROPE) }
+        for (c in run.climbers) out += Ball(c.at + P3(0f, 0.025f, 0f), 0.03f)
+        for (a in run.anchors) if (a.kind == AnchorKind.Peg) out += Ball(a.at, 0.045f)
+        val level = run.level ?: return out
+        val at = level.ledges.associate { it.key to it.at }
+        /** A flag [half] wide to each side of a pole at [p], [high] in all. */
+        fun flag(p: P3, half: Float, high: Float) {
+            val x = eye.x - p.x; val z = eye.z - p.z; val l = max(0.01f, hypot(x, z)); val right = P3(z / l, 0f, -x / l)
+            var y = 0.02f
+            while (y <= high) { line(p + right * -half + P3(0f, y, 0f), p + right * half + P3(0f, y, 0f), 0.02f); y += 0.03f }
+            line(p, p + P3(0f, high, 0f), 0.008f)
+        }
+        val goal = level.legs.indexOfLast { it.flag }
+        for ((i, leg) in level.legs.withIndex()) if (leg.flag) at[leg.goal]?.let { if (i == goal) flag(it, 0.13f, 0.15f) else flag(it, 0.07f, 0.08f) }
+        if (!level.legs.last().flag) at[level.legs.last().goal]?.let { flag(it, 0.07f, 0.14f) }
+        out += Ball(level.camp.at + P3(0f, 0.035f, 0f), 0.07f)
+        run.basket?.let { b -> out += Ball(b.at + P3(0f, 0.03f, 0f), 0.035f); out += Ball(b.pulley, 0.03f); out += Ball(b.handle, 0.015f); line(b.at, b.pulley, ROPE); line(b.pulley, b.handle, ROPE) }
+        level.haul?.let { haul -> level.ledges.firstOrNull { it.key == haul.top }?.let { l ->
+            val post = l.at + P3(l.out.z, 0f, -l.out.x) * -0.066f + l.out * -0.03f; val hook = l.at + l.out * 0.085f + P3(0f, 0.13f, 0f)
+            line(post, post + P3(0f, 0.15f, 0f), 0.012f); line(post + P3(0f, 0.14f, 0f), hook, 0.012f)
+        } }
+        return out
+    }
+    /** Half the breadth that is kept clear round a rope (it is 4 mm thick, and sways), and the step its points are taken at, metres. */
+    private const val ROPE = 0.012f; private const val THREAD = 0.008f
+
+    // ---- judging a place
+
+    /** From [look] to the furthest corner of the card at [c], radians. */
+    private fun turn(e: P3, c: P3, w: Float, h: Float, look: P3): Float {
+        val a = atan2(e.x - c.x, e.z - c.z); val rx = cos(a); val rz = -sin(a)
         val lx = look.x - e.x; val ly = look.y - e.y; val lz = look.z - e.z; val ll = hypot(hypot(lx, ly), lz); var turn = 0f
         for (k in 0..3) { val u = if (k < 2) -w / 2 else w / 2; val v = if (k % 2 == 0) -h / 2 else h / 2; val x = c.x + rx * u - e.x; val y = c.y + v - e.y; val z = c.z + rz * u - e.z
             turn = max(turn, acos(((x * lx + y * ly + z * lz) / (ll * hypot(hypot(x, y), z))).coerceIn(-1f, 1f))) }
-        var cost = cost0 + 0.7f * turn + 30f * max(0f, turn - TURN); if (cost >= limit) return null
+        return turn
+    }
+
+    /** How many balls of [keep] the card at [c] hides. */
+    private fun covers(e: P3, c: P3, w: Float, h: Float, keep: List<Ball>): Int {
+        val a = atan2(e.x - c.x, e.z - c.z); val rx = cos(a); val rz = -sin(a); val nx = sin(a); val nz = cos(a)
         var covers = 0
         for (b in keep) {
             val x = b.at.x - e.x; val y = b.at.y - e.y; val z = b.at.z - e.z; val toward = x * nx + z * nz; if (toward > -0.02f) continue
@@ -126,14 +232,27 @@ internal object CardSpot {
             val u = (e.x + x * t - c.x) * rx + (e.z + z * t - c.z) * rz; val v = e.y + y * t - c.y; val r = b.r * min(t, 1.5f)
             if (abs(u) < w / 2 + r && abs(v) < h / 2 + r) covers++
         }
-        cost += 20f * covers; if (cost >= limit) return null
+        return covers
+    }
+
+    /** The share of the card at [c] that has something drawn behind it within a metre, 0..1; -1 when something is before it or too near behind. */
+    private fun over(sight: Sight, c: P3, w: Float, h: Float): Float {
+        val a = atan2(sight.eye.x - c.x, sight.eye.z - c.z); val rx = cos(a); val rz = -sin(a)
         var over = 0; val n = (w / GRAIN).toInt() + 1; val m = (h / GRAIN).toInt() + 1
         for (j in 0..m) for (i in 0..n) {
             val u = (w + 2 * RIM) * (i.toFloat() / n - 0.5f); val v = (h + 2 * RIM) * (j.toFloat() / m - 0.5f)
-            val b = sight.behind(c.x + rx * u, c.y + v, c.z + rz * u); if (b < NEARER) return null
+            val b = sight.behind(c.x + rx * u, c.y + v, c.z + rz * u); if (b < NEARER) return -1f
             if (b < 1f) over++
         }
-        val share = over.toFloat() / ((n + 1) * (m + 1)); cost += 0.8f * share
+        return over.toFloat() / ((n + 1) * (m + 1))
+    }
+
+    private fun judge(sight: Sight, c: P3, w: Float, h: Float, look: P3, keep: List<Ball>, cost0: Float, limit: Float): Spot? {
+        // The far corner first: it costs least to know.
+        val turn = turn(sight.eye, c, w, h, look); var cost = cost0 + 0.7f * turn + 30f * max(0f, turn - TURN); if (cost >= limit) return null
+        val covers = covers(sight.eye, c, w, h, keep); cost += 20f * covers; if (cost >= limit) return null
+        val share = over(sight, c, w, h); if (share < 0f) return null
+        cost += 0.8f * share
         return if (cost < limit) Spot(c, turn, share, covers, cost) else null
     }
     private const val STEPS = 26; private const val STEP = (PI / 90).toFloat()

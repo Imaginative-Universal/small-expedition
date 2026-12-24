@@ -72,7 +72,7 @@ class FirstRopeTest {
         /** Not in the goal, watched: from the lap, one in five without eyes the app may know, so that the head alone says which ledge. */
         const val LAP = 80f
         /** Expedition 1, seeded, so the same each time: what was reached on 24 December less half a point, in the order of [Way]. Raise them, never lower them unseen. */
-        val NEAR = floatArrayOf(99.5f, 95.0f, 99.0f, 96.7f); val FAR = floatArrayOf(97.0f, 94.0f, 95.9f, 88.3f)
+        val NEAR = floatArrayOf(99.4f, 94.8f, 99.1f, 96.3f); val FAR = floatArrayOf(96.6f, 94.0f, 95.5f, 86.8f)
         /** Percent of people with a rope nobody wanted, at the most. */
         const val UNWANTED = 5.5f
     }

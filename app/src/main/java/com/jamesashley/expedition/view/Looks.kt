@@ -28,16 +28,22 @@ internal object Looks {
 
     /** As [Tones.of], for expedition [level]. */
     fun of(level: Int, sky: Sky, paint: Int, band: Int, channel: Int): Float {
-        val a = Tones.of(sky, paint, band, channel); val l = look(level, sky) ?: return a
+        val a = Tones.of(sky, paint, band, channel); val dark = dim(level, sky, paint, band); val l = look(level, sky) ?: return a * dark
         val white = paint == Paint.SNOW.ordinal; if (!white && paint != Paint.STONE.ordinal) return a
         val to = if (white) l.snow else if (band == Tones.LIGHT) l.lit else l.rock; val k = if (!white) (when (band) { Tones.LIGHT -> l.litMuch; Tones.MID -> l.midMuch; else -> l.much }) else when (band) { Tones.LIGHT -> l.light; Tones.MID -> l.mid; else -> l.shade }
         val own = if (white) Paint.SNOW else Paint.STONE; val r = own.r * Tones.of(sky, paint, band, 0); val g = own.g * Tones.of(sky, paint, band, 1); val b = own.b * Tones.of(sky, paint, band, 2)
         val same = (R * r + G * g + B * b) / (R * to.r + G * to.g + B * to.b); val mine = of(own, channel)
-        return ((mine * a) * (1f - k) + of(to, channel) * same * k).coerceAtMost(1f) / mine
+        return dark * ((mine * a) * (1f - k) + of(to, channel) * same * k).coerceAtMost(1f) / mine
     }
     /** The four bands of snow, as [Bank] and the drifts take them. */
     fun snow(level: Int, sky: Sky) = FloatArray(12) { of(level, sky, Paint.SNOW.ordinal, it / 3, it % 3) }
 
     private fun of(p: Paint, channel: Int) = when (channel) { 0 -> p.r; 1 -> p.g; else -> p.b }
+    /**
+     * What a sky's rock and snow are darker than [Tones] has them. 8's lit rock under its storm: with the light as it was the rope had 2.8 to 1 on it, not 3.
+     * The night of 5 and 8: so that the lantern's pool is what one sees.
+     */
+    fun dim(level: Int, sky: Sky, paint: Int, band: Int): Float { val rock = paint == Paint.STONE.ordinal; val snow = paint == Paint.SNOW.ordinal
+        return if (level == 8 && sky == Sky.Storm && rock && band == Tones.LIGHT) 0.84f else if (sky == Sky.Night && (level == 5 || level == 8) && (rock || snow)) (if (rock) 0.72f else 0.62f) else 1f }
     private const val R = 0.2126f; private const val G = 0.7152f; private const val B = 0.0722f
 }

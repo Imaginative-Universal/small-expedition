@@ -11,6 +11,19 @@ import kotlin.math.sqrt
 
 /** [MassifChecks] on all eight expeditions, the random ones, the threads and the times: SIM_OUT=long bash tools/studio/simtest.sh terrain.MassifLong */
 class MassifLong : MassifChecks(all, long = true) {
+    /** The rock depends on the level alone: every number of every mesh is the same, however many threads made it and whichever was first. */
+    @Test fun test_same_rock_every_time_on_any_number_of_threads() {
+        fun RockMesh.same(o: RockMesh) = pos.contentEquals(o.pos) && normal.contentEquals(o.normal) && paint.contentEquals(o.paint) && band.contentEquals(o.band) && shade.contentEquals(o.shade) && rock == o.rock
+        fun all(l: Level): Map<String, RockMesh> { val m = Massif(l); return linkedMapOf("rock" to m.mesh, "cloud" to m.cloud, "wall" to m.wall) + TABLES.associate { (n, t) -> n to m.standing(t).mesh } }
+        val was = Skinner.THREADS
+        try {
+            for (l in listOf(Levels.of(8), Levels.of(4), Levels.free(3, 2), Levels.free(3, 9))) {
+                Skinner.THREADS = 1; val first = all(l)
+                for (round in 1..3) for (n in intArrayOf(1, 2, 4)) { Skinner.THREADS = n; for ((k, q) in all(l)) assertTrue("level ${l.id} seed ${l.seed}, $k, $n threads, round $round: ${first[k]!!.count} facets and ${q.count}", first[k]!!.same(q)) }
+            }
+        } finally { Skinner.THREADS = was }
+    }
+
     /** In a Free Climb no two of fifteen mountains in a row wear the same, and no two neighbours share a mark. */
     @Test fun test_free_climb_never_looks_the_same_twice_running() {
         val r = Guise.ROUND; assertEquals(15, r.map { "$it" }.toSet().size)

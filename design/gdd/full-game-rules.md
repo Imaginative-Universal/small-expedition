@@ -18,6 +18,7 @@ The full game's rules where they differ from `rope-and-party.md`; everything not
 6. Pace: `speed` x `trekPace` (0.06 m/s) while there is something left to string. Once the way to the goal is whole they go as quickly as it takes for the last of them to be there in about `trekSoon`, never slower than that and never quicker than `speed` x `trekHurry`. Slopes slow them by `trekSlow`, less than in the slice. While the player can tie nothing until they are across, they hurry over the ropes by the same formula, never slower than `speed` x `trekBehind`, and those behind the others go at `speed` x `trekBehind`, but on a rope never nearer than 1.3 `spacing` to the one before them.
 7. When a flag is planted, only those cheer on the spot who have nowhere to go; whoever still has a way to it walks on at once, cheering.
 8. In the camp everybody has a place of their own, in front of the tent or beside it: clear of tent, lamp, coil and basket, and seen from the seat nobody hides another or the ring to pinch.
+9. A run begins with `campTime`, in which they come out of the tent. On a level with `Idea.Palm` an open palm that has lain still beside the camp for `palmDwell` ends it: the rest come out one every `palmOn` and step on.
 
 ### Rope ends (decision 3)
 1. By hand, first match: a ledge or peg within `catchR` (`catchFirst` for the run's first rope); a surface within `catchR`, rock or room, whichever is nearer; else the rope recoils, free. By gaze: a ledge within `gazeWide`; else the surface looked at; else it recoils.
@@ -39,7 +40,7 @@ The full game's rules where they differ from `rope-and-party.md`; everything not
 4. Without a way to the goal the party goes to the far end of the newest rope from which the coil can still reach the goal, along any further ropes that lead on from there, and waits. So two ropes in a row draw them to the end of the second, in whatever order they were tied. A rope leads away from where most of the climbers stand when it is tied, not from where the stretch began: tied back to its start, it leads there.
 5. The climb goes on from the leg's start; if ropes behind the party were taken away, from the ledge where most of them stand, if the coil gets them on from there.
 6. Whoever is cut off from that ledge for `trekStrand` tumbles off, and after `respawn` comes out there, not at the camp: they lose seconds, not the mountain. The same after a fall.
-7. No pinch for `trekIdle` (`idleHint` before the first rope) with a rope to tie: the ghost hand shows the next one. It starts where the party gathers, and it shows only what can be done now: both ledges are there, the coil has the rope, nothing is in the way. It shows the level's own way as long as the rope for the rest of it is there, else the way that takes the least new rope. A rope that has to come back first pulses instead. Whoever hangs for `hangHint` pulses too. So nobody waits 10 s without an offer, whatever is left to do.
+7. No pinch for `trekIdle` (before the first rope `idleHint`, on expedition 1 `firstHint`: at once) with a rope to tie: the ghost hand shows the next one. It starts where the party gathers, and it shows only what can be done now: both ledges are there, the coil has the rope, nothing is in the way. It shows the level's own way as long as the rope for the rest of it is there, else the way that takes the least new rope. A rope that has to come back first pulses instead. Whoever hangs for `hangHint` pulses too. So nobody waits 10 s without an offer, whatever is left to do.
 8. If the next rope can only be tied from a ledge they have left, they walk back there; before that a too steep rope beside them is tugged at and comes off.
 9. Last resort: with all of the stretch's rope back on the coil and still too little for any way, the coil grows by what is missing.
 
@@ -50,7 +51,7 @@ The full game's rules where they differ from `rope-and-party.md`; everything not
 4. A pinch (near, or by gaze within `gazeWide`) catches him: he goes with the hand and stands on the end's ledge when it opens. An open palm within 0.10 m catches him too, where the palm is in play. Else he lands in snow and is back on that ledge after `flyBack`.
 
 ### Wind (levels with `Idea.Wind`)
-Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` after the climb begins, on a rope that can teach. Whoever falls comes out at the last flag. A gust is certain `gustAhead` before it warns, and says so with its side (`Run.gustIn`, `Run.gustSide`), so that it can be heard before it is seen.
+Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` after the climb begins, on a rope that can teach. Whoever falls comes out at the last flag. A gust is certain `gustAhead` before it warns, and says so with its side (`Run.gustIn`, `Run.gustSide`), so that it can be heard before it is seen. On a last stretch without a flag, the way home, the wind is over once somebody is there: what blows or was coming dies away, and nothing comes after it. With a flag it blows on for those still on the rope.
 
 ### Palm (levels with `Idea.Palm`)
 1. An open palm whose middle is within `palmTouch` of a ledge for `palmDwell`, steady and slower than half `palmCalm`, is beside it. Those who wait there step on, one every `palmOn`, seven at most; not from the goal, nor where a rope leads on already.
@@ -127,6 +128,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 | `wasteTime` | 8 | 5-9 | how long a spoiling rope pulses |
 | `trekStrand` | 6 | 4-8 | help for whoever is cut off |
 | `trekIdle` | 8 | 5-9 | when the ghost hand helps |
+| `firstHint` | 0 | 0-2 | the ghost hand before the first rope of expedition 1 |
 | `homeIdle` | 2.5 | 1.5-4 | the ghost hand on the way home |
 | `palmHint` | 4 | 3-6 | when a loaded hand is shown where to go |
 | `hangHint` | 4 | 3-8 | when somebody who hangs pulses |

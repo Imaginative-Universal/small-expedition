@@ -131,6 +131,7 @@ class Autoplay(game: TheGame) : Actor(game) {
         val what = "the camp put down"
         look = { p.tent }; pause(3f)
         if (ctx.flag("suggest")) { p.place(p.suggest()); pass(1, "$what where the game suggests"); return }
+        if (!gaze && !ctx.flag("pinch") && onTheHand(p)) return
         for (go in 0..2) {
             val to = p.suggest()
             val foot = to.foot + P3(0f, 0.06f, 0f)
@@ -148,6 +149,20 @@ class Autoplay(game: TheGame) : Actor(game) {
             }
         }
         stuck(1, what); p.place(p.suggest())
+    }
+    /** The way the game asks for: an open hand under the waiting tent, a look at the six on it, and down to the place offered. */
+    private suspend fun onTheHand(p: CampPlacer): Boolean {
+        val under = p.showPalm ?: return false
+        look = { p.tent }; right.flat = true; right.want = 0f
+        right.send { under + P3(0.10f, -0.16f, 0.08f) }; arrive(right); right.send(0.8f) { p.showPalm ?: under }; arrive(right)
+        if (!await(3f) { p.palm != null }) { note("nobody steps on the open hand: tent at ${p.tent}, hand at ${right.at}"); right.flat = false; return false }
+        look = { right.at }; right.send(1.6f) { local(-0.03f, -0.15f, -0.30f) }; arrive(right); pause(2.5f)
+        val to = p.suggest().foot; val down = { reach((p.offer?.foot ?: to) + P3(0f, 0.07f, 0f)) }
+        look = { to }; right.send(1.8f) { reach(to + P3(0f, 0.16f, 0f)) }; arrive(right); right.send(0.8f, down); arrive(right)
+        val ok = await(4f) { p.placed != null }
+        if (ok) { val s = p.placed!!; pass(1, "the camp put down from the open hand ${Place.said(s)}, %.2f m from where the game would put it".format(s.foot.to(to))) }
+        else note("not set down from the open hand: hand at ${right.at}, offer ${p.offer?.foot}, settling ${p.settling}")
+        right.park(); return ok
     }
     private fun freePlace() = local(0.34f, -0.42f, -0.24f)
     /** As far toward [p] as an arm goes: a tent let go above a surface falls to it. */
@@ -268,7 +283,7 @@ class Autoplay(game: TheGame) : Actor(game) {
     }
     private var met = false
     /** The last mountain is climbed and all stand at its goal: the game asks for a hand to carry them home on. */
-    private fun homeward() = run.leg == run.level!!.legs.lastIndex && run.cue?.flat == true && run.anchors.minBy { it.at.to(run.cue!!.at) }.let { here(it) == run.climbers.size }
+    private fun homeward() = run.leg == run.level!!.legs.lastIndex && run.cue.let { q -> q != null && q.flat && q.to != null && q.at.to(q.to!!) < 0.25f }
     /** An open palm at the goal until all are aboard, then up to the face with them, and held there while they say goodbye. */
     private suspend fun takeHome() {
         val a = run.anchors.minBy { it.at.to(run.cue!!.at) }; look = { a.at }
@@ -370,7 +385,7 @@ class Autoplay(game: TheGame) : Actor(game) {
 
     private companion object {
         const val SOAK = 40
-        const val ROW = 3
+        const val ROW = 8
         /** Metres a second at which the palm carries them. */
         const val CARRY = 0.22f
         const val LEG_SECONDS = 150f

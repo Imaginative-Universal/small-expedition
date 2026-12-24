@@ -160,7 +160,7 @@ class Figure(val rig: Rig) {
         if (here) {
             move(dt)
             choose()
-            base.rest(); box.clear(); deeds.begin(); act(dt)
+            base.rest(); box.clear(); local(ex, ey, ez); box.strokes.you = atan2(v[0], v[2]); deeds.begin(); act(dt)
             if (blend < 1f) { blend = (blend + dt / blendTime).coerceAtMost(1f); base.mix(from, soft(blend)) }
             shown.set(base)
             onTop(dt)
@@ -174,7 +174,7 @@ class Figure(val rig: Rig) {
         val up = if (onRope && !hanging && state != ClimberState.Fall && state != ClimberState.Zip && state != ClimberState.Fly) ROPE_R else 0f
         val turn = deeds.whirl
         skeleton.solve(shown, x, y + up, z, yaw + turn, scale)
-        if (toys > 0) { mitten(false, mits, 0); mitten(true, mits, 3); box.solve(bones, mits, x, y + up, z, yaw + turn, scale) }
+        if (toys > 0 || box.signs > 0) { mitten(false, mits, 0); mitten(true, mits, 3); box.solve(bones, mits, x, y + up, z, yaw + turn, scale) }
         lag(dt, scale / MM)
         // The lantern, stick and all, in the mitten instead of on the pack.
         if (cap > 0) crowned(scale)
@@ -189,7 +189,7 @@ class Figure(val rig: Rig) {
         // At night, out of the player's light, the lamp on the hood lights the head: small, but nobody is lost on dark rock.
         val own = ((NIGHT - tintR) / 0.2f).coerceIn(0f, 1f); val hr = tintR + (LAMP_R - tintR) * own; val hg = tintG + (LAMP_G - tintG) * own; val hb = tintB + (LAMP_B - tintB) * own; val k = 1f + 0.7f * own
         for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) if (f.bone == Bone.Head.ordinal || f.bone == Bone.Tip.ordinal) b.add(f, m, f.bone * 12, hr, hg, hb) else b.add(f, m, f.bone * 12, tintR * k, tintG * k, tintB * k) }
-        if (toys > 0) box.write(b, tintR, tintG, tintB)
+        if (toys > 0 || box.signs > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)
         guest?.write(b, tintR, tintG, tintB)
         b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, hr, hg, hb)
@@ -241,6 +241,8 @@ class Figure(val rig: Rig) {
         } else down = false
     }
     /** The short way round, -pi..pi. */
+    /** How far a mitten is from where it hangs, and from the ground's height, mm. */
+    private fun out(p: Pose, o: Int, side: Float): Float { val x = p[o] - 8.4f * side; val y = p[o + 1] - 7.8f + p[Pose.HOP]; val z = p[o + 2] - 0.6f; return sqrt(x * x + y * y + z * z) }
     private fun round(a: Float): Float { var d = a % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d }
 
     // ---- what they do
@@ -259,6 +261,8 @@ class Figure(val rig: Rig) {
             // Turned over more than once: the same pose with the fewest turns.
             from.set(base); from[Pose.SPIN] = round(from[Pose.SPIN]); from[Pose.SWING] = round(from[Pose.SWING]); blend = 0f
             blendTime = when (state) { ClimberState.Fall -> if (down) 0.16f else 0.08f; ClimberState.Zip, ClimberState.Fly -> 0.14f; ClimberState.Ride, ClimberState.Freeze -> 0.26f; else -> BLEND }
+            // Broken off head over heels or with the arms thrown far out: the way back takes its time.
+            if (state != ClimberState.Fall) blendTime *= 1f + 0.35f * abs(from[Pose.SPIN]) / PI.toFloat() + (max(out(from, Pose.HAND_L, 1f), out(from, Pose.HAND_R, -1f)) / 60f - 0.2f).coerceIn(0f, 0.6f)
         }
         if (now / ACTS != act / ACTS) spin = 0f
         yaw = round(yaw + deeds.unwind())
@@ -270,7 +274,7 @@ class Figure(val rig: Rig) {
         val kind = act % ACTS
         when (state) {
             ClimberState.Tent -> {}
-            ClimberState.Wait -> when (kind) { 1 -> walk(false); 2 -> cheers(); 3 -> brace(); 4 -> haul(); 5 -> teeter(); 0 -> idle(); else -> { local(mateX, y, mateZ); deeds.pose(Deed.all[kind - DEEDS], deedT, v[0], v[2], deedN) } }
+            ClimberState.Wait -> when (kind) { 1 -> walk(false); 2 -> cheers(); 3 -> brace(dt); 4 -> haul(); 5 -> teeter(); 0 -> idle(); else -> { local(mateX, y, mateZ); deeds.pose(Deed.all[kind - DEEDS], deedT, v[0], v[2], deedN) } }
             ClimberState.Walk -> { walk(true); if (cheer > 0f) armsUp(); if (wild) base[Pose.HOP] += 5f * abs(sin(own * 8f)) }
             ClimberState.Tug -> if (moving > 0.5f) walk(true) else tug()
             ClimberState.Crouch -> crouch()
@@ -343,17 +347,30 @@ class Figure(val rig: Rig) {
     }
 
     /** A gust on a ledge: down, a hand on the hat. Evan is lowest and holds on with both. */
-    private fun brace() {
+    /** The right arm is the one thrown out in the wind: 0..1, and where that goes; below 0 not said yet. */
+    private var outK = -1f; private var outTo = 0f
+    private fun brace(dt: Float) {
         val shake = sin(own * 19f)
+        // All of them against it like one row of bent trees; now and then it pushes them upright, and they lie on it again.
+        val w = sqrt(windX * windX + windZ * windZ); val c = cos(yaw); val s = sin(yaw); val side = if (w < 0.01f) 0f else (windX * c - windZ * s) / w; val on = if (w < 0.01f) 1f else (windX * s + windZ * c) / w
+        val give = 1f - 0.55f * hump(own % 2.3f - 1.7f, 0.12f, 0.3f); val k = soft(w / 0.2f) * give
+        base[Pose.SWING] = 0.40f * side * k; base[Pose.HIP_X] = 0f
         if (id == EVAN) { hip(-3.6f + 0.12f * shake); trunk(0.62f); head(-0.34f, 0.3f * sin(own * 2f)); hat(false, 2.5f); hat(true, 2.5f) }
-        else { hip(-2.0f + 0.15f * shake); trunk(0.34f, 0.05f * shake); head(-0.12f, 0.2f * sin(own * 1.7f)); hat(id != FITZ, 3.6f); base.hand(id == FITZ, if (id == FITZ) -5.4f else 5.4f, 6f, 5f) }
-        base.foot(false, 3.2f, 0f, 2.4f, 0f, 0.1f); base.foot(true, -3.2f, 0f, -2.2f, 0.2f, 0.1f)
+        else {
+            hip(-1.6f + 0.15f * shake); trunk(0.22f - 0.34f * on * k, 0.05f * shake); head(-0.05f, 0.2f * sin(own * 1.7f)); 
+            // Which arm is out goes by the wind; when they turn in it, the hands change places over a moment.
+            if (abs(side) > 0.3f) outTo = if (side > 0f) 1f else 0f else if (outK < 0f) outTo = if (id == FITZ) 1f else 0f
+            outK = if (outK < 0f || blend <= 0f) outTo else outK + (outTo - outK) * min(1f, dt / 0.10f)
+            // One mitten on the hat; the other arm thrown out behind them.
+            base[Pose.LONG] = 0.5f; hat(false, 3.6f); hat(true, 3.6f); base.hand(true, -15.5f, 14.5f + 1.6f * shake, 1f, outK); base.hand(false, 15.5f, 14.5f + 1.6f * shake, 1f, 1f - outK)
+        }
+        base.foot(false, 4.6f, 0f, 1.6f, 0f, 0.2f); base.foot(true, -4.6f, 0f, -1.4f, 0.2f, 0.2f)
     }
 
     /** Pulls along with the player, hand under hand down a rope that is only in their heads; strains when the basket stands still. */
     private fun haul() {
         val u = hauled * HEAVES; val strain = sin(own * 27f); val a = tri(u); val b = tri(u + 0.5f); val k = 0.5f - 0.5f * a
-        hip(-1.4f - 1.2f * k, -1.4f * k); trunk(0.20f - 0.34f * k, 0.05f * strain); head(0.16f + 0.16f * k, 0.1f * sin(own * 1.3f))
+        hip(-1.4f - 1.8f * k, 1.2f - 4.6f * k); trunk(0.46f - 1.02f * k, 0.05f * strain); if (hauled > 0.02f && id % 3 == 1) box.strokes.sweat(own); head(0.16f + 0.16f * k, 0.1f * sin(own * 1.3f))
         base.foot(false, 3.4f, 0f, 3.0f, -0.25f * k, 0.15f); base.foot(true, -3.2f, 0f, -2.4f, 0f, 0.25f)
         base.hand(false, 1.6f, 10.8f + 4.8f * a + 0.25f * strain, 10.4f); base.hand(true, -1.6f, 10.8f + 4.8f * b - 0.25f * strain, 10.4f)
         base[Pose.PACK] = -0.06f * k
@@ -365,8 +382,11 @@ class Figure(val rig: Rig) {
         // Groaning only: on tiptoe, one boot at a time off it and gently down again. Cracked: down and wide.
         val soft = 1f - soft((k - 0.2f) / 0.2f); val step = sin(own * 3.4f)
         hip((-2.6f - 0.8f * k) * (1f - soft) + 0.4f * soft + 0.2f * shake, -0.3f, 0.9f * s); trunk(0.24f - 0.14f * soft, (0.10f + 0.12f * k) * s, 0.10f * c); base[Pose.HOP] = 1.7f * soft
-        base.foot(false, 4.6f - 2.2f * soft, 4.4f * max(0f, step) * soft, 0.8f + 2.0f * max(0f, step) * soft, 0.75f * soft, 0.3f); base.foot(true, -4.6f + 2.2f * soft, 4.4f * max(0f, -step) * soft, -0.4f + 2.0f * max(0f, -step) * soft, 0.75f * soft, 0.3f)
-        base.hand(false, 12.2f, 11.6f + (2.0f + 2.6f * k) * s, 1.4f + 2f * c); base.hand(true, -12.2f, 11.6f - (2.0f + 2.6f * k) * s, 1.4f - 2f * c)
+        base.foot(false, 4.6f - 2.2f * soft, 7.4f * held(step) * soft, 0.8f + 4.2f * held(step) * soft, 0.75f * soft, 0.3f); base.foot(true, -4.6f + 2.2f * soft, 7.4f * held(-step) * soft, -0.4f + 4.2f * held(-step) * soft, 0.75f * soft, 0.3f)
+        // Both arms right out, as on a wire: tipping to the side of the boot that stands, and held there.
+        val tip = held(step) - held(-step); base[Pose.LONG] = 0.75f; base[Pose.SWING] = 0.10f * tip * soft
+        base.hand(false, 17.5f, 15.5f + (2.6f * k) * s - 5.5f * tip * soft, 1.4f + 2f * c); base.hand(true, -17.5f, 15.5f - (2.6f * k) * s + 5.5f * tip * soft, 1.4f - 2f * c)
+        if (id % 2 == 0) box.strokes.sweat(own * 0.8f)
         head(-0.42f, 0.55f * sin(own * 1.9f), 0.05f * shake)
     }
 
@@ -419,6 +439,8 @@ class Figure(val rig: Rig) {
         // Evan looks down at where each rope begins.
         if (id == EVAN && thin && ropeT < 0.18f) { base[Pose.NOD] = -0.62f; base[Pose.TURN] = 0f }
     }
+    /** A swing that stays at its peak for a good part of it, 0..1. */
+    private fun held(s: Float) = soft(s * 1.9f)
     /** From 1 down to -1 on the first half, quickly back on the second. */
     private fun tri(u: Float): Float { val f = u - kotlin.math.floor(u); return if (f < 0.5f) 1f - 4f * f else -1f + 2f * soft((f - 0.5f) * 2f) }
 
@@ -484,28 +506,34 @@ class Figure(val rig: Rig) {
     /** Each in their own way. */
     private fun cheers() {
         // A mitten that stays beside the hood is lost against it at 0.7 m: thrown right up, over the fur, it is the shape that says hooray.
-        val t = own; val pi = PI.toFloat(); base[Pose.LONG] = REACH
+        val t = own; val pi = PI.toFloat(); base[Pose.LONG] = BIG
+        /** Down, up, and there it stays for a third of a second and more: 0..1. */
+        fun peak(every: Float, high: Float, spread: Float): Float {
+            val q = t % every; val h = soft((q - 0.21f) / 0.17f) * (1f - soft((q - 0.82f) / 0.16f)); val dip = hump(q - 0.13f, 0f, 0.12f) + 0.6f * hump(q - 1.02f, 0f, 0.1f)
+            base[Pose.HOP] = high * h * (1f - 0.10f * sin(own * 9f)); base[Pose.SQUASH] = 1f + 0.06f * h - 0.10f * dip; hip(-2.2f * dip - 0.5f * (1f - h))
+            base.foot(false, 2.6f + spread * h, 0f, -1.2f * h, 0.55f * h, 0.1f); base.foot(true, -2.6f - spread * h, 0f, -1.2f * h, 0.55f * h, 0.1f); if (state == ClimberState.Cheer) box.strokes.joy(h, base[Pose.HOP]); return h
+        }
         fun jump(rate: Float, high: Float, spread: Float): Float {
             val h = abs(sin(t * rate)); base[Pose.HOP] = high * h; base[Pose.SQUASH] = 0.90f + 0.15f * soft(h * 1.6f); hip(-0.9f + 0.9f * h)
             base.foot(false, 2.6f + spread * h, 0f, -1.2f * h, 0.55f * h, 0.1f); base.foot(true, -2.6f - spread * h, 0f, -1.2f * h, 0.55f * h, 0.1f); return h
         }
-        if (wild) { val h = jump(8f, 11f, 3f); val w = sin(t * 16f); trunk(-0.12f); base.hand(false, 12.4f + w, 20f + 7f * h, 1.5f); base.hand(true, -12.4f + w, 20f + 7f * h, 1.5f); head(0.28f, 0f, 0.14f * w); return }
+        if (wild) { val h = jump(8f, 11f, 3f); val w = sin(t * 16f); trunk(-0.12f); base.hand(false, 15.5f + w, 20f + 8f * h, 1.5f); base.hand(true, -15.5f + w, 20f + 8f * h, 1.5f); head(0.28f, 0f, 0.14f * w); box.strokes.joy(1f, base[Pose.HOP]); return }
         when (id) {
             // One fist, straight up, again and again.
-            ADA -> { val h = jump(5.2f, 5f, 0.4f); trunk(-0.10f, 0.10f); base.hand(true, -10f, 19f + 9.5f * h, 1.5f); base.hand(false, 8.2f, 7.8f, 1.6f); head(0.30f, 0.1f * sin(t * 2.6f)) }
+            ADA -> { val h = peak(1.25f, 6f, 1.6f); trunk(-0.10f, 0.12f * h); base.hand(true, -10.5f - 2.5f * h, 14f + 20f * h, 1.5f); base.hand(false, 9.4f, 8.2f, 0.6f); head(0.30f, 0.1f * sin(t * 2.6f)) }
             // Hardly leaves the ground: rocks from boot to boot with both arms up.
-            BRAM -> { val s = sin(t * 4.4f); hip(-0.6f, 0f, 1.6f * s); trunk(-0.10f, 0.22f * s); base.foot(false, 3.4f, 2.0f * max(0f, -s), 0f, 0f, 0.35f); base.foot(true, -3.4f, 2.0f * max(0f, s), 0f, 0f, 0.35f)
-                base.hand(false, 12.4f, 24.5f + 2.5f * s, 2f); base.hand(true, -12.4f, 24.5f - 2.5f * s, 2f); head(0.26f, 0f, 0.12f * s) }
+            BRAM -> { val q = sin(t * 3.4f); val s = held(q) - held(-q); hip(-0.6f, 0f, 1.6f * s); trunk(-0.10f, 0.22f * s); base.foot(false, 3.4f, 2.0f * max(0f, -s), 0f, 0f, 0.35f); base.foot(true, -3.4f, 2.0f * max(0f, s), 0f, 0f, 0.35f)
+                base[Pose.SWING] = -0.14f * s; base.hand(false, 17.5f, 26.5f, 2f); base.hand(true, -17.5f, 26.5f, 2f); head(0.26f, 0f, 0.12f * s) }
             // Both arms from side to side.
-            CORA -> { jump(4.8f, 4.5f, 1.4f); val w = sin(t * 4.8f); trunk(-0.05f, 0.22f * w); base.hand(false, 11.6f - 3.2f * w, 26.5f - 2.5f * abs(w), 1.5f); base.hand(true, -11.6f - 3.2f * w, 26.5f - 2.5f * abs(w), 1.5f); head(0.28f, 0f, 0.16f * w) }
+            CORA -> { val h = peak(1.15f, 5f, 2.2f); val q = sin(t * 2.73f); val w = held(q) - held(-q); trunk(-0.05f, 0.20f * w); base.hand(false, 11f + 5.5f * h - 2f * w, 15f + 13f * h, 1.5f); base.hand(true, -11f - 5.5f * h - 2f * w, 15f + 13f * h, 1.5f); head(0.28f, 0f, 0.16f * w) }
             // Twice as high as anyone, like a star; every third one is a somersault.
-            DOT -> { val r = 5.4f; val h = jump(r, 15f, 3.4f); base.hands(9.6f + 3.4f * h, 12f + 13f * h, 1.5f); head(0.25f); val n = t * r / pi; if (n.toInt() % 3 == 2) base[Pose.SPIN] = -TAU * soft((n - n.toInt() - 0.12f) / 0.76f) }
+            DOT -> { val h = peak(1.1f, 15f, 5.4f); base.hands(9.6f + 8f * h, 11f + 12f * h, 1.5f); head(0.25f); val n = t / 1.1f; if (n.toInt() % 3 == 2) base[Pose.SPIN] = -TAU * soft((n - n.toInt() - 0.22f) / 0.60f) }
             // Two fists shaken before his chest, then up they go: it held!
-            EVAN -> { val up = soft((sin(t * 2.4f) - 0.1f) * 3f); val s = sin(t * 20f); jump(7f, 2.6f * up, 0.3f); base[Pose.HIP] -= 1.0f * (1f - up); trunk(0.20f - 0.26f * up)
-                base.hands(5.6f + 6.0f * up, 11.6f + 0.9f * s * (1f - up) + 14f * up, 6.8f - 5f * up); head(0.05f + 0.25f * up) }
+            EVAN -> { val s = sin(t * 20f); val up = peak(1.45f, 3.4f, 1.2f); base[Pose.HIP] -= 1.0f * (1f - up); trunk(0.20f - 0.26f * up)
+                base.hands(5.6f + 11.0f * up, 11.6f + 0.9f * s * (1f - up) + 15f * up, 6.8f - 5f * up); head(0.05f + 0.25f * up) }
             // A deep bow, one arm swept out behind, and up again.
             FITZ -> { val k = soft((sin(t * 2.7f) + 0.35f) * 1.5f); hip(-0.6f * k, -1.6f * k); trunk(-0.12f + 1.05f * k); base.foot(false, 2.6f, 0f, 3.4f, -0.3f * k); base.foot(true, -2.6f, 0f, -1.4f, 0f, 0.3f)
-                base.hand(true, -1f - 10.5f * (1f - k), 7.5f + 18.5f * (1f - k), 6f - 4f * (1f - k)); base.hand(false, 11.6f, 14f + 4f * (1f - k), -5f * k); head(0.24f - 0.62f * k) }
+                base.hand(true, -1f - 14.5f * (1f - k), 7.5f + 20.5f * (1f - k), 6f - 4f * (1f - k)); base.hand(false, 15.5f, 15f + 3f * (1f - k), -7f * k); head(0.24f - 0.62f * k) }
             // A jig: heel and toe, the bare hand high.
             else -> { val s = sin(t * 6.2f); val l = max(0f, s); val r = max(0f, -s); base[Pose.HOP] = 2.6f * abs(s); hip(-0.6f, 0f, 1.0f * s); trunk(-0.10f, 0.12f * s)
                 base.foot(false, 2.6f + 1.5f * l, 3.6f * l, 5.4f * l, -0.6f * l); base.foot(true, -2.6f - 1.5f * r, 3.6f * r, 5.4f * r, -0.6f * r)
@@ -610,22 +638,26 @@ class Figure(val rig: Rig) {
         if (pointK > 0.01f && to != null) { local(to.x, to.y, to.z); val l = sqrt(v[0] * v[0] + (v[1] - 13f) * (v[1] - 13f) + v[2] * v[2]).coerceAtLeast(1f); aim[0] = v[0] / l; aim[1] = (v[1] - 13f) / l; aim[2] = v[2] / l }
         if (pointK > 0.01f) {
             // The whole arm, half as long again, as on a poster; on the side the place is. Two hops to begin with: there!
-            p[Pose.LONG] = max(p[Pose.LONG], REACH * pointK); pointFor += dt; if (pointFor < 0.9f && base[Pose.HOP] < 0.5f) p[Pose.HOP] += 3.2f * abs(sin(pointFor * TAU / 0.9f)) * pointK
+            p[Pose.LONG] = max(p[Pose.LONG], BIG * pointK); pointFor += dt; if (pointFor < 0.9f && base[Pose.HOP] < 0.5f) p[Pose.HOP] += 3.2f * abs(sin(pointFor * TAU / 0.9f)) * pointK
             if (pointK < 0.2f) reach = if (aim[0] < 0.1f) 1f else 0f
             val right = reach > 0.5f; val s = if (right) -1f else 1f
             p[Pose.TWIST] += atan2(aim[0], max(aim[2], 0.2f)).coerceIn(-0.8f, 0.8f) * 0.45f * pointK; p[Pose.LEAN] += 0.10f * pointK
             // Beside the big hood, not through it.
-            var hx = s * 4.2f + aim[0] * ARM; val hy = 13.4f + p[Pose.HIP] + aim[1] * ARM; if (hy > 15f && abs(hx) < 9.4f && aim[2] < 0.75f) hx = s * 9.4f
-            p.hand(right, hx, hy, aim[2] * ARM + 1f, pointK)
+            var hx = s * 4.2f + aim[0] * POINT; val hy = 13.4f + p[Pose.HIP] + aim[1] * POINT; if (hy > 15f && abs(hx) < 9.4f && aim[2] < 0.75f) hx = s * 9.4f
+            p.hand(right, hx, hy, aim[2] * POINT + 1f, pointK)
+            // Weight on the foot that side, the other mitten on the hip: one long line, and nothing else moves.
+            p.hand(!right, -s * 9.2f, 8.4f + p[Pose.HIP], 0.4f, pointK); p[Pose.SWING] += (if (right) 0.10f else -0.10f) * pointK
         } else pointFor = 0f
         if (waveK > 0.01f) {
-            val w = sin(own * (if (id == BRAM) 9f else 13f)); val y0 = p[Pose.HIP]
+            // Right out and up, from one side to the other, and a moment at each: a mitten beside the hood is lost.
+            val q = sin(own * (if (id == BRAM) 6.5f else 8.5f)); val w = held(q) - held(-q); val y0 = p[Pose.HIP]; p[Pose.LONG] = max(p[Pose.LONG], BIG * waveK)
             when (id) {
-                EVAN -> { p.hand(true, -10.2f + 1.3f * w, 18.2f + y0, 4.6f, waveK) } // a small one, close to him
-                CORA -> { p.hand(true, -12.0f + 2.0f * w, 21.5f + y0, 2f, waveK); p.hand(false, 12.0f + 2.0f * w, 21.5f + y0, 2f, waveK); p[Pose.ROLL] += 0.10f * w * waveK }
-                DOT -> { p.hand(true, -11.4f + 2.2f * w, 22f + y0, 2f, waveK); p[Pose.HOP] += 3.4f * abs(sin(own * 7f)) * waveK }
-                else -> p.hand(true, -11.8f + 2.4f * w, 20.5f + y0, 2.4f, waveK)
+                EVAN -> { p.hand(true, -13.6f + 1.8f * w, 20.5f + y0 - 0.8f * w, 3.4f, waveK) } // a small one, for him
+                CORA -> { p.hand(true, -15.0f + 3.4f * w, 26f + y0 + 1.6f * w, 2f, waveK); p.hand(false, 15.0f + 3.4f * w, 26f + y0 - 1.6f * w, 2f, waveK); p[Pose.ROLL] += 0.14f * w * waveK }
+                DOT -> { p.hand(true, -14.5f + 3.6f * w, 26f + y0 + 2f * w, 2f, waveK); p[Pose.HOP] += 3.4f * abs(sin(own * 7f)) * waveK }
+                else -> p.hand(true, -14.8f + 3.8f * w, 25.5f + y0 + 2f * w, 2.4f, waveK)
             }
+            val o = Pose.HAND_R; val yo = box.strokes.you; if (waveK > 0.5f && id != EVAN) box.strokes.wave(waveK, p[o] * cos(yo) - p[o + 2] * sin(yo), p[o + 1] + p[Pose.HOP] + 1f, if (cos(yo) > 0f) -1f else 1f)
             p[Pose.ROLL] += 0.09f * waveK; p[Pose.TWIST] += (gazeYaw * 0.5f).coerceIn(-0.6f, 0.6f) * waveK; p[Pose.TILT] += 0.12f * waveK
         }
         // A mitten to the player's fingertip, as far as it goes, on tiptoe if need be; it stays where the finger was while the arm comes down.
@@ -722,7 +754,9 @@ class Figure(val rig: Rig) {
         /** Acts a state may have; how much longer than usual an arm gets in a cheer; how far from the player's eye a face turns to a friend, radians; pulls a haul. */
         private const val ACTS = 128; private const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
         /** How far a mitten that points is from the shoulder, mm. */
-        private const val ARM = 15f
+        private const val ARM = 15f; private const val POINT = 21f
+        /** The same for an arm that is to be seen across the room. */
+        internal const val BIG = 0.8f
         /** A friend's eyes over their feet, m. */
         private const val EYES = 0.021f
         private const val APPEAR = 0.25f; private const val BLEND = 0.2f

@@ -128,6 +128,55 @@ class StrangerTest {
         }
     }
 
+    // ---- a hand that is there before them ----
+
+    private fun early(): Player { val l = level(ledges("camp -32 9 18", "turret 14 16 21", "knob 37 28 13"), listOf(Leg("turret", .05f, listOf("turret")), Leg("knob", .6f, listOf("knob"))), setOf(Idea.Palm)); return Player(Trek(l, ROCK, EYE, tu, 0), 1f / 72) }
+    @Test fun aHandAtTheCampFromTheStart_hasTheFirstWithinTwoSeconds_andAllWithinFive() {
+        for (late in listOf(0f, .8f, 1.5f)) {
+            val p = early(); val at = p.trek.w.camp.at + P3(.02f, .02f, .06f); while (p.run.time < 12f && p.all<Event.SteppedOnPalm>().size < 6) { p.palm[0] = if (p.run.time >= late) at else null; p.frame() }
+            val on = p.events.filter { it.second is Event.SteppedOnPalm }.map { it.first }; assertEquals(6, on.size); assertTrue("$late: $on", on[0] - late < 2f && on[5] - late < 5f)
+        }
+        // A hand on its way, a hand elsewhere, or a tilted one changes nothing; nor does any on a level without the palm.
+        for (how in 0..2) { val p = early(); val c = p.trek.w.camp.at; p.until(3.5f) { p.palm[0] = if (how == 0) c + P3(.3f * kotlin.math.sin(p.run.time * 6f), .02f, .06f) else if (how == 1) c + P3(.3f, .1f, .1f) else c + P3(.02f, .02f, .06f); p.flat = if (how == 2) .05f else 1f; false }; assertEquals("$how", Phase.Camp, p.run.phase) }
+    }
+    @Test fun whoeverDoesNothing_isShownThePalm_asSoonAsTheyAreOut() {
+        val p = early(); assertTrue(p.until(tu.campTime + .1f) { p.run.phase == Phase.Climb }); assertTrue(p.run.time > tu.campTime - .1f); assertTrue(p.until(.5f) { p.run.cue?.kind == CueKind.GhostHand }); assertTrue(p.run.cue!!.flat); p.wait(20f); assertEquals(CueKind.GhostHand, p.run.cue?.kind)
+    }
+
+    /** Film k12: the ring at the empty tent pulsed while all six rode on the hand. */
+    @Test fun whileTheyRide_theRingAtTheCampIsSilent() {
+        val p = early(); val at = p.trek.w.camp.at + P3(.02f, .02f, .06f); p.palm[0] = at; assertTrue(p.until(6f) { p.run.palm?.aboard == 6 }); var coil = 0
+        for (k in 1..300) { p.palm[0] = at + P3(.0002f, .0006f, .0004f) * k.toFloat(); p.frame(); if (p.run.cue?.kind == CueKind.Coil) coil++ }; assertEquals(6, p.run.palm!!.aboard); assertEquals(0, coil)
+    }
+
+    // ---- the last goal is reached ----
+
+    /** Film k12: a gust came when all were home on 8. Whatever the wind is about to do then, it dies away and does not come back. */
+    @Test fun onceTheLastGoalIsReached_theWindIsOver() {
+        val stages = HashSet<GustStage>(); var told = 0
+        for (k in 0..14) {
+            val p = trek(level(ledges("camp -38 11 19", "gap 38 19 17", "top 6 34 15"), listOf(Leg("gap", 1f, listOf("gap")), Leg("top", .9f, listOf("top"), flag = false)), setOf(Idea.Wind, Idea.Palm))); p.hand("camp", "gap"); assertTrue(p.until(60f) { p.trek.leg == 1 && p.allAt("gap") })
+            p.wait(k * 1.1f); assertNotNull(p.hand("gap", "top")); var was = GustStage.None; var soon = false; assertTrue(p.until(60f) { if (!p.trek.over) { was = p.run.gust.stage; soon = p.run.gustIn < 99f }; p.trek.over }); stages += was; if (soon) told++
+            for (i in 0 until 1200) { assertEquals("$k", GustStage.None, p.run.gust.stage); assertEquals(99f, p.run.gustIn, 0f); p.frame() }
+        }
+        println("wind when it ended: $stages, about to come $told"); assertTrue("$stages", GustStage.Warn in stages || GustStage.Blow in stages)
+    }
+
+    // ---- where to begin ----
+
+    /** Two reviewers and the owner did not know where to begin on 1. */
+    @Test fun onExpedition1_theGhostHandShowsAtOnce_goesWithThePinch_andIsLateAgainOnceARopeIsTied() {
+        for (id in listOf(1, 2)) for (gaze in listOf(false, true)) {
+            val p = trek(level(ledges("camp -32 9 18", "porch 0 14 20", "well 30 22 20"), listOf(Leg("porch", .5f, listOf("porch")), Leg("well", .5f, listOf("well"))), id = id)); p.wait(.1f)
+            if (id == 2) { assertEquals(CueKind.Coil, p.run.cue?.kind); continue }
+            val c = p.run.cue!!; assertEquals(CueKind.GhostHand, c.kind); assertFalse(c.flat); assertTrue(c.at.to(p.on("camp").at) < .001f && c.to!!.to(p.on("porch").at) < .001f)
+            // The pinch takes the rope: gone in that frame, and while it is pulled; it springs back: there again.
+            if (gaze) p.lookAt(p.on("camp").at) else p.at[1] = p.on("camp").at; p.frame(); assertEquals(Grab.Pull, p.grab(1)); p.frame(); assertNull(p.run.cue); p.wait(1f); assertNull(p.run.cue)
+            p.look = p.away; p.slide(1, p.on("camp").at + P3(.12f, .16f, .10f)); p.release(1); p.wait(.2f); assertTrue(p.run.ropes.isEmpty()); assertEquals(CueKind.GhostHand, p.run.cue?.kind)
+            assertNotNull(if (gaze) p.gaze("camp", "porch") else p.hand("camp", "porch")); assertTrue(p.until(20f) { p.trek.leg == 1 && p.allAt("porch") }); val t = p.run.time; assertTrue(p.until(tu.trekIdle + 1f) { p.run.cue?.kind == CueKind.GhostHand }); assertTrue(p.run.time - t > 2f)
+        }
+    }
+
     // ---- the picture at the top ----
 
     /** Found by the bots in Free Climb (seed 1026, stage 3): some went round by a ledge that became the last goal while they stood on it, and were missing in the end. */

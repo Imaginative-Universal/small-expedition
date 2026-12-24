@@ -17,7 +17,7 @@ import kotlinx.coroutines.runBlocking
 internal fun playThrough(id: Int, after: Float, each: (Stage, Bot, Entity, PeakView, Float) -> Unit) {
     val page = Pages.all.first { it.level.id == id }; val rock = Massif(page.level); val st = Stage(page, rock, Base.Top); val run = st.run
     val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = (FOOT + P3(0f, .45f, .75f)).let { Vector3(it.x, it.y, it.z) }
-    val view = PeakView(ctx, root); runBlocking { view.build(run, rock, Stand(FOOT, 0f, Base.Top)); view.finish() }; repeat(200) { view.draw(run, emptyList(), 1 / 60f, 1f) }
+    val view = PeakView(ctx, root); runBlocking { view.build(run, rock, Stand(FOOT, 0f, Base.Top)); view.finish() }; repeat(if (id == 5) 150 else 200) { view.draw(run, emptyList(), 1 / 60f, 1f) }
     var over = -1f; var last: Bot? = null
     st.play(false, Skill.careful, 1) { b -> ctx.eye = Vector3(b.eye.x, b.eye.y, b.eye.z); ctx.look = Vector3(b.look.x, b.look.y, b.look.z); view.draw(run, b.fresh, b.dt, 1f); if (run.result != null) { if (over < 0) over = 0f else over += b.dt }; last = b; each(st, b, root, view, over) }
     val b = last ?: return; val rest = ArrayList<Event>()

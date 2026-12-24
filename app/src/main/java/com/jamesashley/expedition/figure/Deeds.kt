@@ -68,7 +68,9 @@ enum class Deed(val who: Int, val long: Float) {
     /** Free Climb's own: after the cap, thrown on, laughed at, had back; the tower's three storeys, and what is left of it. */
     Leap(-1, 3600f), Fling(-1, 3600f), Laugh(-1, 3600f), Hooray(-1, 3600f), Base(-1, 3600f), Mid(-1, 3600f), Top(-1, 3600f), Heap(-1, 3600f),
     /** Waiting for the mountain ([Crew]): cold feet; how high it will be; and there it is. */
-    Cold(-1, 3600f), High(-1, 3600f), Boo(-1, 3600f);
+    Cold(-1, 3600f), High(-1, 3600f), Boo(-1, 3600f),
+    /** Calls the player's hand ([Crew]): over here! */
+    Come(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

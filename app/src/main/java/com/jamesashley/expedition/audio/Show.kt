@@ -1,5 +1,7 @@
 package com.jamesashley.expedition.audio
 
+import com.jamesashley.expedition.sim.P3
+
 /** What the figures do that the simulation knows nothing of. Read once a frame, after they have moved. */
 internal interface Show {
     /** The summit's scene that is on, 1..8 for the expeditions, more for others; 0 none. */
@@ -20,6 +22,12 @@ internal interface Show {
     fun taleT(who: Int): Float = 0f
     val capFlies: Boolean get() = false
     val capOn: Int get() = -1
+    /** The cap is not the wind's but thrown about. */
+    val teased: Boolean get() = false
+    /** Somebody at the tent: where, null if nobody; seconds since one of the six saw them; seconds since they came out, when all had left, below 0 before. */
+    val guestAt: P3? get() = null
+    val spotted: Float get() = 99f
+    val alone: Float get() = -1f
     /** How often a mitten has met the player's fingertip, and whose it was, -1 nobody's; how often a long look was answered, and by whom. */
     val touches: Int get() = 0
     val touched: Int get() = -1

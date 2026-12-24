@@ -46,7 +46,7 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             // Round the ashes, and the shiver goes from one to the next.
             Deed.Round -> {
                 val lean = ramp(t, 0f, 0.4f) * (1f - ramp(t, 1.2f, 1.4f)); val at = 1.55f + 0.22f * n; val cold = span(t, at, at + 1.3f, 0.12f); val s = sin(t * 41f + n) * cold; val after = ramp(t, at + 1.3f, at + 1.6f)
-                hip(-1.6f * lean - 1.7f * cold - 0.3f, 0f, 0.3f * s); trunk(0.44f * lean + 0.30f * cold + 0.08f, 0.05f * s); feet(3.0f - 1.2f * cold); head(-0.16f * lean - 0.12f * cold, 0.12f * sin(t * 1.4f + n), 0.05f * s)
+                hip(-1.6f * lean - 2.8f * cold - 0.3f, 0f, 1.1f * s); trunk(0.44f * lean + 0.44f * cold + 0.08f, 0.10f * s); box.strokes.shiver(cold, t); feet(3.0f - 1.2f * cold); head(-0.16f * lean - 0.12f * cold, 0.12f * sin(t * 1.4f + n), 0.05f * s)
                 p.hands(5.6f, 6.4f, 7.2f); p.hands(7.4f, 7.6f, 2f, after); p.hand(false, -3.2f + 0.3f * s, 9.6f, 8.6f, cold); p.hand(true, 3.2f + 0.3f * s, 8.0f, 9.2f, cold)
                 if (id == Figure.FITZ) {
                     // His tea, never finished: upside down, and nothing comes out.
@@ -101,7 +101,7 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             // Hats would come off if they could: heads down, and something held before the chest.
             Deed.Bow -> {
                 val on = ramp(t, 0.1f + 0.14f * n, 0.8f + 0.14f * n); val up = if (id == Figure.ADA) ramp(t, 3.0f, 3.5f) else 0f; val breath = sin(t * 1.9f + n)
-                hip(-0.5f + 0.15f * breath); trunk(0.26f * on - 0.22f * up); feet(2.4f, 0f, 0.1f); head(-0.52f * on + 0.86f * up, 0f, 0.05f * breath); p.hands(7.2f, 7.2f, 2.0f); p.hand(true, -1.2f, 8.8f, 8.6f, on); p.hand(false, 1.4f, 7.6f, 8.6f, on)
+                hip(-0.5f + 0.15f * breath); p[Pose.HIP_Z] = -2.2f * (on - up); trunk(0.74f * on - 0.70f * up); feet(2.4f, 0f, 0.1f); head(-0.60f * on + 0.94f * up, 0f, 0.05f * breath); p.hands(7.2f, 7.2f, 2.0f); p.hand(true, -1.2f, 8.8f, 8.6f, on); p.hand(false, 1.4f, 7.6f, 8.6f, on)
                 when (id) {
                     Figure.EVAN -> { p.hands(3.4f, 9.6f, 9.2f, on); box.lend(goggles, Toybox.RIGHT, 3.4f, 0.6f, 1.8f, 0f, 0f, on) }
                     Figure.CORA -> { val eye = span(t, 1.8f, 3.6f, 0.25f); p.hand(true, -3.6f + 0.5f * sin(t * 11f), 18.4f, 9.4f, eye); p[Pose.HIP] += 0.25f * sin(t * 17f) * eye }

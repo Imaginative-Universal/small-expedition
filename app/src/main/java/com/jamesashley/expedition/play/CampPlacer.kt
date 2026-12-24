@@ -27,7 +27,8 @@ import kotlin.math.tan
 /**
  * The folded tent in the hand: it waits in front of the player; pinched at the fingers, or by looking at it and pinching
  * (the hand's own pinch, or the system's when no hand is seen), it is carried, and let go it puts the mountain where [offer]
- * showed it. Also picks the mountain up again ([lift]). Reads the hands, the eyes and the system's pinch from [ctx] itself.
+ * showed it. Or it rides on an open palm held under it ([palm]) until that is lowered to the place and stays, or is turned over
+ * or closed there; turned away in mid-air it goes back to where it waited. Also picks the mountain up again ([lift]). Reads the hands, the eyes and the system's pinch from [ctx] itself.
  * Not to be updated while the game is held, so nothing is placed while the player is away. [level]: the expedition to be
  * climbed; its tallest goal says how high a cloud or a wall carries the mountain ([Camps.under]).
  */
@@ -38,6 +39,21 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         private set
     var held = false
         private set
+    /** An open palm as the ground they stand on: which hand (0 left, 1 right), the middle of its skin, the way out of it, the way its fingers point. */
+    class Palm internal constructor() {
+        var hand = 0; internal set
+        var at = P3.ZERO; internal set
+        var normal = P3.UP; internal set
+        var ahead = P3(0f, 0f, -1f); internal set
+    }
+    private val ride = Palm()
+    /** The palm that carries the tent and the six, else null: [held] is true too then. Moves each frame; the same object while it lasts. */
+    val palm: Palm? get() = if (held && by == By.Palm) ride else null
+    /** Where a ghost hand should show itself OPEN, palm up, middle of the palm here: under the waiting tent. Null once it is taken or a hand comes. */
+    var showPalm: P3? = null
+        private set
+    /** 0..1: how nearly the palm has stood still long enough over [offer] to set it down, for the view to show. */
+    val settling get() = if (palm == null) 0f else (calm / SETTLE).coerceIn(0f, 1f)
     /** A pinch now would take the tent: show it so. */
     var hot = false
         private set
@@ -48,10 +64,15 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
     var placed: Stand? = null
         private set
 
-    private enum class By { Hand, Look, System }
+    private enum class By { Hand, Look, System, Palm }
     private var by = By.Hand
     private var hand = -1
     private var lost = 0f
+    private val reads = arrayOf(PalmRead(), PalmRead())
+    /** Seconds each palm has been open under the tent; since the palm took it; that it has stood still low over the offer, and where. */
+    private val under0 = FloatArray(2); private var rode = 0f; private var calm = 0f; private var stay = P3.ZERO
+    /** Where it was low over the offer when last seen open: turned or closed there it is set down. */
+    private var over = false
     /** From the pinch to the tent as it was taken; melts away as it is carried. */
     private var grip = P3.ZERO
     private val shut = BooleanArray(2) { true }
@@ -77,19 +98,21 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
     fun lift(from: Stand) { reset(); tent = toward(from, 0.2f, 0.12f); home = tent; Log.i(Kit.TAG, "camp: picked up from ${say(from)}") }
 
     /** Starts over with the tent in front of the player. */
-    fun reset() { turn++; held = false; hot = false; placed = null; offer = null; home = null; past.clear(); hand = -1; stale.fill(true); seenPinch = ctx.pinch.count; astray = 0f; met = 0f }
+    fun reset() { turn++; held = false; hot = false; placed = null; offer = null; home = null; past.clear(); hand = -1; stale.fill(true); seenPinch = ctx.pinch.count; astray = 0f; met = 0f; under0.fill(0f); showPalm = null }
 
     fun update(dt: Float) {
         if (placed != null) return
         val eye = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val look = P3(ctx.look.x, ctx.look.y, ctx.look.z)
         // Held a while (the menu, or away): a pinch from before does not count, and what was carried stays where it is.
-        if (ctx.time - last > 0.15f) { stale.fill(true); seenPinch = ctx.pinch.count; if (held) drop("the game was held") }
+        if (ctx.time - last > 0.15f) { stale.fill(true); seenPinch = ctx.pinch.count; if (palm != null) back("the game was held") else if (held) drop("the game was held") }
         last = ctx.time
+        for (k in 0..1) reads[k].update(ctx.poses[k], dt)
         val h = home ?: rest(eye).also { home = it; tent = it }
         for (k in 0..1) { val p = ctx.pinches[k]; if (p != null && !p.closed) stale[k] = false }
         if (!held) wait(h, eye, look, dt)
         if (held) carry(eye, look, dt)
         for (k in 0..1) ctx.pinches[k].let { if (it != null) shut[k] = it.closed }
+        showPalm = if (held || placed != null || reads.any { it.on } || ctx.pinches.any { it != null && at(it.point).to(tent) <= HAND }) null else tent - P3(0f, REST, 0f)
         if (placed != null) return
         askIn -= dt
         val g = room.ground
@@ -100,7 +123,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         // In a full room the best place takes some milliseconds to find, up to 25 times a second: on a worker, shown a frame or two later.
         if (!asking && (asked != turn || g !== askedOf || (askIn <= 0f && askedAt.to(tent) > 0.004f))) {
             asked = turn; askedOf = g; askedAt = tent; askIn = 0.04f; asking = true
-            val at = tent; val reached = held && by == By.Hand; val was = offer; val now = turn
+            val at = tent; val reached = held && (by == By.Hand || by == By.Palm); val was = offer; val now = turn
             WORKER.execute { try { answer = Answer(now, Camps.near(g, eye, at, reached, was, under).stand) } catch (t: Throwable) { Log.w(Kit.TAG, "camp: no offer ($t)") } finally { asking = false } }
         }
         offer?.let { past.addLast(ctx.time to it); while (past.size > 1 && ctx.time - past.first().first > BEFORE) past.removeFirst() }
@@ -109,7 +132,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         if (said >= 1f) {
             said = 0f
             val f = ctx.pinches.withIndex().joinToString { (k, p) -> if (p == null) "hand $k none" else "hand $k ${if (p.closed) "closed" else "open"} %.2f m from the tent".format(at(p.point).to(tent)) }
-            Log.i(Kit.TAG, "pose: tent %.2f %.2f %.2f ${if (held) "held by $by" else if (hot) "hot" else "waiting"}, $f, gaze %.1f deg off, offer ${offer?.let { say(it) }}".format(tent.x, tent.y, tent.z, off(eye, look, tent)))
+            Log.i(Kit.TAG, "pose: tent %.2f %.2f %.2f ${if (held) "held by $by" else if (hot) "hot" else "waiting"}, $f, gaze %.1f deg off, offer ${offer?.let { say(it) }}${palms()}".format(tent.x, tent.y, tent.z, off(eye, look, tent)))
         }
     }
 
@@ -122,7 +145,9 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         val aside = off(eye, look, tent); if (aside < IN_VIEW) met += dt
         astray = if (flat > 0.85f || flat < 0.25f || side > 1.2f || e.y < -0.45f || e.y > 0.25f || met < 0.5f && aside > IN_VIEW) astray + dt else 0f
         if (astray > (if (met < 0.5f) 0.4f else 1.5f)) { home = rest(eye); astray = 0f }
-        tent = tent + (h - tent) * (1f - exp(-dt / 0.25f))
+        // An open palm held out lower than it waits (nobody holds one up at the height of the eyes for long): it comes down to that.
+        val lean = reads.filter { it.on && it.at.to(tent) <= LEAN }.minByOrNull { it.at.to(tent) }
+        tent = tent + ((lean?.let { it.at + P3(0f, REST, 0f) } ?: h) - tent) * (1f - exp(-dt / 0.25f))
         ctx.targets.put(KEY, tent.x, tent.y, tent.z, BALL)
         val seen = off(eye, look, tent) <= LOOK
         hot = false
@@ -133,6 +158,11 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
             if (!p.closed || shut[k] || stale[k]) continue
             if (near || seen) { hand = k; take(if (near) By.Hand else By.Look, if (near) tent - at(p.point) else P3.ZERO); return }
             stale[k] = true
+        }
+        for (k in 0..1) {
+            if (!(reads[k].on && beside(reads[k].at))) { under0[k] = 0f; continue }
+            hot = true; under0[k] += dt
+            if (under0[k] >= TAKES) { hand = k; under0.fill(0f); rode = 0f; calm = 0f; over = false; stay = reads[k].at; follow(k); take(By.Palm, tent - reads[k].at); return }
         }
         if (!ctx.handsLive && seen) hot = true
         val s = ctx.pinch
@@ -154,6 +184,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
             ctx.targets.put(KEY, tent.x, tent.y, tent.z, BALL)
             tent = P3(grip.x + s.moved.x, grip.y + s.moved.y, grip.z + s.moved.z); return
         }
+        if (by == By.Palm) { onPalm(dt); return }
         val p = ctx.pinches[hand]
         if (p == null) { lost += dt; if (lost > GRACE) drop("the hand is lost"); return }
         lost = 0f
@@ -165,9 +196,49 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         tent = tent + (on - tent) * (1f - exp(-dt / 0.12f))
     }
 
+    /** They ride on the open palm. */
+    private fun onPalm(dt: Float) {
+        rode += dt
+        val r = reads[hand]
+        if (!r.on) {
+            // Not seen for a moment: they wait in the air. Seen, and no longer open: turned over or closed.
+            if (!ctx.poses[hand].tracked) { lost += dt; if (lost <= PALM_GRACE) return } else if (lost > 0f && lost < PALM_GRACE + BACK_OPEN) { lost += dt; return }
+            val o = 1 - hand
+            when {
+                // Two palms held like a bowl, and one is taken away: they go over to the one that stays.
+                reads[o].on && reads[o].at.to(tent) <= LEAN -> { hand = o; lost = 0f; calm = 0f; grip = tent - reads[o].at; stay = reads[o].at; Log.i(Kit.TAG, "camp: over to the other palm") }
+                over && ctx.poses[hand].tracked && rode >= RIDES -> letGo()
+                else -> back(if (ctx.poses[hand].tracked) "the palm was turned away or closed in mid-air" else "the palm is lost")
+            }
+            return
+        }
+        lost = 0f; grip = grip * exp(-dt / 0.15f); follow(hand); tent = r.at + grip
+        over = offer?.let { low(it, r.at) } == true
+        // Still: within a hand's tremble of one spot, not by its speed, which a tremor has too.
+        if (!over || rode < RIDES || r.at.to(stay) > TREMBLE) { stay = r.at; calm = 0f } else calm += dt
+        if (calm >= SETTLE) letGo()
+    }
+
+    private fun follow(k: Int) { val f = ctx.poses[k].forward; ride.hand = k; ride.at = reads[k].at; ride.normal = reads[k].normal; ride.ahead = P3(f.x, f.y, f.z) }
+
+    /** Under or beside the tent: within [PALM], and a little lower still counts. */
+    private fun beside(p: P3): Boolean { val d = p - tent; return P3(d.x, max(0f, abs(d.y + 0.03f) - 0.04f), d.z).len() <= PALM }
+
+    /** The palm at [p] is low over the place the mountain would take: above its foot or just before it. A cloud has nothing under it to stop the hand. */
+    private fun low(s: Stand, p: P3): Boolean {
+        val dx = p.x - s.foot.x; val dz = p.z - s.foot.z; val c = cos(s.yaw); val n = sin(s.yaw); val up = p.y - s.foot.y
+        return abs(c * dx - n * dz) <= 0.45f && (n * dx + c * dz) in -0.25f..(0.25f + BEFORE_IT) && up <= OVER && up >= (if (s.on == Base.Top) -0.05f else -0.25f)
+    }
+
+    /** From the palm back to where they waited: nothing is placed. */
+    private fun back(why: String) { held = false; astray = 0f; stale[hand] = true; past.clear(); turn++; Log.i(Kit.TAG, "camp: they float back to where they waited, $why") }
+
+    private fun palms() = reads.withIndex().joinToString("") { (k, r) -> if (!ctx.poses[k].tracked) "" else ", palm $k ${if (r.on) "OPEN" else "no"} open %.2f level %.2f, %.2f m from the tent%s".format(r.open, r.level, r.at.to(tent),
+        offer?.let { ", %.2f over the place".format(r.at.y - it.foot.y) } ?: "") } + (if (palm != null) ", rides %.1f s, still %.1f s, ${if (over) "low over the place" else "not over the place"}".format(rode, calm) else "")
+
     private fun letGo() {
         held = false
-        val s = past.firstOrNull()?.second ?: Camps.near(room.ground, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), tent, by == By.Hand, offer, under).stand
+        val s = past.firstOrNull()?.second ?: Camps.near(room.ground, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), tent, by == By.Hand || by == By.Palm, offer, under).stand
         placed = s; offer = s
         Log.i(Kit.TAG, "camp: placed on ${say(s)}, by $by, foot %.2f under the eye, %.2f m away, the room from ${room.source}".format(ctx.eye.y - s.foot.y, hypot(s.foot.x - ctx.eye.x, s.foot.z - ctx.eye.z)))
     }
@@ -223,6 +294,14 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         const val IN_VIEW = 26f
         /** How near the fingers must be, how far off the gaze may be (degrees), the ball the system's gaze must meet. */
         const val HAND = 0.12f; const val LOOK = 9f; const val BALL = 0.09f
+        /** An open palm: how far from the tent it may be (metres) and for how long (seconds) until it takes it; how near one must be for the tent to come down to it. */
+        const val PALM = 0.12f; const val TAKES = 0.3f; const val LEAN = 0.35f
+        /** The tent waits and comes this far over a palm, metres. */
+        const val REST = 0.06f
+        /** Set down: this low over the place, this far before the foot's edge, within this much tremble (metres) for this long; not before they have ridden so long (seconds). */
+        const val OVER = 0.15f; const val BEFORE_IT = 0.08f; const val TREMBLE = 0.035f; const val SETTLE = 0.5f; const val RIDES = 1.2f
+        /** Seconds a lost palm keeps them in the air; and what a hand seen again has to read as open once more. */
+        const val PALM_GRACE = 0.8f; const val BACK_OPEN = 0.4f
         /** Seconds a lost hand keeps the tent; how far a look carries it; how long before the opening the offer counts. */
         const val GRACE = 0.5f; const val FAR = 1.7f; const val BEFORE = 0.12f
         internal fun say(s: Stand) = "${s.on} at %.2f %.2f %.2f turned %.0f deg".format(s.foot.x, s.foot.y, s.foot.z, Math.toDegrees(s.yaw.toDouble()))

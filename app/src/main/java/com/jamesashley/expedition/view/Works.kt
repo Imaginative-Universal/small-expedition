@@ -23,10 +23,10 @@ internal class Job(val name: String, val draw: (BakeMesh) -> Unit, val use: (Mes
  */
 internal class Works(private val meshes: Meshes) {
     private val from = System.nanoTime(); private var since = from
-    private val far = AtomicLong(); private var main = 0L; private var frames = 0L; private var idle = 0L; private var longest = 0L; private var slices = 0; private var slice = SLICE
+    private val far = AtomicLong(); private var main = 0L; private var frames = 0L; private var idle = 0L; private var longest = 0L; private var doing = ""; private var long = ""; /** Main thread, by size of mesh: how many, quads, nanoseconds. */ private val sizes = LongArray(6); private var slices = 0; private var slice = SLICE
     var made = 0; private set
 
-    private fun stop(): Long { val now = System.nanoTime(); val own = now - since; main += own; longest = max(longest, own); return now }
+    private fun stop(): Long { val now = System.nanoTime(); val own = now - since; main += own; if (own > longest) { longest = own; long = doing.ifEmpty { "the start" } }; return now }
 
     /** The dearest of the other threads' work. */
     private var dear = ""; private var dearest = 0L
@@ -36,9 +36,10 @@ internal class Works(private val meshes: Meshes) {
     /** Until [d] is ready; the frames go on meanwhile. */
     suspend fun <T> wait(d: Deferred<T>): T { val t = stop(); return d.await().also { since = System.nanoTime(); idle += since - t } }
     /** Between two calls of the SDK: lets a frame pass when this one's slice is spent. Where frames are long already the slice is a quarter of one, [MOST] at most. */
-    suspend fun breathe() {
+    suspend fun breathe(what: String) {
+        doing = if (doing.isEmpty()) what else "$doing, $what"
         if (System.nanoTime() - since < slice) return
-        val t = stop(); slices++; delay(PAUSE); since = System.nanoTime(); frames += since - t; slice = ((since - t) / 4).coerceIn(SLICE, MOST)
+        val t = stop(); doing = ""; slices++; delay(PAUSE); since = System.nanoTime(); frames += since - t; slice = ((since - t) / 4).coerceIn(SLICE, MOST)
     }
 
     /** Makes all [jobs], in their order. With [gently] one at a time and that many milliseconds between two, for work beside a climb. */
@@ -52,14 +53,17 @@ internal class Works(private val meshes: Meshes) {
             var next = full.tryReceive().getOrNull()
             if (next == null) { val t = stop(); next = full.receiveCatching().getOrNull(); since = System.nanoTime(); idle += since - t }
             val (j, b) = next ?: break
-            val m = meshes.keep(checkNotNull(b.build(j.name)) { "nothing baked for ${j.name}" }); free.trySend(b); j.use(m); made++
-            if (gently == null) breathe() else { val t = stop(); slices++; delay(gently()); since = System.nanoTime(); frames += since - t }
+            val t0 = System.nanoTime(); val quads = b.verts / 4
+            val m = meshes.keep(checkNotNull(b.build(j.name)) { "nothing baked for ${j.name}" }); free.trySend(b); j.use(m); made++; val s = if (quads < 200) 0 else 3; sizes[s]++; sizes[s + 1] += quads.toLong(); sizes[s + 2] += System.nanoTime() - t0
+            val apart = gently?.invoke() ?: 0L; if (apart == 0L) breathe(j.name) else { doing = j.name; val t = stop(); doing = ""; slices++; delay(apart); since = System.nanoTime(); frames += since - t }
         }
     }
 
     /** Where the time went, for the log. */
     fun told(): String { stop().also { since = it }; fun ms(n: Long) = n / 1000000
-        return "%d ms: main thread %d in %d slices, the longest %.1f; frames let pass %d; waiting for the other threads %d, which worked %d, most on %s, %d; %d meshes".format(ms(System.nanoTime() - from), ms(main), slices + 1, longest / 1e6, ms(frames), ms(idle), ms(far.get()), dear, ms(dearest), made) }
+        return "%d ms: main thread %d in %d slices, the longest %.1f (%s); frames let pass %d; waiting for the other threads %d, which worked %d, most on %s, %d; %d meshes, %s".format(ms(System.nanoTime() - from), ms(main), slices + 1, longest / 1e6, long, ms(frames), ms(idle), ms(far.get()), dear, ms(dearest), made, size(0, "small") + ", " + size(3, "big")) }
+
+    private fun size(s: Int, name: String) = "%d $name of %d quads %.1f ms each".format(sizes[s], sizes[s + 1] / max(1L, sizes[s]), sizes[s + 2] / 1e6 / max(1L, sizes[s]))
 
     private companion object { /** Nanoseconds. */ const val SLICE = 4_000_000L; const val MOST = 12_000_000L; const val PAUSE = 12L; /** Meshes filled ahead of the main thread. */ const val PRESSES = 6 }
 }

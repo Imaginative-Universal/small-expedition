@@ -30,7 +30,7 @@ turns, and never sits in one ear only. **Varies**: how the same sound is kept fr
 | **ratchet**, **slipback** | Hauled up, Hauled down | the pulley | 0.28, 0.24 | ratchet climbs in pitch with the basket |
 | **pat** | SteppedOnPalm; SteppedOffPalm higher and softer; Caught | the palm | 0.26 | climber; on the carved hand a wooden step under it |
 | creak, knock | the carved hand sets out, arrives | the hand | 0.18, 0.16 | lower than a rope's |
-| **tick** | a wasted rope: two soft wooden notes, the second higher | the rope's middle | 0.20 | every 1.3 s, down to 0.55 s as its time runs out |
+| **tick** | a wasted rope: two soft wooden notes, the second higher | the rope's middle | 0.20 | three to say it, then none until four fifths of its time are gone: from there to the end, faster and faster |
 | **found** | Found | the find | 0.30 | |
 | bell | DuskWarn; far off now and then | the flag; far | 0.34, 0.05 | the far one is tuned to the music (G) |
 | tumble, yelp, call | Fell, Slipped, hanging on a rope | the climber | 0.48, 0.32, 0.32 | one shape for all, by pitch: the player must know a cry for help at once. Tumble 0.48: it is low and short |
@@ -67,6 +67,28 @@ blows, somebody hangs or a scene's bars play. Only the clap is always heard: the
 | snore, **dream** | they doze: Bram snores, the next time Cora hums in her sleep, every 5 s in turn | 0.09, 0.12 |
 | **five** | a mitten on the player's fingertip; whoever it was is glad | 0.22 |
 | hello | a long look is answered | 0.14 |
+
+### The small stories of 2, 4, 6, 7 and 8 (`Taleside.kt`, moments in `Tale`)
+
+Each moment once, when it is seen, from whoever does it; nothing while somebody hangs, all stands still or the last bars sound. **2** Dot at the edge:
+glad; Bram pushes (**heave**), Evan's heels slide (**scuff**), he is afraid at the brink, round the pole his teeth **chatter**; down there, joy. **4** the
+wind takes the cap (**flit**), it is caught (a pat, a thank-you). **6** the boot (**stamp**), what the ear on the ice hears (its groan, small and
+high), up in alarm; the ledge gone: one "oh" for all, one **phew** for all. **7** Fitz drinks (**slurp**); Bram heaves twice, phew; it slips: "oh".
+**8** the basket goes down under Hob: his whoop.
+
+Any mountain: two mittens over a rim (a pat); two with one map (one frets, one sits down). Free Climb: the cap in the air (flit, a pat for each
+catch; no thanks for a stolen one), "oh" for the leap in vain, a **giggle** of two, joy when it is back; the tower: Bram heaves, Dot whoops from the top, a
+flop, a giggle. **Somebody** (**shy**, **shy waves**): one note when seen; B and G when it waves, every 20 s at most. Not in the log's words, not in any text.
+**The mountain comes** (`Tentside.kt`): put down, they cheer and wait; after 1.6 s Evan's teeth; then one **gasp** of six voices as they leap, small steps
+into the tent, and the rumble swells up under it. Where they do not wait they go in at 1.55 s as before, without a gasp.
+
+### What must not tire
+
+Counted over a whole game, all eight, by `tools/studio/audio.sh game`. **Takes**: what is heard more than 25 times in 12 minutes has two to six
+(`Again`, `OFTEN` in `Folk.kt`): every layer struck a little differently, never the same one twice running; for a voice another turn of the tune.
+**Rest** (`Sound.rest`): what asks to be noticed (every word of every voice, horn, oh, stamp, phew, teeth, cap) is not heard again for 20 s, over the
+change of mountains too. Exempt: calls for help, warnings (wind, ice, a rope that ticks), what the player's hand does, a flag's cloth, the summit, its scene, Hob.
+A flag has two cheerers, who were not heard lately; only a summit has all of them.
 
 ### From one mountain to the next
 
@@ -108,7 +130,7 @@ No words, no language. Each has a pitch, a mouth and a habit, and five things to
 **hello** (Waved; first time on the palm; Hob when he joins) · **worry** (TooSteep, GustWarn, Ice, the lantern leaves them, the palm shakes) ·
 **joy** (FlagPlanted, Done: all, one after another, Hob late) · **whoop** (Zipped: it travels with them, and drops in pitch
 as they pass) · **thanks** (Rescued, Caught, stepping off the palm; Hob when the basket is
-up; everyone as they step onto the hand at the end of the way home, where Hob is glad instead). Never two worries within 1.5 s.
+up; everyone as they step onto the hand at the end of the way home, where Hob is glad instead). Never two worries within 6 s; nobody says the same word twice within 20 s.
 
 ## Mix
 
@@ -119,6 +141,7 @@ First to last: a cry for help, the weather's warning, the hand's own sounds, the
 | gust warning / blow | 0.75 / 0.40 |
 | somebody hangs on a rope | 0.55 |
 | a wasted rope ticks | 0.60 |
+| a cry (Slipped, a call for help) | the wind and the gust to 0.5 for 0.45 s |
 | horn, find | 0.45 for 1.5 s |
 | dusk bell | 0.30 for 3 s |
 | fanfare, a summit's own bars, dawn, gentle | the theme is silent, then starts again from its first bar |

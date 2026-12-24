@@ -65,28 +65,38 @@ a ledge has let go there, and ties. By fingers on Expedition 1: tied at the firs
 ## Two kinds of people: never compare one with the other
 
 The table above was taken with **near** people: tips 8-25 mm, hands always open, no tent first. Since the lessons (`TipLesson`) the
-script's people are harder: tips 10-45 mm, the hand relaxed between pinches, the tent first. Percent in time on Expedition 1, 1000 people each,
-the same levels on every line; every file put in by itself in a scratch copy (24 December, evening):
+script's people are **harder**: tips 10-45 mm, the hand relaxed between pinches, the tent first. Percent in time on Expedition 1, 1000 people each
+(24 December, evening). Every line but the last two was played in a scratch copy, one thing changed at a time:
 
-| People | Pinch reading and Grabber | Rules (`sim/`) | fingers | system's | both | lap |
-|---|---|---|---|---|---|---|
-| near | old (f5af31d) | old (61a09c7) | 99.6 | 95.5 | 99.0 | 97.3 |
-| near | **today's** | old | 99.6 | 95.5 | 99.0 | 97.2 |
-| near | old | today's | 100.0 | 95.5 | 99.6 | 97.3 |
-| near | **today's** | today's | **100.0** | **95.5** | **99.6** | **97.2** |
-| harder | old | today's | 63.0 | 94.5 | 72.4 | 50.4 |
-| harder | **today's** | today's | **97.5** | **94.5** | **96.4** | **88.8** |
+| People | Pinch reading, Grabber | Rules `sim/` | Ledges | fingers | system's | both | lap |
+|---|---|---|---|---|---|---|---|
+| near | old (f5af31d) | old (61a09c7) | ce47c0a | 99.6 | 95.5 | 99.0 | 97.3 |
+| near | with lessons | old (61a09c7) | ce47c0a | 99.6 | 95.5 | 99.0 | 97.2 |
+| near | old | ce47c0a | ce47c0a | 100.0 | 95.5 | 99.6 | 97.3 |
+| near | with lessons | ce47c0a | ce47c0a | 100.0 | 95.5 | 99.6 | 97.2 |
+| near | with lessons | dddb334 | dddb334 | 99.9 | 95.5 | 99.6 | 96.6 |
+| harder | old | ce47c0a | ce47c0a | 63.0 | 94.5 | 72.4 | 50.4 |
+| harder | with lessons | ce47c0a | ce47c0a | 97.5 | 94.5 | 96.4 | 88.8 |
+| near | **shipping** | working tree | working tree | **99.9** | **95.4** | **99.6** | **96.8** |
+| harder | **shipping** | working tree | working tree | **97.2** | **94.5** | **96.0** | **87.2** |
 
-The first line is the table above to the digit, so the copy is true to it. Only one of the two old files put in: 99.9 / 95.5 / 99.6 / 97.3 either way.
-The gain from the old rules to today's comes with `sim/`, most likely the rule for a lost hand (`forgives`); it was not taken out by itself.
+- The first line is the table above to the digit, so the copy is true to it. The fall from 99.6 to 97.5 was the people, not the reading.
+- Only the old `Hands.kt`, or only the old `Grabber.kt`: 99.9 / 95.5 / 99.6 / 97.3 either way.
+- The ledges moved in dddb334 cost the lap 0.6 (near) and 0.4 (harder), and pulls begun before or between the attempts went from 19 to 45 people of 1000. The
+  rules of dddb334 cost no more than 0.1. The gain from the old rules to ce47c0a is most likely the rule for a lost hand (`forgives`); that rule was not taken out by itself.
+- "Shipping" differs from "with lessons" in one thing: a loose fist in the lap was taught by the other hand's pinch, and 4 of 1000 near people then
+  read closed at rest. A lesson now needs the tips to come together by 14 mm (20 mm with only the system's pinch for a witness), and a learned close stays 10 mm under what
+  the hand reads at rest. Now nobody does; it costs the harder people 0.3 (fingers), 0.4 (both) and 1.0 (lap).
 
-Harder people by how near the tips come (fingers), old -> today's reading: 10-25 mm 100 -> 100; 25-30 97.1 -> 98.6; 30-35 50.0 -> 94.6; 35-40 0.7 -> 96.5;
-40-45 0 -> 93.3. Which of the two kinds is nearer to real hands no log has shown yet.
+Harder people by how near the tips come (fingers), old reading -> shipping: 10-25 mm 100 -> 100; 25-30 97.1 -> 99.3; 30-35 50.0 -> 94.6; 35-40 0.7 -> 95.8;
+40-45 0 -> 91.3. Weakest: the lap at 40-45 mm, 58.7. Which kind is nearer to real hands no log has shown yet.
 
-**Ropes nobody wanted** (people of 1000 with at least one, within 20 s of looking about with relaxed hands), old -> today's: near, fingers 47 -> 45, both
-37 -> 38; harder, fingers 36 -> 37, both 35 -> 36. Tied to a ledge not meant while trying: harder, fingers 5 -> 7, lap 3 -> 7. So the reading ties hardly any
-more of them, but there are too many with either one. A hand at rest read closed because of a lesson: nobody.
-After a player whose tips read 44 mm, near people get 100.0 / 94.5 / 99.6 / 97.8 (with the tent first); 1 of 1000 then reads closed at rest, for 0.6 s in all.
+**Ropes nobody wanted** (people of 1000 with at least one in 20 s of looking about with relaxed hands), old reading -> shipping: near, fingers 47 -> 48, both
+37 -> 42; harder, fingers 36 -> 38, both 35 -> 40. Tied to a ledge not meant while trying: harder, fingers 5 -> 7, lap 3 -> 1. Not caused by the lessons, but
+4 to 5 % is too many with either one; mostly the loose fist in the lap while the eyes go over the ledges.
 
-**The floor.** `LEVELS=1 bash tools/studio/first-rope.sh` (about 3 minutes) plays both kinds and fails half a point under these figures, or with ropes
-nobody wanted for more than 5.5 %. With the old reading put in it fails: "1 fingers 63.0 under 97.0". No Gradle test runs it; it needs the PC stubs.
+**After a player whose tips read 44 mm** (LEARNED=44): near 99.9 / 95.4 / 99.7 / 96.8, harder 99.5 / 94.5 / 98.2 / 82.2. There 2 to 5 of 1000 still read closed at rest for a moment.
+
+**The floor.** `LEVELS=1 bash tools/studio/first-rope.sh` (3 to 5 minutes) plays both kinds and fails about half a point under the shipping figures, when ropes nobody wanted come
+to more than 5.5 % of the people, or when a hand at rest reads closed because of a lesson. With the old reading put in it fails: "1 fingers 63.0 under 97.0". No Gradle test runs it:
+it needs the PC stubs.

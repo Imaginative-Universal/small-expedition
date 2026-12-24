@@ -10,6 +10,7 @@ import com.jamesashley.expedition.terrain.RockMesh
 import com.pico.spatial.core.math.Vector3
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
@@ -28,14 +29,14 @@ internal class Patch(cap: Int, centre: Vector3, half: Vector3, name: String) : D
  * a hair above it in the lamp's tones, which mix back to the night at the rim. A change of colour, not of light. Where the
  * look meets nothing the pool stays on the rock nearest to it. All in the mountain's frame inside; told and asked in the root's.
  */
-internal class Pool(private val rock: Body, private val m: RockMesh, private val stand: Stand, private val band: ByteArray) {
+internal class Pool(private val rock: Body, private val m: RockMesh, private val stand: Stand, private val band: ByteArray, level: Int) {
     private val c = cos(stand.yaw); private val s = sin(stand.yaw)
-    private val night = Tint().set(Sky.Night).rgb; private val lamp = Tint().lamp().rgb
+    private val night = Tint().set(Sky.Night, level).rgb; private val lamp = Tint().lamp().rgb
     /** The middle of each facet and how far its corners are from it. */
     private val mid = FloatArray(m.count * 4)
     private var px = 0f; private var py = 0f; private var pz = 0f; private var known = false
-    /** Full light within [r0] of the lit place, none beyond [r1], metres. */
-    private var r0 = 0.07f; private var r1 = 0.10f
+    /** Full light within [r0] of the lit place, a ring of half light to [r1], none beyond: two sheets of paper with clear edges, metres. */
+    private var r0 = 0.09f; private var r1 = 0.11f
     private val a = FloatArray(9); private var ex = 0f; private var ey = 0f; private var ez = 0f
 
     init {
@@ -65,8 +66,8 @@ internal class Pool(private val rock: Body, private val m: RockMesh, private val
         var x = ex + lx * at; var y = ey + look.y * at; var z = ez + lz * at
         if (best > 0.004f) rock.nearest(P3(x, y, z), 2f)?.let { x = it.at.x; y = it.at.y; z = it.at.z }
         tx = x; ty = y; tz = z
-        // As wide as the rule's cone at that distance, near the bible's 7 and 10 cm.
-        val r = (at * tan(wide * 0.01745f)).coerceIn(0.06f, 0.12f); r1 = r + 0.015f; r0 = r - 0.015f
+        // Its edge is the rule's: as far as a ledge has light enough to walk by ([com.jamesashley.expedition.sim.Lamp]).
+        val r = (at * tan(wide * WALK * 0.01745f)).coerceIn(0.075f, 0.21f); r1 = r; r0 = r * INNER
     }
 
     /** 1 in the middle of the pool .. 0 outside it, for a place in the root's frame. */
@@ -74,16 +75,19 @@ internal class Pool(private val rock: Body, private val m: RockMesh, private val
         val dx = x - stand.foot.x; val dz = z - stand.foot.z
         return at(c * dx - s * dz, y - stand.foot.y, s * dx + c * dz)
     }
-    private fun at(x: Float, y: Float, z: Float): Float { val d = sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz)); return power * (1f - smooth((d - r0) / (r1 - r0))) }
+    private fun at(x: Float, y: Float, z: Float): Float { val d = sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz)); return power * (1f - smooth((d - r0 * power) / ((r1 - r0) * power).coerceAtLeast(1e-3f))) }
+    private fun far(x: Float, y: Float, z: Float) = sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz))
 
     fun draw(to: Patch, fade: Float) {
-        if (fade < 0.999f) return
+        if (fade < 0.999f || power < 0.05f) return; val r1 = r1 * power
+        // Lifted toward the eye, all by the same way: facets that meet still meet, and no night shows between them.
+        var ux = ex - px; var uy = ey - py; var uz = ez - pz; val ul = UP / sqrt(ux * ux + uy * uy + uz * uz).coerceAtLeast(0.05f); ux *= ul; uy *= ul; uz *= ul
         for (f in 0 until m.count) {
             val o = f * 4; val x = mid[o] - px; val y = mid[o + 1] - py; val z = mid[o + 2] - pz; val far = r1 + mid[o + 3]
             if (x * x + y * y + z * z > far * far) continue
             val nx = m.normal[f * 3]; val ny = m.normal[f * 3 + 1]; val nz = m.normal[f * 3 + 2]
             if ((ex - mid[o]) * nx + (ey - mid[o + 1]) * ny + (ez - mid[o + 2]) * nz < -0.04f) continue
-            for (k in 0..2) { a[k * 3] = m.pos[f * 9 + k * 3] + nx * UP; a[k * 3 + 1] = m.pos[f * 9 + k * 3 + 1] + ny * UP; a[k * 3 + 2] = m.pos[f * 9 + k * 3 + 2] + nz * UP }
+            for (k in 0..2) { a[k * 3] = m.pos[f * 9 + k * 3] + ux; a[k * 3 + 1] = m.pos[f * 9 + k * 3 + 1] + uy; a[k * 3 + 2] = m.pos[f * 9 + k * 3 + 2] + uz }
             split(to, (m.paint[f] * 4 + band[f]) * 3, Tint.open(m.shade[f * 3]), a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], 0)
         }
     }
@@ -97,14 +101,35 @@ internal class Pool(private val rock: Body, private val m: RockMesh, private val
             else { val x = (ax + cx) / 2; val y = (ay + cy) / 2; val z = (az + cz) / 2; split(to, tone, open, ax, ay, az, bx, by, bz, x, y, z, deep + 1); split(to, tone, open, x, y, z, bx, by, bz, cx, cy, cz, deep + 1) }
             return
         }
-        val la = at(ax, ay, az); val lb = at(bx, by, bz); val lc = at(cx, cy, cz)
-        if (la + lb + lc < 0.01f || to.full) return
-        put(to, 0, tone, open, la, ax, ay, az); put(to, 1, tone, open, lb, bx, by, bz); put(to, 2, tone, open, lc, cx, cy, cz)
+        if (to.full) return
+        one[0] = ax; one[1] = ay; one[2] = az; one[3] = far(ax, ay, az); one[4] = bx; one[5] = by; one[6] = bz; one[7] = far(bx, by, bz); one[8] = cx; one[9] = cy; one[10] = cz; one[11] = far(cx, cy, cz)
+        val i = r0 * power; val o = r1 * power
+        emit(to, two, cut(one, 3, i, true, two), tone, open, 1f)
+        val n = cut(one, 3, i, false, two); if (n > 2) emit(to, tri, cut(two, n, o, true, tri), tone, open, RIM)
     }
-    private fun put(to: Patch, k: Int, tone: Int, open: Float, l: Float, x: Float, y: Float, z: Float) {
-        to.color((night[tone] + (lamp[tone] - night[tone]) * l) * open, (night[tone + 1] + (lamp[tone + 1] - night[tone + 1]) * l) * open, (night[tone + 2] + (lamp[tone + 2] - night[tone + 2]) * l) * open)
-        to.corner(k, stand.foot.x + c * x + s * z, stand.foot.y + y, stand.foot.z - s * x + c * z)
+    /** Corners as x, y, z and how far from the pool's middle. */
+    private val one = FloatArray(12); private val two = FloatArray(32); private val tri = FloatArray(32)
+    /** What of the [n]-sided [from] is nearer than [limit], or farther, into [into]. */
+    private fun cut(from: FloatArray, n: Int, limit: Float, near: Boolean, into: FloatArray): Int {
+        var c = 0
+        for (k in 0 until n) {
+            val a = k * 4; val b = (k + 1) % n * 4; val da = from[a + 3]; val db = from[b + 3]
+            if ((da <= limit) == near) { for (q in 0..3) into[c * 4 + q] = from[a + q]; c++ }
+            if ((da <= limit) != (db <= limit)) { val u = (limit - da) / (db - da); for (q in 0..3) into[c * 4 + q] = from[a + q] + (from[b + q] - from[a + q]) * u; c++ }
+        }
+        return c
     }
+    private fun emit(to: Patch, p: FloatArray, n: Int, tone: Int, open: Float, l: Float) {
+        var k = 1
+        while (k < n - 1) {
+            if (to.full) return
+            to.color((night[tone] + (lamp[tone] - night[tone]) * l) * open, (night[tone + 1] + (lamp[tone + 1] - night[tone + 1]) * l) * open, (night[tone + 2] + (lamp[tone + 2] - night[tone + 2]) * l) * open)
+            put(to, 0, p, 0); put(to, 1, p, k); put(to, 2, p, k + 1); put(to, 3, p, min(k + 2, n - 1)); to.done(); k += 2
+        }
+    }
+    private fun put(to: Patch, k: Int, p: FloatArray, i: Int) { val x = p[i * 4]; val y = p[i * 4 + 1]; val z = p[i * 4 + 2]; to.point(k, stand.foot.x + c * x + s * z, stand.foot.y + y, stand.foot.z - s * x + c * z) }
 
-    private companion object { const val FAR = 2.5f; const val UP = 0.0006f; const val SIDE = 0.03f }
+    private companion object { const val FAR = 2.5f; const val UP = 0.0010f; const val SIDE = 0.03f
+        /** The rule's light ends at 1.6 of its width and is enough at 0.4 of its strength; the bright sheet's share of that, and how bright the ring round it is. */
+        const val WALK = 1.36f; const val INNER = 0.86f; const val RIM = 0.38f }
 }

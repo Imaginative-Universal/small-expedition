@@ -13,16 +13,35 @@ import java.awt.image.BufferedImage
 import java.io.File
 import kotlinx.coroutines.runBlocking
 
-internal fun paintAll(root: Entity, r: Raster) {
+/** See-through sheets over what [Raster] holds, facet by facet: its picture and depths are read by name, as it knows only opaque ones. */
+private class Veil(val r: Raster) {
+    private fun <T> field(n: String): T { val f = Raster::class.java.getDeclaredField(n); f.isAccessible = true; @Suppress("UNCHECKED_CAST") return f.get(r) as T }
+    val c: IntArray = field("c"); val depth: FloatArray = field("depth"); val w = r.w * 2; val h = r.h * 2; val mark = 0x7F000001
+    fun quad(p: FloatArray, ink: Int, see: Float) {
+        var x0 = 1e9f; var x1 = -1e9f; var y0 = 1e9f; var y1 = -1e9f
+        for (k in 0..3) { val s = r.spot(P3(p[k * 3], p[k * 3 + 1], p[k * 3 + 2])) ?: return; x0 = minOf(x0, s[0] * 2); x1 = maxOf(x1, s[0] * 2); y0 = minOf(y0, s[1] * 2); y1 = maxOf(y1, s[1] * 2) }
+        val l = (x0.toInt() - 2).coerceIn(0, w); val m = (x1.toInt() + 3).coerceIn(0, w); val t = (y0.toInt() - 2).coerceIn(0, h); val b = (y1.toInt() + 3).coerceIn(0, h); if (l >= m || t >= b) return
+        val n = m - l; val oc = IntArray(n * (b - t)); val od = FloatArray(oc.size); for (y in t until b) { System.arraycopy(c, y * w + l, oc, (y - t) * n, n); System.arraycopy(depth, y * w + l, od, (y - t) * n, n) }
+        r.tri(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], mark, true); r.tri(p[0], p[1], p[2], p[6], p[7], p[8], p[9], p[10], p[11], mark, true)
+        fun mix(a: Int, b: Int, s: Int): Int { val x = Math.pow((a shr s and 255) / 255.0, 2.2); val y = Math.pow((b shr s and 255) / 255.0, 2.2); return (Math.pow(x + (y - x) * see, 1 / 2.2) * 255 + 0.5).toInt() shl s }
+        for (y in t until b) for (x in l until m) { val i = y * w + x; val o = (y - t) * n + x - l; if (c[i] == mark) c[i] = mix(oc[o], ink, 16) or mix(oc[o], ink, 8) or mix(oc[o], ink, 0); depth[i] = od[o] }
+    }
+}
+/** False: pictures without the see-through sheets, for a before and after. */
+internal var sheets = true
+internal fun paintAll(root: Entity, r: Raster) { paintSome(root, r, false); if (sheets) paintSome(root, r, true) }
+private fun paintSome(root: Entity, r: Raster, veiled: Boolean) {
+    val veil = if (veiled) Veil(r) else null
     val o = FloatArray(3); val p = FloatArray(12); val c = FloatArray(12)
     fun go(e: Entity, ups: List<TransformComponent>) {
         val all = ups + e.components.t
-        if (e is ModelEntity && all.none { it.p.y < -50f }) { val m = e.mesh.raw; val st = m.d.stride / 4; val f = m.vb.duplicate().order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer(); val t = (e.mat as UnlitMaterial).c
+        if (e is ModelEntity && ((e.mat as UnlitMaterial).see < 1f) == veiled && all.none { it.p.y < -50f }) { val m = e.mesh.raw; val st = m.d.stride / 4; val f = m.vb.duplicate().order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer(); val t = (e.mat as UnlitMaterial).c
             for (q in 0 until m.d.v / 4) { for (k in 0..3) { val i = (q * 4 + k) * st; o[0] = f.get(i); o[1] = f.get(i + 1); o[2] = f.get(i + 2)
                     for (x in all.asReversed()) { x.quaternion.turn(o[0] * x.s.x, o[1] * x.s.y, o[2] * x.s.z, o); o[0] += x.p.x; o[1] += x.p.y; o[2] += x.p.z }
                     p[k * 3] = o[0]; p[k * 3 + 1] = o[1]; p[k * 3 + 2] = o[2]
                     if (m.d.bytes) { val b = f.get(i + 3).toRawBits(); for (j in 0..2) c[k * 3 + j] = (b ushr (8 * j) and 255) / 255f } else for (j in 0..2) c[k * 3 + j] = f.get(i + 3 + j) }
                 fun ch(j: Int, a: Int, b: Int, d: Int) = (c[a * 3 + j] + c[b * 3 + j] + c[d * 3 + j]) / 3 * (if (j == 0) t.red else if (j == 1) t.green else t.blue)
+                if (veil != null) { veil.quad(p, Ink.pack(ch(0, 0, 1, 2), ch(1, 0, 1, 2), ch(2, 0, 1, 2)), (e.mat as UnlitMaterial).see); continue }
                 r.tri(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], Ink.pack(ch(0, 0, 1, 2), ch(1, 0, 1, 2), ch(2, 0, 1, 2)), true)
                 if (p[9] != p[6] || p[10] != p[7] || p[11] != p[8]) r.tri(p[0], p[1], p[2], p[6], p[7], p[8], p[9], p[10], p[11], Ink.pack(ch(0, 0, 2, 3), ch(1, 0, 2, 3), ch(2, 0, 2, 3)), true) }
         }

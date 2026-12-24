@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 class TitleView(private val ctx: SceneContext, private val root: Entity) {
     private val meshes = Meshes()
     private lateinit var peak: Prop; private lateinit var cloud: Prop; private lateinit var sun: Prop; private lateinit var pole: Prop; private lateinit var rope: Prop
-    private lateinit var cloth: Solids
+    private lateinit var cloth: Solids; private var shadow: Prop? = null; private var gloves: Gloves? = null
     private var party: List<Figure>? = null; private var draw: OneMesh? = null
     private val light = Tint.props(Sky.Dawn); private var t = 0f; private var since = 0f; private var y = 0f
 
@@ -44,9 +44,11 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
         val flag = withContext(Dispatchers.IO) { Models.read(ctx.context.assets, "pennant") }
         pole = Prop(meshes.keep(bake("title pole") { it.model(flag) { p -> p == "pole" } }), mat, root); delay(PAUSE)
         rope = Prop(meshes.keep(bake("title rope", TitleHill::rope)), mat, root); delay(PAUSE)
+        shadow = Prop(meshes.keep(bake("title shadow") { Contact.oval(it, 0.235f, 0.085f, 0.075f, Sky.Dawn) }), meshes.keep(Contact.material()), root); delay(PAUSE)
+        if (ctx.autoplay) gloves = Gloves(ctx, root, meshes, mat)
         cloth = Solids(CLOTH, at, half, "title flag"); meshes.keep(cloth.mesh)
         root.addChild(ModelEntity(cloth.mesh, mat).place(Vector3(0f, 0f, 0f)))
-        Log.i(Kit.TAG, "title view: the mountain in ${(System.nanoTime() - t0) / 1000000} ms, 6 mesh entities")
+        Log.i(Kit.TAG, "title view: the mountain in ${(System.nanoTime() - t0) / 1000000} ms, 7 mesh entities")
         val rigs = read.await()
         if (!meshes.gone) {
             val d = OneMesh(root, FIGURES, at, half); val s = Tones.toward(Sky.Dawn); d.light.from(s.x, s.y, s.z); draw = d
@@ -61,20 +63,20 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
     fun draw(dt: Float, fade: Float) {
         if (meshes.gone) return
         // Once whole it stays whole while its chapter goes, if somebody takes it on ([Between.take]).
-        if (fade >= 1f) whole = true; paint(dt, if (outlives && whole) 1f else fade)
+        gloves?.draw(); if (fade >= 1f) whole = true; paint(dt, if (outlives && whole) 1f else fade)
     }
     /** Set by a chapter that hands this view to [Between.take] when it goes, so that the player never looks at nothing. */
     var outlives = false
     private var whole = false; private var size = 0f
     /** The chapter has gone and the camp is not there yet: all stays as it was. */
-    internal fun stay(dt: Float) = paint(dt, size)
+    internal fun stay(dt: Float) { gloves?.hide(); paint(dt, size) }
     /** The camp comes in: this goes. True when nothing is left. */
     internal fun leave(dt: Float): Boolean { if (meshes.gone) return true; paint(dt, (size - dt / OUT).coerceAtLeast(0f)); return size <= 0f }
 
     private fun paint(dt: Float, fade: Float) {
         if (meshes.gone) return
         size = fade; t += dt; val k = smooth(fade)
-        peak.put(0f, y, -AHEAD, k); cloud.put(0f, y, -AHEAD, k)
+        peak.put(0f, y, -AHEAD, k); cloud.put(0f, y, -AHEAD, k); shadow?.put(0f, y - UNDER, -AHEAD + 0.02f, k)
         // The sun comes up behind the mountain while the title comes in.
         val up = smooth(t / 1.6f)
         sun.put(TitleHill.SUN_X * 0.001f * k, y + (0.055f + (TitleHill.SUN_Y * 0.001f - 0.055f) * up) * k, -AHEAD - 0.045f, 0.62f * k)
@@ -100,6 +102,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
 
     private companion object {
         /** The foot under the eye, metres: the six then stand 26 degrees down, free under the card. */ const val DOWN = 0.39f; const val AHEAD = 0.64f; const val FLAG = 0.62f; const val WAVE_EVERY = 2.8f; /** Seconds it takes to go when it outlived its chapter. */ const val OUT = 0.40f
+        /** The cloud's shadow lies this far under the foot, metres. */ const val UNDER = 0.022f
         const val CLOTH = 40; const val FIGURES = 3400; const val PAUSE = 12L
         /** What white becomes: ink, a shade lighter, so that hood, pack and arm still part from each other. */
         val DARK = floatArrayOf(0.026f, 0.041f, 0.085f)

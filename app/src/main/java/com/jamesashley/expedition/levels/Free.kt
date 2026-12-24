@@ -10,7 +10,7 @@ import kotlin.random.Random
 
 /** How hard a stage of Free Climb is (design/levels/09-free-climb.md, "Getting harder"). */
 class Stage(val ideas: Int, val flags: Int, val slack: Float, val decoys: Int, /** Daylight, as a multiple of a slow reckoning (the maker's day()). The film's bot, careful, keeps a quarter of it (bots/BotsTest). */ val day: Float) {
-    companion object { fun of(n: Int) = when { n <= 2 -> Stage(1, 4, 1.35f, 1, 1.5f); n <= 4 -> Stage(2, 5, 1.25f, 1, 1.35f); n <= 7 -> Stage(3, 5, 1.18f, 1, 1.25f); else -> Stage(4, 5, 1.10f, 1, 1.1f) } }
+    companion object { fun of(n: Int) = when { n <= 2 -> Stage(1, 4, 1.35f, 1, 1.5f); n <= 4 -> Stage(2, 5, 1.25f, 1, 1.35f); n <= 7 -> Stage(3, 5, 1.18f, 1, 1.25f); else -> Stage(4, 5, 1.10f, 1, 1.25f) } }
 }
 
 /**
@@ -21,16 +21,17 @@ internal object Free {
     /** Tries before a designed mountain, mirrored, stands in. */
     const val TRIES = 120
 
-    fun page(seed: Int, stage: Int): Page { val n = max(1, stage); for (k in 0 until TRIES) attempt(seed, n, k)?.let { return it }; return standIn(seed + n) }
+    fun page(seed: Int, stage: Int): Page { val n = max(1, stage); for (k in 0 until TRIES) attempt(seed, n, k)?.let { return it }; return standIn(seed + n, Skies.of(seed, n)) }
 
     /** One throw; null when it does not stand. */
-    fun attempt(seed: Int, stage: Int, k: Int): Page? = Maker(seed, stage, Random(seed * 7919L + stage * 104729L + k * 1299709L), Random(seed * 6151L + stage * 15013L + k / SAME * 3571L), k / EASIER).make()
+    fun attempt(seed: Int, stage: Int, k: Int): Page? = Maker(seed, stage, Random(seed * 7919L + stage * 104729L + k * 1299709L), Random(seed * 6151L + stage * 15013L + k / SAME * 3571L), k / EASIER, Skies.of(seed, stage)).make()
 
-    /** One of the expeditions left to right, as far as its highest ledge, as a mountain of Free Climb. */
-    fun standIn(seed: Int): Page {
-        val (id, n) = STAND[Math.floorMod(seed, STAND.size)]; val p = Pages.all[id - 1]; val v = p.level; fun P3.flip() = P3(-x, y, z)
+    /** One of the expeditions left to right, as far as its highest ledge, as a mountain of Free Climb; under [sky], and by night the one that is climbed by lantern. */
+    fun standIn(seed: Int, sky: Sky? = null): Page {
+        val of = if (sky == null) STAND else STAND.filter { (Idea.Night in Pages.all[it.first - 1].level.ideas) == (sky == Sky.Night) }
+        val (id, n) = of[Math.floorMod(seed, of.size)]; val p = Pages.all[id - 1]; val v = p.level; fun P3.flip() = P3(-x, y, z)
         val legs = v.legs.take(n); val end = v.ledge(legs.last().goal).at; val near = v.peaks.minByOrNull { kotlin.math.abs(it.tip.x - end.x) }
-        val w = Level(0, NAME, v.ideas, v.sky, seed, v.ledges.map { LedgeSpec(it.key, it.at.flip(), it.out.flip(), it.ground) },
+        val w = Level(0, NAME, v.ideas, sky ?: v.sky, seed, v.ledges.map { LedgeSpec(it.key, it.at.flip(), it.out.flip(), it.ground) },
             v.peaks.map { val t = if (it === near) P3(end.x, max(it.tip.y, end.y + PEAK), it.tip.z) else it.tip; Peak(t.flip(), -it.footX, it.footZ, it.radius) }, legs, 150f, null, v.haul)
         return Page(w, p.red, p.wrong, p.shut, p.windy, p.zips, p.palms, p.far, p.pays.filter { it.leg < n }, p.dear.filter { it.leg < n }, p.slack)
     }
@@ -42,13 +43,31 @@ internal object Free {
     /** How far a peak goes up over the ledge before it, metres. */
     const val PEAK = 0.12f
     /** Expeditions, and how many of their legs lead to the top. */
-    private val STAND = listOf(2 to 4, 5 to 4, 7 to 5, 4 to 4)
+    private val STAND = listOf(2 to 4, 5 to 4, 7 to 3, 4 to 4)
+}
+
+/**
+ * The skies of a row of mountains (one seed, the stages counting up): never the same twice running, one night among the
+ * first [FIRST], then one in every [EVERY], and storms from stage [STORM].
+ */
+internal object Skies {
+    const val FIRST = 3; const val EVERY = 4; const val STORM = 8
+    private val DAY = listOf(Sky.Dawn, Sky.Noon, Sky.Dusk)
+    fun of(seed: Int, stage: Int): Sky {
+        var was: Sky? = null; var night = 0; var from = 1
+        for (n in 1..max(1, stage)) {
+            if (n == from) { val long = if (n == 1) FIRST else EVERY; val last = night; night = from + dice(seed, n, 1).nextInt(long); if (last > 0 && night == last + 1) night++; from += long }
+            was = if (n == night) Sky.Night else (if (n >= STORM) DAY + Sky.Storm + Sky.Storm else DAY).filter { it != was }.random(dice(seed, n, 2))
+        }
+        return was!!
+    }
+    private fun dice(seed: Int, n: Int, what: Int) = Random(seed * 15485863L + n * 32452843L + what * 49979687L)
 }
 
 /** The shape of one piece's rope, metres: how far it runs and rises, and how deep in the face it may end. */
 private class Piece(val run: ClosedFloatingPointRange<Float>, val rise: ClosedFloatingPointRange<Float>, val z: ClosedFloatingPointRange<Float> = 0.02f..0.23f)
 
-private class Maker(private val seed: Int, private val stage: Int, private val r: Random, /** Draws the ideas only. */ private val mix: Random, /** How much is left out. */ private val less: Int = 0) {
+private class Maker(private val seed: Int, private val stage: Int, private val r: Random, /** Draws the ideas only. */ private val mix: Random, /** How much is left out. */ private val less: Int, private val sky: Sky) {
     private val tu = Tuning(); private val b = Bounds(); private val s = Stage.of(stage)
     private val part = Check(tu, b, whole = false)
     private val ledges = ArrayList<LedgeSpec>(); private val legs = ArrayList<Leg>()
@@ -71,7 +90,7 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
         val ideas = ideas(); this.ideas = ideas.toSet(); val order = order(ideas)
         ledges += spec("camp", P3(-side * pick(.22f..0.30f), pick(.09f..0.12f), pick(.14f..0.18f)))
         if (!legs(order, 0)) return null
-        val all = ideas.toSet(); val sky = when { Idea.Night in all -> Sky.Night; stage >= STORM && r.nextBoolean() -> Sky.Storm; else -> DAY[Math.floorMod(seed + stage, DAY.size)] }
+        val all = ideas.toSet()
         fun page() = page(all, sky, day())
         // The rock is dear to ask: only for a mountain that stands without it, and once more if its decoys are in the way.
         val check = Check(tu, b); if (check.faults(page()).isNotEmpty()) return null
@@ -126,8 +145,10 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
 
     private fun ideas(): List<Idea> {
         val out = ArrayList<Idea>()
-        for (i in Idea.entries.shuffled(mix)) if (out.size < max(1, s.ideas - less)) {
-            val clash = stage < NIGHT_ICE && (i == Idea.Night && Idea.Ice in out || i == Idea.Ice && Idea.Night in out)
+        // Night is climbed by lantern, and by day nobody lights one.
+        if (sky == Sky.Night) out += Idea.Night
+        for (i in Idea.entries.shuffled(mix)) if (i != Idea.Night && out.size < max(1, s.ideas - less)) {
+            val clash = stage < NIGHT_ICE && i == Idea.Ice && Idea.Night in out
             if (!clash) out += i
         }
         return out
@@ -225,9 +246,8 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
     }
 
     private companion object {
-        val DAY = listOf(Sky.Dawn, Sky.Noon, Sky.Dusk)
-        /** Stages from which the storm comes, and from which night and ice meet. */
-        const val STORM = 8; const val NIGHT_ICE = 8
+        /** The stage from which night and ice meet. */
+        const val NIGHT_ICE = 8
         const val EDGE = 0.36f; /** From this share of the way to the edge of the view it turns back. */ const val TURN = 0.7f; const val LOW = 0.05f; const val TOP = 0.62f
         /** How far a rope may dip into the rock's shape: Tuning.rockDip less what the facets may add. */
         const val SPARE = 0.004f

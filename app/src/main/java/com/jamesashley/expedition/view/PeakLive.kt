@@ -96,7 +96,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         val wx = gale * 0.6f
         scraps.draw(pen, eye, dt, wx * c, -wx * s, fade)
         blow.draw(pen, eye, t, gale, lift, fade, snow)
-        if (storm) snow(pen)
+        clockStep = dt; stormy = (stormy + (if (storm) dt else -dt) / 0.9f).coerceIn(0f, 1f); if (stormy > 0f) snow(pen)
         pen.reset()
         cords.watch(run, dt); cords.draw(pen, run, dt)
     }
@@ -292,15 +292,18 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
 
     /** Storm: scraps of snow, all one way, round the mountain. */
     private fun snow(pen: Pen) {
-        pen.shade = false; pen.paint(Paint.SNOW)
+        // Driven across the whole mountain from the left, before it and behind it: long streaks, faster and flatter the harder it blows.
+        pen.shade = false; pen.paint(Paint.SNOW); drive += clockStep * (0.75f + 0.9f * wind)
         for (i in 0 until FLAKES) {
-            val h = (i * 0.618034f) % 1f; val d = (i * 0.754878f) % 1f; val u = (t * (0.16f + 0.10f * d) * (1f + wind) + h * 7f) % 1f
-            put(-0.6f + 1.2f * u, (top + 0.15f) * (1f - ((u * 0.45f + d) % 1f)), if (i % 3 == 0) -0.2f else 0.10f + 0.28f * h)
-            val r = (0.0016f + 0.0014f * d) * sin(PI.toFloat() * u) * fade; if (r < 2e-4f) continue
-            pen.face(eye, v[0], v[1], v[2]); pen.turnZ(t * 2f + i); pen.quad(-r, -r, 0f, r, -r, 0f, r, r, 0f, -r, r, 0f, 0f, 0f, 1f)
+            val h = (i * 0.618034f) % 1f; val d = (i * 0.754878f) % 1f; val w = (i * 0.569840f) % 1f; val u = (drive * (0.8f + 0.5f * d) + h * 7f) % 1f
+            put(-0.68f + 1.36f * u, 0.03f + (top + 0.22f) * d - 0.20f * (u - 0.5f) + 0.012f * sin(t * 3f + i), -0.24f + 0.60f * w)
+            val k = sin(PI.toFloat() * u) * fade * stormy; if (k < 0.05f) continue
+            val long = (0.010f + 0.016f * w) * k; val thin = (0.0007f + 0.0009f * d) * k
+            pen.face(eye, v[0], v[1], v[2]); pen.quad(-long, 0.16f * long - thin, 0f, long, -0.16f * long - thin, 0f, long, -0.16f * long + thin, 0f, -long, 0.16f * long + thin, 0f, 0f, 0f, 1f)
         }
         pen.shade = true; pen.reset()
     }
+    private var drive = 0f; private var clockStep = 0f; /** How much of the storm is there, 0..1. */ private var stormy = 0f
 
     companion object {
         /** Millimetres behind a ledge's middle: the pennant's pole. */
@@ -316,7 +319,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         private const val STIR = 0.02f
         /** The goal's flag is this much bigger than the others, pole and all. */
         const val GOAL = 1.9f
-        private const val FLAKES = 30; /** The haul's ropes come when their ledge and pulley stand, seconds after the start. */ private const val HAUL = 2.45f
+        private const val FLAKES = 130; /** The haul's ropes come when their ledge and pulley stand, seconds after the start. */ private const val HAUL = 2.45f
         /** A peg's small ledge, 7 x 5 cm. */
         private val PEG_RIM = FloatArray(20) { i -> val a = TAU * (i / 2) / 10; if (i % 2 == 0) cos(a) * 0.035f else sin(a) * 0.025f }
         /** The cloth in the pole's frame, millimetres. [up] 0 waiting .. 1 planted; [way] 1 to the right; [t] and [f] move it. */

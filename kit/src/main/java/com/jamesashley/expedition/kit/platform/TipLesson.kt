@@ -24,7 +24,7 @@ class TipLesson(learned: Float = 0f, private val learns: Boolean = true) {
     private var rested = 0f
 
     // The fingers' way together and apart: where they were nearest, for how long, and whether at a thing.
-    private var low = 9f; private var held = 0f; private var there = false; private var told = 0f; private var down = false
+    private var low = 9f; private var from = 0f; private var held = 0f; private var there = false; private var told = 0f; private var down = false
 
     init { if (learned in LEAST..MOST) { touch = learned; last[0] = learned; count = 1 } }
 
@@ -47,7 +47,7 @@ class TipLesson(learned: Float = 0f, private val learns: Boolean = true) {
             rested += dt; rest = (rest + (if (even < rest) -0.95f else 0.05f) * dt * 0.05f).coerceIn(0.005f, 0.08f)
         }
         if (low > 8f) {
-            if (together && even < MOST + PART) { low = even; held = 0f; there = at; told = 0f; down = system } else down = system
+            if (together && even < MOST + PART) { low = even; from = apart; held = 0f; there = at; told = 0f; down = system } else down = system
             return
         }
         if (even < low) low = even
@@ -57,7 +57,7 @@ class TipLesson(learned: Float = 0f, private val learns: Boolean = true) {
         if (system && !down) told += dt
         if (!system) down = false
         if (even > low + PART) {
-            if (held >= STAYED && low in LEAST..MOST && (there || told >= STAYED)) learn(low)
+            if (held >= STAYED && low in LEAST..MOST && (there && from - low >= DEEP || told >= STAYED && from - low >= DEEPER)) learn(low)
             low = 9f
         }
     }
@@ -79,10 +79,13 @@ class TipLesson(learned: Float = 0f, private val learns: Boolean = true) {
         const val LEAST = 0.004f; const val MOST = 0.046f
         /** How much the tips come together before it is a pinch, how much they part after one, and how long they stay. */
         const val CAME = 0.010f; const val PART = 0.012f; const val STAYED = 0.08f
+        /** How far the tips must have come together in all for a lesson: at a thing; and with only the system's pinch for a witness, which may be the other
+         *  hand's while this one lies in the lap as a loose fist. */
+        const val DEEP = 0.014f; const val DEEPER = 0.020f
         /** Room for noise over the learned distance, and how far [near] goes at the most. */
         const val ROOM = 0.007f; const val FURTHEST = 0.050f
         /** The same for [closes]: less, for it holds everywhere; and how far it stays under the hand at rest, known after [RESTED] s. */
-        const val SPARE = 0.004f; const val FARTHEST = 0.040f; const val UNDER_REST = 0.008f; const val RESTED = 1f
+        const val SPARE = 0.004f; const val FARTHEST = 0.040f; const val UNDER_REST = 0.010f; const val RESTED = 1f
         /** Before that nothing learned reaches further than this. */
         const val UNKNOWN = 0.042f
     }

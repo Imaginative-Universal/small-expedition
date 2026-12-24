@@ -17,6 +17,7 @@
 #   view.sh opening                     shots/view/opening.png: the first ten seconds, two pictures a second
 #   view.sh signs                       shots/view/signs.png: look here, a rope back to the coil, the lit handle, home
 #   view.sh contrast [3,6]              every rope against what is beside it, in numbers
+#   view.sh joins [2,8,1]               shots/view/joins.png: the foot on a dark cloth: no lip, lip, lip and a painted shadow
 #   view.sh waits                       shots/view/waits.png: the six at their tent until the mountain comes
 #   view.sh hero [hand-4 rope-4 ...]    shots/view/hero/: takes.png, or the named ones at 1920 x 1080; cameras in Hero.kt
 #   view.sh best [all]                  shots/view/best.png and best/<n>.png: a store frame per expedition, or the candidates
@@ -42,6 +43,8 @@ case ${1:-} in
   hand) run com.jamesashley.expedition.film.ShotsKt shots/view/hand.png hand ;;
   pull) run com.jamesashley.expedition.film.ShotsKt shots/view/pull.png pull ;;
   camp) run com.jamesashley.expedition.film.CampPicKt shots/view/camp.png ;;
+  palm) run com.jamesashley.expedition.film.CampPicKt shots/view/palm.png palm ;;
+  mood) run com.jamesashley.expedition.film.MoodKt "shots/view/mood-$2.png" "$2" ;;
   leave) run com.jamesashley.expedition.film.ChangeKt "shots/view/leave-$2-${3:-Top}.png" leave "$2" "${3:-Top}" ;;
   gust) run com.jamesashley.expedition.film.ChangeKt "shots/view/gust-$2.png" gust "$2" ;;
   edge) run com.jamesashley.expedition.film.ChangeKt "shots/view/edge-$2.png" edge "$2" ;;
@@ -52,6 +55,7 @@ case ${1:-} in
   opening) run com.jamesashley.expedition.film.OpeningKt shots/view/opening.png ;;
   signs) run com.jamesashley.expedition.film.SignsPicKt shots/view/signs.png ;;
   contrast) run com.jamesashley.expedition.film.ContrastKt ${2:-} | grep -v '^peak' ;;
+  joins) run com.jamesashley.expedition.film.JoinsKt shots/view/joins.png "${2:-2,8,1}" ;;
   waits) run com.jamesashley.expedition.film.WaitsKt shots/view/waits.png ;;
   hero) mkdir -p shots/view/hero; shift; run com.jamesashley.expedition.film.HeroKt shots/view/hero ${@:-small} | grep -v '^peak' ;;
   ropes) run com.jamesashley.expedition.view.RideCheckKt ;;

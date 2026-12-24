@@ -42,7 +42,7 @@ private fun Shape.free(h: P3, eye: P3): Boolean {
 internal fun Level.over(r: Pair<String, String>, h: P3, eye: P3, tu: Tuning, of: List<LedgeSpec> = ledges): Veil {
     var rim = false
     for (l in of) {
-        val wide = if (l.ground == Ground.Ice) 1.2f else 1.05f; val w = (if (l === camp) tu.campW else tu.rimW) * wide; val d = (if (l === camp) tu.campD else tu.rimD) * wide
+        val wide = if (l.ground == Ground.Ice) 1.3f else 1.2f; val w = (if (l === camp) tu.campW else tu.rimW) * wide; val d = (if (l === camp) tu.campD else tu.rimD) * wide
         for (deep in SLAB) {
             val t = (l.at.y - deep - h.y) / (eye.y - h.y); if (t <= 0.01f || t >= 1f) continue
             val x = h.x + (eye.x - h.x) * t - l.at.x; val z = h.z + (eye.z - h.z) * t - l.at.z
@@ -52,7 +52,7 @@ internal fun Level.over(r: Pair<String, String>, h: P3, eye: P3, tu: Tuning, of:
     }
     return if (rim) Veil.Rim else Veil.None
 }
-/** How far under a ledge's top its slab is asked for, metres. */
+/** How far under a ledge's top its slab is asked for, metres. Slabs count wider than the ledges are built: their rims are ragged. */
 private val SLAB = floatArrayOf(0.002f, 0.010f, 0.018f)
 /** The ropes of the ways of which the rock's shape hides more than [DIPPED] from a seated or a standing player, and by what share. */
 internal fun buried(p: Page, tu: Tuning = Tuning(), b: Bounds = Bounds()): Map<Pair<String, String>, Float> {

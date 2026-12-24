@@ -271,13 +271,13 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
 
     companion object {
         const val STEP = 0.0105f
-        /** How many threads shape the rock: some of them, the frames need the rest. */
-        val THREADS = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+        /** How many threads shape the rock: some of them, the frames need the rest. What comes out is the same with any number; only the test of that sets it. */
+        @Volatile var THREADS = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
         /** Does [go] for 0 until [n], [some] at a time, on [THREADS] threads. What [go] writes must be its own number's only. */
         fun hands(n: Int, some: Int, go: (Int) -> Unit) {
             val next = AtomicInteger(); val bad = AtomicReference<Throwable>()
             fun work() { try { while (true) { val a = next.getAndAdd(some); if (a >= n) break; for (i in a until minOf(a + some, n)) go(i) } } catch (e: Throwable) { bad.set(e); next.set(n) } }
-            val all = List(THREADS - 1) { i -> Thread({ work() }, "rock $i").apply { priority = Thread.currentThread().priority; start() } }
+            val all = List(minOf(THREADS - 1, (n - 1) / some)) { i -> Thread({ work() }, "rock $i").apply { priority = Thread.currentThread().priority; start() } }
             work(); for (t in all) t.join(); bad.get()?.let { throw it }
         }
         /** Which of the 256 ways to fill a cell's corners give one plain sheet: both sides in one piece, no side of the cell crossed twice. */

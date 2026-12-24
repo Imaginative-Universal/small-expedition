@@ -44,7 +44,7 @@ internal class Larks(private val t: Tales) {
         if (clock >= 0f || helper < 0) together(run, dt, all, figures)
         if (clock < 0f) light(run, dt, all) else lamp = -1f
     }
-    private fun drop() { if (clock > 2.6f) told = true; clock = -1f; count = 0 }
+    private fun drop() { if (clock > 2.6f) told = true; if (clock >= 0f) here = -1.5f; clock = -1f; count = 0 }
 
     // ---- over the rim
 

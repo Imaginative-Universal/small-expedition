@@ -15,6 +15,8 @@ class PeakLong : PeakChecks(all) {
         fun sky() = PeakView::class.java.getDeclaredField("skyNow").also { it.isAccessible = true }.get(view)
         fun ready() = PeakView::class.java.getDeclaredField("ready").also { it.isAccessible = true }.getInt(view)
         repeat(200) { view.draw(st.run, emptyList(), 1 / 60f, 1f) }
+        // Nothing could be made yet between two frames: the rise waits for the props, then goes on.
+        org.junit.Assert.assertFalse(view.risen); kotlinx.coroutines.delay(1500); repeat(200) { view.draw(st.run, emptyList(), 1 / 60f, 1f) }; org.junit.Assert.assertTrue(view.risen)
         val night = page.level.legs.indexOfFirst { it.sky == com.jamesashley.expedition.sim.Sky.Night }; var frames = 0
         try { st.play(false, com.jamesashley.expedition.film.Skill.careful, 1) { b -> view.draw(st.run, b.fresh, b.dt, 1f); if (st.run.leg >= night && ++frames > 90) throw Asked() } } catch (e: Asked) {}
         org.junit.Assert.assertEquals(1, ready()); org.junit.Assert.assertEquals(com.jamesashley.expedition.sim.Sky.Storm, sky())

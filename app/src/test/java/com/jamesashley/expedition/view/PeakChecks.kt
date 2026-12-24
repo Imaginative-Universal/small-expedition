@@ -55,7 +55,8 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
         val all = Pages.all.map { it.level }; val seen = ArrayList<FloatArray>()
         for (l in all) for (sky in Sky.values()) {
             val own = Tint().set(sky, l.id).rgb; val plain = Tint().set(sky).rgb
-            for (p in listOf(Paint.STONE, Paint.SNOW)) for (b in 0..3) { val o = (p.ordinal * 4 + b) * 3; val want = light(plain, o); assertEquals("${l.id} $sky $p $b", want, light(own, o), want * 0.06f) }
+            for (p in listOf(Paint.STONE, Paint.SNOW)) for (b in 0..3) { val o = (p.ordinal * 4 + b) * 3; // But for the storm on 8 and the nights, darker on purpose.
+                val want = light(plain, o) * Looks.dim(l.id, sky, p.ordinal, b); assertEquals("${l.id} $sky $p $b", want, light(own, o), want * 0.06f) }
             if (sky == l.sky) seen += own
         }
         fun far(a: FloatArray, b: FloatArray): Float { var d = 0f; for (p in listOf(Paint.STONE, Paint.SNOW)) for (n in 0..2) for (c in 0..2) { val o = (p.ordinal * 4 + n) * 3 + c; d += kotlin.math.abs(Math.pow(a[o].toDouble(), 1 / 2.2) - Math.pow(b[o].toDouble(), 1 / 2.2)).toFloat() }; return d / 18 }

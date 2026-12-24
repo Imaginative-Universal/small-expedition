@@ -5,7 +5,10 @@ import com.jamesashley.expedition.figure.Cast
 import com.jamesashley.expedition.figure.Crew
 import com.jamesashley.expedition.figure.Deed
 import com.jamesashley.expedition.figure.Figure
+import com.jamesashley.expedition.figure.Guest
+import com.jamesashley.expedition.figure.Lark
 import com.jamesashley.expedition.figure.Tales
+import com.jamesashley.expedition.sim.ClimberState
 import com.jamesashley.expedition.sim.P3
 
 /** A [Cast] as the [Director] sees it. */
@@ -38,27 +41,19 @@ internal class Watch : Show {
     /** For what is a state of the figure and not a [Deed]: since when, and of whom. */
     private val since = FloatArray(Tales.N)
     /** Once a frame, before the [Director] reads it. */
-    fun step(dt: Float) { for (i in since.indices) if (state(i) == null) since[i] = 0f else since[i] += dt }
+    fun step(dt: Float) { for (i in since.indices) if (state(i) == null) since[i] = 0f else since[i] += dt; val g = guest; out = if (g != null && g.visible && g.out > 0.9f) out + dt else 0f }
     private fun state(who: Int): Tale? { val f = cast?.figures?.getOrNull(who) ?: return null; return if (f.wild) Tale.Wild else if (f.boxed && f.slips) Tale.Slips else null }
-    override fun tale(who: Int): Tale? = state(who) ?: when (cast?.tale(who)) {
-        Deed.Down -> Tale.Down
-        Deed.Push -> Tale.Push
-        Deed.Pushed -> Tale.Pushed
-        Deed.Brink -> Tale.Brink
-        Deed.Post -> Tale.Post
-        Deed.Stamp -> Tale.Stamp
-        Deed.Ear -> Tale.Ear
-        Deed.Alarm -> Tale.Alarm
-        Deed.Gape -> Tale.Gape
-        Deed.Phew -> Tale.Phew
-        Deed.King -> Tale.King
-        Deed.Heft -> Tale.Heft
-        Deed.Eek -> Tale.Eek
-        else -> null
-    }
+    override fun tale(who: Int): Tale? = state(who) ?: cast?.tale(who)?.let { TALES[it.ordinal] }
     override fun taleT(who: Int) = if (state(who) != null) since[who] else cast?.taleT(who) ?: 0f
     override val capFlies get() = cast?.capFlies ?: false
     override val capOn get() = cast?.capOn ?: -1
+    override val teased get() = cast?.lark == Lark.Keep
+    private var out = 0f
+    /** Drawn with one of the figures. */
+    private val guest: Guest? get() { val f = cast?.figures ?: return null; for (x in f) x.guest?.let { return it }; return null }
+    override val guestAt: P3? get() = guest?.let { if (it.visible) P3(it.x, it.y, it.z) else null }
+    override val spotted get() = guest?.seen ?: 99f
+    override val alone get() = if (out > 0f) out else -1f
     override val touches get() = cast?.touches ?: 0
     override val touched get() = cast?.touched ?: -1
     override val answers get() = cast?.answers ?: 0
@@ -72,5 +67,10 @@ internal class Round : Camp {
     override var held = false
     override var down = -1f
     override fun at(who: Int): P3? = crew?.figures?.getOrNull(who)?.let { if (it.visible) P3(it.x, it.y, it.z) else null }
+    override val stays: Boolean get() = crew?.figures?.any { it.visible && it.state == ClimberState.Wait && (it.deed == Deed.Cold || it.deed == Deed.High || it.deed == Deed.Stamp || it.deed == Deed.Boo) } ?: false
+    override val boo: Boolean get() = crew?.figures?.any { it.deed == Deed.Boo } ?: false
     override val lift: Float get() { val b = crew?.figures?.getOrNull(Figure.BRAM) ?: return -1f; return if (b.deed == Deed.Lift) b.deedT else -1f }
 }
+
+/** By [Deed]: the [Tale] of the same name, if it can be heard. */
+private val TALES: Array<Tale?> = Array(Deed.values().size) { i -> Tale.values().firstOrNull { it.name == Deed.values()[i].name } }

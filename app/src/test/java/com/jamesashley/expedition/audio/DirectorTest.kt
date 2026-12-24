@@ -89,6 +89,11 @@ class DirectorTest {
         run.gust = Gust(GustStage.None, 0f, 1, 0f); go(6f); assertTrue(blow > 0.3f); assertTrue(book.all.filter { it.sound === Snd.WIND }.none { it.on })
     }
 
+    @Test fun the_wind_gives_way_to_a_cry() {
+        run.gust = Gust(GustStage.Blow, 1f, 1, 1f); go(1f, Event.GustBlow(P3.ZERO, 1)); fun loud(): Float { return book.all.filter { it.sound === Snd.WIND && it.on }.maxOf { it.volume } }; val gust = book[Snd.GUST]!!; val before = loud(); val blast = gust.volume
+        go(0.2f, Event.Slipped(P3.ZERO, 1)); assertTrue(loud() < 0.6f * before); assertTrue(gust.volume < 0.6f * blast); go(1.5f); assertEquals(before, loud(), 0.02f); assertEquals(blast, gust.volume, 0.01f)
+    }
+
     @Test fun a_flier_puffs_where_they_vanish_not_where_they_come_back() {
         run.soul(2).state = ClimberState.Fly; run.soul(2).at = P3(0.6f, 0f, -0.2f); go(0.5f)
         run.soul(2).state = ClimberState.Tent; run.soul(2).at = P3(-0.6f, 0f, -0.2f); go(0.1f)
@@ -319,13 +324,28 @@ class DirectorTest {
         repeat(40) { go(0.2f, Event.Grabbed(P3.ZERO, Target.Rope)) }; val g = book.takes.filter { it.of === Snd.GRAB }; assertEquals(40, g.size); assertEquals(3, g.toSet().size); assertTrue(g.zipWithNext().all { (a, b) -> a !== b })
     }
 
-    private class Teller : Show { override val scene = 0; override val sceneT = 0f; override fun idle(who: Int): Idle? = null; override fun idleT(who: Int) = 0f; val tales = HashMap<Int, Tale>(); var t = 0f; override fun tale(who: Int) = tales[who]; override fun taleT(who: Int) = t; override var capFlies = false; override var capOn = -1 }
+    private class Teller : Show { override val scene = 0; override val sceneT = 0f; override fun idle(who: Int): Idle? = null; override fun idleT(who: Int) = 0f; val tales = HashMap<Int, Tale>(); var t = 0f; override fun tale(who: Int) = tales[who]; override fun taleT(who: Int) = t; override var capFlies = false; override var capOn = -1; override var guestAt: P3? = null; override var spotted = 99f; override var alone = -1f }
+
+    /** One note when it is seen, two when it waves; not oftener than all else, and not while somebody hangs. */
+    @Test fun somebody_is_at_the_tent() {
+        val s = Teller(); fun step(seconds: Float) { repeat((seconds * 60).toInt()) { director.climb(run, emptyList(), DT, s); s.spotted += DT; if (s.alone >= 0f) s.alone += DT } }; fun heard(x: Snd) = book.all.count { it.sound === x }
+        step(2f); s.guestAt = P3(0.2f, 0f, -0.5f); step(2f); assertEquals(0, heard(Snd.SHY)); s.spotted = 0f; step(3f); assertEquals(1, heard(Snd.SHY)); assertTrue(book[Snd.SHY]!!.pan > 0f); assertEquals(0, heard(Snd.SHY_WAVES))
+        s.alone = 0f; step(0.9f); assertEquals(0, heard(Snd.SHY_WAVES)); step(0.2f); assertEquals(1, heard(Snd.SHY_WAVES)); step(18f); assertEquals(1, heard(Snd.SHY_WAVES)); step(8f); assertEquals(2, heard(Snd.SHY_WAVES)); assertEquals(1, heard(Snd.SHY))
+        run.soul(1).state = ClimberState.Dangle; step(40f); assertEquals(2, heard(Snd.SHY_WAVES))
+    }
+
+    /** They wait outside until the mountain comes: teeth, one gasp, and in they run. */
+    @Test fun the_six_wait_for_their_mountain() {
+        val c = object : Camp { override var lift = -1f; override var held = false; override var down = 0f; override var stays = false; override var boo = false; override fun at(who: Int) = P3(0.1f * who - 0.3f, 0f, -0.5f) }
+        fun wait(seconds: Float) { repeat((seconds * 60).toInt()) { c.down += DT; c.stays = c.down >= 1.5f; director.title(DT); director.camp(DT, c, false) } }
+        wait(5f); assertEquals(1, book.all.count { it.sound === Snd.CHATTER }); assertEquals("they stay out", null, book[Snd.STEP]); assertEquals(null, book[Snd.GASP]); c.boo = true; wait(0.2f); assertEquals(1, book.all.count { it.sound === Snd.GASP }); assertEquals(null, book[Snd.STEP]); wait(2f); assertEquals(6, book.all.count { it.sound === Snd.STEP }); assertEquals(1, book.all.count { it.sound === Snd.GASP })
+    }
 
     /** 2, 4, 6, 7: every moment once, when it is seen; a crowd's by one of them; the wind's cap flits off, and is caught. */
     @Test fun the_small_stories_are_heard() {
         for (x in Tale.values()) {
             val b = Book(); val d = Director(b, Head, Still) {}; val r = Fake(); val s = Teller(); fun step(seconds: Float) = repeat((seconds * 60).toInt()) { d.climb(r, emptyList(), DT, s); s.t += DT }
-            step(1f); b.turn(); s.t = 0f; for (i in if (x.beats[0].one) 0..5 else 2..2) s.tales[i] = x; val first = x.beats[0]; step((first.at - 0.03f).coerceAtLeast(0f)); val own = { p: Played -> x.beats.any { it.snd === p.sound || it.word?.by(2) === p.sound } }; if (first.at > 0.04f) assertEquals("$x too early", 0, b.all.count(own))
+            step(1f); b.turn(); s.t = 0f; for (i in if (x.beats[0].one) 0..5 else 2..2) s.tales[i] = x; val first = x.beats[0]; step((first.at - 0.03f).coerceAtLeast(0f)); val own = { p: Played -> x.beats.any { it.snd === p.sound || it.word?.by(if (it.one) 0 else 2) === p.sound } }; if (first.at > 0.04f) assertEquals("$x too early", 0, b.all.count(own))
             step(4f); assertEquals("$x", x.beats.size, b.all.count(own))
         }
         val s = Teller(); fun step() { repeat(60) { director.climb(run, emptyList(), DT, s) } }; s.capOn = 1; step(); assertEquals(null, book[Snd.FLIT]); s.capFlies = true; step(); assertNotNull(book[Snd.FLIT]); s.capFlies = false; s.capOn = 4; step(); assertNotNull(book[Snd.PAT]); assertNotNull(book[Word.THANKS.by(4)])
