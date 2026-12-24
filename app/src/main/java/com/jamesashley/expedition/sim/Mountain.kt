@@ -8,8 +8,16 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Where an anchor goes: the point ropes tie to, the surface's normal (up in the air), on a real surface or not. */
-internal class Place(val at: P3, val normal: P3, val real: Boolean) {
+internal class Place(val at: P3, val normal: P3, val real: Boolean, /** Bare rock of the mountain, not the room: a peg. */ val rock: Boolean = false) {
     companion object { fun air(at: P3) = Place(at, P3.UP, false) }
+}
+/** A surface as a ledge (rule 3, "Which surfaces"), or null if it cannot carry one or the answer makes no sense. */
+internal fun ledgeOn(s: Spot?, eye: P3, tu: Tuning): Place? {
+    s ?: return null
+    var n = s.normal.unit(); val sum = s.at.x + s.at.y + s.at.z + n.x + n.y + n.z
+    if (sum.isNaN() || sum.isInfinite() || n.len() < 0.5f) return null
+    if (s.room && n dot (eye - s.at) < 0f) n *= -1f
+    return when { n.y >= tu.upFacing -> Place(s.at, n, s.room, !s.room); n.y >= tu.underLimit -> Place(s.at + n * (tu.ledgeD / 2), n, s.room, !s.room); else -> null }
 }
 internal class Way(val stones: List<Place>, val flag: Place)
 
@@ -40,13 +48,7 @@ internal class Mountain(private val surfaces: Surfaces, private val eye: P3, yaw
     fun way(n: Int, before: List<P3>): Way = way(n, before, yaw)
 
     /** A surface as a ledge (rule 3, "Which surfaces"), or null if it cannot carry one or the answer makes no sense. */
-    fun ledgeOn(s: Spot?): Place? {
-        s ?: return null
-        var n = s.normal.unit(); val sum = s.at.x + s.at.y + s.at.z + n.x + n.y + n.z
-        if (sum.isNaN() || sum.isInfinite() || n.len() < 0.5f) return null
-        if (n dot (eye - s.at) < 0f) n *= -1f
-        return when { n.y >= tu.upFacing -> Place(s.at, n, true); n.y >= tu.underLimit -> Place(s.at + n * (tu.ledgeD / 2), n, true); else -> null }
-    }
+    fun ledgeOn(s: Spot?): Place? = ledgeOn(s, eye, tu)
 
     private fun findCamp(yaw: Float): Place {
         val table = eye + turned(CAMP, yaw); val up = turned(FLAG1, yaw); var best: Place? = null; var near = Float.MAX_VALUE

@@ -21,7 +21,7 @@ internal fun Pen.paint(paint: Paint, k: Float = 1f, snow: Float = 0f) = color(
     (paint.r + (Paint.SNOW.r - paint.r) * snow) * k, (paint.g + (Paint.SNOW.g - paint.g) * snow) * k, (paint.b + (Paint.SNOW.b - paint.b) * snow) * k)
 
 /**
- * One of the six as a jointed figure, moved by code (rule 16). Set what it does with [follow] or by hand (the title),
+ * One of the six (or Hob, 6) as a jointed figure, moved by code (rule 16). Set what it does with [follow] or by hand (the title),
  * then [step] once a frame and [draw]. A pose is [N] numbers in millimetres and radians, in a frame with the feet at the
  * origin, z the way they face, x to their left. Changing state blends from the pose shown to the new one.
  */
@@ -52,7 +52,7 @@ internal class Puppet(val id: Int) {
     private var swell = 1f; private var pop = 0f; private var fresh = true
     private var spin = 0f; private var waveK = 0f; private var pointK = 0f; private var gazeK = 0f
     private val v = FloatArray(3)
-    private val parka = Paint.parkas[id]
+    private val parka = Paint.parkas.getOrElse(id) { Paint.hob }
     private val build = when (id) { BRAM -> 1.08f; DOT -> 0.85f; else -> 1f }
     /** How often and how high they bob. */
     private val beat = when (id) { BRAM -> 0.5f; DOT -> 2f; else -> 1f }

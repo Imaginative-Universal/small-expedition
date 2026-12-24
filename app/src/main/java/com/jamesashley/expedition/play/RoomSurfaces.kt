@@ -3,8 +3,10 @@ package com.jamesashley.expedition.play
 import android.util.Log
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.SceneContext
+import com.jamesashley.expedition.kit.platform.Ground
 import com.jamesashley.expedition.kit.platform.RoomData
 import com.jamesashley.expedition.kit.platform.RoomSource
+import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Spot
 import com.jamesashley.expedition.sim.Surfaces
@@ -12,44 +14,66 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * The real room behind the simulation's [Surfaces] (ADR-0004). Started at the title, polled every frame. Invented
- * surfaces (the whole made-up room, and the floor and ceiling the kit closes over the wall planes) answer nothing.
- * Main thread only.
+ * The real room behind the simulation's [Surfaces] (ADR-0004): the scan mesh and the detected planes together. Started at
+ * the title, polled every frame, and better whenever more is known: nobody waits for it, and nothing is settled by a time
+ * limit. Where nothing real is known it answers nothing. Main thread only.
  */
 class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
-    private var room: RoomSource? = null
-    private var said = ""
-    private var begun = 0f
+    private var from: RoomSource? = null
+    private var waited = 0f
+    private var surveyed = false
     /** Samples within reach of [several]'s question, and their squared distances. */
     private var ids = IntArray(4096)
     private var far = FloatArray(4096)
 
-    /** Starts the scan. The kit samples its first room on this thread (about 0.14 s): call it while a scene loads. */
+    /** Starts the scan (again, once the player has given the permission). Costs nothing: nothing is known yet. */
     fun start() {
-        begun = ctx.time
-        val r = RoomSource(ctx)
-        runCatching { r.start() }.onSuccess { room = r }
-            .onFailure { Log.w(Kit.TAG, "surfaces: no room ($it)"); runCatching { r.stop() } }
-        say()
+        val r = RoomSource(ctx); waited = 0f
+        runCatching { r.start() }.onSuccess { from = r }.onFailure { Log.w(Kit.TAG, "surfaces: no room ($it)"); runCatching { r.stop() } }
     }
-    /** Takes a better room when one has been sampled (on the kit's worker thread). */
-    fun poll(dt: Float) { val r = room ?: return; r.poll(dt); say() }
-    /** Waits for the scan mesh, the only source with tops to stand on, but no later than [WAIT] s after [start]. */
+    /** Takes a better room when one has been made (on the kit's worker thread). Not called while the game is held. */
+    fun poll(dt: Float) {
+        val r = from ?: return; waited += dt
+        if (r.poll(dt) && !surveyed && source.startsWith(SCAN) && ctx.flag("survey")) { surveyed = true; survey(r.room!!) }
+    }
+    /** Waits for the scan mesh, for no more than [WAIT] s of play. Only the slice's climb needs it: [CampPlacer] takes what comes. */
     suspend fun settle() {
-        while (room != null && source != SCAN && ctx.time - begun < WAIT) kotlinx.coroutines.delay(50)
-        Log.i(Kit.TAG, "surfaces: the climb starts on $source, %.1f s after the scan began".format(ctx.time - begun))
+        while (Kit.paused || (from != null && !source.startsWith(SCAN) && waited < WAIT)) kotlinx.coroutines.delay(50)
+        Log.i(Kit.TAG, "surfaces: the climb starts on $source, %.1f s of play after the scan began".format(waited))
     }
-    fun stop() { room?.stop(); room = null }
+    fun stop() { from?.stop(); from = null }
 
-    override val source: String get() = room?.room?.source ?: "none"
+    override val source: String get() = from?.room?.source ?: "none"
+    /** Where things could stand round the player; null while nothing real is known. A new one comes with every better room. */
+    val ground: Ground? get() = from?.ground
 
-    private fun say() {
-        if (source == said) return
-        said = source
-        Log.i(Kit.TAG, "surfaces: from $said" + if (real() == null) " (nothing real to tie to)" else "")
+    private fun real(): RoomData? = from?.room
+
+    /**
+     * What [Camps.suggest] would find had the player been elsewhere in this room, at 90 places, standing and seated (flag
+     * file "survey"; the other build's idea). Off the main thread; the log is the result.
+     */
+    private fun survey(room: RoomData) {
+        val stand = ctx.eyeHeight; val sit = ctx.floor + 1.06f
+        Thread {
+            for (eye in listOf(stand, sit)) {
+                val n = IntArray(Base.entries.size); var ahead = 0; var full = 0; var ms = 0L; var worst = 0L
+                for (iz in 0..8) for (ix in -4..5) {
+                    val x = ix * 0.5f; val z = -iz * 0.4f; val t0 = System.nanoTime()
+                    val g = Ground(room.tris, x, eye, z); val t1 = System.nanoTime()
+                    if (g.filled(x, eye - 0.35f, z, 0f, -0.12f, 0.12f, -0.2f, 0.2f, -0.12f, 0.12f) > 0.1f) { full++; continue }
+                    // Facing ahead, and the best of facing all four ways: a player sits down facing something.
+                    val at = P3(x, eye, z); val here = Camps.suggest(g, at, 0f)
+                    val best = (0..3).map { Camps.suggest(g, at, it * 1.5708f) }.minBy { it.cost }
+                    ms += t1 - t0; worst = maxOf(worst, t1 - t0)
+                    n[best.stand.on.ordinal]++; if (here.stand.on != Base.Cloud) ahead++
+                    Log.i(Kit.TAG, "survey: eye %.2f right %.1f forward %.1f: ahead ${here.stand.on}, level %.2f m2, ${g.faces.size} walls; best ".format(eye, x, -z, g.levelArea) + best)
+                }
+                val all = n.sum()
+                Log.i(Kit.TAG, "survey: eye %.2f done: of $all places ($full more are inside furniture) ${n[0]} on a top, ${n[1]} on a wall, ${n[2]} on cloud; $ahead real without turning round; map %.0f ms, worst %.0f".format(eye, ms / 1e6 / all.coerceAtLeast(1), worst / 1e6))
+            }
+        }.apply { priority = Thread.MIN_PRIORITY; name = "survey" }.start()
     }
-
-    private fun real(): RoomData? = room?.room?.takeIf { it.source != MADE_UP }
 
     override fun near(p: P3, r: Float): Spot? {
         val d = real() ?: return null
@@ -63,13 +87,12 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
         val d = real() ?: return emptyList()
         val first = near(p, r) ?: return emptyList()
         val out = ArrayList<Spot>(n); out += first
-        val walls = d.source == WALLS
         var count = 0
         d.forNear(p.x, p.y, p.z, r) { id ->
             val o = id * 3
             val x = d.pos[o] - p.x; val y = d.pos[o + 1] - p.y; val z = d.pos[o + 2] - p.z
             val q = x * x + y * y + z * z
-            if (q <= r * r && !(walls && level(d, id))) {
+            if (q <= r * r) {
                 if (count == ids.size) { ids = ids.copyOf(count * 2); far = far.copyOf(count * 2) }
                 ids[count] = id; far[count] = q; count++
             }
@@ -125,19 +148,7 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
         return ((d.pos[o] - eye.x) * nx + (d.pos[o + 1] - eye.y) * ny + (d.pos[o + 2] - eye.z) * nz) / toward
     }
 
-    /** The nearest sample that is a real surface, or -1. */
-    private fun closest(d: RoomData, x: Float, y: Float, z: Float, r: Float): Int {
-        if (d.source != WALLS) return d.nearest(x, y, z, r)
-        var best = -1; var bd = r * r
-        d.forNear(x, y, z, r) { id ->
-            val dx = d.pos[id * 3] - x; val dy = d.pos[id * 3 + 1] - y; val dz = d.pos[id * 3 + 2] - z
-            val q = dx * dx + dy * dy + dz * dz
-            if (q < bd && !level(d, id)) { bd = q; best = id }
-        }
-        return best
-    }
-
-    private fun level(d: RoomData, id: Int) = abs(d.nrm[id * 3 + 1]) > 0.7f
+    private fun closest(d: RoomData, x: Float, y: Float, z: Float, r: Float): Int = d.nearest(x, y, z, r)
 
     /**
      * [p] dropped onto the plane of sample [id], but no further from the sample than the samples are apart: past that the
@@ -164,8 +175,7 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
 
     private companion object {
         const val SCAN = "scan mesh"; const val WAIT = 5f
-        const val MADE_UP = "virtual room"; const val WALLS = "wall planes"
-        /** 40,000 samples over about 100 m2 lie some 2.5 cm from any point of a surface, rarely over 6. */
+        /** Samples lie about 2 cm apart within 1.6 m of the player, some 5 cm further off. */
         const val ASIDE = 0.06f
         /** [several]: spots this share of the radius apart. */
         const val SPREAD = 0.35f

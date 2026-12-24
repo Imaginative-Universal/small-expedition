@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks that the autoplay pictures cannot make, in one emulator session (one boot): the memory over 40 restarts, and
 # leaving the app. Takes and frees the shared lock as tools/emu/check_app.sh does. Start it in the BACKGROUND.
-#   bash tools/studio/extra.sh <name> soak:<apk> [soak:<apk> ...] [leave:<apk>]
+#   bash tools/studio/extra.sh <name> soak:<apk> [soak:<apk> ...] [leave:<apk>] [idle:<apk>] [cards:<apk>] [survey:<apk>]
 # Writes shots/<name>/: <n>-soak.txt (memory at rounds 0, 20, 40), <n>-leave.txt, their logs and pictures.
 set -u; export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
@@ -22,10 +22,16 @@ wait_for() { for i in $(seq 1 $(( $2 * 2 ))); do says "$1" && return 0; sleep 0.
 front() { $A shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
 begin() { # <apk> <flag>
   $A shell am force-stop $PKG; $A install -r -g "$(cygpath -w "$1")" | tail -1
-  $A shell "mkdir -p $FILES; rm -f $FILES/soak $FILES/leave $FILES/start3 $FILES/dusk; touch $FILES/autoplay $FILES/$2"
+  $A shell "mkdir -p $FILES; rm -f $FILES/soak $FILES/cards $FILES/leave $FILES/start3 $FILES/dusk; touch $FILES/autoplay $FILES/$2"
   $A logcat -G 16M; $A logcat -c; front; }
 memory() { echo "== round $1"; $A shell dumpsys meminfo $PKG | grep -E "^ *(Native Heap|Dalvik Heap|Gfx dev|EGL mtrack|GL mtrack|Unknown|TOTAL)  |TOTAL PSS|Graphics:|Native Heap:"
-  $A shell "ps -A -o RSS,NAME --sort=-RSS" | head -9; }
+  $A shell "ps -A -o RSS,NAME --sort=-RSS" | head -9
+  echo "runtime process: $($A shell dumpsys meminfo com.pico.spatial.runtime | grep -E 'TOTAL PSS' | tr -s ' ')"; }
+# The control: the same build left alone in its climb for as long as a soak takes. What grows here is not the restarts.
+idle() {
+  begin "$1" none; $A shell rm -f $FILES/autoplay; wait_for "title: ready" 60; sleep 10; local r
+  for r in 0 20 40; do memory "$r (nothing restarted)"; [ $r = 40 ] || sleep 45; done
+  $A logcat -d > "$OUT/$N-idle.log"; }
 soak() {
   begin "$1" soak; local r
   for r in 0 20 40; do wait_for "soak: round $r\$" 100 || break; sleep 4; memory $r; done
@@ -44,5 +50,35 @@ leave() {
     front; sleep 3; $A exec-out screencap -p > "$OUT/$N-$how-back.png"
     wait_for "leave: round $how" 25; done
   $A logcat -d > "$OUT/$N-leave.log"; grep -E " [IWE] SmallExpedition: (app:|menu:|held|leave:|quit|built|.*failed)|FATAL EXCEPTION|signal [0-9]+ \(" "$OUT/$N-leave.log" | cut -c1-230; }
+# Every card in every state, one picture each: shots/<name>/card-<nn>-<card>.png.
+cards() {
+  begin "$1" cards; local n=0 c
+  while c=$($A logcat -d | grep -F "SmallExpedition" | grep -oE "cards: ($n [a-z0-9-]+|done)" | tail -1); do
+    [ "$c" = "cards: done" ] && break
+    if [ -n "$c" ]; then sleep 1.5; $A exec-out screencap -p > "$OUT/card-$(printf %02d $n)-${c##* }.png"; n=$((n + 1)); W=0; else W=$((${W:-0} + 1)); [ $W -gt 160 ] && { echo "TIMED OUT at card $n"; break; }; sleep 0.5; fi; done
+  $A shell rm -f $FILES/cards; $A logcat -d > "$OUT/$N-cards.log"; echo "$n cards"; grep -E "FATAL EXCEPTION|SmallExpedition: .*failed" "$OUT/$N-cards.log" | head; }
+# The camp put down from five standing places in the emulator's room, one launch each: where the mountain stood and on what,
+# with a picture of the climb and one from 30 degrees above: shots/<name>/stand-<n>-*.png.
+survey() {
+  local n=0 plan
+  $A install -r -g "$(cygpath -w "$1")" | tail -1
+  while IFS='|' read -r what plan; do
+    n=$((n + 1)); $A shell am force-stop $PKG; pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1 < /dev/null
+    [ -n "$plan" ] && pico-cli capture camera move -d emulator-5554 --intent-json "{\"version\":1,\"steps\":[$plan]}" --format json > "$OUT/stand-$n.json" 2>&1 < /dev/null
+    $A shell "mkdir -p $FILES; rm -f $FILES/soak $FILES/cards $FILES/leave $FILES/gaze $FILES/suggest; touch $FILES/autoplay $FILES/only1" < /dev/null
+    $A logcat -c < /dev/null; front < /dev/null
+    echo "== $n $what"; wait_for "climb: from leg" 90 < /dev/null; sleep 9
+    $A exec-out screencap -p > "$OUT/stand-$n-climb.png" < /dev/null
+    pico-cli capture camera move -d emulator-5554 --intent-json '{"version":1,"steps":[{"kind":"in-place","horizontalDegrees":0,"verticalDegrees":-25,"durationMs":300}]}' --format json >/dev/null 2>&1 < /dev/null; sleep 1
+    $A exec-out screencap -p > "$OUT/stand-$n-down.png" < /dev/null
+    $A logcat -d > "$OUT/stand-$n.log" < /dev/null; grep -E "SmallExpedition: (place: put|climb: from|camp: (suggests|placed)|autoplay: (step 1 |STUCK))|FATAL EXCEPTION" "$OUT/stand-$n.log" | cut -c30-330
+  done <<'PLACES'
+as launched|
+turned left|{"kind":"in-place","horizontalDegrees":-80,"verticalDegrees":0,"durationMs":300}
+turned round|{"kind":"in-place","horizontalDegrees":170,"verticalDegrees":0,"durationMs":300}
+a metre back|{"kind":"move","direction":"backward","distanceMeters":1.0}
+seated|{"kind":"move","direction":"down","distanceMeters":0.45}
+PLACES
+  $A shell rm -f $FILES/only1; pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1; }
 N=0
 for job in "$@"; do N=$((N + 1)); K=${job%%:*}; echo "--- $N $job"; $K "${job#*:}" 2>&1 | tee "$OUT/$N-$K.txt"; done

@@ -1,5 +1,6 @@
 package com.jamesashley.expedition.kit.platform
 
+import android.util.Log
 import com.pico.spatial.core.math.Vector3
 import kotlin.math.cbrt
 import kotlin.math.max
@@ -79,13 +80,19 @@ object Rooms {
 }
 
 /**
- * The room as surface samples: [n] points with normals, area-weighted over the triangles ([tris], nine floats each),
+ * The room as surface samples: [far] points with normals, area-weighted over the triangles ([tris], nine floats each),
  * and a coarse grid (cells about [cs] metres) for asking what lies near a spot. Built off the main thread (pure).
- * [source] says where the triangles came from ("scan mesh", "wall planes", "virtual room").
+ * With [eye], the surfaces within [NEAR] metres of it are sampled about every 2 cm instead ([DENSE] a square metre).
+ * [source] says where the triangles came from ("scan mesh", "wall planes", "scan mesh and planes", "virtual room").
  */
-class RoomData(val tris: FloatArray, val source: String, val n: Int = 40000) {
-    val pos = FloatArray(n * 3)
-    val nrm = FloatArray(n * 3)
+class RoomData(val tris: FloatArray, val source: String, private val far: Int = 40000, private val eye: Vector3? = null) {
+    /** How many samples there are. */
+    var n = 0
+        private set
+    var pos = FloatArray(far * 3)
+        private set
+    var nrm = FloatArray(far * 3)
+        private set
     val triangleCount = tris.size / 9
 
     // Bounds of everything, and the "usual" extent (outliers cut) the probes may fly in.
@@ -96,7 +103,7 @@ class RoomData(val tris: FloatArray, val source: String, val n: Int = 40000) {
     var area = 0f
 
     // The grid.
-    var cs = 0.4f
+    var cs = 0.2f
     var nx = 1; var ny = 1; var nz = 1
     private var ox = 0f; private var oy = 0f; private var oz = 0f
     lateinit var cellStart: IntArray
@@ -114,35 +121,67 @@ class RoomData(val tris: FloatArray, val source: String, val n: Int = 40000) {
         val count = t.size / 9
         val cum = DoubleArray(count)
         var total = 0.0
-        for (i in 0 until count) {
-            val o = i * 9
-            val ux = t[o + 3] - t[o]; val uy = t[o + 4] - t[o + 1]; val uz = t[o + 5] - t[o + 2]
-            val vx = t[o + 6] - t[o]; val vy = t[o + 7] - t[o + 1]; val vz = t[o + 8] - t[o + 2]
-            val cx = uy * vz - uz * vy; val cy = uz * vx - ux * vz; val cz = ux * vy - uy * vx
-            val a = 0.5 * sqrt((cx * cx + cy * cy + cz * cz).toDouble())
-            total += if (a.isFinite()) a else 0.0
-            cum[i] = total
-        }
+        for (i in 0 until count) { total += areaOf(t, i * 9); cum[i] = total }
         area = total.toFloat()
         require(count > 0 && total > 0.5) { "no surface" }
         val rnd = Random(11)
-        for (i in 0 until n) {
+        scatter(t, cum, far, 0f, rnd)
+        val e = eye ?: run { pos = pos.copyOf(n * 3); nrm = nrm.copyOf(n * 3); return }
+        // Close to the player, more: over the triangles that come near, cut small first, or most of a floor would be tried in vain.
+        val small = Tris()
+        for (i in 0 until count) cut(t, i * 9, e, small, 0)
+        val c = small.result(); val m = c.size / 9; if (m == 0) { pos = pos.copyOf(n * 3); nrm = nrm.copyOf(n * 3); return }
+        val sums = DoubleArray(m); total = 0.0
+        for (i in 0 until m) { total += areaOf(c, i * 9); sums[i] = total }
+        if (total > 0.0) scatter(c, sums, (total * DENSE).toInt().coerceAtMost(TRIES), NEAR, rnd)
+        pos = pos.copyOf(n * 3); nrm = nrm.copyOf(n * 3)
+    }
+
+    private fun areaOf(t: FloatArray, o: Int): Double {
+        val ux = t[o + 3] - t[o]; val uy = t[o + 4] - t[o + 1]; val uz = t[o + 5] - t[o + 2]
+        val vx = t[o + 6] - t[o]; val vy = t[o + 7] - t[o + 1]; val vz = t[o + 8] - t[o + 2]
+        val cx = uy * vz - uz * vy; val cy = uz * vx - ux * vz; val cz = ux * vy - uy * vx
+        val a = 0.5 * sqrt((cx * cx + cy * cy + cz * cz).toDouble())
+        return if (a.isFinite()) a else 0.0
+    }
+    private fun reaches(t: FloatArray, o: Int, e: Vector3): Boolean {
+        fun off(k: Int, v: Float): Float { val lo = min(t[o + k], min(t[o + 3 + k], t[o + 6 + k])); val hi = max(t[o + k], max(t[o + 3 + k], t[o + 6 + k])); return if (v < lo) lo - v else if (v > hi) v - hi else 0f }
+        val x = off(0, e.x); val y = off(1, e.y); val z = off(2, e.z)
+        return x * x + y * y + z * z < NEAR * NEAR
+    }
+
+    /** Puts what of a triangle comes near [e] in [out], in pieces no longer than about half a metre. */
+    private fun cut(t: FloatArray, o: Int, e: Vector3, out: Tris, deep: Int) {
+        if (!reaches(t, o, e)) return
+        fun edge(a: Int, b: Int): Float { val x = t[o + a] - t[o + b]; val y = t[o + a + 1] - t[o + b + 1]; val z = t[o + a + 2] - t[o + b + 2]; return x * x + y * y + z * z }
+        if (deep >= 7 || max(edge(0, 3), max(edge(3, 6), edge(6, 0))) < 0.25f) { out.add(if (t.size == 9) t else t.copyOfRange(o, o + 9)); return }
+        fun mid(a: Int, b: Int) = FloatArray(3) { (t[o + a + it] + t[o + b + it]) / 2 }
+        val p = t.copyOfRange(o, o + 3); val q = t.copyOfRange(o + 3, o + 6); val r = t.copyOfRange(o + 6, o + 9)
+        val pq = mid(0, 3); val qr = mid(3, 6); val rp = mid(6, 0)
+        cut(p + pq + rp, 0, e, out, deep + 1); cut(pq + q + qr, 0, e, out, deep + 1); cut(rp + qr + r, 0, e, out, deep + 1); cut(pq + qr + rp, 0, e, out, deep + 1)
+    }
+
+    /** [tries] points over the triangles of [t], by area ([cum]: summed up); with [within] only those that near the [eye] are kept. */
+    private fun scatter(t: FloatArray, cum: DoubleArray, tries: Int, within: Float, rnd: Random) {
+        val total = cum[cum.size - 1]
+        for (i in 0 until tries) {
             val r = rnd.nextDouble() * total
-            var lo = 0; var hi = count - 1
+            var lo = 0; var hi = cum.size - 1
             while (lo < hi) { val mid = (lo + hi) ushr 1; if (cum[mid] < r) lo = mid + 1 else hi = mid }
             val o = lo * 9
             var a = rnd.nextFloat(); var b = rnd.nextFloat()
             if (a + b > 1f) { a = 1f - a; b = 1f - b }
             val c = 1f - a - b
-            pos[i * 3] = t[o] * c + t[o + 3] * a + t[o + 6] * b
-            pos[i * 3 + 1] = t[o + 1] * c + t[o + 4] * a + t[o + 7] * b
-            pos[i * 3 + 2] = t[o + 2] * c + t[o + 5] * a + t[o + 8] * b
+            val x = t[o] * c + t[o + 3] * a + t[o + 6] * b; val y = t[o + 1] * c + t[o + 4] * a + t[o + 7] * b; val z = t[o + 2] * c + t[o + 5] * a + t[o + 8] * b
+            if (within > 0f) { val dx = x - eye!!.x; val dy = y - eye.y; val dz = z - eye.z; if (dx * dx + dy * dy + dz * dz > within * within) continue }
+            if (n * 3 + 3 > pos.size) { pos = pos.copyOf(pos.size * 2); nrm = nrm.copyOf(nrm.size * 2) }
+            val k = n * 3; n++
+            pos[k] = x; pos[k + 1] = y; pos[k + 2] = z
             val ux = t[o + 3] - t[o]; val uy = t[o + 4] - t[o + 1]; val uz = t[o + 5] - t[o + 2]
             val vx = t[o + 6] - t[o]; val vy = t[o + 7] - t[o + 1]; val vz = t[o + 8] - t[o + 2]
-            var nx0 = uy * vz - uz * vy; var ny0 = uz * vx - ux * vz; var nz0 = ux * vy - uy * vx
+            val nx0 = uy * vz - uz * vy; val ny0 = uz * vx - ux * vz; val nz0 = ux * vy - uy * vx
             val l = sqrt(nx0 * nx0 + ny0 * ny0 + nz0 * nz0)
-            if (l < 1e-9f) { nx0 = 0f; ny0 = 1f; nz0 = 0f } else { nx0 /= l; ny0 /= l; nz0 /= l }
-            nrm[i * 3] = nx0; nrm[i * 3 + 1] = ny0; nrm[i * 3 + 2] = nz0
+            if (l < 1e-9f) { nrm[k] = 0f; nrm[k + 1] = 1f; nrm[k + 2] = 0f } else { nrm[k] = nx0 / l; nrm[k + 1] = ny0 / l; nrm[k + 2] = nz0 / l }
         }
     }
 
@@ -164,7 +203,7 @@ class RoomData(val tris: FloatArray, val source: String, val n: Int = 40000) {
     }
 
     private fun grid() {
-        var c = 0.4f
+        var c = if (eye == null) 0.4f else 0.2f
         val w = maxX - minX + 0.02f; val h = maxY - minY + 0.02f; val d = maxZ - minZ + 0.02f
         while ((w / c + 1) * (h / c + 1) * (d / c + 1) > 250_000f) c *= 1.25f
         cs = c
@@ -226,76 +265,105 @@ class RoomData(val tris: FloatArray, val source: String, val n: Int = 40000) {
 
     val extent get() = max(hiX - loX, hiZ - loZ)
     fun volumeCell() = cbrt((nx * ny * nz).toFloat())
+
+    companion object {
+        /** Within this of the eye the samples are dense: about so many a square metre, from no more than so many tries. */
+        const val NEAR = 1.6f; const val DENSE = 2500f; private const val TRIES = 400_000
+        /** Square metres of [tris] that come within [NEAR] of [eye]: whether a new scan is worth a new room. */
+        fun nearArea(tris: FloatArray, eye: Vector3): Float {
+            var a = 0f
+            for (o in 0..tris.size - 9 step 9) {
+                val x = (tris[o] + tris[o + 3] + tris[o + 6]) / 3 - eye.x; val y = (tris[o + 1] + tris[o + 4] + tris[o + 7]) / 3 - eye.y; val z = (tris[o + 2] + tris[o + 5] + tris[o + 8]) / 3 - eye.z
+                if (x * x + y * y + z * z > 4f * NEAR * NEAR) continue
+                val ux = tris[o + 3] - tris[o]; val uy = tris[o + 4] - tris[o + 1]; val uz = tris[o + 5] - tris[o + 2]
+                val vx = tris[o + 6] - tris[o]; val vy = tris[o + 7] - tris[o + 1]; val vz = tris[o + 8] - tris[o + 2]
+                val cx = uy * vz - uz * vy; val cy = uz * vx - ux * vz; val cz = ux * vy - uy * vx
+                a += 0.5f * sqrt(cx * cx + cy * cy + cz * cz)
+            }
+            return a
+        }
+    }
 }
 
 /**
- * The best room available, upgraded as better data arrives: the scan mesh beats the wall planes beats the made-up
- * room (Mapping Probes' logic, moved into the kit). The emulator's virtual bedroom gives a scan mesh of about 67,500
- * triangles; a headset gives the player's own room once it is scanned. Call [start] in build() and [poll] each frame:
- * it returns true on the frame [room] changes ([version] counts the changes). Heavy work runs on a worker thread.
+ * The real room as well as it is known: the scan mesh and the detected planes together, whichever there are. Nothing is
+ * decided for good: it looks again whenever pieces have come or changed, or the player has moved, and takes the new room
+ * if it differs. Call [start] once and [poll] each frame; [room] and [ground] are null until something real is known, and
+ * [version] counts the changes. The main thread only copies lists; everything else runs on a worker thread.
  */
 class RoomSource(private val ctx: com.jamesashley.expedition.kit.SceneContext, private val samples: Int = 40000) {
-    lateinit var room: RoomData
+    var room: RoomData? = null
+        private set
+    /** Where things could stand, round where the player was when it was made. */
+    var ground: Ground? = null
         private set
     var version = 0
         private set
+    private class Next(val room: RoomData, val ground: Ground, val near: Float, val ms: Float)
     private val scan = RoomScan(ctx.context)
-    @Volatile private var pending: RoomData? = null
+    @Volatile private var pending: Next? = null
     @Volatile private var building = false
-    private var lastPieces = -1
-    private var meshBuilds = 0
-    private var meshTris = 0
-    private var clock = 0f
+    @Volatile private var same = false
+    private var clock = 0f; private var wait = FIRST; private var fewer = 0
+    private var scans = 0; private var planes = 0
+    private var near = 0f; private var longest = 0L; private var polls = 0; private var polled = 0f
 
-    /** Starts the scan and makes the first room at once (the wall planes if there are any, else the made-up room). */
-    fun start() {
-        scan.start()
-        val spans = runCatching { ctx.walls.spans(ctx.root) }.getOrDefault(emptyList())
-        val tris = if (spans.isNotEmpty()) Rooms.fromSpans(spans, ctx.floor) else null
-        room = if (tris != null) RoomData(tris, "wall planes", samples) else RoomData(Rooms.virtual(), "virtual room", samples)
-        android.util.Log.i(com.jamesashley.expedition.kit.Kit.TAG, "room: first from ${room.source} (${room.triangleCount} triangles)")
-    }
-
+    fun start() = scan.start()
     fun stop() = scan.stop()
 
-    /** True on the frame a better room is adopted. Looks for one every half second. */
+    /** True on the frame a better room is taken. */
     fun poll(dt: Float): Boolean {
-        pending?.let { r ->
-            pending = null; room = r; version++
-            if (r.source == "scan mesh") meshTris = r.triangleCount
-            android.util.Log.i(com.jamesashley.expedition.kit.Kit.TAG, "room: now from ${r.source} (${r.triangleCount} triangles, floor %.2f, ceiling %.2f)".format(r.floorY, r.ceilY))
+        val t0 = System.nanoTime()
+        val r = look(dt)
+        longest = maxOf(longest, System.nanoTime() - t0); polls++; polled += dt
+        if (polled >= 30f) { Log.i(TAG, "room: worst look %.2f ms on the main thread in $polls frames".format(longest / 1e6)); longest = 0; polls = 0; polled = 0f }
+        return r
+    }
+
+    private fun look(dt: Float): Boolean {
+        pending?.let { p ->
+            pending = null; room = p.room; ground = p.ground; near = p.near; version++; wait = FIRST; fewer = 0
+            Log.i(TAG, "room: now from ${p.room.source} (${p.room.triangleCount} triangles, ${p.room.n} samples, %.1f m2 near, floor %.2f, ceiling %.2f; level in reach %.2f m2, ${p.ground.faces.size} flat walls near), made in %.0f ms".format(p.near, p.room.floorY, p.room.ceilY, p.ground.levelArea, p.ms))
             return true
         }
         clock += dt
-        if (clock < 0.5f || building) return false
-        clock = 0f
-        val pieces = scan.pieces
-        if (pieces > 0 && (room.source != "scan mesh" || (pieces != lastPieces && meshBuilds < 4))) {
-            lastPieces = pieces
-            val snap = runCatching { scan.snapshot(ctx.root) }.getOrNull() ?: return false
-            building = true; meshBuilds++
-            val have = meshTris
-            Thread {
-                try {
-                    val tris = RoomScan.triangles(snap)
-                    val count = tris.size / 9
-                    if (count >= 300 && count > have * 1.3f) pending = RoomData(tris, "scan mesh", samples)
-                } catch (e: Throwable) {
-                    android.util.Log.w(com.jamesashley.expedition.kit.Kit.TAG, "room: scan mesh unusable ($e)")
-                } finally { building = false }
-            }.start()
-            return false
-        }
-        if (room.source == "virtual room") {
-            val spans = runCatching { ctx.walls.spans(ctx.root) }.getOrDefault(emptyList())
-            val tris = if (spans.isNotEmpty()) Rooms.fromSpans(spans, ctx.floor) else null
-            if (tris != null) {
-                building = true
-                Thread {
-                    try { pending = RoomData(tris, "wall planes", samples) } catch (e: Throwable) { android.util.Log.w(com.jamesashley.expedition.kit.Kit.TAG, "room: walls unusable ($e)") } finally { building = false }
-                }.start()
-            }
-        }
+        if (building) return false
+        if (same) { same = false; wait = (wait * 1.7f).coerceAtMost(SLOWEST); clock = 0f; return false }
+        val e = ctx.eye; val g = ground
+        val moved = g != null && (kotlin.math.hypot(e.x - g.ex, e.z - g.ez) > MOVED || kotlin.math.abs(e.y - g.ey) > ROSE)
+        if (clock < (if (moved) 1f else wait)) return false
+        val sc = scan.changes; val wc = ctx.walls.changes
+        if (sc == scans && wc == planes && !moved) return false
+        clock = 0f; scans = sc; planes = wc
+        val pieces = scan.pieces(); val flats = ctx.walls.planes()
+        if (pieces.isEmpty() && flats.isEmpty()) return false
+        val frame = runCatching { Rigid.of(ctx.root) }.getOrNull() ?: return false
+        building = true
+        val had = near; val old = room?.source; val level = g?.levelArea ?: 0f; val flat = g?.faces?.size ?: 0
+        Thread {
+            try {
+                val t0 = System.nanoTime()
+                val mesh = RoomScan.triangles(pieces, frame); val sheets = Walls.triangles(flats, frame)
+                val source = if (mesh.isEmpty()) "wall planes" else if (sheets.isEmpty()) "scan mesh" else "scan mesh and planes"
+                val tris = if (mesh.isEmpty()) sheets else if (sheets.isEmpty()) mesh else mesh + sheets
+                val now = RoomData.nearArea(tris, e)
+                val gr = Ground(tris, e.x, e.y, e.z)
+                // A table alone is a small part of a room's area: what is level in reach counts for itself.
+                val alike = source == old && kotlin.math.abs(now - had) < 0.03f * had && kotlin.math.abs(gr.levelArea - level) < 0.02f + 0.05f * level && gr.faces.size == flat
+                // Much less than before is a scan in the middle of being redone, unless it stays so.
+                val less = source == old && now < 0.6f * had && ++fewer < 4
+                if (tris.size < 9 || (!moved && (alike || less))) same = true
+                else { val r = RoomData(tris, source, samples, e); pending = Next(r, gr, now, (System.nanoTime() - t0) / 1e6f) }
+            } catch (t: Throwable) { Log.w(TAG, "room: unusable ($t)"); same = true } finally { building = false }
+        }.apply { priority = Thread.MIN_PRIORITY; name = "room" }.start()
         return false
+    }
+
+    private companion object {
+        val TAG get() = com.jamesashley.expedition.kit.Kit.TAG
+        /** Seconds between looks while the room is still changing, and once it no longer does. */
+        const val FIRST = 0.4f; const val SLOWEST = 12f
+        /** How far the player's eye goes, level and up or down, before the room is made anew round it. */
+        const val MOVED = 0.5f; const val ROSE = 0.3f
     }
 }

@@ -1,0 +1,62 @@
+package com.jamesashley.expedition.sim
+
+import kotlin.math.max
+
+/**
+ * What can still be done (full-game-rules.md, "No dead ends"): a graph over the ledges and pegs there are, with the ropes that hang as
+ * free ways and the ropes that could be tied at their real length and slope. New pegs are not counted: a player may
+ * find them, but the game does not lean on that.
+ */
+internal class Outlook(private val w: World, private val surfaces: Surfaces) {
+    private val tu = w.tu
+    /** A rope that could hang between two ledges. */
+    class Hop(val length: Float, val climb: Boolean, val clear: Boolean)
+    private val hops = HashMap<Long, Hop>()
+    fun hop(a: Ledge, b: Ledge): Hop {
+        val lo = minOf(a.id, b.id); val hi = max(a.id, b.id); val key = lo.toLong() shl 32 or hi.toLong()
+        return hops.getOrPut(key) { Hop(Hang.length(a.at, b.at, tu), Hang.climbable(a.at, b.at, tu), deepest(surfaces, a.at, b.at, tu) <= tu.rockDip) }
+    }
+    /** The party could go from [a] to [b] by a new rope. */
+    fun may(a: Ledge, b: Ledge): Boolean {
+        if (a.ground == Ground.Snow || b.ground == Ground.Snow) return false
+        val h = hop(a, b); return h.clear && (h.climb || w.zips && a.at.y - b.at.y >= tu.zipFall * Hang.run(a.at, b.at, tu))
+    }
+
+    /** For every ledge, by [Ledge.ix]: the new rope needed from there to the goal, the ledge to go to next, and whether that needs a new rope. */
+    class Sight(n: Int) { val need = FloatArray(n) { FAR }; val next = arrayOfNulls<Ledge>(n); val fresh = BooleanArray(n)
+        /** That new way is the palm, not a rope. */
+        val carry = BooleanArray(n)
+        /** The first new rope on the way from [from], or null. */
+        fun first(from: Ledge): Pair<Ledge, Ledge>? {
+            var a = from; if (need[from.ix] >= FAR) return null
+            repeat(need.size) { val b = next[a.ix] ?: return null; if (fresh[a.ix]) return a to b; a = b }; return null
+        }
+    }
+
+    /**
+     * Ways to [goal], as if the ropes for which [gone] says so were off. [chain]: ropes behind the party come back for the next
+     * hop (Ice), so a way needs its longest rope, not the sum. [palm]: the player's hand carries them anywhere near, for no rope.
+     */
+    fun look(goal: Ledge, chain: Boolean, palm: Boolean = false, gone: (Cord) -> Boolean = { false }): Sight {
+        val n = w.anchors.size; val s = Sight(n); val done = BooleanArray(n); s.need[goal.ix] = 0f
+        while (true) {
+            var u = -1; for (i in 0 until n) if (!done[i] && s.need[i] < FAR && (u < 0 || s.need[i] < s.need[u])) u = i
+            if (u < 0) return s
+            done[u] = true; val at = w.anchors[u]
+            for (v in w.anchors) if (!done[v.ix]) {
+                var cost = FAR; var new = true; val r = rope(v, at)
+                if (r != null && !gone(r)) { if (r.climbable || r.zip && r.top === v) { cost = STEP; new = false } }
+                else if (may(v, at)) cost = hop(v, at).length
+                var hand = false
+                if (palm && new && at.ground != Ground.Snow && v.ground != Ground.Snow && v.at.to(at.at) <= tu.palmFar) { cost = 5 * STEP; hand = true }
+                if (cost >= FAR) continue
+                val q = if (chain) max(s.need[u], cost) + STEP else s.need[u] + cost
+                if (q < s.need[v.ix]) { s.need[v.ix] = q; s.next[v.ix] = at; s.fresh[v.ix] = new; s.carry[v.ix] = hand }
+            }
+        }
+    }
+    private fun rope(a: Ledge, b: Ledge): Cord? { for (r in w.ropes) if (!r.leaving && r.joins(a, b)) return r; return null }
+
+    /** Of ways that need the same rope, the one over fewer ledges; and the slack for it when needs are compared. */
+    companion object { const val STEP = 1e-4f; const val SLACK = 2e-3f }
+}

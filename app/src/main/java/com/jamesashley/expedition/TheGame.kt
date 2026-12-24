@@ -1,6 +1,7 @@
 package com.jamesashley.expedition
 
 import android.util.Log
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.jamesashley.expedition.audio.Sounds
 import com.jamesashley.expedition.kit.Chapter
@@ -8,10 +9,22 @@ import com.jamesashley.expedition.kit.Game
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.Panel
 import com.jamesashley.expedition.play.Autoplay
+import com.jamesashley.expedition.play.Boards
 import com.jamesashley.expedition.play.Climb
+import com.jamesashley.expedition.play.Place
 import com.jamesashley.expedition.play.RoomSurfaces
+import com.jamesashley.expedition.play.Trip
+import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Result
+import com.jamesashley.expedition.sim.Run
+import com.jamesashley.expedition.sim.Sky
+import com.jamesashley.expedition.ui.Gallery
+import com.jamesashley.expedition.ui.GalleryPanel
+import com.jamesashley.expedition.ui.JournalEntry
+import com.jamesashley.expedition.ui.JournalPanel
+import com.jamesashley.expedition.ui.Lost
 import com.jamesashley.expedition.ui.PanelSize
+import com.jamesashley.expedition.ui.ResultCard
 import com.jamesashley.expedition.ui.ResultPanel
 import com.jamesashley.expedition.ui.TitlePanel
 import com.jamesashley.expedition.ui.posterPalette
@@ -22,41 +35,59 @@ class TheGame : Game() {
     override val title = "Small Expedition"
     override val palette = posterPalette()
     override val panels = listOf(
-        Panel(TITLE, PanelSize.TITLE_W, PanelSize.TITLE_H) { TitlePanel { go(CLIMB) } },
-        Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) { ResultPanel(result.value, again = { go(CLIMB) }, quit = { ctx.quit() }) },
+        Panel(TITLE, PanelSize.TITLE_W, PanelSize.TITLE_H) { TitlePanel({ go(PLACE) }, if (trip.begun) ({ openJournal() }) else null) },
+        Panel(JOURNAL, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) {
+            JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() })
+        },
+        Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
+            ResultPanel(result.value, next = { trip.onward(); go(CLIMB) }, move = { if (result.value?.lost == null) trip.onward(); go(PLACE) }, again = { go(CLIMB) }, quit = { ctx.quit() })
+        },
+        Panel(CARDS, Gallery.W, Gallery.H) { GalleryPanel(card.intValue) },
     )
-    override val chapters: List<() -> Chapter> = listOf({ Title(this) }, { Climb(this) })
+    override val chapters: List<() -> Chapter> = listOf({ if (ctx.flag("cards")) Cards(this) else if (ctx.flag("bench")) com.jamesashley.expedition.figure.sdk.Bench() else Title(this) }, { Place(this) }, { Climb(this) })
+    /** The gallery's card, with the flag file `cards` ([Cards]). */
+    val card = mutableIntStateOf(0)
 
     lateinit var surfaces: RoomSurfaces
         private set
     lateinit var sounds: Sounds
         private set
+    lateinit var trip: Trip
+        private set
     val auto = Autoplay(this)
-    val result = mutableStateOf<Result?>(null)
+    val result = mutableStateOf<ResultCard?>(null)
+    private val pages = mutableStateOf<List<JournalEntry>>(emptyList())
 
     override suspend fun shared() {
         ctx.skeleton = true
+        trip = Trip(ctx.context).also { it.mix() }
         surfaces = RoomSurfaces(ctx).also { it.start() }
         sounds = Sounds(ctx).also { it.load() }
     }
 
     override fun always(dt: Float) = surfaces.poll(dt)
 
-    /** The title once a launch; after it, Restart lands at the camp (architecture.md, "Restart"). */
-    override fun first() = if (begun) CLIMB else 0
+    /** The title once a launch; after it the menu's Restart, which begins a new frame for the room, asks for the camp again. */
+    override fun first() = if (begun) PLACE else 0
     override fun saves(i: Int) = false
 
-    fun showResult(r: Result) {
-        result.value = r
-        // To the left of the mountain and near: a panel hides 3D behind it.
-        ctx.show(RESULT, ctx.ahead(0.72f, ctx.eyeHeight - 0.05f, -0.50f), 0.8f)
+    fun showResult(run: Run, r: Result) {
+        val level = run.level
+        val lost = if (!r.dusk) null else if (level?.sky == Sky.Storm) Lost.Storm else Lost.Dusk
+        trip.over(r)
+        result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost)
+        Boards.home = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z)
+        ctx.show(RESULT, Boards.result(ctx), Boards.RESULT_SCALE)
     }
     fun hideResult() { ctx.show(RESULT, null); result.value = null }
 
-    override fun dispose() { super.dispose(); surfaces.stop() }
+    private fun openJournal() { pages.value = trip.entries(); ctx.show(TITLE, null); ctx.show(JOURNAL, Boards.title(ctx)) }
+    private fun closeJournal() { ctx.show(JOURNAL, null); ctx.show(TITLE, Boards.title(ctx)) }
+
+    override fun dispose() { super.dispose(); surfaces.stop(); sounds.release() }
 
     companion object {
-        const val TITLE = "title"; const val RESULT = "result"; const val CLIMB = 1
+        const val TITLE = "title"; const val RESULT = "result"; const val CARDS = "cards"; const val JOURNAL = "journal"; const val PLACE = 1; const val CLIMB = 2
         /** The title has been passed in this process. */
         var begun = false
     }
@@ -73,5 +104,20 @@ class Title(private val the: TheGame) : Chapter() {
     }
     override fun update(dt: Float) { view.draw(dt, game.fade); the.sounds.title(dt) }
     override fun autoplay(t: Float, dt: Float) = the.auto.title(age, dt)
-    override fun dispose() { if (::view.isInitialized) view.dispose(); ctx.show(TheGame.TITLE, null); ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
+    override fun dispose() { if (::view.isInitialized) view.dispose(); ctx.show(TheGame.TITLE, null); ctx.show(TheGame.JOURNAL, null); ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
+}
+
+/** Debug only, with the flag file `cards`: every card in every state, [EACH] seconds each, for pictures. Logs "cards: N name". */
+class Cards(private val the: TheGame) : Chapter() {
+    override val name get() = "cards"
+    private var shown = -1
+    override suspend fun build() { ctx.show(TheGame.CARDS, ctx.ahead(0.60f, ctx.eyeHeight)) }
+    override fun update(dt: Float) {
+        val i = (age / EACH).toInt()
+        if (i == shown) return
+        shown = i
+        if (i < Gallery.cards.size) { the.card.intValue = i; Log.i(Kit.TAG, "cards: $i ${Gallery.cards[i].name}") } else if (i == Gallery.cards.size) Log.i(Kit.TAG, "cards: done")
+    }
+    override fun dispose() = ctx.show(TheGame.CARDS, null)
+    private companion object { const val EACH = 6f }
 }

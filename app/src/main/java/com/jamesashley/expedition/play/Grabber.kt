@@ -5,6 +5,7 @@ import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.MENU_AHEAD
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.kit.platform.Hands.Pinch
+import com.jamesashley.expedition.sim.ClimberState
 import com.jamesashley.expedition.sim.Hands
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Run
@@ -17,8 +18,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * The one grab path (ADR-0002): the kit's pinch and gaze, real or fake, turned into the simulation's commands. No rule
- * and no timer of the game lives here: what a pinch takes, and how long a lost hand is forgiven, is the simulation's.
+ * The one grab path (ADR-0002): the kit's pinch and gaze, real or fake, turned into the simulation's commands; and the
+ * system's own look-and-pinch, which plays when the kit sees no hand or sees it open while the system sees it pinched. No
+ * rule and no timer of the game lives here: what a pinch takes, and how long a lost hand is forgiven, is the simulation's.
  */
 class Grabber(private val ctx: SceneContext) {
     private val now = arrayOfNulls<Pinch>(2)
@@ -29,6 +31,12 @@ class Grabber(private val ctx: SceneContext) {
     private val lost = BooleanArray(2)
     private var last = Float.NEGATIVE_INFINITY
     private var said = 0f
+    /** The hand the system's pinch plays, or -1; how many of its pinches have been dealt with; where it took hold. */
+    private var stand = -1
+    private var seen = ctx.pinch.count
+    private var from = P3.ZERO
+    /** No hand is seen: hand 1 rests, open, so that what the gaze is on swells as it does before a far pinch. */
+    private var resting = false
 
     /** From Chapter.hand(), each frame for both hands; null: not tracked. Only stores it. */
     fun pinch(hand: Int, p: Pinch?) { now[hand] = p }
@@ -39,9 +47,18 @@ class Grabber(private val ctx: SceneContext) {
         // The kit's clock runs on under the menu while this is not called, and adds 0.1 s a frame at most.
         val back = ctx.time - last > PAUSED
         last = ctx.time
+        system(to, eye, look, back)
         for (k in 0..1) {
             val p = now[k]
-            if (p == null) { lost[k] = true; to.move(k, null, eye, look); continue }
+            // One pinch, told by the system and by the fingers: the system's has it, until the fingers open.
+            if (stand >= 0 && p != null) spent[k] = p.closed
+            if (k == stand) continue
+            if (p == null) {
+                lost[k] = true
+                if (k == 1 && !ctx.handsLive && stand < 0 && !down[1]) { resting = true; to.move(1, aside(eye), eye, look) } else to.move(k, null, eye, look)
+                continue
+            }
+            if (k == 1) resting = false
             val at = P3(p.point.x, p.point.y, p.point.z)
             if (p.closed) {
                 // Still closed from pressing Begin, Restart or Resume: not meant for the mountain.
@@ -61,7 +78,72 @@ class Grabber(private val ctx: SceneContext) {
             }
             lost[k] = false
         }
+        (to as? Run)?.let { targets(it, eye) }
         if (ctx.time - said >= 1f || ctx.time < said) { said = ctx.time; note(to, eye, look) }
+    }
+
+    /**
+     * The system's look-and-pinch as a hand: it closes on the very thing the system says it took, and goes where the system
+     * carries it. On nothing in particular ([AROUND]) it closes well away from everything, so that the gaze decides.
+     */
+    private fun system(to: Hands, eye: P3, look: P3, back: Boolean) {
+        val s = ctx.pinch
+        if (stand >= 0) {
+            val at = P3(from.x + s.moved.x, from.y + s.moved.y, from.z + s.moved.z)
+            to.move(stand, at, eye, look)
+            if (s.down && s.count == seen) return
+            Log.i(Kit.TAG, "grab: the system's pinch opened after %.1f s, %.2f m from where it closed".format(s.held, at.to(from)))
+            to.release(stand); lost[stand] = true; stand = -1
+            return
+        }
+        if (!s.down || s.count == seen) return
+        seen = s.count
+        if (back) return
+        val key = s.key as? Mark ?: return
+        // The fingers have told of this pinch already, or it is another's.
+        if (down[0] || down[1] || now.any { it != null && it.closed }) return
+        val run = to as? Run ?: return
+        val at = (if (key.what == AROUND) aside(eye) else place(run, key)) ?: return
+        // The hand that is not seen; with both in view, the right one gives way.
+        stand = if (now[1] != null && now[0] == null) 0 else 1; from = at; resting = false
+        to.move(stand, at, eye, look)
+        val took = to.grab(stand, at, eye, look)
+        Log.i(Kit.TAG, "grab: the system's pinch (${s.by}) on $key took $took, hands ${if (ctx.handsLive) "seen" else "not seen"}")
+    }
+
+    /** A thing that can be taken, as the key of its pick target. */
+    internal data class Mark(val what: Int, val id: Int, val part: Int = 0) {
+        override fun toString() = arrayOf("climber", "anchor", "rope", "basket", "the mountain")[what] + (if (what == AROUND || what == BASKET) "" else " $id") + (if (what == ROPE) " part $part" else "")
+    }
+
+    private fun place(run: Run, m: Mark): P3? = when (m.what) {
+        CLIMBER -> run.climbers.firstOrNull { it.id == m.id }?.at
+        ANCHOR -> run.anchors.firstOrNull { it.id == m.id }?.at
+        ROPE -> run.ropes.firstOrNull { it.id == m.id }?.at(PARTS[m.part])
+        else -> run.basket?.handle
+    }
+
+    /** Says what the system's look-and-pinch can take: the same things a hand's can, and behind them the mountain as a whole. */
+    private fun targets(run: Run, eye: P3) {
+        val t = ctx.targets
+        if (run.result != null) return
+        fun put(m: Mark, p: P3, r: Float) = t.put(m, p.x, p.y, p.z, r)
+        var x = 0f; var y = 0f; var z = 0f; var n = 0
+        for (a in run.anchors) { put(marks(ANCHOR, a.id, 0), a.at, BALL); x += a.at.x; y += a.at.y; z += a.at.z; n++ }
+        for (r in run.ropes) { put(marks(ROPE, r.id, 0), r.at(PARTS[0]), BALL); if (r.length > 0.26f) for (i in 1..2) put(marks(ROPE, r.id, i), r.at(PARTS[i]), BALL) }
+        for (c in run.climbers) if (c.state == ClimberState.Dangle || c.state == ClimberState.Fly) put(marks(CLIMBER, c.id, 0), c.at, CLIMBER_BALL)
+        run.basket?.let { put(marks(BASKET, 0, 0), it.handle, BALL) }
+        // Behind everything, for a pinch that meets none of them: it takes what the gaze is on, as a far pinch does.
+        if (n > 0) { val c = P3(x / n, y / n, z / n); val d = c - eye; val far = P3(d.x, d.y * 0.5f, d.z).unit(); put(WHOLE, c + far * 0.62f, 0.45f) }
+    }
+    private val made = HashMap<Int, Mark>()
+    /** One object a thing, so that saying them every frame makes none. */
+    private fun marks(what: Int, id: Int, part: Int) = made.getOrPut((what * 8 + part) * 65536 + id) { Mark(what, id, part) }
+
+    /** Where an unseen hand rests: low at the right, away from everything. */
+    private fun aside(eye: P3): P3 {
+        val c = cos(ctx.yaw); val s = sin(ctx.yaw)
+        return P3(eye.x + 0.38f * c - 0.12f * s, eye.y - 0.62f, eye.z - 0.38f * s - 0.12f * c)
     }
 
     /** The fingers are at something of the mountain: that wins over a panel the eyes happen to cross behind it. */
@@ -82,6 +164,7 @@ class Grabber(private val ctx: SceneContext) {
     /** The values the grab radii and angles are tuned from in a headset session. */
     private fun note(to: Hands, eye: P3, look: P3) {
         val hover = (to as? Run)?.hover
+        if (resting) Log.i(Kit.TAG, "pose: no hand seen, look and pinch plays; ${if (hover == null) "nothing" else "${hover.target} ${hover.id}"} lit (${if (ctx.lookFromEyes) "eyes" else "head"})")
         for (k in 0..1) {
             val p = now[k] ?: continue
             val at = P3(p.point.x, p.point.y, p.point.z)
@@ -93,7 +176,15 @@ class Grabber(private val ctx: SceneContext) {
 
     private fun off(eye: P3, look: P3, at: P3) = Math.toDegrees(acos((look.unit() dot (at - eye).unit()).coerceIn(-1f, 1f)).toDouble())
 
-    private companion object { const val PAUSED = 0.15f; val REACH = com.jamesashley.expedition.sim.Tuning().handZone }
+    internal companion object {
+        private const val PAUSED = 0.15f; private val REACH = com.jamesashley.expedition.sim.Tuning().handZone
+        const val CLIMBER = 0; const val ANCHOR = 1; const val ROPE = 2; const val BASKET = 3; const val AROUND = 4
+        private val WHOLE = Mark(AROUND, 0)
+        /** Where along a rope it can be taken. */
+        private val PARTS = floatArrayOf(0.5f, 0.3f, 0.7f)
+        /** The unseen balls the system's gaze must meet: 4 to 5 degrees each way at arm's length. */
+        private const val BALL = 0.045f; private const val CLIMBER_BALL = 0.055f
+    }
 }
 
 /**
@@ -101,13 +192,22 @@ class Grabber(private val ctx: SceneContext) {
  * copy of the places in kit Host.kt (the bar, the menu) and TheGame.kt (title, result): change them together.
  */
 internal object Boards {
-    const val BAR_W = 640; const val BAR_H = 80; const val RESULT_SCALE = 0.8f
+    const val BAR_W = 640; const val BAR_H = 80; const val RESULT_SCALE = 1f
+    /** The foot of the mountain that stands now: the result panel goes beside it. */
+    var mountain: P3? = null
     /** How near a panel's face a pinch must be to be on it, and the slack round its edge, metres. */
     private const val TOUCH = 0.06f; private const val EDGE = 0.01f
 
     fun bar(ctx: SceneContext) = Vector3(-0.74f, ctx.eyeHeight - 0.55f, -0.58f)
     fun title(ctx: SceneContext) = ctx.ahead(0.75f, ctx.eyeHeight - 0.12f)
-    fun result(ctx: SceneContext) = ctx.ahead(0.72f, ctx.eyeHeight - 0.05f, -0.50f)
+    /** To the left of the mountain and near: a panel hides what is behind it. */
+    fun result(ctx: SceneContext): Vector3 {
+        val m = mountain ?: return ctx.ahead(0.72f, ctx.eyeHeight - 0.05f, -0.50f)
+        val a = atan2(-(m.x - home.x), -(m.z - home.z)) + 0.80f
+        return Vector3(home.x - sin(a) * 0.68f, ctx.eyeHeight - 0.08f, home.z - cos(a) * 0.68f)
+    }
+    /** Where the player's head was when the result came up. */
+    var home = P3.ZERO
     /** Where the menu opens for a face turned as now. */
     fun menu(ctx: SceneContext) = Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
 

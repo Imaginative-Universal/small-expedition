@@ -73,13 +73,15 @@ fun P3.raised(deg: Float): P3 {
 }
 
 /** Plays at [dt] a frame, in the call order of Api.kt. Keeps every event with its time. */
-class Player(val run: Expedition, var dt: Float = 1f / 72, var eye: P3 = EYE, yaw: Float = 0f) {
+class Player(val run: Roping, var dt: Float = 1f / 72, var eye: P3 = EYE, yaw: Float = 0f) {
     private val deg = Math.toDegrees(yaw.toDouble()).toFloat()
     /** Up and behind: nothing of the game is there. */
     val away = AWAY.turned(deg)
     private val resting = Array(2) { eye + P3(if (it == 0) -0.30f else 0.30f, -0.50f, 0.25f).turned(deg) }
     val at = arrayOf(resting[0], resting[1])
     val lost = BooleanArray(2)
+    /** An open palm held out, and how flat. */
+    val palm = arrayOfNulls<P3>(2); var flat = 1f
     var look = away
     val events = ArrayList<Pair<Float, Event>>()
     var nanos = 0L; var frames = 0; var worst = 0L
@@ -90,6 +92,7 @@ class Player(val run: Expedition, var dt: Float = 1f / 72, var eye: P3 = EYE, ya
     fun frame() {
         val t0 = System.nanoTime()
         for (h in 0..1) run.move(h, if (lost[h]) null else at[h], eye, look)
+        for (h in 0..1) run.palm(h, palm[h], P3.UP, if (palm[h] == null) 0f else flat)
         run.step(dt)
         val t = System.nanoTime() - t0; nanos += t; frames++; worst = maxOf(worst, t)
         fresh.clear(); run.drain(fresh); for (e in fresh) events.add(run.time to e); each(this)
@@ -100,7 +103,9 @@ class Player(val run: Expedition, var dt: Float = 1f / 72, var eye: P3 = EYE, ya
     fun grab(h: Int) = run.grab(h, at[h], eye, look)
     fun release(h: Int) = run.release(h)
     fun lookAt(p: P3) { look = (p - eye).unit() }
-    fun slide(h: Int, to: P3, speed: Float = 0.6f) {
+    /** Metres a second. */
+    var reach = 0.6f
+    fun slide(h: Int, to: P3, speed: Float = reach) {
         val from = at[h]; val n = maxOf(1, (from.to(to) / speed / dt).toInt()); for (i in 1..n) { at[h] = from + (to - from) * (i / n.toFloat()); frame() }
     }
     fun rest(h: Int) { at[h] = resting[h] }

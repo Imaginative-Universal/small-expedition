@@ -7,30 +7,22 @@ import kotlin.math.sin
  * The sounds: how each is made and how loud it plays. A small wooden and brass world, close to the ear: soft attacks, little
  * above 4 kHz. [level]: volume at half a metre. [gapMs]: never again sooner than this. [priority]: the lowest is dropped
  * when SoundPool's 12 streams are full (loops have 5). [wobble]: how far the pitch strays each time. [seam] > 0: it loops.
- * Together under 40 seconds: every one is written to the cache at launch.
+ * Every one is written to the cache at launch. What the climbers say is in Folk.kt, the music in Score.kt.
  */
 internal enum class Snd(
-    val seconds: Float, val level: Float, val peak: Float = 0.6f, val gapMs: Long = 60, val priority: Int = 2,
-    val wobble: Float = 0.06f, val seam: Float = 0f, private val make: Tape.() -> Unit,
-) {
-    // Loops first: the title needs the bed and the tune at once.
+    override val seconds: Float, override val level: Float, override val peak: Float = 0.6f, override val gapMs: Long = 60,
+    override val priority: Int = 2, override val wobble: Float = 0.06f, override val seam: Float = 0f, private val make: Tape.() -> Unit,
+) : Sound {
+    // Loops first: the title needs the bed at once.
     /** Mountain air. */
     BED(5f, 0.16f, peak = 0.5f, seam = 1f, make = {
         noise(0f, 6f, 1f, 70f, 420f) { 0.8f + 0.2f * sin(TAU * 2f * it) }
         whistle(0f, 6f, 0.10f, 500f, 760f, 0.12f)
     }),
-    /** The title's little waltz: music box over plucked strings, five bars in G. */
-    TUNE(6.8f, 0.24f, make = {
-        val beat = 0.42f
-        val at = floatArrayOf(0f, 1f, 2f, 3f, 4.5f, 5f, 6f, 7f, 8f, 9f, 10f, 11f, 12f)
-        val note = intArrayOf(74, 79, 83, 81, 79, 78, 76, 79, 84, 83, 81, 78, 79)
-        for (i in at.indices) box(at[i] * beat, note[i], if (at[i] % 3f == 0f) 0.55f else 0.42f)
-        val bass = intArrayOf(55, 50, 48, 50, 55); val mid = intArrayOf(62, 66, 64, 66, 62); val top = intArrayOf(67, 69, 67, 72, 67)
-        for (b in bass.indices) {
-            pluck(b * 3 * beat, bass[b], 0.45f)
-            if (b < 4) for (k in 1..2) { pluck((b * 3 + k) * beat, mid[b], 0.15f); pluck((b * 3 + k) * beat, top[b], 0.12f) }
-        }
-        box(12f * beat, 71, 0.25f); box(12f * beat, 67, 0.25f)
+    /** The wind of the heights: thin, over the rocks. Level and pitch follow the highest climber. */
+    RIDGE(4f, 0.12f, peak = 0.6f, seam = 1f, make = {
+        whistle(0f, 5f, 0.5f, 560f, 1080f, 0.14f)
+        noise(0f, 5f, 0.30f, 350f, 1500f) { 0.75f + 0.25f * sin(TAU * 1.5f * it) }
     }),
     /** The gust, warning and blow: its level, pitch and side are played live. */
     WIND(4f, 0.45f, peak = 0.7f, seam = 1f, make = {
@@ -41,6 +33,11 @@ internal enum class Snd(
     PAYOUT(1.2f, 0.30f, seam = 0.2f, make = {
         noise(0f, 1.4f, 0.22f, 700f, 2600f) { x -> 0.5f + 0.5f * abs(sin(TAU * 14f * x)) }
         for (i in 0 until 28) wood(i * 0.05f, 420f + 60f * rnd.nextFloat(), 0.35f + 0.25f * rnd.nextFloat())
+    }),
+    /** A wheel running down a rope: its hum and the fibres under it. Level, pitch and side follow the rider. */
+    ZIPLINE(1.2f, 0.30f, seam = 0.2f, make = {
+        each(0f, 1.4f) { _, t -> val m = 0.7f + 0.3f * sin(TAU * 22.5f * t); m * (0.30f * sin(TAU * 340f * t) + 0.16f * sin(TAU * 680f * t) + 0.08f * sin(TAU * 1022.5f * t)) }
+        noise(0f, 1.4f, 0.42f, 700f, 2700f) { x -> 0.65f + 0.35f * abs(sin(TAU * 15.75f * x)) }
     }),
 
     // The hand.
@@ -67,24 +64,66 @@ internal enum class Snd(
     GROAN(0.9f, 0.32f, gapMs = 400, make = { creak(0f, 0.55f, 26f, 62f, 290f, 0.7f); creak(0.52f, 0.34f, 58f, 24f, 250f, 0.5f) }),
     SNAP(0.15f, 0.12f, gapMs = 90, priority = 1, wobble = 0.12f, make = { brass(0f, 2050f, 0.4f, 0.018f); wood(0.028f, 900f, 0.35f) }),
     STEP(0.07f, 0.14f, gapMs = 70, priority = 0, wobble = 0.24f, make = { tone(0f, 240f, 0.6f, 0.012f); wood(0f, 520f, 0.25f) }),
+    CRUNCH(0.15f, 0.15f, gapMs = 70, priority = 0, wobble = 0.24f, make = {
+        for (i in 0 until 7) noise(0.012f * i + 0.006f * rnd.nextFloat(), 0.020f, 0.5f - 0.05f * i, 700f, 3200f) { x -> (1f - x) * (1f - x) }
+        tone(0.004f, 210f, 0.22f, 0.018f, 0.004f)
+    }),
+    ICESTEP(0.10f, 0.10f, gapMs = 70, priority = 0, wobble = 0.2f, make = { brass(0f, 2350f, 0.4f, 0.014f); wood(0.004f, 1180f, 0.35f) }),
+    /** Bottom first into deep snow. */
+    PUFF(0.5f, 0.26f, make = {
+        noise(0f, 0.45f, 0.7f, 200f, 1500f) { x -> if (x < 0.06f) x / 0.06f else { val y = (1f - x) / 0.94f; y * y * y } }
+        tone(0f, 165f, 0.35f, 0.045f, 0.006f)
+    }),
+    /** A soft boot on a hand. */
+    PAT(0.18f, 0.26f, gapMs = 90, wobble = 0.12f, make = { tone(0f, 205f, 0.6f, 0.028f, 0.004f); noise(0f, 0.07f, 0.5f, 180f, 1000f) { x -> (1f - x) * (1f - x) } }),
+    /** "This rope...?": two small notes, the second higher, D and G. */
+    TICK(0.32f, 0.20f, gapMs = 300, wobble = 0.01f, make = { wood(0f, 587f, 0.45f); tone(0f, 587f, 0.3f, 0.05f, 0.002f); wood(0.13f, 784f, 0.6f); tone(0.13f, 784f, 0.4f, 0.05f, 0.002f) }),
 
-    // Flags.
+    // The haul.
+    RATCHET(0.18f, 0.28f, wobble = 0.03f, make = { brass(0f, 1560f, 0.35f, 0.022f); wood(0f, 610f, 0.8f); wood(0.034f, 470f, 0.45f) }),
+    SLIPBACK(0.36f, 0.24f, make = { noise(0f, 0.15f, 0.40f, 350f, 1900f) { x -> x }; wood(0.14f, 330f, 0.8f); tone(0.14f, 168f, 0.5f, 0.04f, 0.003f); brass(0.145f, 1180f, 0.14f, 0.03f) }),
+
+    // Ice: it bends, it breaks, it goes.
+    ICE_GROAN(1.4f, 0.32f, priority = 4, make = {
+        bend(0f, 1.25f, 430f, 300f, 0.35f) { x -> sin(TAU * 0.5f * x) * (0.7f + 0.3f * sin(TAU * 9f * x)) }
+        bend(0.1f, 1.1f, 1130f, 850f, 0.10f) { x -> sin(TAU * 0.5f * x) }
+        creak(0.05f, 1.1f, 13f, 34f, 230f, 0.55f)
+    }),
+    ICE_CRACK(0.7f, 0.34f, priority = 4, make = {
+        for (t in floatArrayOf(0f, 0.09f, 0.21f)) {
+            val k = if (t == 0.09f) 1f else 0.6f
+            noise(t, 0.03f, k, 600f, 3800f) { x -> (1f - x) * (1f - x) * (1f - x) }
+            wood(t, 540f - 500f * t, 0.7f * k); wood(t + 0.011f, 1240f + 700f * t, 0.3f * k)
+        }
+        bend(0.09f, 0.30f, 1250f, 420f, 0.16f) { x -> (1f - x) * (1f - x) } // it runs off through the sheet
+    }),
+    ICE_FALL(1.7f, 0.36f, priority = 4, make = {
+        noise(0f, 0.05f, 0.9f, 500f, 3600f) { x -> (1f - x) * (1f - x) }; wood(0f, 430f, 0.7f); bend(0f, 0.30f, 1100f, 300f, 0.18f) { x -> (1f - x) * (1f - x) }
+        noise(0.05f, 0.9f, 0.40f, 160f, 1100f) { x -> x * (1f - x) * (1f - x) * 6.7f }
+        for (i in 0 until 18) { val t = 0.12f + 0.055f * i + 0.04f * rnd.nextFloat(); brass(t, 1050f + 1500f * rnd.nextFloat(), 0.30f - 0.012f * i, 0.03f + 0.04f * rnd.nextFloat()) }
+        for (i in 0 until 5) wood(0.55f + 0.09f * i, 460f - 45f * i, 0.5f - 0.07f * i)
+        tone(0.6f, 170f, 0.5f, 0.07f, 0.006f)
+    }),
+
+    // Flags and finds.
     FLUTTER(0.9f, 0.24f, make = {
         var t = 0f
         for (i in 0 until 9) { noise(t, 0.085f, 0.6f - 0.05f * i, 160f, 1500f) { x -> x * (1f - x) * 4f }; t += 0.062f + 0.006f * i }
     }),
-    HORN(1.1f, 0.24f, peak = 0.55f, make = { horn(0f, 0.24f, 67, 0.4f); horn(0.24f, 0.8f, 72, 0.5f) }),
+    /** The theme's first step, D to G. */
+    HORN(1.1f, 0.24f, peak = 0.55f, make = { horn(0f, 0.24f, 62, 0.4f); horn(0.24f, 0.8f, 67, 0.5f) }),
+    /** Something lies there: up the chord, and a last note that waits. */
+    FOUND(2.0f, 0.30f, priority = 4, wobble = 0f, make = {
+        pluck(0f, 55, 0.35f); box(0f, 79, 0.4f); box(0.14f, 83, 0.4f); box(0.28f, 86, 0.45f); box(0.62f, 93, 0.32f); box(0.62f, 81, 0.2f)
+    }),
 
-    // The one voice; VOICE in Sounds.kt pitches it for each climber.
-    CHEER(0.45f, 0.24f, priority = 3, make = { say(0f, 0.42f, 0.6f, 0.06f, 760f, 2300f, 480f, 2800f) { x -> 430f + 230f * sin(TAU * 0.5f * (0.15f + 0.6f * x)) } }),
+    // In trouble they all cry alike, pitched for each by VOICE in Sounds.kt: the player must know it at once.
     YELP(0.32f, 0.32f, priority = 4, make = { say(0f, 0.30f, 0.6f, 0.05f, 950f, 1700f, 700f, 1500f) { x -> 520f + 330f * sin(TAU * 0.5f * (0.1f + 0.75f * x)) } }),
     /** "O-hee!": down, then up and held. */
     CALL(0.8f, 0.32f, priority = 4, wobble = 0.04f, make = {
         say(0f, 0.26f, 0.5f, 0.04f, 620f, 1150f, 600f, 1200f) { x -> 500f - 40f * x }
         say(0.27f, 0.50f, 0.6f, 0.04f, 480f, 2100f, 430f, 2600f) { x -> 640f + 40f * sin(TAU * 0.5f * x) }
     }),
-    SIGH(0.7f, 0.26f, priority = 3, make = { say(0f, 0.66f, 0.6f, 0.30f, 900f, 1600f, 560f, 1100f) { x -> 560f - 210f * x } }),
-    HM(0.45f, 0.24f, gapMs = 400, make = { say(0f, 0.38f, 0.6f, 0.03f, 340f, 900f, 340f, 900f) { x -> if (x < 0.4f) 420f - 40f * x else 404f + 330f * (x - 0.4f) } }),
 
     // Trouble and weather.
     TUMBLE(1.2f, 0.34f, priority = 4, make = {
@@ -120,9 +159,8 @@ internal enum class Snd(
         pluck(1.76f, 43, 0.45f)
     });
 
-    /** Its samples, [seconds] long. Slow: for a worker thread. */
-    fun render(): FloatArray = Tape(seconds + seam, name.hashCode()).also(make).close(seam, peak)
+    override val slot get() = ordinal
+    override fun render(): FloatArray = Tape(seconds + seam, name.hashCode()).also(make).close(seam, peak)
 
-    /** What the log calls it. */
-    val label = name.lowercase()
+    override val label = name.lowercase()
 }

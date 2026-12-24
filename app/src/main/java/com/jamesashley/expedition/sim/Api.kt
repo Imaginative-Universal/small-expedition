@@ -161,6 +161,8 @@ interface Pull : Line {
     val ledge: Spot?
     /** The ghost rope to a place looked at, if one is lit; letting go then ties at its end. */
     val ghost: Line?
+    /** Runs down from [from] steeply enough that they would ride it: never painted as too steep. */
+    val zip: Boolean get() = false
 }
 
 enum class Target { Anchor, Rope, Climber }
@@ -169,7 +171,7 @@ class Hover(val hand: Int, val target: Target, val id: Int, val at: P3)
 
 enum class CueKind { Coil, Anchor, Rope, GhostHand }
 /** The "hand here" pulse (rule 13). GhostHand plays pinch, pull and release from [at] to [to]. */
-class Cue(val kind: CueKind, val at: P3, val to: P3? = null)
+class Cue(val kind: CueKind, val at: P3, val to: P3? = null, /** GhostHand: an open palm that carries them from [at] to [to], instead of a pinch. */ val flat: Boolean = false)
 
 enum class GustStage { None, Warn, Blow }
 /** [clock]: seconds into the stage. [side] -1 from the player's left, 1 from the right. [strength] 0..1. */

@@ -1,0 +1,240 @@
+package com.jamesashley.expedition.view
+
+import com.jamesashley.expedition.kit.scene.Pen
+import com.jamesashley.expedition.kit.scene.TAU
+import com.jamesashley.expedition.kit.scene.smooth
+import com.jamesashley.expedition.sim.Climber
+import com.jamesashley.expedition.sim.ClimberState
+import com.jamesashley.expedition.sim.Line
+import com.jamesashley.expedition.sim.Rope
+import com.jamesashley.expedition.sim.Run
+import com.jamesashley.expedition.sim.Target
+import com.jamesashley.expedition.sim.Tie
+import com.jamesashley.expedition.sim.Tuning
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * The ropes of a run in the states of the art bible (section 7: shape, then movement, then colour), the rope being pulled,
+ * those on their way out, and the line between the climbers. Knows nothing of meshes. Each frame: [begin], [watch], then
+ * [draw] last of all, since the ropes take the quads that are left of [budget]. Ropes that hang still are drawn by [settled]
+ * into a mesh of their own, only when [changes] moves.
+ */
+internal class Cords(private val budget: Int) {
+    private val knobs = Tuning()
+    /** The expedition has zip lines: a pulled rope that falls enough is good at any steepness. */
+    var zips = false
+    /** Loose ropes stir a little, and a rope that will not hold says so (the full game; the slice's ropes hang still). */
+    var lively = false
+    private var t = 0f
+    private var fade = 1f
+
+    /** A rope as the view knows it: how long it has been still, and what is left of the twang of being tied. */
+    private class Strand(val rope: Rope) { var calm = 0f; var twang = 1f; var seen = true; var settled = false; var fresh = false }
+    private val strands = ArrayList<Strand>()
+    /** Count of changes to the set of settled ropes: draw [settled] again when it differs. */
+    var changes = 0
+        private set
+    /** Set by the owner once the settled ropes have surely reached the screen: until then new ones are drawn here too. */
+    fun shown() { for (i in strands.indices) strands[i].fresh = false }
+
+    /** Points and tones for one cord; the signs borrow them for the dashed rope of the ghost hand. */
+    val pts = FloatArray((MAX_PIECES + 1) * 3)
+    val tone = ByteArray(MAX_PIECES)
+    private val tones = FloatArray(TONES * 6)
+    /** The last shape of the rope being pulled, for its recoil. */
+    private val pulled = FloatArray((GONE_PIECES + 1) * 3)
+    private var pulling = false
+    /** A rope was tied this frame, so the pulled one does not recoil. */
+    var tied = false
+    /** Ropes on their way out: they run back to their start and are gone. */
+    private class Gone { val pts = FloatArray((GONE_PIECES + 1) * 3); var age = 9f }
+    private val gone = Array(3) { Gone() }
+
+    init {
+        fun tones(i: Int, c: Paint, dark: Float, snow: Float) {
+            for (k in 0..1) { val d = if (k == 0) 1f else dark; val o = i * 6 + k * 3
+                tones[o] = (c.r + (Paint.SNOW.r - c.r) * snow) * d; tones[o + 1] = (c.g + (Paint.SNOW.g - c.g) * snow) * d; tones[o + 2] = (c.b + (Paint.SNOW.b - c.b) * snow) * d }
+        }
+        tones(LAID, Paint.ROPE, Props.DARK, 0f); tones(STEEP, Paint.RED, 0.75f, 0f); tones(BAR, Paint.SNOW, 0.9f, 0f)
+        tones(GHOST, Paint.ROPE, 0.85f, 0.5f); tones(GHOST_STEEP, Paint.RED, 0.85f, 0.5f)
+    }
+
+    fun begin(t: Float, fade: Float) { this.t = t; this.fade = fade; tied = false }
+
+    /** Samples [l] into [pts] in pieces of about [piece] metres and paints them by the steep rule, unless they [ride] it down; returns the points. */
+    private fun sample(l: Line, piece: Float, ghost: Boolean, ride: Boolean = false): Int {
+        val n = ceil(l.length / piece).toInt().coerceIn(3, MAX_PIECES)
+        for (i in 0..n) l.point(i.toFloat() / n, pts, i * 3)
+        for (i in 0 until n) {
+            val steep = !ride && abs(l.slope((i + 0.5f) / n)) > knobs.climbLimit
+            tone[i] = (if (ghost) { if (i % 3 == 2) -1 else if (steep) GHOST_STEEP else GHOST } else if (steep) { if (i % 3 == 2) BAR else STEEP } else LAID).toByte()
+        }
+        return n + 1
+    }
+    private fun rides(r: Rope) = r.zip && r.b.at.y < r.a.at.y
+
+    private fun knot(pen: Pen, o: Int, rad: Float, c: Paint = Paint.ROPE) { pen.paint(c, if (c == Paint.ROPE) 0.85f else 1f); pen.ball(pts[o], pts[o + 1], pts[o + 2], rad, rad, rad, 5, 2) }
+
+    /** The ropes that hang still, for a mesh of their own that is sent only when [changes] moves. Seen from any side. */
+    fun settled(pen: Pen) {
+        pen.reset()
+        var all = 0f
+        for (i in strands.indices) if (strands[i].settled) all += strands[i].rope.length
+        val piece = max(PIECE, all * SIDES / (budget - strands.size * 26f - 20f).coerceAtLeast(50f))
+        for (i in strands.indices) {
+            val s = strands[i]; if (!s.settled) continue
+            val c = sample(s.rope, piece, false, rides(s.rope))
+            pen.cord(pts, c, ROPE_R, SIDES, LAY, tone, tones); knot(pen, 0, KNOT); knot(pen, (c - 1) * 3, KNOT)
+        }
+    }
+
+    fun watch(run: Run, dt: Float) {
+        val hover = run.hover
+        for (i in strands.indices) strands[i].seen = false
+        for (i in run.ropes.indices) {
+            val r = run.ropes[i]; var s: Strand? = null
+            for (j in strands.indices) if (strands[j].rope.id == r.id) { s = strands[j]; break }
+            if (s == null) { s = Strand(r); strands.add(s) }
+            s.seen = true; s.twang = max(0f, s.twang - dt / 0.6f)
+            val still = !r.held && !r.loose && r.tug < 0.01f && abs(r.sway) < 0.0004f && s.twang == 0f && fade >= 1f && r.wasted <= 0f && ice(r) <= 0f && !(hover != null && hover.target == Target.Rope && hover.id == r.id)
+            // A swaying rope passes the middle often: calm only when it has stayed there.
+            s.calm = if (still) s.calm + dt else 0f
+            val now = s.calm > 0.35f
+            if (now != s.settled) { s.settled = now; s.fresh = now; changes++ }
+        }
+        var i = 0
+        while (i < strands.size) {
+            val s = strands[i]
+            if (s.seen) { i++; continue }
+            if (s.settled) changes++
+            for (k in 0..GONE_PIECES) s.rope.point(k.toFloat() / GONE_PIECES, pts, k * 3)
+            leave(pts); strands.removeAt(i)
+        }
+    }
+    /** How far the ice at either end has cracked. */
+    private fun ice(r: Rope) = max(r.a.crack, r.b.crack)
+
+    private fun leave(from: FloatArray) {
+        var g = gone[0]; for (h in gone) if (h.age > g.age) g = h
+        from.copyInto(g.pts, 0, 0, g.pts.size); g.age = 0f
+    }
+
+    private fun isLive(s: Strand) = !s.settled || s.fresh
+
+    fun draw(pen: Pen, run: Run, dt: Float) {
+        val pull = run.pull; val ghost = pull?.ghost
+        var all = (pull?.length ?: 0f) + (ghost?.length ?: 0f)
+        for (i in strands.indices) if (isLive(strands[i])) all += strands[i].rope.length
+        val left = (budget - pen.count - 40).coerceAtLeast(60)
+        val piece = max(PIECE, all * SEEN_SIDES / left)
+        for (i in strands.indices) {
+            val s = strands[i]; val r = s.rope
+            if (lively && r.zip && (rides(r) || !r.climbable)) bead(pen, r)
+            if (!isLive(s)) continue
+            val c = sample(r, piece, false, rides(r)); val crack = ice(r)
+            // The twang of tying, a climber's tug, ice giving way, a rope about to come off: all shakes, on top of the simulation's sway.
+            val shake = 0.006f * s.twang * s.twang * sin(t * 48f) + 0.005f * r.tug * sin(t * 40f) + 0.0025f * crack * sin(t * 55f); val writhe = if (r.loose) 0.005f else 0f
+            if (shake != 0f || writhe != 0f) for (k in 1 until c - 1) {
+                val u = k.toFloat() / (c - 1); val env = 4f * u * (1f - u)
+                pts[k * 3 + 1] += env * (shake + writhe * sin(t * 21f + u * 14f)); pts[k * 3] += env * writhe * cos(t * 17f + u * 11f)
+            }
+            val h = run.hover
+            // Take this one back: it swells and shrinks 1.5 times a second, its knots yellow.
+            val waste = r.wasted > 0f && !r.held
+            val fat = if (waste) 1.3f + 0.3f * sin(t * 1.5f * TAU) else if (h != null && h.target == Target.Rope && h.id == r.id) 1.6f else if (r.held) 1.35f else 1f
+            pen.cord(pts, c, ROPE_R * fat * fade, SIDES, LAY, tone, tones)
+            val big = KNOT * fade * if (waste) 0.6f + 0.5f * fat else 1f
+            knot(pen, 0, big, if (waste) Paint.YELLOW else if (r.a.crack > 0f) Paint.ICE else Paint.ROPE); knot(pen, (c - 1) * 3, big, if (waste) Paint.YELLOW else if (r.b.crack > 0f) Paint.ICE else Paint.ROPE)
+        }
+        if (pull != null) {
+            for (k in 0..GONE_PIECES) pull.point(k.toFloat() / GONE_PIECES, pulled, k * 3)
+            val a = pull.from.at; val e = pull.end; val dx = e.x - a.x; val dz = e.z - a.z
+            val ride = zips && a.y - e.y > knobs.zipFall * sqrt(dx * dx + dz * dz)
+            val c = sample(pull, piece, false, ride)
+            if (pull.taut) for (k in 1 until c - 1) pts[k * 3 + 1] += 0.0012f * sin(t * 90f + k * 2f)
+            if (lively && pull.tie == Tie.Recoil && ghost == null) limp(c)
+            pen.cord(pts, c, ROPE_R * fade, SIDES, LAY, tone, tones); knot(pen, 0, KNOT * fade); knot(pen, (c - 1) * 3, KNOT * (if (pull.taut || !lively) 1.25f else 1f) * fade)
+            if (ghost != null) { val g = sample(ghost, max(piece, 0.012f), true); pen.cord(pts, g, GHOST_R * fade, 4, 0f, tone, tones) }
+        }
+        if (pull == null && pulling && !tied) leave(pulled)
+        pulling = pull != null
+        for (g in gone) {
+            if (g.age >= GONE_TIME) continue
+            g.age += dt
+            val k = 1f - smooth(g.age / GONE_TIME); val c = GONE_PIECES + 1
+            // Runs home to its start, whipping.
+            for (i in 0 until c) {
+                val u = i.toFloat() / GONE_PIECES * k * GONE_PIECES; val a = min(u.toInt(), GONE_PIECES - 1); val f = u - a
+                for (q in 0..2) pts[i * 3 + q] = g.pts[a * 3 + q] + (g.pts[a * 3 + 3 + q] - g.pts[a * 3 + q]) * f
+                pts[i * 3 + 1] += 0.02f * (1f - k) * sin(i * 0.9f + t * 30f) * i / GONE_PIECES
+            }
+            tone.fill(LAID.toByte(), 0, GONE_PIECES)
+            pen.cord(pts, c, ROPE_R * (0.4f + 0.6f * k) * fade, 4, LAY, tone, tones)
+        }
+    }
+
+    /** Will not hold: the last pieces of the rope in [pts] turn pale, curl up 2 cm and wag. */
+    private fun limp(c: Int) {
+        val n = min(5, c - 2); val wag = 0.004f * sin(t * 9f); val o = (c - 1) * 3
+        val dx = pts[o] - pts[o - 3]; val dz = pts[o + 2] - pts[o - 1]; val l = 1f / sqrt(dx * dx + dz * dz).coerceAtLeast(1e-4f)
+        for (k in 1..n) {
+            val u = k.toFloat() / n; val i = (c - 1 - n + k) * 3
+            pts[i + 1] += 0.020f * u * u; pts[i] += -dz * l * wag * u; pts[i + 2] += dx * l * wag * u; tone[c - 2 - n + k] = GHOST.toByte()
+        }
+    }
+
+    /** A zip line: a bead of snow runs down it every 1.2 s. */
+    private fun bead(pen: Pen, r: Rope) {
+        val u = (t / 1.2f) % 1f; r.point(if (r.a.at.y >= r.b.at.y) u else 1f - u, pts, 0)
+        val s = 0.0048f * min(1f, min(u, 1f - u) * 8f) * fade; if (s < 2e-4f) return
+        pen.paint(Paint.SNOW); pen.ball(pts[0], pts[1], pts[2], s, s, s, 6, 2)
+    }
+
+    /** A plain rope between two places, hanging [sag] metres: the haul's. */
+    fun plain(pen: Pen, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, sag: Float = 0f, rad: Float = ROPE_R) {
+        val n = 12
+        for (i in 0..n) { val u = i.toFloat() / n; pts[i * 3] = ax + (bx - ax) * u; pts[i * 3 + 1] = ay + (by - ay) * u - 4f * sag * u * (1f - u); pts[i * 3 + 2] = az + (bz - az) * u }
+        tone.fill(LAID.toByte(), 0, n); pen.cord(pts, n + 1, rad * fade, SIDES, LAY, tone, tones)
+    }
+
+    /** The first [n] pieces of what stands in [pts], thin and dashed: a rope that is only shown. */
+    fun dashed(pen: Pen, n: Int, k: Float) {
+        for (i in 0 until n) tone[i] = if (i % 3 == 2) -1 else GHOST.toByte()
+        pen.cord(pts, n + 1, GHOST_R * k * fade, 4, 0f, tone, tones)
+    }
+
+    /** Rule 8: those close together on one rope are joined, waist to waist; [waist] writes where a climber's is. */
+    fun line(pen: Pen, run: Run, waist: (id: Int, to: FloatArray, o: Int) -> Unit) {
+        val cs = run.climbers
+        for (i in cs.indices) {
+            val a = cs[i]; if (!roped(a)) continue
+            var best: Climber? = null; var gap = 2f * knobs.spacing
+            for (j in cs.indices) {
+                val b = cs[j]; if (j == i || b.rope != a.rope || !roped(b)) continue
+                val ahead = b.ropeT > a.ropeT || b.ropeT == a.ropeT && j < i
+                val dx = b.at.x - a.at.x; val dy = b.at.y - a.at.y; val dz = b.at.z - a.at.z; val d = sqrt(dx * dx + dy * dy + dz * dz)
+                if (ahead && d <= gap) { gap = d; best = b }
+            }
+            val b = best ?: continue
+            waist(a.id, pts, 0); waist(b.id, pts, 12)
+            for (k in 1..3) { val u = k / 4f; for (q in 0..2) pts[k * 3 + q] = pts[q] + (pts[12 + q] - pts[q]) * u; pts[k * 3 + 1] -= 0.016f * u * (1f - u) }
+            tone.fill(LAID.toByte(), 0, 4)
+            pen.cord(pts, 5, LINE_R * fade, 4, 0f, tone, tones)
+        }
+    }
+    private fun roped(c: Climber) = c.rope >= 0 && (c.state == ClimberState.Walk || c.state == ClimberState.Crouch)
+
+    private companion object {
+        const val ROPE_R = Puppet.ROPE_R; const val GHOST_R = 0.0013f; const val LINE_R = 0.00075f; const val KNOT = 0.0042f
+        /** Shortest piece of rope, its sides, how many of those face the eye, and its turn a piece: half a side, so the two colours cross. */
+        const val PIECE = 0.010f; const val SIDES = 5; const val SEEN_SIDES = 3.4f; const val LAY = TAU / 10
+        const val MAX_PIECES = 96; const val GONE_PIECES = 16; const val GONE_TIME = 0.32f
+        const val LAID = 0; const val STEEP = 1; const val BAR = 2; const val GHOST = 3; const val GHOST_STEEP = 4; const val TONES = 5
+    }
+}

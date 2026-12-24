@@ -5,12 +5,12 @@ import android.content.pm.PackageManager
 import android.util.Log
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.scene.len
-import com.jamesashley.expedition.kit.scene.minus
-import com.jamesashley.expedition.kit.scene.plus
 import com.jamesashley.expedition.kit.scene.times
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.core.math.minus
+import com.pico.spatial.core.math.plus
 import com.pico.spatial.tracking.hand.HandJoint
 import com.pico.spatial.tracking.hand.HandPinch
 import com.pico.spatial.tracking.hand.HandTrackingProvider
@@ -19,8 +19,10 @@ import com.pico.spatial.tracking.hand.HandTrackingProvider
  * The hands, for the direct grab: a pinch closed right at a card, letter, orb or node takes it, the way the
  * gaze-and-pinch does from afar (the screen decides what is under the pinch). Each frame [read] gives, per hand,
  * the pinch point in a frame's space and whether the pinch is closed. It is read from the fingertips ([TipPinch]); the
- * SDK's own pinch (closes above 0.85, opens below 0.5) stands in only while the tips are missing. In both headset plays of
- * 2026-12-24 a game that went by the SDK's pinch alone, and waited for its `isReady`, saw no hand at all.
+ * SDK's own pinch (closes above 0.85, opens below 0.5) stands in only once the tips have been missing for [HOLD]: before
+ * that the hand reads as lost, for the two do not agree on fingers 22 to 35 mm apart, and one frame without tips read as
+ * letting go. In both headset plays of 2026-12-24 a game that went by the SDK's pinch alone, and waited for its `isReady`,
+ * saw no hand at all. A hand whose joints do not change at all for [FROZEN] s is an old one told again: lost as well.
  *
  * The provider is made only once the hand-tracking permission is held (a provider made before stays refused for the
  * life of the process, found in Sister-pico), retried every 2 s. Headset only: the emulator has no hands.
@@ -57,13 +59,16 @@ class Hands(private val context: Context) {
     private var said = ""
     private val closed = booleanArrayOf(false, false)
     private val byTips = arrayOf(TipPinch(), TipPinch())
-    // What arrived over the last 10 s, for the log: frames, frames with data, then per hand: tips seen, SDK pinch ready, closes.
-    private val got = IntArray(8); private var gotClock = 0f; private val least = floatArrayOf(9f, 9f)
+    /** Seconds since each hand's tips were last seen. */
+    private val blind = floatArrayOf(99f, 99f)
+    private val still = arrayOf(Still(), Still())
+    // What arrived over the last 10 s, for the log: frames, frames with data, then per hand: tips seen, SDK pinch ready, closes, frames frozen.
+    private val got = IntArray(10); private var gotClock = 0f; private val least = floatArrayOf(9f, 9f)
     private fun tell(dt: Float) {
         gotClock += dt
         if (gotClock < 10f) return
         fun mm(k: Int) = if (least[k] > 8f) "-" else "%.0f".format(least[k] * 1000)
-        Log.i(Kit.TAG, "hands: of ${got[0]} frames ${got[1]} with data; tips L ${got[2]} R ${got[3]}; SDK pinch ready L ${got[4]} R ${got[5]}; closed L ${got[6]} R ${got[7]} times; closest tips L ${mm(0)} R ${mm(1)} mm")
+        Log.i(Kit.TAG, "hands: of ${got[0]} frames ${got[1]} with data; tips L ${got[2]} R ${got[3]}; SDK pinch ready L ${got[4]} R ${got[5]}; closed L ${got[6]} R ${got[7]} times; closest tips L ${mm(0)} R ${mm(1)} mm; frozen L ${got[8]} R ${got[9]} frames")
         got.fill(0); gotClock = 0f; least.fill(9f)
     }
     /** Seconds each hand has been lost: a closed pinch survives a dropout of up to [HOLD]. */
@@ -98,7 +103,10 @@ class Hands(private val context: Context) {
         got[0]++; tell(dt)
         val data = runCatching { provider?.latestData }.getOrNull() ?: return listOf(null, null)
         got[1]++
-        listOf(data.left, data.right).forEachIndexed { k, pose ->
+        listOf(data.left, data.right).forEachIndexed { k, given ->
+            val frozen = given != null && still[k].read(dt, runCatching { given.joint(HandJoint.Index.INDEX_TIP)?.position }.getOrNull(), runCatching { given.joint(HandJoint.Index.WRIST)?.position }.getOrNull())
+            if (frozen) got[8 + k]++
+            val pose = if (frozen) null else given
             tips[k] = runCatching { pose?.joint(HandJoint.Index.INDEX_TIP)?.position }.getOrNull()
                 ?.takeIf { it.x != 0f || it.y != 0f || it.z != 0f }?.let { frame.convertPositionFrom(it, null) }
             if (skeleton && pose != null) for (j in allJoints.indices) {
@@ -118,11 +126,11 @@ class Hands(private val context: Context) {
             if (p != null && runCatching { p.isReady }.getOrDefault(false)) got[4 + k]++
             val tip = tips[k]; val thumb = whole[k * WHOLE + 4]
             val r = if (tip != null && thumb != null) {
-                got[2 + k]++; lost[k] = 0f
+                got[2 + k]++; lost[k] = 0f; blind[k] = 0f
                 val firm = byTips[k].read(tip, thumb, whole[k * WHOLE + 5], was)
                 closed[k] = byTips[k].closed; least[k] = minOf(least[k], byTips[k].gap)
                 Pinch((tip + thumb) * 0.5f, closed[k], firm)
-            } else one(frame, k, p)
+            } else { blind[k] += dt; if (blind[k] <= HOLD || still[k].frozen) gone(k) else one(frame, k, p) }
             if (closed[k] && !was) got[6 + k]++
             r
         }
@@ -152,13 +160,30 @@ class Hands(private val context: Context) {
         const val CLOSES = 0.85f; const val OPENS = 0.5f
         /** Must be at least the game's own grace for a lost hand. */
         const val HOLD = 0.6f
+        /** Joints that do not change by a hair for this long are not a hand held still but a hand no longer seen. */
+        const val FROZEN = 0.5f
+    }
+}
+
+/** Tells a hand that is told again and again from one that is seen: a real one is never still to the last digit. */
+class Still {
+    private var x = Float.NaN; private var y = 0f; private var z = 0f; private var w = 0f; private var clock = 0f
+    val frozen get() = clock >= Hands.FROZEN
+    /** Takes this frame's forefinger tip and wrist, as the tracker gives them; true when they have not changed for [Hands.FROZEN] s. */
+    fun read(dt: Float, tip: Vector3?, wrist: Vector3?): Boolean {
+        val v = wrist?.let { it.x + it.y * 3f + it.z * 7f } ?: 0f
+        if (tip == null || (tip.x == 0f && tip.y == 0f && tip.z == 0f)) { clock = 0f; x = Float.NaN; return false }
+        if (tip.x == x && tip.y == y && tip.z == z && v == w) clock += dt else clock = 0f
+        x = tip.x; y = tip.y; z = tip.z; w = v
+        return frozen
     }
 }
 
 /**
  * A pinch from the distance between thumb tip and forefinger tip: closes under 2.2 cm, opens over 3.5 cm (Eyrie's
  * numbers, tuned on real hands on this headset). A fist also brings the two together, so it does not close with the
- * forefinger's tip within 6 cm of the palm.
+ * forefinger's tip within 6 cm of the palm. A pinch already closed that curls on into a fist stays closed until the tips
+ * are 3.5 cm apart: whoever clenches a hand round the rope they hold means to keep it.
  */
 class TipPinch {
     var closed = false

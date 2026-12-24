@@ -1,0 +1,54 @@
+package com.jamesashley.expedition.ui
+
+/**
+ * A button's place on a card: [dx] dp right of and [up] dp above the card's middle to the button's middle, [w] x [h] dp.
+ * In metres at panel scale s: `Boards.on(ctx, centre, place.dx * s * ctx.mPerDp, place.up * s * ctx.mPerDp)`.
+ */
+data class Place(val name: String, val dx: Float, val up: Float, val w: Int, val h: Int)
+
+/** Card sizes in dp (art bible, section 6). */
+object PanelSize {
+    const val TITLE_W = 560; const val TITLE_H = 432
+    const val JOURNAL_W = 720; const val JOURNAL_H = 544
+    const val RESULT_W = 620; const val RESULT_H = 560
+    const val SETTINGS_W = 560; const val SETTINGS_H = 480
+    const val HINT_W = 200; const val HINT_H = 150
+}
+
+/** Every button of every card. The cards are laid out from these, so autoplay and layout cannot drift apart. No Compose here. */
+object Places {
+    /** From a top-left corner on a [cw] x [ch] card. */
+    private fun at(cw: Int, ch: Int, name: String, left: Int, top: Int, w: Int, h: Int) =
+        Place(name, left + w / 2f - cw / 2f, ch / 2f - top - h / 2f, w, h)
+
+    private fun title(name: String, left: Int, w: Int) = at(PanelSize.TITLE_W, PanelSize.TITLE_H, name, left, 328, w, 72)
+    /** Before any expedition is done: Begin alone. */
+    val begin = title("begin", 100, 360)
+    /** With the Journal beside it. */
+    val beginBesideJournal = title("begin", 32, 280)
+    val journal = title("journal", 328, 200)
+
+    private fun book(name: String, left: Int, top: Int, w: Int, h: Int) = at(PanelSize.JOURNAL_W, PanelSize.JOURNAL_H, name, left, top, w, h)
+    /** Expeditions 1..8, four to a row. */
+    val stamps = List(8) { book("journal/${it + 1}", 32 + it % 4 * 168, 92 + it / 4 * 164, 152, 148) }
+    val free = book("journal/0", 32, 444, 440, 72)
+    val close = book("journal/close", 488, 444, 200, 72)
+
+    private fun end(name: String, left: Int, top: Int, w: Int) = at(PanelSize.RESULT_W, PanelSize.RESULT_H, name, left, top, w, 72)
+    /** Next expedition, on a won card. */
+    val next = end("result/next", 32, 376, 556)
+    /** Try again, on a lost card (and Restart on the slice's card). */
+    val tryAgain = end("again", 32, 376, 556)
+    val move = end("result/move", 32, 464, 240)
+    /** On a lost card there is no Restart (Try again is it), so this one takes its room. */
+    val moveAlone = end("result/move", 32, 464, 456)
+    val restart = end("again", 288, 464, 200)
+    val quit = end("result/quit", 504, 464, 84)
+
+    private fun set(name: String, left: Int, top: Int, w: Int) = at(PanelSize.SETTINGS_W, PanelSize.SETTINGS_H, name, left, top, w, 72)
+    val sound = List(6) { set("settings/sound/$it", 108 + it * 72, 100, 72) }
+    val music = List(6) { set("settings/music/$it", 108 + it * 72, 188, 72) }
+    val handLeft = set("settings/hand/left", 124, 276, 192)
+    val handRight = set("settings/hand/right", 332, 276, 192)
+    val done = set("settings/done", 100, 376, 360)
+}

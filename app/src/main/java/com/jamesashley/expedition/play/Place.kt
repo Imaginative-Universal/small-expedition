@@ -1,0 +1,37 @@
+package com.jamesashley.expedition.play
+
+import android.util.Log
+import com.jamesashley.expedition.TheGame
+import com.jamesashley.expedition.kit.Chapter
+import com.jamesashley.expedition.kit.Kit
+import com.jamesashley.expedition.sim.Stand
+
+/** The folded tent in front of the player: carried to a real surface and let go, it says where the mountain stands. */
+class Place(private val the: TheGame) : Chapter() {
+    override val name get() = "place"
+    private lateinit var placer: CampPlacer
+    private var went = false
+
+    override suspend fun build() {
+        TheGame.begun = true
+        placer = CampPlacer(ctx, the.surfaces)
+        the.trip.stand?.let { placer.lift(it) }
+        the.trip.rock(ctx.scope)
+        Log.i(Kit.TAG, "place: the tent waits, expedition ${the.trip.id}, the room from ${the.surfaces.source}")
+    }
+
+    override fun autoplay(t: Float, dt: Float) = the.auto.place(placer, dt)
+
+    override fun update(dt: Float) {
+        placer.update(dt)
+        the.sounds.title(dt)
+        val s = placer.placed ?: return
+        if (!went) { went = true; the.trip.stand = s; Log.i(Kit.TAG, "place: put down, ${said(s)}"); game.go(TheGame.CLIMB) }
+    }
+
+    override fun dispose() { ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
+
+    companion object {
+        fun said(s: Stand) = "on ${s.on} at %.2f %.2f %.2f, turned %.0f deg".format(s.foot.x, s.foot.y, s.foot.z, Math.toDegrees(s.yaw.toDouble()))
+    }
+}

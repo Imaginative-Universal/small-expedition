@@ -1,27 +1,47 @@
 package com.jamesashley.expedition.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jamesashley.expedition.kit.pressName
 import com.jamesashley.expedition.kit.ui.Display
-import com.jamesashley.expedition.kit.ui.Heading
 import com.jamesashley.expedition.kit.ui.Ink
 import com.jamesashley.expedition.kit.ui.Plate
 import com.jamesashley.expedition.sim.Result
@@ -29,62 +49,308 @@ import com.jamesashley.expedition.view.Paint
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.Text
+import kotlinx.coroutines.delay
 
-/** Panel sizes in dp. */
-object PanelSize { const val TITLE_W = 560; const val TITLE_H = 340; const val RESULT_W = 620; const val RESULT_H = 460 }
+/*
+ * The full game's cards (art bible, section 6). Plain data in, callbacks out: no game logic here. Buttons stand where
+ * Places says. All words are English and live here and in CardData.kt: the game has no other language (brief).
+ */
 
-/** By climber id (GDD rule 16). */
-private val NAMES = arrayOf("Ada", "Bram", "Cora", "Dot", "Evan", "Fitz")
+private val CORNER = RoundedCornerShape(12.dp)
 
-/** The name, one line, the picture and Begin (pressed by autoplay as "begin"). */
+/** A printed card: canvas paper, corners of 12 dp and an ink frame 12 dp inside the edge. */
 @Composable
-fun TitlePanel(begin: () -> Unit) {
-    Plate(Modifier.fillMaxSize(), opens = false) {
-        Column(Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Heading("SMALL EXPEDITION", 40, 4)
-            Text("Six climbers. Your room. One coil of rope.", fontSize = 20.sp, color = Ink.Text, maxLines = 1)
-            PosterPicture(Modifier.fillMaxWidth().weight(1f))
-            Button(onClick = begin, modifier = Modifier.pressName("begin").width(360.dp).height(68.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Ink.Cyan, contentColor = Ink.Ground),
-            ) { Text("BEGIN", fontSize = 24.sp, fontFamily = Display, fontWeight = FontWeight.Bold, letterSpacing = 6.sp) }
+private fun Card(content: @Composable () -> Unit) {
+    Plate(Modifier.fillMaxSize(), corner = 12.dp, opens = false) {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().padding(12.dp).border(2.dp, Ink.Text, RoundedCornerShape(4.dp)))
+            content()
+        }
+    }
+}
+
+/** A full-width band [top] dp down the card, its content centred. */
+@Composable
+private fun Band(top: Int, height: Int, content: @Composable () -> Unit) =
+    Box(Modifier.offset(y = top.dp).fillMaxWidth().height(height.dp), contentAlignment = Alignment.Center) { content() }
+
+@Composable
+private fun Title(text: String, size: Int = 32, spacing: Int = 3) {
+    Band(26, 48) {
+        Text(text, fontSize = size.sp, fontFamily = Display, fontWeight = FontWeight.Bold, color = Ink.Text,
+            letterSpacing = spacing.sp, textAlign = TextAlign.Center, maxLines = 1)
+    }
+    Band(76, 4) { Box(Modifier.width(336.dp).height(4.dp).background(Ink.CyanDim)) }
+}
+
+/** Puts content at [place] on a [cw] x [ch] card. */
+private fun Modifier.at(place: Place, cw: Int, ch: Int) =
+    offset((cw / 2f + place.dx - place.w / 2f).dp, (ch / 2f - place.up - place.h / 2f).dp).size(place.w.dp, place.h.dp)
+
+/** A button at its place: red with canvas letters for the [main] one, pale with an ink line for the others. */
+@Composable
+private fun Push(
+    place: Place, cw: Int, ch: Int, label: String, main: Boolean = false, size: Int = 26, spacing: Int = 1,
+    ink: Color = Ink.Text, onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.at(place, cw, ch).pressName(place.name).then(if (main) Modifier else Modifier.border(2.dp, Ink.Text, CORNER)),
+        colors = if (main) ButtonDefaults.buttonColors(containerColor = Ink.Cyan, contentColor = Ink.Ground)
+        else ButtonDefaults.buttonColors(containerColor = Ink.Raised, contentColor = ink),
+        contentPadding = PaddingValues(0.dp),
+        shape = CORNER,
+    ) { Text(label, fontSize = size.sp, fontWeight = FontWeight.Bold, fontFamily = Display, letterSpacing = spacing.sp, maxLines = 1) }
+}
+
+/** The name, one line, the picture and Begin. */
+@Composable
+fun TitlePanel(begin: () -> Unit) = TitlePanel(begin, journal = null)
+
+/** As above; [journal] non-null (once an expedition is done) adds the quiet Journal button beside Begin. */
+@Composable
+fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?) {
+    val w = PanelSize.TITLE_W; val h = PanelSize.TITLE_H
+    Card {
+        Title("SMALL EXPEDITION", 44, 4)
+        Band(90, 32) { Text("Six climbers. Your room. One coil of rope.", fontSize = 22.sp, color = Ink.Text, maxLines = 1) }
+        Band(132, 180) { PosterPicture(Modifier.width(496.dp).height(176.dp)) }
+        Push(if (journal == null) Places.begin else Places.beginBesideJournal, w, h, "BEGIN", main = true, spacing = 6, onClick = begin)
+        if (journal != null) Push(Places.journal, w, h, "Journal", onClick = journal)
+    }
+}
+
+/**
+ * The expeditions as stamps, four to a row, and Free Climb. [choose] gets 1..8, or 0 for Free Climb. A stamp not yet
+ * climbed is printed in ink on canvas; a climbed one has its colours and a heavier frame; the next one to climb wears
+ * a red frame and a pennant. [freeBest] 0: nothing kept yet.
+ */
+@Composable
+fun JournalPanel(entries: List<JournalEntry>, freeBest: Int, choose: (Int) -> Unit, close: () -> Unit) {
+    val w = PanelSize.JOURNAL_W; val h = PanelSize.JOURNAL_H
+    Card {
+        Title("JOURNAL")
+        val next = nextToClimb(entries)
+        for (e in entries) {
+            val place = Places.stamps.getOrNull(e.id - 1) ?: continue
+            key(e.id) { Stamp(place, e, e.id == next, choose) }
+        }
+        val diary = entries.lastOrNull { it.done && it.diary.isNotEmpty() }?.diary ?: "Nothing written yet."
+        Band(410, 28) { Text(diary, fontSize = 18.sp, color = Ink.Text2, maxLines = 1) }
+        val f = Places.free
+        Box(Modifier.at(f, w, h).background(Ink.Raised, CORNER).border(2.dp, Ink.Text, CORNER)) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Woodcut(0, Modifier.padding(start = 6.dp).width(100.dp).height(60.dp))
+                Text(if (freeBest > 0) "Free Climb · Best $freeBest" else "Free Climb", fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                    fontFamily = Display, color = Ink.Text, maxLines = 1)
+            }
+            Cover(f.name) { choose(0) }
+        }
+        Push(Places.close, w, h, "Close", onClick = close)
+    }
+}
+
+/** A clear button over a drawn thing: the system's look and press washes show through it. */
+@Composable
+private fun Cover(name: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, modifier = Modifier.fillMaxSize().pressName(name),
+        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Ink.Text),
+        contentPadding = PaddingValues(0.dp), shape = CORNER,
+    ) {}
+}
+
+@Composable
+private fun Stamp(place: Place, e: JournalEntry, next: Boolean, choose: (Int) -> Unit) {
+    Box(Modifier.at(place, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).background(Ink.Raised, CORNER)
+        .border(if (next) 6.dp else if (e.done) 3.dp else 2.dp, if (next) Ink.CyanDim else if (e.done) Ink.Text else Ink.Line, CORNER)) {
+        Column(Modifier.fillMaxSize().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Woodcut(e.id, Modifier.width(138.dp).height(84.dp), climbed = e.done)
+            // Two lines: the longest names do not fit one at the smallest size allowed.
+            Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                Text(e.name, fontSize = 18.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, fontFamily = Display, color = Ink.Text,
+                    textAlign = TextAlign.Center, maxLines = 2)
+            }
+        }
+        if (e.open) Cover(place.name) { choose(e.id) }
+    }
+    if (next) Pennant(place)
+}
+
+/** A red pennant planted on the stamp's top right corner, standing out above it: found by shape as well as colour. */
+@Composable
+private fun Pennant(place: Place) {
+    val left = PanelSize.JOURNAL_W / 2f + place.dx + place.w / 2f - 30f
+    val top = PanelSize.JOURNAL_H / 2f - place.up - place.h / 2f - 14f
+    val ink = Ink.Text; val red = Ink.CyanDim; val snow = Color(Paint.SNOW.argb)
+    Canvas(Modifier.offset(left.dp, top.dp).size(44.dp, 56.dp)) {
+        fun at(x: Float, y: Float) = Offset(x.dp.toPx(), y.dp.toPx())
+        val cloth = Path().apply { moveTo(9.dp.toPx(), 4.dp.toPx()); lineTo(43.dp.toPx(), 15.dp.toPx()); lineTo(9.dp.toPx(), 27.dp.toPx()); close() }
+        drawPath(cloth, snow, style = Stroke(5.dp.toPx()))
+        drawPath(cloth, red)
+        drawLine(ink, at(8f, 3f), at(8f, 54f), 4.dp.toPx())
+        drawCircle(Color(Paint.BRASS.argb), 4.dp.toPx(), at(8f, 4f))
+    }
+}
+
+/**
+ * The end of an expedition; [card] null: nothing to show yet. Won: [next] (the last expedition's is Free Climb), [move],
+ * [again] and [quit]. Lost: [again] as Try again, [move] and [quit]. [photo] fills the 280 x 168 place for the photograph.
+ */
+@Composable
+fun ResultPanel(
+    card: ResultCard?, next: () -> Unit, move: () -> Unit, again: () -> Unit, quit: () -> Unit,
+    photo: @Composable (Modifier) -> Unit = { m -> Woodcut(card?.level ?: 0, m) },
+) {
+    if (card == null) return
+    val words = remember(card) { cardWords(card) }
+    val w = PanelSize.RESULT_W; val h = PanelSize.RESULT_H
+    key(card) {
+        ResultFace(words.heading, card.there, words.figures, words.story, photo) {
+            if (card.lost == null) {
+                Push(Places.next, w, h, words.main, main = true, onClick = next)
+                Push(Places.restart, w, h, "Restart", onClick = again)
+                Push(Places.move, w, h, "Move the mountain", size = 22, onClick = move)
+            } else {
+                Push(Places.tryAgain, w, h, words.main, main = true, onClick = again)
+                Push(Places.moveAlone, w, h, "Move the mountain", onClick = move)
+            }
+            Push(Places.quit, w, h, "Quit", size = 18, ink = Ink.Red, onClick = quit)
         }
     }
 }
 
 /**
- * The end of a run; [result] null: nothing to show yet. Autoplay presses "again" and "result/quit" (button names are
- * one list for all panels, and "quit" is the menu bar's).
+ * The end of a slice's run, until TheGame passes a [ResultCard]; [result] null: nothing to show yet. Autoplay presses
+ * "again" and "result/quit" (button names are one list for all panels, and "quit" is the menu bar's).
  */
 @Composable
 fun ResultPanel(result: Result?, again: () -> Unit, quit: () -> Unit) {
     if (result == null) return
     val words = remember(result) { resultText(result) }
-    Plate(Modifier.fillMaxSize(), opens = false) {
-        Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
-            Heading(words.heading, 32, 2)
-            Text(words.detail, fontSize = 22.sp, color = Ink.Text, maxLines = 1)
-            RollCall(result.there)
-            Button(onClick = again, modifier = Modifier.pressName("again").width(440.dp).height(80.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Ink.Cyan, contentColor = Ink.Ground),
-            ) { Text("Restart", fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-            Button(onClick = quit, modifier = Modifier.pressName("result/quit").width(240.dp).height(60.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Ink.Text, contentColor = Ink.Ground),
-            ) { Text("Quit", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+    val w = PanelSize.RESULT_W; val h = PanelSize.RESULT_H
+    ResultFace(words.heading, result.there.toList(), words.detail, "", { m -> Woodcut(1, m) }) {
+        Push(Places.tryAgain, w, h, "Restart", main = true, onClick = again)
+        Push(Places.quit, w, h, "Quit", size = 18, ink = Ink.Red, onClick = quit)
+    }
+}
+
+@Composable
+private fun ResultFace(
+    heading: String, there: List<Boolean>, figures: String, story: String,
+    photo: @Composable (Modifier) -> Unit, buttons: @Composable () -> Unit,
+) {
+    Card {
+        // The longest heading is wider than the frame at 32 sp with its spacing.
+        Title(heading, if (heading.length > 18) 30 else 32, if (heading.length > 18) 2 else 3)
+        val alone = story.isEmpty()
+        val left = if (alone) (PanelSize.RESULT_W - PHOTO_W) / 2 else 32
+        Box(Modifier.offset(left.dp, 86.dp).size(PHOTO_W.dp, PHOTO_H.dp)) {
+            photo(Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().border(2.dp, Ink.Text))
+        }
+        if (!alone) Box(Modifier.offset((32 + PHOTO_W + 24).dp, 86.dp).size((PanelSize.RESULT_W - PHOTO_W - 88).dp, PHOTO_H.dp), contentAlignment = Alignment.CenterStart) { Diary(story) }
+        Band(258, 24) { Text(figures, fontSize = 22.sp, color = Ink.Text, maxLines = 1) }
+        // Air under the names: the main button starts at 376.
+        Band(286, 66) { RollCall(there) }
+        buttons()
+    }
+}
+
+/** The photograph, 5 to 3 like the wood-cuts. */
+private const val PHOTO_W = 280
+private const val PHOTO_H = 168
+
+/** Handwriting's pace and the pause before the pen starts, in which the photograph is looked at. */
+private const val LETTERS_PER_SECOND = 14f
+private const val PEN_WAITS_MS = 600L
+
+/** Writes itself a letter at a time; a tap shows it all. The unwritten rest is laid out unseen, so no word jumps. */
+@Composable
+private fun Diary(line: String) {
+    var shown by remember(line) { mutableIntStateOf(0) }
+    // By the clock, not Compose's frame clock: see the kit's Plate on panels that were parked.
+    LaunchedEffect(line) {
+        delay(PEN_WAITS_MS)
+        val start = System.nanoTime()
+        while (shown < line.length) {
+            delay(30)
+            shown = maxOf(shown, ((System.nanoTime() - start) / 1e9f * LETTERS_PER_SECOND).toInt().coerceAtMost(line.length))
+        }
+    }
+    val n = shown.coerceAtMost(line.length)
+    Text(
+        buildAnnotatedString {
+            append(line.substring(0, n))
+            withStyle(SpanStyle(color = Color.Transparent)) { append(line.substring(n)) }
+        },
+        fontSize = 26.sp, lineHeight = 34.sp, color = Ink.Text, maxLines = 5,
+        modifier = Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { shown = line.length },
+    )
+}
+
+/** Six or seven parka-coloured dots with their names; filled for those who reached the highest flag. */
+@Composable
+private fun RollCall(there: List<Boolean>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (i in 0 until there.size.coerceAtMost(NAMES.size)) {
+            val on = there[i]
+            Column(Modifier.width(64.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Canvas(Modifier.size(40.dp)) {
+                    parka(Paint.parkas.getOrElse(i) { Paint.hob }, Offset(size.width / 2f, size.height / 2f), size.minDimension / 2f - 2.dp.toPx(), on)
+                }
+                Text(NAMES[i], fontSize = 18.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) Ink.Text else Ink.Text2, maxLines = 1)
+            }
         }
     }
 }
 
-/** Six parka-coloured dots with their names; filled for those who reached the highest flag. */
+/** Sound and music in steps 0..5 and the hand. Every press calls [change] with all three; the caller keeps them. */
 @Composable
-private fun RollCall(there: BooleanArray) {
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        NAMES.forEachIndexed { i, name ->
-            val on = there.getOrElse(i) { false }
-            Column(Modifier.width(64.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Canvas(Modifier.size(40.dp)) { parka(Paint.parkas[i], Offset(size.width / 2f, size.height / 2f), size.minDimension / 2f - 2.dp.toPx(), on) }
-                Text(name, fontSize = 18.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) Ink.Text else Ink.Text2, maxLines = 1)
+fun SettingsPanel(sound: Int, music: Int, leftHanded: Boolean, change: (sound: Int, music: Int, leftHanded: Boolean) -> Unit, done: () -> Unit) {
+    val w = PanelSize.SETTINGS_W; val h = PanelSize.SETTINGS_H
+    Card {
+        Title("SETTINGS")
+        Label("Sound", 100)
+        Places.sound.forEachIndexed { i, p -> Step(p, i, sound) { change(i, music, leftHanded) } }
+        Label("Music", 188)
+        Places.music.forEachIndexed { i, p -> Step(p, i, music) { change(sound, i, leftHanded) } }
+        Label("Hand", 276)
+        Push(Places.handLeft, w, h, "Left", main = leftHanded) { change(sound, music, true) }
+        Push(Places.handRight, w, h, "Right", main = !leftHanded) { change(sound, music, false) }
+        Push(Places.done, w, h, "Done", onClick = done)
+    }
+}
+
+@Composable
+private fun Label(text: String, top: Int) =
+    Box(Modifier.offset(32.dp, top.dp).size(76.dp, 72.dp), contentAlignment = Alignment.CenterStart) {
+        Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
+    }
+
+/**
+ * One step of a stepped bar: the first is "Off", then bars that rise. Filled up to [value]; the chosen step also has a red
+ * line under it, so that no message is in colour alone.
+ */
+@Composable
+private fun Step(place: Place, step: Int, value: Int, choose: () -> Unit) {
+    val on = if (step == 0) value == 0 else step <= value
+    val ink = Ink.Text; val fill = Ink.CyanDim
+    Box(Modifier.at(place, PanelSize.SETTINGS_W, PanelSize.SETTINGS_H)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val pad = 6.dp.toPx(); val foot = size.height - 12.dp.toPx()
+            if (step > 0) {
+                val tall = (16 + step * 9).dp.toPx()
+                val at = Offset(pad, foot - tall); val box = Size(size.width - pad * 2, tall); val r = CornerRadius(4.dp.toPx())
+                if (on) drawRoundRect(fill, at, box, r)
+                drawRoundRect(ink, at, box, r, style = Stroke(2.dp.toPx()))
             }
+            if (step == value) drawRect(fill, Offset(pad, foot + 4.dp.toPx()), Size(size.width - pad * 2, 5.dp.toPx()))
         }
+        if (step == 0) Box(Modifier.fillMaxSize().padding(bottom = 12.dp), contentAlignment = Alignment.BottomCenter) {
+            Text("Off", fontSize = 18.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = Ink.Text, maxLines = 1)
+        }
+        Cover(place.name, choose)
     }
 }

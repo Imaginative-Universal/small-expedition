@@ -50,6 +50,16 @@ internal class Tape(seconds: Float, seed: Int) {
         }
     }
 
+    /** A tone that slides from [hz] to [to], fast at first; [env] gives its level at 0..1 along it. */
+    inline fun bend(from: Float, len: Float, hz: Float, to: Float, amp: Float, env: (Float) -> Float) {
+        var p = 0.0
+        each(from, len) { i, t ->
+            val x = t / len
+            p += TAU64 * (to + (hz - to) * (1f - x) * (1f - x)) / RATE
+            amp * min(1f, i / 60f) * env(x) * (sin(p) + 0.25 * sin(2 * p)).toFloat()
+        }
+    }
+
     /** Air through a gap: noise in a narrow band that wanders between [lo] and [hi] Hz. Smaller [damp]: more of a whistle. */
     fun whistle(from: Float, len: Float, amp: Float, lo: Float, hi: Float, damp: Float) {
         var low = 0f; var band = 0f

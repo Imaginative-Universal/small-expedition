@@ -6,9 +6,9 @@ import com.jamesashley.expedition.kit.Chapter
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.platform.Hands.Pinch
 import com.jamesashley.expedition.sim.Event
-import com.jamesashley.expedition.sim.Expedition
 import com.jamesashley.expedition.sim.P3
-import com.jamesashley.expedition.sim.Phase
+import com.jamesashley.expedition.sim.Stand
+import com.jamesashley.expedition.sim.Trek
 import com.jamesashley.expedition.view.ClimbView
 
 /**
@@ -17,25 +17,28 @@ import com.jamesashley.expedition.view.ClimbView
  */
 class Climb(private val the: TheGame) : Chapter() {
     override val name get() = "climb"
-    private lateinit var run: Expedition
+    private lateinit var run: Trek
     private lateinit var view: ClimbView
     private lateinit var grabber: Grabber
+    private lateinit var palms: Palms
     private val events = ArrayList<Event>()
+    private var shown: com.jamesashley.expedition.sim.Result? = null
     private var simNs = 0L; private var drawNs = 0L; private var worstNs = 0L; private var frames = 0; private var clock = 0f
 
     override suspend fun build() {
         TheGame.begun = true
-        // The scan mesh arrives 1.3-5 s after the room starts (again after the menu's Restart): a camp placed before it hangs in the air.
-        the.surfaces.settle()
-        val startAt = when { ctx.flag("start3") || ctx.flag("dusk") -> Phase.Third; ctx.flag("start2") -> Phase.Second; else -> Phase.Camp }
-        // Heading 0, the launch heading, as the panels use: after the result panel's Restart the head is still turned to it.
-        val e = ctx.eye
-        run = Expedition(the.surfaces, P3(e.x, e.y, e.z), 0f, SEED, startAt = startAt)
-        grabber = Grabber(ctx)
+        the.result.value = null
+        val stand: Stand = the.trip.stand ?: CampPlacer(ctx, the.surfaces).suggest().also { the.trip.stand = it }
+        val t0 = System.nanoTime()
+        val rock = the.trip.rock(ctx.scope).await()
+        val waited = (System.nanoTime() - t0) / 1e6
+        val e = ctx.eye; val leg = (0..3).lastOrNull { ctx.flag("leg$it") } ?: 0
+        run = Trek(the.trip.level.placed(stand.foot, stand.yaw), rock.placed(stand, the.surfaces), P3(e.x, e.y, e.z), startLeg = leg)
+        Boards.mountain = stand.foot
+        grabber = Grabber(ctx); palms = Palms(ctx)
         view = ClimbView(ctx, root)
         view.build(run)
-        the.result.value = null
-        Log.i(Kit.TAG, "climb: from $startAt, eye %.2f %.2f %.2f, surfaces from ${the.surfaces.source}".format(e.x, e.y, e.z))
+        Log.i(Kit.TAG, "climb: from leg $leg of expedition ${the.trip.id} ${Place.said(stand)}, eye %.2f %.2f %.2f, room from ${the.surfaces.source}, waited %.0f ms for the rock".format(e.x, e.y, e.z, waited))
     }
 
     override fun hand(i: Int, p: Pinch?) = grabber.pinch(i, p)
@@ -44,7 +47,7 @@ class Climb(private val the: TheGame) : Chapter() {
 
     override fun update(dt: Float) {
         val t0 = System.nanoTime()
-        grabber.feed(run)
+        grabber.feed(run); palms.feed(run, dt)
         run.step(dt)
         val t1 = System.nanoTime()
         events.clear(); run.drain(events)
@@ -53,7 +56,7 @@ class Climb(private val the: TheGame) : Chapter() {
         val t2 = System.nanoTime()
         the.sounds.climb(run, events, dt)
         if (ctx.autoplay) the.auto.saw(run, events)
-        run.result?.let { if (the.result.value !== it) the.showResult(it) }
+        run.result?.let { if (it !== shown) { shown = it; the.showResult(run, it) } }
         simNs += t1 - t0; drawNs += t2 - t1; frames++; worstNs = maxOf(worstNs, t2 - t0); clock += dt
         if (clock >= 10f) {
             Log.i(Kit.TAG, "climb cost: sim %.2f ms, writing %.2f ms, uploads %.2f ms (means), worst together %.1f".format(simNs / 1e6 / frames, (drawNs - view.uploadNs) / 1e6 / frames, view.uploadNs / 1e6 / frames, worstNs / 1e6)); view.uploadNs = 0L
@@ -81,5 +84,4 @@ class Climb(private val the: TheGame) : Chapter() {
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 
-    private companion object { const val SEED = 7 }
 }

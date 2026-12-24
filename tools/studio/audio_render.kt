@@ -15,9 +15,10 @@ fun main(args: Array<String>) {
     val band = Band().apply { tune() }; val tuned = (System.nanoTime() - t) / 1e6
     val cost = ArrayList<Pair<String, Double>>(); var audio = 0f
     t = System.nanoTime()
-    val made = SOUNDS.map { s -> val a = System.nanoTime(); val pcm = s.render(); cost += s.label to (System.nanoTime() - a) / 1e6; audio += s.seconds; pcm }
+    val made = SOUNDS.map { s -> val a = System.nanoTime(); val pcm = s.render(); app(File(dir, "cache.wav"), s.seconds) { x, _ -> pcm[minOf(Math.round(x * RATE), pcm.size - 1)] }; cost += s.label to (System.nanoTime() - a) / 1e6; audio += s.seconds; pcm }
+    File(dir, "cache.wav").delete()
     val all = (System.nanoTime() - t) / 1e6
-    println("made cold: band %.0f ms, ${SOUNDS.size} sounds %.0f ms (%.1f s of audio), together %.0f ms".format(tuned, all, audio, tuned + all))
+    println("made cold, written as the app writes them: band %.0f ms, ${SOUNDS.size} sounds %.0f ms (%.1f s of audio), together %.0f ms".format(tuned, all, audio, tuned + all))
     println("slowest: " + cost.sortedByDescending { it.second }.take(8).joinToString { "%s %.0f".format(it.first, it.second) })
     val sheet = StringBuilder("file,level,loop,seconds\n")
     for ((i, s) in SOUNDS.withIndex()) { wav(File(dir, "sfx/${s.label}.wav"), made[i], 1); sheet.append("${s.label},${s.level},${if (s.seam > 0f) 1 else 0},${s.seconds}\n") }
@@ -52,6 +53,13 @@ private fun play(seconds: Float, band: Band = Band().apply { tune() }, each: (Ba
     val n = (seconds * RATE / 512).toInt(); val out = FloatArray(n * 1024); val block = FloatArray(1024)
     for (i in 0 until n) { each(band, i * 512f / RATE); band.render(block, 512); block.copyInto(out, i * 1024) }
     return out
+}
+
+/** What kit Sfx.wav does with each sound, so that the time counts it. */
+private fun app(f: File, seconds: Float, g: (Float, kotlin.random.Random) -> Float) {
+    val n = (RATE * seconds).toInt(); val r = kotlin.random.Random(1); val d = ByteBuffer.allocate(44 + n * 2).order(ByteOrder.LITTLE_ENDIAN)
+    for (i in 0 until n) d.putShort((g(i / RATE.toFloat(), r).coerceIn(-1f, 1f) * 32000).toInt().toShort())
+    f.writeBytes(d.array())
 }
 
 private fun wav(f: File, x: FloatArray, channels: Int) {

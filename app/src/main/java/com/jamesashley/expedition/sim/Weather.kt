@@ -17,7 +17,10 @@ internal class Weather(private val w: World, private val party: Party, private v
     /** Seconds since flag 2 appeared; daylight runs from there. */
     var day = -1f
     private var warned = false
-    val daylight get() = if (day < 0f) 1f else (1 - day / tu.daylight).coerceIn(0f, 1f)
+    /** Seconds of day; and whether the wind blows in this part of the run. */
+    var dayLong = tu.daylight
+    var blows: () -> Boolean = { w.flags[2]?.planted == true }
+    val daylight get() = if (day < 0f) 1f else (1 - day / dayLong).coerceIn(0f, 1f)
     private var shown = CALM
 
     /** A blow is on and this rope takes it. */
@@ -35,9 +38,9 @@ internal class Weather(private val w: World, private val party: Party, private v
     fun step(dt: Float) {
         if (day >= 0f) {
             day += dt
-            if (!warned && day >= tu.daylight - tu.duskWarn) { warned = true; w.events.add(Event.DuskWarn(w.coilOn.at)) }
+            if (!warned && day >= dayLong - tu.duskWarn) { warned = true; w.events.add(Event.DuskWarn(w.coilOn.at)) }
         }
-        if (w.flags[2]?.planted != true) return
+        if (!blows()) return
         calm += dt; since += dt
         when (stage) {
             GustStage.None -> if (count == 0) { if (calm >= tu.gustFirst) teach() } else if (since >= tu.gustGap && party.anyOut) start(null)
@@ -50,8 +53,8 @@ internal class Weather(private val w: World, private val party: Party, private v
     private fun teach() {
         val force = calm >= tu.gustForce; var best: Cord? = null
         for (c in party.all) {
-            val r = c.on ?: continue; if (!c.occupies || (r.exposure < tu.firstE && !force)) continue
-            if (r.length - c.gone > tu.speed * tu.gustWarn && (best == null || r.length > best.length)) best = r
+            val r = c.on ?: continue; if (!c.occupies || c.state == ClimberState.Zip || (r.exposure < tu.firstE && !force)) continue
+            if (r.length - c.gone > tu.speed * party.pace * tu.gustWarn && (best == null || r.length > best.length)) best = r
         }
         best?.let { if (it.exposure < tu.firstE) it.lent = tu.firstE; start(it) }
     }

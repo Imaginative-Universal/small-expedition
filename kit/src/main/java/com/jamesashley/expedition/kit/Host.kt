@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.jamesashley.expedition.kit.audio.Sfx
 import com.jamesashley.expedition.kit.platform.Hands
 import com.jamesashley.expedition.kit.platform.Head
+import com.jamesashley.expedition.kit.platform.TipPinch
 import com.jamesashley.expedition.kit.platform.Walls
 import com.jamesashley.expedition.kit.scene.PARKED
 import com.jamesashley.expedition.kit.scene.move
@@ -57,8 +57,10 @@ import com.pico.spatial.ui.foundation.dsl.DefaultStage
 import com.pico.spatial.ui.foundation.dsl.SpatialAppScope
 import com.pico.spatial.ui.foundation.gesture.TargetEntity
 import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
+import com.pico.spatial.ui.foundation.gesture.detectSpatialPointerEvent
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import com.pico.spatial.ui.platform.LengthUnit
+import com.pico.spatial.ui.platform.LocalSpatialContainerStateManager
 import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -132,8 +134,15 @@ class SceneContext(val context: Context, val root: Entity, val sfx: Sfx, val wal
     var mPerDp = 0.0008f
     /** Index fingertips (left, right), root frame; null: not tracked. */
     val tips: Array<Vector3?> = arrayOf(null, null)
-    /** Whether hand data has arrived at all (false on the emulator). */
+    /** Whether a hand is seen, or was in the last [HANDS_LAPSE] s: when not, the system's look-and-pinch plays ([pinch]). */
     var handsLive = false
+        internal set
+    /** Each hand's pinch this frame (0 left, 1 right), real or faked, as [FuiScene.hand] gets it; null: not tracked. */
+    val pinches: Array<Hands.Pinch?> = arrayOf(null, null)
+    /** The system's own look-and-pinch on one of [targets]. Works without hand data; autoplay drives it by its `press`, `carry` and `lift`. */
+    val pinch = com.jamesashley.expedition.kit.platform.SystemPinch()
+    /** What the system's look-and-pinch can take: say them anew each frame. */
+    val targets = PickTargets(root)
     /** Set true in build() to get every hand joint each frame in [jointPos]/[jointRot] (see Hands.jointPos). */
     var skeleton = false
     /** Hand joints, root frame, Hands.JOINTS a hand (left first), by HandJoint.Index.ordinal; filled when [skeleton]. */
@@ -206,6 +215,8 @@ fun fuiApp(scope: SpatialAppScope, make: () -> FuiScene) {
     }
 }
 
+/** Seconds without a hand after which the system's look-and-pinch takes over. */
+const val HANDS_LAPSE = 3f
 private const val MENU_BTN = "kit.menubtn"
 private const val MENU = "kit.menu"
 
@@ -219,6 +230,10 @@ const val MENU_SCALE = 0.6f
  * and the bar's middle is Restart (10 of 37 starts on the emulator had such a poke, up to 0.9 s after the build, 2 on the bar).
  */
 const val BAR_WAKES = 2f
+/** How long after coming back the open menu takes no press, s: its surface is made anew then too, and Resume lies in its middle. */
+const val MENU_WAKES = 1f
+/** How long the Stage must be without the system's focus before the game holds, s. */
+private const val FOCUS_GONE = 0.25f
 /** After the player comes back the menu goes on following the face for this long, s: the headset may be on another head by then. */
 private const val BACK_FOLLOWS = 0.6f
 
@@ -239,17 +254,30 @@ private fun Host(make: () -> FuiScene) {
     val hands = remember { Hands(context) }
     val stageYaw = remember { floatArrayOf(0f) }
     val dragging = remember { booleanArrayOf(false) }
+    /** The system's drag is on one of the scene's pick targets. */
+    val pulling = remember { booleanArrayOf(false) }
+    /** The system sent a pinch to the Stage since the last frame: it is in front, whatever the focus says. */
+    val touched = remember { booleanArrayOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf("") } // "restart" or "quit": asked before it is done, a pinch can land on the wrong button
     var ready by remember { mutableStateOf(false) }
     val ctxHolder = remember { arrayOfNulls<SceneContext>(1) }
     val fakeJoints = remember { arrayOfNulls<Vector3>(52) }
-    val fakeClosed = remember { booleanArrayOf(false, false) }
+    val fakePinch = remember { arrayOf(TipPinch(), TipPinch()) }
+    /** `ctx.time` when the player last came back. */
+    val backAt = remember { floatArrayOf(-9f) }
+    val container = LocalSpatialContainerStateManager.current
 
     fun awake(name: String): Boolean {
         val t = ctxHolder[0]?.time ?: 0f
         if (t < BAR_WAKES) Log.i(Kit.TAG, "bar: '$name' pressed %.2f s after the build, ignored".format(t))
         return t >= BAR_WAKES
+    }
+    /** The same for the menu, just after the player came back. */
+    fun menuAwake(name: String): Boolean {
+        val t = (ctxHolder[0]?.time ?: 0f) - backAt[0]
+        if (t < MENU_WAKES) Log.i(Kit.TAG, "menu: '$name' pressed %.2f s after coming back, ignored".format(t))
+        return t >= MENU_WAKES
     }
     fun quit() {
         Log.i(Kit.TAG, "quit")
@@ -259,13 +287,16 @@ private fun Host(make: () -> FuiScene) {
     }
     // Not in front (ON_PAUSE), the game holds still, and goes on by itself if that was all: the system's own questions do that.
     // Out of sight as well (ON_STOP: home, or the headset taken off), the menu is open when the player comes back.
+    // With another app or one of the system's questions in front the Stage may only lose the focus, without ON_PAUSE: the
+    // loop below watches for that ([SpatialContainerStateManager.isFocused], public, documented by PICO).
+    val left = remember { booleanArrayOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE -> { Kit.away = true; Log.i(Kit.TAG, "app: not in front, the game holds") }
+                Lifecycle.Event.ON_PAUSE -> { left[0] = true; Kit.away = true; Log.i(Kit.TAG, "app: not in front, the game holds") }
                 Lifecycle.Event.ON_STOP -> { Log.i(Kit.TAG, "app: left"); if (!menuOpen) { ask = ""; menuOpen = true } }
-                Lifecycle.Event.ON_RESUME -> { if (Kit.away) Log.i(Kit.TAG, "app: in front again" + if (menuOpen) ", menu open" else ""); Kit.away = false }
+                Lifecycle.Event.ON_RESUME -> { if (Kit.away) Log.i(Kit.TAG, "app: in front again" + if (menuOpen) ", menu open" else ""); left[0] = false; Kit.away = false; backAt[0] = ctxHolder[0]?.time ?: 0f }
                 else -> {}
             }
         }
@@ -287,27 +318,48 @@ private fun Host(make: () -> FuiScene) {
                 detectSpatialTapGesture(context, targetedToEntity = TargetEntity.any()) { tap ->
                     if (menuOpen) return@detectSpatialTapGesture
                     val e = tap.targetEntity ?: return@detectSpatialTapGesture
+                    ctxHolder[0]?.let { c -> c.targets.keyOf(e)?.let { c.pinch.tap(it) } }
                     runCatching { scene.tap(e) }.onFailure { Log.e(Kit.TAG, "tap failed", it) }
+                }
+            }
+            .pointerInput(Unit) {
+                // The pinch going down and up. The drag below starts only once the hand has moved a little, so a rope could not
+                // be held still by it. Never consumed: the tap and the drag see it too.
+                var id = 0L
+                detectSpatialPointerEvent(context, targetedToEntity = TargetEntity.any()) { events ->
+                    val c = ctxHolder[0]
+                    if (c != null) for (e in events) {
+                        touched[0] = true
+                        if (e.isDownEvent()) { if (!menuOpen) c.targets.keyOf(e.targetedEntity)?.let { k -> id = e.pointerId.value; Log.i(Kit.TAG, "system pinch: down on $k (${e.kind})"); c.pinch.press(k, "pointer") } }
+                        else if (e.isUpEvent() && e.pointerId.value == id) c.pinch.lift()
+                    }
+                    false
                 }
             }
             .pointerInput(Unit) {
                 detectSpatialDragGesture(
                     context, targetedToEntity = TargetEntity.any(),
-                    onDragStart = { _, v -> val e = v.targetEntity; if (!menuOpen && e != null) dragging[0] = runCatching { scene.dragStart(e) }.getOrDefault(false) },
-                    onDragEnd = { _ -> if (dragging[0]) { dragging[0] = false; scene.dragEnd() } },
-                    onDragCancel = { _ -> if (dragging[0]) { dragging[0] = false; scene.dragEnd() } },
-                ) { v -> if (dragging[0]) scene.dragBy(toRoot(v.dragAmount.x, v.dragAmount.y, v.dragAmount.z)) }
+                    onDragStart = { _, v -> val e = v.targetEntity; pulling[0] = false; if (!menuOpen) ctxHolder[0]?.let { c -> c.targets.keyOf(e)?.let { pulling[0] = true; c.pinch.press(it, "drag") } }; if (!menuOpen && e != null) dragging[0] = runCatching { scene.dragStart(e) }.getOrDefault(false) },
+                    onDragEnd = { _ -> if (pulling[0]) { pulling[0] = false; ctxHolder[0]?.pinch?.lift() }; if (dragging[0]) { dragging[0] = false; scene.dragEnd() } },
+                    onDragCancel = { _ -> if (pulling[0]) { pulling[0] = false; ctxHolder[0]?.pinch?.lift() }; if (dragging[0]) { dragging[0] = false; scene.dragEnd() } },
+                ) { v ->
+                    if (dragging[0] || pulling[0]) {
+                        val d = toRoot(v.dragAmount.x, v.dragAmount.y, v.dragAmount.z)
+                        if (pulling[0]) ctxHolder[0]?.pinch?.carry(d)
+                        if (dragging[0]) scene.dragBy(d)
+                    }
+                }
             },
         attachments = {
             // A scene's panels draw only once its context exists (they may read ctx while composing).
             for (p in scene.panels) AttachmentPanel(p.id, size = p.hDp?.let { px(p.wDp, it) }) { Press.Panel(p.id); KitTheme { if (ready) p.content() } }
-            AttachmentPanel(MENU_BTN, size = px(640, 80)) { KitTheme { if (!menuOpen) MenuButton({ if (awake("menu")) menuOpen = true }, { if (awake("restart")) { ask = "restart"; menuOpen = true } }, { if (awake("quit")) { ask = "quit"; menuOpen = true } }) } }
+            AttachmentPanel(MENU_BTN, size = px(640, 80)) { KitTheme { if (!menuOpen) MenuButton({ if (awake("menu")) { ask = ""; menuOpen = true } }, { if (awake("restart")) { ask = "restart"; menuOpen = true } }, { if (awake("quit")) { ask = "quit"; menuOpen = true } }) } }
             // Three panels, always composed and parked out of sight: one made or changed as it opened came up a second late.
-            AttachmentPanel(MENU, size = px(560, 300)) { KitTheme { MenuPanel(scene, close = { menuOpen = false }, restart = { ask = "restart" }, quit = { ask = "quit" }) } }
+            AttachmentPanel(MENU, size = px(560, 300)) { KitTheme { MenuPanel(scene, close = { if (menuAwake("resume")) menuOpen = false }, restart = { if (menuOpen && menuAwake("restart")) ask = "restart" }, quit = { if (menuOpen && menuAwake("quit")) ask = "quit" }) } }
             for (what in listOf("restart", "quit")) AttachmentPanel("$MENU.$what", size = px(560, 420)) {
                 KitTheme {
-                    AskPanel(what, no = { ask = ""; menuOpen = false }, yes = {
-                        if (!menuOpen || ask != what) return@AskPanel // parked: not asked, so not answered
+                    AskPanel(what, no = { if (menuAwake("keep playing")) { ask = ""; menuOpen = false } }, yes = {
+                        if (!menuOpen || ask != what || !menuAwake(what)) return@AskPanel // parked: not asked, so not answered
                         Log.i(Kit.TAG, "menu: $what")
                         if (what == "quit") quit() else { Save.reset(); Kit.generation++ }
                     })
@@ -352,6 +404,8 @@ private fun Host(make: () -> FuiScene) {
                 var floorFound = false
                 var menuAt = Vector3(0f, 0f, 0f)
                 var follow = 0f
+                var handsAt = -9f
+                var hadFocus = false; var unfocused = 0f; var focusSaid = true
                 while (true) {
                     // Aim at the headset's 90 Hz: wait only for what the last update left of its 11 ms. (Bridge's fix: a flat
                     // delay(16) plus the work gave 48 updates a second on the headset.)
@@ -377,9 +431,11 @@ private fun Host(make: () -> FuiScene) {
                     val real = hands.read(root, dt)
                     ctx.jointPos = hands.jointPos; ctx.jointRot = hands.jointRot
                     ctx.tips[0] = hands.tips[0]; ctx.tips[1] = hands.tips[1]
-                    if (real.any { it != null }) ctx.handsLive = true
-                    val pinches = real.toMutableList()
+                    val pinches = ctx.pinches
+                    pinches[0] = real[0]; pinches[1] = real[1]
                     ctx.faking = ctx.fake[0] != null || ctx.fake[1] != null
+                    if (ctx.faking || real[0] != null || real[1] != null) { handsAt = ctx.time; if (!ctx.handsLive) { ctx.handsLive = true; Log.i(Kit.TAG, "hands: seen") } }
+                    else if (ctx.handsLive && ctx.time - handsAt > HANDS_LAPSE) { ctx.handsLive = false; Log.i(Kit.TAG, "hands: none for %.0f s, look and pinch plays".format(HANDS_LAPSE)) }
                     if (ctx.faking) {
                         val n = com.jamesashley.expedition.kit.platform.Joint.N
                         for (k in 0..1) {
@@ -394,10 +450,11 @@ private fun Host(make: () -> FuiScene) {
                         val ps = ctx.poses[k]
                         val tip = ps.indexTip; val th = ps.thumbTip
                         ctx.tips[k] = tip
-                        // The real hand's hysteresis (Hands.kt), so autoplay tests the rule that ships.
-                        fakeClosed[k] = if (fakeClosed[k]) ps.pinch[0] > Hands.OPENS else ps.pinch[0] > Hands.CLOSES
-                        pinches[k] = if (tip == null || th == null) null else
-                            Hands.Pinch(Vector3((tip.x + th.x) / 2, (tip.y + th.y) / 2, (tip.z + th.z) / 2), fakeClosed[k], fakeClosed[k] && ps.pinch[0] > 0.75f)
+                        // Read as a real hand's is (Hands.kt), so autoplay tests the rule that ships.
+                        pinches[k] = if (tip == null || th == null) null else {
+                            val firm = fakePinch[k].read(tip, th, ps.palm)
+                            Hands.Pinch(Vector3((tip.x + th.x) / 2, (tip.y + th.y) / 2, (tip.z + th.z) / 2), fakePinch[k].closed, firm)
+                        }
                     }
                     // The menu button stands low on the left, in the room (not head-locked), where the player faced at launch.
                     ctx.show(MENU_BTN, if (menuOpen) null else Vector3(-0.74f, ctx.eyeHeight - 0.55f, -0.58f))
@@ -406,10 +463,20 @@ private fun Host(make: () -> FuiScene) {
                     if (menuOpen && (!ctx.away || follow > 0f)) menuAt = Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
                     for (what in listOf("", "restart", "quit")) ctx.show(if (what == "") MENU else "$MENU.$what", if (menuOpen && ask == what) menuAt else null, MENU_SCALE)
                     ctx.away = menuOpen
+                    val focused = container.isFocused.value
+                    if (focused != focusSaid) { focusSaid = focused; Log.i(Kit.TAG, "app: focus $focused (on stage ${container.isOnstage.value}, sighted ${container.isSighted.value})") }
+                    // Only a focus that was there can be lost, and a pinch that reaches the Stage proves the player is here.
+                    if (focused) hadFocus = true
+                    if (touched[0]) { touched[0] = false; if (!focused) hadFocus = false }
+                    unfocused = if (focused || !hadFocus) 0f else unfocused + dt
+                    val away = left[0] || unfocused > FOCUS_GONE
+                    if (Kit.away && !away) { backAt[0] = ctx.time }
+                    if (Kit.away != away) { Kit.away = away; if (!left[0]) Log.i(Kit.TAG, if (away) "app: something else has the focus, the game holds" else "app: has the focus again") }
                     val hold = menuOpen || Kit.away
                     if (Kit.paused != hold) { if (hold) sfx.pauseAll() else sfx.resumeAll(); Log.i(Kit.TAG, if (!hold) "menu: closed, sounds go on" else if (menuOpen) "menu: open, all sounds paused" else "held: all sounds paused") } // loops would play on under the menu
                     if (hold && !Kit.paused) runCatching { scene.paused() }.onFailure { Log.e(Kit.TAG, "paused failed", it) }
                     Kit.paused = hold
+                    if (hold) ctx.pinch.drop() else ctx.pinch.frame(dt)
                     if (!hold) {
                         runCatching {
                             for (i in 0..1) scene.hand(i, pinches[i])
@@ -419,6 +486,7 @@ private fun Host(make: () -> FuiScene) {
                             val un = System.nanoTime() - u0; updSum += un; updN++; if (un > updMax) updMax = un
                         }.onFailure { Log.e(Kit.TAG, "frame failed", it) }
                     }
+                    ctx.targets.sweep(if (ctx.pinch.down) ctx.pinch.key else null)
                     logClock += dt
                     if (logClock >= 10f) {
                         logClock = 0f

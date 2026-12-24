@@ -183,6 +183,6 @@ internal object Props {
         pen.shift(0f, 0f, 2f); pen.paint(Paint.BRASS); pen.disc(0f, 0f, 0f, 5f, 5f, 8)
     }
 
-    /** The second strand of a rope is this much darker than the first. */
-    const val DARK = 0.5f
+    /** The second strand of a rope is this much darker than the first (art bible, section 2). */
+    const val DARK = 0.35f
 }

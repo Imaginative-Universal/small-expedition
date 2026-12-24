@@ -157,4 +157,55 @@ data class Tuning(
     val waveDwell: Float = 1f,
     /** Length of a wave. Safe: 1-3. */
     val waveTime: Float = 1.5f,
+
+    // ---- the full game (full-game-rules.md) ----
+
+    /** Fall over run from which a rope is a zip line. Safe: 0.15-0.3. */
+    val zipFall: Float = 0.2f,
+    /** How deep a rope may dip into rock between its ends, and how near its ends that is not asked (the ledge's own rim). Safe: 0.01-0.03, 0.08-0.12. */
+    val rockDip: Float = 0.015f,
+    val rockEnds: Float = 0.10f,
+    /** Seconds a rope that spoils every way pulses before it comes off by itself. Safe: 5-9. */
+    val wasteTime: Float = 8f,
+    /** Pace of the full game's party against `speed`: on the way, and once the way to the flag is whole. Safe: 1-2, 1.5-3. */
+    val trekPace: Float = 1.5f,
+    val trekHurry: Float = 2.5f,
+    /** How much steepness slows them there, against `slopeSlow`. Safe: 0.2-0.6. */
+    val trekSlow: Float = 0.3f,
+    /** Seconds until a climber cut off from the others comes back to them. Safe: 4-8. */
+    val trekStrand: Float = 6f,
+    /** Seconds without a pinch until the ghost hand shows the next rope. Safe: 5-9. */
+    val trekIdle: Float = 8f,
+    /** Zip lines: pull along the slope and what the air takes of the speed, the slowest and fastest ride, metres between riders. Safe: 0.8-2, 1-2.5, 0.1-0.2, 0.4-0.8, 0.10-0.25. */
+    val zipPull: Float = 1.2f,
+    val zipDrag: Float = 1.4f,
+    val zipLeast: Float = 0.16f,
+    val zipMost: Float = 0.55f,
+    val zipGap: Float = 0.14f,
+    /** The last rider's flight: seconds, metres out and up, and seconds until he has trotted back from the snow. Safe: 3.5-6, 0.10-0.25, 0.03-0.08, 1-3. */
+    val flyTime: Float = 4.5f,
+    val flyFar: Float = 0.16f,
+    val flyUp: Float = 0.05f,
+    val flyBack: Float = 2f,
+    /** A palm: how near a ledge's middle it counts as beside it, and for how long; seconds between two who step on, and off. Safe: 0.10-0.14, 0.2-0.6, 0.3-0.7. */
+    val palmTouch: Float = 0.12f,
+    val palmDwell: Float = 0.35f,
+    val palmOn: Float = 0.45f,
+    val palmOff: Float = 0.30f,
+    /** Speed at which they still stand, and from which they all sit. Safe: 0.25-0.4, 0.45-0.8. */
+    val palmCalm: Float = 0.32f,
+    val palmFast: Float = 0.60f,
+    /** How flat (open x level) a hand must be for them to stand, and at which they all sit. Safe: 0.3-0.6, 0.05-0.2. */
+    val palmFlat: Float = 0.45f,
+    val palmTilt: Float = 0.10f,
+    /** Seconds after stepping off before they step on again at the same ledge, once a new stretch begins. Safe: 1.5-4. */
+    val palmPause: Float = 2.5f,
+    /** How far apart two ledges may be for the solver to count on the palm. Safe: 0.6-1. */
+    val palmFar: Float = 0.75f,
+    /** Seconds a climber cut off from the others waits for a hand before coming to them alone. Safe: 10-20. */
+    val palmStrand: Float = 15f,
+    /** The carved hand: metres a second, how far off a ledge's middle it lies, seconds until it leaves unused. Safe: 0.15-0.3, 0.07-0.1, 4-10. */
+    val woodSpeed: Float = 0.24f,
+    val woodOff: Float = 0.085f,
+    val woodRest: Float = 6f,
 )

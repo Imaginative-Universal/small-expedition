@@ -8,7 +8,6 @@ import android.util.Log
 import com.jamesashley.expedition.kit.Kit
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.lifecycle.Cancellable
-import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.sense.base.AnchorUpdate
 import com.pico.spatial.sense.mesh.MeshAnchor
@@ -29,12 +28,14 @@ class RoomScan(private val context: Context) {
     private var started = false
     private var heard = false
 
-    val pieces get() = anchors.size
+    /** Goes up with every piece that comes, changes or goes. */
+    @Volatile var changes = 0
+        private set
 
     fun start() {
         if (started) return
         if (context.checkSelfPermission(SPATIAL_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
-            main.postDelayed({ start() }, 2000)
+            main.postDelayed({ start() }, 500) // a player's first launch: they are just answering the question
             return
         }
         started = true
@@ -42,6 +43,7 @@ class RoomScan(private val context: Context) {
             // Subscribe first, then start: updates before start can be lost.
             sub = MeshTrackingManager.subscribeAnchorUpdate { u ->
                 if (u.event == AnchorUpdate.Event.REMOVED) anchors.remove(u.anchor.anchorUUID) else anchors[u.anchor.anchorUUID] = u.anchor
+                changes++
                 if (!heard) { heard = true; Log.i(Kit.TAG, "room scan: the first mesh piece has arrived (${u.event})") }
             }
             MeshTrackingManager.start()
@@ -56,46 +58,53 @@ class RoomScan(private val context: Context) {
         started = false
     }
 
-    /** One piece of the mesh, its pose already in the root's frame: [triangles] is pure and safe off the main thread. */
-    class Piece(private val o: Vector3, private val q: Quat, private val verts: List<Vector3>, private val idx: IntArray) {
-        fun triangles(): FloatArray {
-            if (verts.isEmpty() || idx.size < 3) return FloatArray(0)
-            val pos = FloatArray(verts.size * 3)
-            for ((i, v) in verts.withIndex()) {
-                val r = q.rotateVector(v)
-                pos[i * 3] = o.x + r.x; pos[i * 3 + 1] = o.y + r.y; pos[i * 3 + 2] = o.z + r.z
-            }
-            val out = FloatArray(idx.size / 3 * 9)
-            var k = 0
-            for (t in 0 until idx.size / 3) {
-                val ia = idx[t * 3]; val ib = idx[t * 3 + 1]; val ic = idx[t * 3 + 2]
-                if (ia !in verts.indices || ib !in verts.indices || ic !in verts.indices) continue
-                for (i in intArrayOf(ia, ib, ic)) { out[k++] = pos[i * 3]; out[k++] = pos[i * 3 + 1]; out[k++] = pos[i * 3 + 2] }
-            }
-            return out.copyOf(k)
-        }
-    }
-
-    /**
-     * The mesh's pieces now, each anchor's pose converted into [frame] (the root) once (monsters-pico's RoomMesh does
-     * the same: anchor-local vertices, turned by the anchor's rotation, moved to its position). Main thread.
-     */
-    fun snapshot(frame: Entity): List<Piece> = anchors.values.toList().mapNotNull { a ->
-        runCatching {
-            val pose = a.transform
-            Piece(frame.convertPositionFrom(pose.position, null), frame.convertRotationFrom(pose.quaternion, null),
-                a.vertices.toList(), a.indices.toList().toIntArray())
-        }.onFailure { Log.w(Kit.TAG, "room scan: a piece unreadable: $it") }.getOrNull()
-    }
+    /** The pieces now. Cheap: they are finished objects, so [triangles] can read them on another thread. */
+    fun pieces(): List<MeshAnchor> = anchors.values.toList()
 
     companion object {
-        /** All the pieces' triangles in one array, nine floats each. Pure. */
-        fun triangles(pieces: List<Piece>): FloatArray {
-            val parts = pieces.map { it.triangles() }
-            val all = FloatArray(parts.sumOf { it.size })
-            var o = 0
-            for (t in parts) { t.copyInto(all, o); o += t.size }
-            return all
+        /** All the pieces' triangles in [frame]'s space, nine floats each. Off the main thread: a room is some 100,000 numbers. */
+        fun triangles(pieces: List<MeshAnchor>, frame: Rigid): FloatArray {
+            val out = Tris()
+            for (a in pieces) runCatching {
+                val pose = a.transform; val o = pose.position; val q = pose.quaternion
+                val verts = a.vertices; val pos = FloatArray(verts.size * 3); var k = 0
+                for (v in verts) { val r = q.rotateVector(v); frame.at(o.x + r.x, o.y + r.y, o.z + r.z, pos, k); k += 3 }
+                val n = verts.size; var ia = 0; var ib = 0; var c = 0
+                for (i in a.indices) {
+                    when (c) { 0 -> ia = i; 1 -> ib = i; else -> if (ia in 0 until n && ib in 0 until n && i in 0 until n) out.tri(pos, ia, ib, i) }
+                    c = (c + 1) % 3
+                }
+            }.onFailure { Log.w(Kit.TAG, "room scan: a piece unreadable: $it") }
+            return out.result()
         }
     }
+}
+
+/** How a space lies in another: read once on the main thread ([of]), then used anywhere without the SDK. */
+class Rigid(private val o: Vector3, private val x: Vector3, private val y: Vector3, private val z: Vector3) {
+    fun at(px: Float, py: Float, pz: Float, out: FloatArray, k: Int) {
+        out[k] = o.x + x.x * px + y.x * py + z.x * pz
+        out[k + 1] = o.y + x.y * px + y.y * py + z.y * pz
+        out[k + 2] = o.z + x.z * px + y.z * py + z.z * pz
+    }
+    companion object {
+        /** The tracking space as [frame] sees it. */
+        fun of(frame: Entity): Rigid {
+            val o = frame.convertPositionFrom(Vector3(0f, 0f, 0f), null)
+            fun axis(x: Float, y: Float, z: Float): Vector3 { val p = frame.convertPositionFrom(Vector3(x, y, z), null); return Vector3(p.x - o.x, p.y - o.y, p.z - o.z) }
+            return Rigid(o, axis(1f, 0f, 0f), axis(0f, 1f, 0f), axis(0f, 0f, 1f))
+        }
+    }
+}
+
+/** Triangles, nine floats each, in a growable array. */
+class Tris {
+    private var v = FloatArray(9 * 1024); private var n = 0
+    fun tri(p: FloatArray, a: Int, b: Int, c: Int) {
+        if (n + 9 > v.size) v = v.copyOf(v.size * 2)
+        for (i in 0..2) { v[n + i] = p[a * 3 + i]; v[n + 3 + i] = p[b * 3 + i]; v[n + 6 + i] = p[c * 3 + i] }
+        n += 9
+    }
+    fun add(t: FloatArray) { while (n + t.size > v.size) v = v.copyOf(v.size * 2); t.copyInto(v, n); n += t.size }
+    fun result(): FloatArray = v.copyOf(n)
 }

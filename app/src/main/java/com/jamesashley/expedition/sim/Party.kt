@@ -10,7 +10,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** One of the six, with what only the rules need to know. */
-internal class Walker(override val id: Int) : Climber {
+internal class Walker(override val id: Int, flags: Int = 3) : Climber {
     override var state = ClimberState.Tent
         set(v) { field = v; clock = 0f }
     override var clock = 0f
@@ -43,48 +43,74 @@ internal class Walker(override val id: Int) : Climber {
     var tried = false
     /** Seconds a dangle lasts, and where on the rope they slipped. */
     var hang = 1f; var slipT = 0f
-    val reached = BooleanArray(4)
+    val reached = BooleanArray(flags + 1)
     var fell = P3.ZERO
+    /** Caught out of the air: how far the hand has carried them from [fell]. */
+    var held = P3.ZERO
+    /** Speed on a zip line; the one who does not brake; which way they fly; where they come back to; their place on the palm. */
+    var speed = 0f; var wild = false; var flight = P3.ZERO; var back: Ledge? = null; var seat = 0; var rode = false
     /** Leftover of a change of place, faded out so that nobody jumps. */
     var ox = 0f; var oy = 0f; var oz = 0f; var place = -1; var watched = 0f
     val onLedge get() = ledge != null && (state == ClimberState.Wait || state == ClimberState.Cheer)
     /** Rule 7: what keeps a rope from being taken back. Someone tugging does not. */
-    val occupies get() = state == ClimberState.Walk || state == ClimberState.Crouch || state == ClimberState.Dangle || state == ClimberState.Held
+    val occupies get() = state == ClimberState.Walk || state == ClimberState.Crouch || state == ClimberState.Dangle || state == ClimberState.Held || state == ClimberState.Zip || state == ClimberState.Freeze
+    /** What a pinch may take hold of. */
+    val catchable get() = state == ClimberState.Dangle || state == ClimberState.Fly
 }
 
 /**
  * The party (rules 8, 11, 12): who stands where, who goes where. Moves in slices of [Expedition]; the wind is read from
  * [weather], and [planted] is called when somebody plants a flag, before anybody plans the next step.
  */
-internal class Party(private val w: World, private val eyeNow: () -> P3, private val planted: (Ledge, Walker) -> Unit) {
+internal open class Party(protected val w: World, private val eyeNow: () -> P3, private val planted: (Ledge, Walker) -> Unit) {
     /** An array, so that the many loops over it make no iterators; [climbers] is the same as a list. */
-    val all = Array(6) { Walker(it) }
-    val climbers: List<Walker> = all.asList()
+    var all = Array(6) { Walker(it, w.last) }; protected set
+    var climbers: List<Walker> = all.asList(); protected set
     lateinit var weather: Weather
-    private val tu = w.tu
+    protected val tu = w.tu
     /** Where the player's head is now: who hangs must be in sight from here, not from where the climb began. */
-    private val eye get() = eyeNow()
-    private val f = FloatArray(3); private val f2 = FloatArray(2); private val f3 = FloatArray(3)
+    protected val eye get() = eyeNow()
+    protected val f = FloatArray(3); private val f2 = FloatArray(2); private val f3 = FloatArray(3)
     val anyOut get() = all.any { it.occupies }
 
     fun occupied(r: Cord): Boolean { for (c in all) if (c.on === r && c.occupies) return true; return false }
     fun standsOn(l: Ledge): Boolean { for (c in all) if (c.ledge === l) return true; return false }
     fun tugging(r: Cord): Walker? { for (c in all) if (c.on === r && c.state == ClimberState.Tug) return c; return null }
-    fun hanging(): Int { var n = 0; for (c in all) if (c.state == ClimberState.Dangle || c.state == ClimberState.Held) n++; return n }
+    fun hanging(): Int { var n = 0; for (c in all) if (c.on != null && (c.state == ClimberState.Dangle || c.state == ClimberState.Held)) n++; return n }
 
     /** Metres to the goal: rule 8's measure of who is in front and who is last. */
     fun left(c: Walker): Float {
-        c.ledge?.let { return w.ledgeLeft(it) }
+        c.ledge?.let { return leftFrom(it) }
         val r = c.on ?: return FAR
-        return if (c.state == ClimberState.Tug) w.ledgeLeft(c.last!!) else r.length - c.gone + w.ledgeLeft(r.other(c.last!!))
+        return if (c.state == ClimberState.Tug) leftFrom(c.last!!) else r.length - c.gone + leftFrom(r.other(c.last!!))
     }
+
+    // ---- what the full game's party does otherwise ([Troop]) ----
+
+    protected open fun leftFrom(l: Ledge) = w.ledgeLeft(l)
+    /** Pace against `speed`. */
+    open val pace get() = if (w.flags[1]?.planted == true) 1f else tu.firstBoost
+    /** How much steepness slows them. */
+    protected open val uphill get() = tu.slopeSlow
+    /** Where they come out again after a fall. */
+    open val home get() = w.camp
+    protected open fun comeOut(c: Walker) { stand(c, home, ClimberState.Wait) }
+    /** The states of the full game's ideas. */
+    protected open fun act(c: Walker, dt: Float) {}
+    /** Where someone neither on a rope nor on a ledge is, to [f]; false: nowhere special. */
+    protected open fun aloft(c: Walker) = false
+    /** After a tug, back on the ledge. */
+    protected open fun tried(r: Cord) {}
+    /** Whether a hand that opens leaves them hanging, or sets them down. */
+    open fun taken(c: Walker) { c.state = ClimberState.Held }
+    open fun letGo(c: Walker) { c.state = ClimberState.Dangle }
 
     fun step(dt: Float) {
         fronts()
         for (c in all) {
             c.clock += dt; c.wave = max(0f, c.wave - dt); c.cheer = max(0f, c.cheer - dt); c.pointing = null
             when (c.state) {
-                ClimberState.Tent -> { c.out -= dt; if (c.out <= 0f && w.phase != Phase.Done) stand(c, w.camp, ClimberState.Wait) }
+                ClimberState.Tent -> { c.out -= dt; if (c.out <= 0f && w.phase != Phase.Done) comeOut(c) }
                 ClimberState.Wait -> plan(c, dt)
                 ClimberState.Cheer -> if (c.clock >= tu.cheer) { c.state = ClimberState.Wait; plan(c, 0f) }
                 ClimberState.Walk, ClimberState.Crouch -> walk(c, dt)
@@ -92,7 +118,7 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
                 ClimberState.Dangle -> { c.left -= dt / c.hang; if (c.left <= 0f) fall(c) }
                 ClimberState.Held -> {}
                 ClimberState.Fall -> if (c.clock >= tu.respawn * DUSTED) { val rest = tu.respawn - c.clock; c.state = ClimberState.Tent; c.out = rest }
-                else -> {} // Trek's states; they do not happen in the slice's run
+                else -> act(c, dt)
             }
             if (c.state != ClimberState.Crouch) c.grip = min(1f, c.grip + tu.gripBack * dt)
         }
@@ -105,14 +131,16 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
         for (c in all) c.front = c === best
     }
 
+    /** Somebody has come to a ledge since this was last cleared. */
+    var moved = false
     /** Puts [c] on a ledge. */
     fun stand(c: Walker, l: Ledge, s: ClimberState) {
-        c.on = null; c.ledge = l; c.last = l; c.stray = 0f; c.tried = false; c.slope = 0f; c.gone = 0f; c.state = s
+        moved = true; c.on = null; c.ledge = l; c.last = l; c.stray = 0f; c.tried = false; c.slope = 0f; c.gone = 0f; c.state = s
         if (l.flag > 0) c.reached[l.flag] = true
     }
 
     /** On a ledge: go on, try a steep rope, point, or be stranded. */
-    private fun plan(c: Walker, dt: Float) {
+    protected open fun plan(c: Walker, dt: Float) {
         val p = c.ledge ?: return; val g = w.goal ?: return; if (w.phase == Phase.Camp || w.phase == Phase.Done || p === g) return
         val route = w.connected(p, g)
         c.stray = if (route || w.connected(p, w.camp)) 0f else c.stray + dt
@@ -121,30 +149,32 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
         if (to !== p) { w.reach(to).via[p.ix]?.let { if (roomOn(it, p)) setOff(c, it, p) }; return }
         if (!c.front) return
         for (r in w.ropes) if ((r.a === p || r.b === p) && !r.climbable && !r.tugged && !r.loose && !r.leaving) {
-            head(c, r, p); c.state = ClimberState.Tug; c.leg = 0; c.scurry = 0f; r.tugged = true; return
+            goTug(c, r, p); return
         }
         c.pointing = if (c.tried) (w.ways[g.flag].firstOrNull { !w.connected(it, p) } ?: g).at else g.at
     }
 
+    protected fun goTug(c: Walker, r: Cord, p: Ledge) { head(c, r, p); c.state = ClimberState.Tug; c.leg = 0; c.scurry = 0f; r.tugged = true }
+
     /** Single file, [Tuning.spacing] apart. */
-    private fun roomOn(r: Cord, p: Ledge): Boolean {
-        for (o in all) if (o.on === r && o.last === p && o.gone < tu.spacing && (o.state == ClimberState.Walk || o.state == ClimberState.Crouch)) return false
+    protected fun roomOn(r: Cord, p: Ledge): Boolean {
+        for (o in all) if (o.on === r && o.last === p && o.gone < tu.spacing && (o.state == ClimberState.Walk || o.state == ClimberState.Crouch || o.state == ClimberState.Freeze)) return false
         return true
     }
-    private fun head(c: Walker, r: Cord, p: Ledge) { c.on = r; c.ledge = null; c.last = p; c.dir = if (r.a === p) 1 else -1; c.ropeT = if (c.dir > 0) 0f else 1f; c.gone = 0f }
-    private fun setOff(c: Walker, r: Cord, p: Ledge) { head(c, r, p); c.state = ClimberState.Walk; w.events.add(Event.SteppedOn(p.at, c.id)) }
+    protected fun head(c: Walker, r: Cord, p: Ledge) { c.on = r; c.ledge = null; c.last = p; c.dir = if (r.a === p) 1 else -1; c.ropeT = if (c.dir > 0) 0f else 1f; c.gone = 0f }
+    protected fun setOff(c: Walker, r: Cord, p: Ledge) { head(c, r, p); c.state = ClimberState.Walk; w.events.add(Event.SteppedOn(p.at, c.id)) }
 
     /** Moves along the rope, [way] 1 on or -1 back, at the rules' pace times [pace]; true at the end of it. */
     private fun creep(c: Walker, dt: Float, way: Int, pace: Float): Boolean {
         val r = c.on!!; val s = r.slope(c.ropeT)
-        val v = tu.speed * max(0.1f, 1 - tu.slopeSlow * abs(s) / tu.climbLimit) * pace * (if (w.flags[1]?.planted == true) 1f else tu.firstBoost)
+        val v = tu.speed * max(0.1f, 1 - uphill * abs(s) / tu.climbLimit) * pace * this.pace
         val m = v * dt; c.gone = max(0f, c.gone + way * m); c.walked += m
         c.ropeT += c.dir * way * m / (r.d * sqrt(1 + s * s))
         val end = if (c.dir * way > 0) c.ropeT >= 1f else c.ropeT <= 0f
         c.ropeT = c.ropeT.coerceIn(0f, 1f); return end
     }
 
-    private fun walk(c: Walker, dt: Float) {
+    protected open fun walk(c: Walker, dt: Float) {
         val r = c.on!!; val blown = weather.shakes(r); val victim = weather.victim === c
         if (blown != (c.state == ClimberState.Crouch)) c.state = if (blown) ClimberState.Crouch else ClimberState.Walk
         if (blown) {
@@ -156,10 +186,14 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
         if (creep(c, dt, 1, if (!blown) 1f else if (victim) 0f else tu.crouch)) arrive(c, r.other(c.last!!))
     }
 
-    private fun arrive(c: Walker, l: Ledge) {
+    protected fun arrive(c: Walker, l: Ledge) {
         stand(c, l, ClimberState.Wait); if (w.phase == Phase.Done) return
         if (l !== w.goal) { plan(c, 0f); return }
         c.state = ClimberState.Cheer; c.cheer = tu.cheer
+        atGoal(l, c)
+    }
+    /** Somebody stands at the goal. */
+    protected open fun atGoal(l: Ledge, c: Walker) {
         if (l.planted) return
         l.planted = true; w.age++; w.events.add(Event.FlagPlanted(l.at, l.flag, c.id)); planted(l, c); cheerAll()
     }
@@ -187,7 +221,7 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
             else -> if (c.ropeT == home || creep(c, dt, -1, 1f)) back(c)
         }
     }
-    private fun back(c: Walker) { stand(c, c.last!!, ClimberState.Wait); c.tried = true }
+    private fun back(c: Walker) { val r = c.on!!; stand(c, c.last!!, ClimberState.Wait); c.tried = true; tried(r) }
 
     private fun slips() {
         while (true) {
@@ -262,9 +296,11 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
     /** Head, waist, boots: how many of them, from the head down, are in sight. */
     private fun parts(): Int {
         val x = f[0]; val y = f[1]; val z = f[2]
-        for (i in HANGS.indices) for (a in w.anchors) if (a.kind != AnchorKind.Peg && hides(a, x, y - HANGS[i], z)) return i
+        for (i in HANGS.indices) if (covered(x, y - HANGS[i], z)) return i
         return HANGS.size
     }
+    /** Whether something of the mountain stands between the eye and a point. */
+    protected open fun covered(x: Float, y: Float, z: Float): Boolean { for (a in w.anchors) if (a.kind != AnchorKind.Peg && hides(a, x, y, z)) return true; return false }
     /**
      * Whether the line from the eye to a point passes through the stone of [a]: walked in short steps past the stone,
      * against its outline as view/Props.kt draws it (widest at the snow's rim, then narrower down the rock) and half a body more.
@@ -307,13 +343,13 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
     }
 
     /** Back on the rope where they slipped: a slip gains no ground. */
-    fun rescue(c: Walker) { slide(c, c.slipT); c.state = ClimberState.Walk; c.grip = 1f; c.left = 1f; c.wave = tu.waveTime; w.events.add(Event.Rescued(c.at, c.id)) }
-    private fun fall(c: Walker) { w.events.add(Event.Fell(c.at, c.id)); c.fell = c.at; c.on = null; c.state = ClimberState.Fall; c.left = 0f }
+    open fun rescue(c: Walker) { slide(c, c.slipT); c.state = ClimberState.Walk; c.grip = 1f; c.left = 1f; c.wave = tu.waveTime; w.events.add(Event.Rescued(c.at, c.id)) }
+    protected fun fall(c: Walker) { w.events.add(Event.Fell(c.at, c.id)); c.fell = c.at; c.on = null; c.state = ClimberState.Fall; c.left = 0f }
 
     /** Dusk: whoever hangs, falls or is held is set down at the ledge they left. */
     fun setDown() {
-        for (c in all) if (c.state == ClimberState.Dangle || c.state == ClimberState.Held || c.state == ClimberState.Fall)
-            stand(c, c.last?.takeIf { it in w.anchors } ?: w.camp, ClimberState.Wait)
+        for (c in all) if (c.state == ClimberState.Dangle || c.state == ClimberState.Held || c.state == ClimberState.Fall || c.state == ClimberState.Fly || c.state == ClimberState.Ride)
+            stand(c, c.last?.takeIf { it in w.anchors } ?: home, ClimberState.Wait)
     }
 
     /** Where everyone is shown, once a frame after the ropes have moved. */
@@ -330,7 +366,7 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
                     val p = min(1f, c.clock / (tu.respawn * LANDED)); val a = p * 2 * PI.toFloat()
                     f[0] = c.fell.x + CURL * sin(a); f[1] = c.fell.y - DROP * p * p; f[2] = c.fell.z + CURL * (1 - cos(a))
                 }
-                else -> { f[0] = w.camp.at.x; f[1] = w.camp.at.y; f[2] = w.camp.at.z }
+                else -> if (!aloft(c)) { f[0] = home.at.x; f[1] = home.at.y; f[2] = home.at.z }
             }
             if (key != c.place) {
                 val jump = c.at - P3(f[0], f[1], f[2]); val walks = key != -1 && c.place != -1 && jump.len() < tu.ledgeW
@@ -341,13 +377,13 @@ internal class Party(private val w: World, private val eyeNow: () -> P3, private
             if (x != c.at.x || y != c.at.y || z != c.at.z) c.at = P3(x, y, z)
         }
     }
-    private fun face(c: Walker, dx: Float, dz: Float) {
+    protected fun face(c: Walker, dx: Float, dz: Float) {
         val l = sqrt(dx * dx + dz * dz); if (l < 1e-4f) return
         val x = dx / l; val z = dz / l; if (abs(x - c.facing.x) + abs(z - c.facing.z) > 1e-4f) c.facing = P3(x, 0f, z)
     }
     /** The level direction a ledge's long side runs, to [f2]: along its wall (then true), else across the player's view. */
     private fun along(l: Ledge): Boolean {
-        val n = l.normal; val k = sqrt(n.x * n.x + n.z * n.z); val wall = l.real && n.y < tu.upFacing && k > 0.1f
+        val n = l.normal; val k = sqrt(n.x * n.x + n.z * n.z); val wall = (l.real || l.rock) && n.y < tu.upFacing && k > 0.1f
         f2[0] = if (wall) n.z / k else w.across.x; f2[1] = if (wall) -n.x / k else w.across.z; return wall
     }
     /** Two rows of three, the back one half a place aside so that nobody hides behind another; along the wall where the ledge stands out from one, else across the player's view. */

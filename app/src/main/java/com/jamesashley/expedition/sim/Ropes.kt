@@ -72,10 +72,21 @@ internal open class Curve(protected val tu: Tuning) : Line {
     private companion object { /** Drawn only: a short rope still hangs a little. */ const val MIN_SAG = 0.005f }
 }
 
+/** How deep a rope between [a] and [b] dips into the rock away from its ends (full-game-rules.md, "Rope ends"), metres; 0 where it stays clear. */
+internal fun deepest(s: Surfaces, a: P3, b: P3, tu: Tuning): Float {
+    val c = Curve(tu); c.set(a, b); val n = (c.length / 0.02f).toInt().coerceIn(8, 60); var worst = 0f
+    for (i in 1 until n) { val p = c.at(i / n.toFloat()); if (p.to(a) >= tu.rockEnds && p.to(b) >= tu.rockEnds) worst = max(worst, -s.depth(p)) }
+    return worst
+}
+
 /** A ledge. [reach] caches the shortest climbable ways from it (see [World.reach]). */
-internal class Ledge(override val id: Int, override val kind: AnchorKind, override val at: P3, override val normal: P3,
-                     override val real: Boolean, override val flag: Int) : Anchor {
+internal class Ledge(override val id: Int, override var kind: AnchorKind, override val at: P3, override val normal: P3,
+                     override val real: Boolean, override var flag: Int, override val key: String = "", /** Part of the mountain's rock, or a peg in it. */ val rock: Boolean = false) : Anchor {
     override var planted = false
+    override var crack = 0f
+    override var lit = 1f
+    /** An ice ledge that has been stood on: seconds since. */
+    var iced = -1f; var ground = Ground.Rock
     /** The coil that paid for this peg. */
     var coil = 0
     /** Its place in the world's list, and how many ropes tie here. */
@@ -110,7 +121,17 @@ internal class Cord(override val id: Int, override val a: Ledge, override val b:
     /** Leaves the lesson without rope: it will come off by itself, nobody steps on. */
     var doomed = false
     /** The party may use it. */
-    val open get() = climbable && !loose && !leaving && !doomed
+    val open get() = climbable && whole
+    private val whole get() = !loose && !leaving && !doomed
+    override var zip = false
+    override var wasted = 0f
+    /** Marked to come off by itself (full-game-rules.md, "No dead ends"). */
+    var waste = false
+    /** The end the party comes to by it, once that is known: it stays so when the way behind them goes. */
+    var to: Ledge? = null
+    val top get() = if (a.at.y >= b.at.y) a else b
+    /** The party may set off on it from [p]: on foot, or down it as a zip line. */
+    fun opens(p: Ledge) = whole && (climbable || zip && p === top)
     /** Level, across the rope, toward the player's right. */
     private val nx: Float; private val nz: Float
     private var bx = 0f; private var by = 0f; private var bz = 0f; private var bt = 0.5f
@@ -177,12 +198,16 @@ internal class Cord(override val id: Int, override val a: Ledge, override val b:
 
 /** What the rules share: anchors, ropes, flags, the coil, waiting events. */
 internal class World(val tu: Tuning, /** Across the layout, which the solver may have turned. */ val right: P3,
-                     /** Across the launch heading: how ledges in the air or on a table are drawn. */ val across: P3 = right) {
+                     /** Across the launch heading: how ledges in the air or on a table are drawn. */ val across: P3 = right, /** How many flags the run has. */ val last: Int = 3) {
     val anchors = ArrayList<Ledge>(); val ropes = ArrayList<Cord>(); val events = ArrayList<Event>()
     var phase = Phase.Camp
-    /** 0 is the camp; 1 to 3 the flags shown so far, and the solver's way to each. */
-    val flags = arrayOfNulls<Ledge>(4)
-    val ways = Array<List<Ledge>>(4) { emptyList() }
+    /** 0 is the camp; from 1 the flags shown so far, and the way to each. */
+    val flags = arrayOfNulls<Ledge>(last + 1)
+    val ways = Array<List<Ledge>>(last + 1) { emptyList() }
+    /** [Trek]'s goal: it knows its leg. */
+    var aim: Ledge? = null
+    /** Ropes that fall enough are zip lines ([Idea.Zip]). */
+    var zips = false
     val camp get() = flags[0]!!
     /** Goes up whenever a way may have opened or closed: every cached answer is then stale. */
     var age = 0
@@ -192,7 +217,7 @@ internal class World(val tu: Tuning, /** Across the layout, which the solver may
     private var leftAge = -1; private var leftWas = 0f; private val done = ArrayList<Boolean>()
 
     /** The lowest flag not yet planted; flag 3 when all are; null before the first is shown. */
-    val goal: Ledge? get() { for (n in 1..3) { val f = flags[n] ?: return flags[n - 1].takeIf { n > 1 }; if (!f.planted) return f }; return flags[3] }
+    val goal: Ledge? get() { aim?.let { return it }; for (n in 1..last) { val f = flags[n] ?: return flags[n - 1].takeIf { n > 1 }; if (!f.planted) return f }; return flags[last] }
 
     /** Rope left, without a running pull. Counted from what stands, so what comes back comes back exactly. */
     val left: Float get() {
@@ -205,18 +230,18 @@ internal class World(val tu: Tuning, /** Across the layout, which the solver may
         return leftWas
     }
 
-    fun add(kind: AnchorKind, at: P3, normal: P3, real: Boolean, flag: Int = 0): Ledge {
-        val l = Ledge(anchorIds++, kind, at, normal, real, flag); l.coil = serial; l.ix = anchors.size; anchors.add(l); age++; return l
+    fun add(kind: AnchorKind, at: P3, normal: P3, real: Boolean, flag: Int = 0, key: String = "", rock: Boolean = false): Ledge {
+        val l = Ledge(anchorIds++, kind, at, normal, real, flag, key, rock); l.coil = serial; l.ix = anchors.size; anchors.add(l); age++; return l
     }
     fun tie(a: Ledge, b: Ledge): Cord {
-        val r = Cord(ropeIds++, a, b, serial, tu, right); a.ties++; b.ties++; ropes.add(r); age++; return r
+        val r = Cord(ropeIds++, a, b, serial, tu, right); r.zip = zips && abs(r.h) >= tu.zipFall * r.d; a.ties++; b.ties++; ropes.add(r); age++; return r
     }
     fun untie(r: Cord) { if (ropes.remove(r)) { r.a.ties--; r.b.ties--; age++ } }
     fun drop(l: Ledge) { anchors.remove(l); for (i in anchors.indices) anchors[i].ix = i; age++ }
     fun joined(a: Ledge, b: Ledge): Boolean { for (r in ropes) if (r.joins(a, b)) return true; return false }
     fun shortest(a: Ledge): Float { var s = Float.MAX_VALUE; for (r in ropes) if (r.a === a || r.b === a) s = min(s, r.length); return s }
 
-    /** Shortest climbable ways from [from] to every ledge. */
+    /** Shortest ways to [from] from every ledge; the same both ways but for zip lines. */
     fun reach(from: Ledge): Reach {
         from.reach?.let { if (it.age == age) return it }
         val n = anchors.size; val q = Reach(age, n); done.clear(); repeat(n) { done.add(false) }
@@ -225,7 +250,7 @@ internal class World(val tu: Tuning, /** Across the layout, which the solver may
             var u = -1; for (i in 0 until n) if (!done[i] && q.dist[i] < FAR && (u < 0 || q.dist[i] < q.dist[u])) u = i
             if (u < 0) break
             done[u] = true; val at = anchors[u]
-            for (r in ropes) if (r.open && (r.a === at || r.b === at)) {
+            for (r in ropes) if ((r.a === at || r.b === at) && r.opens(r.other(at))) {
                 val v = r.other(at).ix; val s = q.dist[u] + r.length
                 if (s < q.dist[v]) { q.dist[v] = s; q.via[v] = r }
             }

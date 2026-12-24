@@ -1,0 +1,98 @@
+package com.jamesashley.expedition.audio
+
+import com.jamesashley.expedition.sim.ClimberState
+import com.jamesashley.expedition.sim.Run
+import com.jamesashley.expedition.sim.Sky
+
+/** What the music follows. */
+internal enum class Scene { Title, Camp, Climb, Night, Storm, Summit, Dusk }
+
+/** How loud each [Part] should be for where the game is (design/sound-sheet.md, "Music"). Plain Kotlin; allocates nothing a frame. */
+internal class Mood {
+    /** By [Part]'s order, each 0..1. */
+    val gains = FloatArray(Part.values().size)
+    var scene = Scene.Title; private set
+
+    fun title() { scene = Scene.Title; clear(); put(Part.TUNE, 1f); put(Part.WALTZ, 0.85f); put(Part.REEDS, 0.45f) }
+
+    /** Any moment of a climb. [passes]: how often the theme has gone round since the summit. */
+    fun climb(run: Run, passes: Int) {
+        val up = climbing(run)
+        val result = run.result
+        val sky = run.level?.sky
+        show(when {
+            result != null -> if (result.dusk) Scene.Dusk else Scene.Summit
+            sky == Sky.Storm -> Scene.Storm
+            sky == Sky.Night -> Scene.Night
+            up == 0 -> Scene.Camp
+            else -> Scene.Climb
+        }, up, passes, run.climbers.size > SIX)
+    }
+
+    /** [s] with [up] of them on the mountain; [hob]: he has been found. */
+    fun show(s: Scene, up: Int, passes: Int = 0, hob: Boolean = false) {
+        scene = s; clear()
+        when (s) {
+            Scene.Title -> title()
+            Scene.Camp -> put(Part.ZITHER, 0.9f)
+            Scene.Climb -> together(up, 1f)
+            Scene.Night -> {
+                put(Part.GLASS, 0.85f); put(Part.THREAD, 0.9f); put(Part.ZITHER, 0.12f)
+                put(Part.ANSWER, 0.25f * share(up, 5))
+            }
+            Scene.Storm -> {
+                // Hob is found: seven of them, and the tune comes back over the pulse.
+                put(Part.PULSE, if (hob) 0.7f else 1f); put(Part.DRONE, if (hob) 0.2f else 1f); put(Part.SHARDS, if (hob) 0f else 1f)
+                if (hob) { put(Part.ZITHER, 0.8f); put(Part.WALTZ, 0.6f); put(Part.REEDS, 0.5f) }
+            }
+            Scene.Summit -> if (passes < 1) {
+                put(Part.HORN, 1f); put(Part.TUNE, 0.75f); put(Part.ZITHER, 0.8f); put(Part.WALTZ, 1f); put(Part.REEDS, 1f); put(Part.ANSWER, 0.9f)
+            } else { put(Part.ZITHER, 0.9f); put(Part.REEDS, 0.5f) }
+            Scene.Dusk -> put(Part.ZITHER, 0.6f)
+        }
+    }
+
+    /** One voice more with each few who are on the mountain. */
+    private fun together(up: Int, k: Float) {
+        put(Part.ZITHER, 0.8f * k)
+        put(Part.WALTZ, (0.55f + 0.45f * share(up, 4)) * k)
+        if (up >= 3) put(Part.REEDS, (0.55f + 0.45f * share(up, 6)) * k)
+        if (up >= 5) put(Part.ANSWER, 0.9f * k)
+    }
+
+    private fun share(up: Int, full: Int) = (up.toFloat() / full).coerceAtMost(1f)
+    private fun clear() = gains.fill(0f)
+    private fun put(p: Part, g: Float) { gains[p.ordinal] = g }
+
+    companion object {
+        const val SIX = 6
+        /** Metres above the camp that count as on the mountain. */
+        const val OFF_CAMP = 0.03f
+
+        /** How many are on the mountain: on a rope or a palm, or standing higher than the camp. */
+        fun climbing(run: Run): Int {
+            val camp = run.anchors.firstOrNull()?.at?.y ?: return 0
+            var n = 0; val all = run.climbers
+            for (i in all.indices) { val c = all[i]; if (c.state != ClimberState.Tent && c.state != ClimberState.Fall && (c.rope >= 0 || c.at.y > camp + OFF_CAMP)) n++ }
+            return n
+        }
+
+        /** 0 at the camp .. 1 [FULL] metres above it: the highest of them. The wind goes by it. */
+        fun height(run: Run): Float {
+            val camp = run.anchors.firstOrNull()?.at?.y ?: return 0f
+            var top = 0f; val all = run.climbers
+            for (i in all.indices) if (all[i].state != ClimberState.Tent) top = maxOf(top, all[i].at.y - camp)
+            return (top / FULL).coerceIn(0f, 1f)
+        }
+        const val FULL = 0.55f
+    }
+}
+
+/** How loud the player wants it, 0..1 each, at any moment and from any thread. They last as long as the app; saving them is the settings page's. */
+object Mix {
+    /** Everything but the music. */
+    @Volatile var sound = 1f
+        set(v) { field = v.coerceIn(0f, 1f) }
+    @Volatile var music = 1f
+        set(v) { field = v.coerceIn(0f, 1f) }
+}

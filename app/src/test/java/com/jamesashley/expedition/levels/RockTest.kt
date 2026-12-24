@@ -1,0 +1,37 @@
+package com.jamesashley.expedition.levels
+
+import com.jamesashley.expedition.sim.*
+import com.jamesashley.expedition.terrain.Massif
+import org.junit.Assert.*
+import org.junit.Test
+
+/** The last step of the proof: the same judgement with the real rock in the way, and every rope a page speaks of can be tied. */
+class RockTest {
+    private val tu = Tuning()
+    /** What a rope must keep in hand of [Tuning.rockDip], metres. */
+    private val spare = 0.008f
+
+    private class Rock(p: Page, private val tu: Tuning) {
+        private val rock = Massif(p.level).placed(Stand(P3.ZERO, 0f, Base.Cloud), NoSurfaces); private val known = HashMap<Pair<P3, P3>, Float>()
+        /** Metres left of the dip the rules allow; below 0 the rope recoils. */
+        fun left(a: P3, b: P3) = known.getOrPut(if (a.x <= b.x) a to b else b to a) { tu.rockDip - deepest(rock, a, b, tu) }
+        fun faults(p: Page) = Check(clear = { a, b -> left(a, b) >= 0f }).faults(p)
+    }
+
+    @Test fun everyExpedition_standsInItsRock_andEveryRopeOfItsPageCanBeTied() {
+        val bad = ArrayList<String>()
+        for (p in Pages.all) {
+            val v = p.level; val r = Rock(p, tu); val f = r.faults(p); f.forEach { println("rock ${v.id}: $it") }; f.forEach { bad += "${v.id}: $it" }
+            val left = p.ropes.map { (a, b) -> "$a-$b" to r.left(v.ledge(a).at, v.ledge(b).at) }.sortedBy { it.second }
+            println("rock ${v.id}: least room %.1f mm (%s); of 15".format(left[0].second * 1000, left[0].first))
+            for ((n, m) in left) if (m < spare) { println("rock ${v.id}: $n has %.1f mm".format(m * 1000)); bad += "${v.id}: $n" }
+        }
+        assertEquals("[]", bad.toString())
+    }
+
+    @Test fun freeClimb_standsInItsRock() {
+        val n = 40; var bad = 0
+        for (i in 0 until n) { val p = Free.page(i, 1 + i % 10); val f = Rock(p, tu).faults(p); if (f.isNotEmpty()) { bad++; println("free $i stage ${1 + i % 10}: $f") } }
+        println("free in rock: $bad of $n have faults"); assertEquals(0, bad)
+    }
+}

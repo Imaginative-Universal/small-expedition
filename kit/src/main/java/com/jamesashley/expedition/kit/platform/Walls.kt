@@ -9,13 +9,13 @@ import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.scene.UP
 import com.jamesashley.expedition.kit.scene.cross
 import com.jamesashley.expedition.kit.scene.len
-import com.jamesashley.expedition.kit.scene.minus
 import com.jamesashley.expedition.kit.scene.normalized
-import com.jamesashley.expedition.kit.scene.plus
-import com.jamesashley.expedition.kit.scene.times
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.lifecycle.Cancellable
 import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.core.math.minus
+import com.pico.spatial.core.math.plus
+import com.pico.spatial.core.math.times
 import com.pico.spatial.sense.base.AnchorUpdate
 import com.pico.spatial.sense.base.SemanticLabelType
 import com.pico.spatial.sense.plane.PlaneAnchor
@@ -40,8 +40,7 @@ class WallSpan(val base: Vector3, val along: Vector3, val normal: Vector3, val w
 /**
  * The real walls, from PICO plane detection (umber-pico's RoomSensing, cut down to walls). Planes need the
  * [SPATIAL_PERMISSION] runtime permission: started before it is granted, detection stays paused, so this waits for it
- * and checks again every 2 s. On the emulator there is no scene runtime: no plane ever arrives and the room keeps its
- * virtual walls.
+ * and checks again every half second. The emulator gives planes too (30 triangles' worth, 2026-12-24).
  */
 class Walls(private val context: Context) {
     private val anchors = ConcurrentHashMap<UUID, PlaneAnchor>()
@@ -49,6 +48,9 @@ class Walls(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private var started = false
     private var waitLogged = false
+    /** Goes up with every plane that comes, changes or goes. */
+    @Volatile var changes = 0
+        private set
 
     val granted get() = context.checkSelfPermission(SPATIAL_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
@@ -56,7 +58,7 @@ class Walls(private val context: Context) {
         if (started) return
         if (!granted) {
             if (!waitLogged) { waitLogged = true; Log.i(Kit.TAG, "walls: waiting for $SPATIAL_PERMISSION") }
-            main.postDelayed({ start() }, 2000)
+            main.postDelayed({ start() }, 500)
             return
         }
         started = true
@@ -67,6 +69,7 @@ class Walls(private val context: Context) {
                     AnchorUpdate.Event.REMOVED -> anchors.remove(u.anchor.anchorUUID)
                     else -> {}
                 }
+                changes++
             }
             PlaneTrackingManager.start()
         }.onSuccess { Log.i(Kit.TAG, "walls: plane detection ${PlaneTrackingManager.state}") }
@@ -79,6 +82,9 @@ class Walls(private val context: Context) {
         if (started) runCatching { PlaneTrackingManager.stop() }
         started = false
     }
+
+    /** The planes now. Cheap: they are finished objects, so [triangles] can read them on another thread. */
+    fun planes(): List<PlaneAnchor> = anchors.values.toList()
 
     private fun world(frame: Entity, a: PlaneAnchor, v: Vector3): Vector3 {
         val t = a.transform
@@ -148,4 +154,46 @@ class Walls(private val context: Context) {
 
     fun describe(): String =
         "${anchors.size} planes (${anchors.values.groupBy { "${it.planeOrientation}/${it.semantics}" }.mapValues { it.value.size }})"
+
+    companion object {
+        /**
+         * What the planes show of real surfaces, as triangles in [frame]'s space, nine floats each: every upright plane but
+         * doors, windows and openings, and every level one facing up (floor, tables, beds). Nothing is made up between them.
+         */
+        fun triangles(planes: List<PlaneAnchor>, frame: Rigid): FloatArray {
+            val out = Tris()
+            for (a in planes) runCatching {
+                val level = when (a.planeOrientation) { PlaneOrientation.HORIZONTAL_UPWARD -> true; PlaneOrientation.VERTICAL -> false; else -> return@runCatching }
+                if (a.semantics in BARE) return@runCatching
+                val t = a.transform; val o = t.position; val pts = FloatArray(a.vertices.size * 3); var k = 0
+                for (v in a.vertices) { val r = t.quaternion.rotateVector(v); frame.at(o.x + r.x, o.y + r.y, o.z + r.z, pts, k); k += 3 }
+                hull(pts, level, out)
+            }.onFailure { Log.w(Kit.TAG, "walls: a plane unreadable: $it") }
+            return out.result()
+        }
+
+        private val BARE = setOf(SemanticLabelType.DOOR, SemanticLabelType.WINDOW, SemanticLabelType.OPENING, SemanticLabelType.VIRTUAL_WALL, SemanticLabelType.CEILING, SemanticLabelType.HUMAN)
+
+        /** The convex outline of a flat patch's points (three floats each) as a fan of triangles. [level]: seen from above, else from its side. */
+        internal fun hull(p: FloatArray, level: Boolean, out: Tris) {
+            val n = p.size / 3; if (n < 3) return
+            var ax = 1f; var az = 0f
+            if (!level) {
+                var far = 0f
+                for (i in 0 until n) for (j in 0 until i) { val x = p[i * 3] - p[j * 3]; val z = p[i * 3 + 2] - p[j * 3 + 2]; val d = x * x + z * z; if (d > far) { far = d; ax = x; az = z } }
+                val l = kotlin.math.sqrt(ax * ax + az * az); if (l < 0.05f) return; ax /= l; az /= l
+            }
+            fun u(i: Int) = p[i * 3] * ax + p[i * 3 + 2] * az
+            fun v(i: Int) = if (level) p[i * 3 + 2] else p[i * 3 + 1]
+            fun left(a: Int, b: Int, c: Int) = (u(b) - u(a)) * (v(c) - v(a)) - (v(b) - v(a)) * (u(c) - u(a))
+            val order = (0 until n).sortedWith(compareBy({ u(it) }, { v(it) }))
+            val ring = ArrayList<Int>()
+            for (half in listOf(order, order.reversed())) {
+                val from = ring.size
+                for (i in half) { while (ring.size - from >= 2 && left(ring[ring.size - 2], ring[ring.size - 1], i) <= 0f) ring.removeAt(ring.size - 1); ring += i }
+                ring.removeAt(ring.size - 1)
+            }
+            for (i in 1 until ring.size - 1) out.tri(p, ring[0], ring[i], ring[i + 1])
+        }
+    }
 }
