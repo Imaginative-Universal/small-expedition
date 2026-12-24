@@ -17,7 +17,7 @@ with Restart and Quit, and autoplay through every step.
 | 001 | [A rope between your fingers](story-001-rope.md) | Integration | Complete | ADR-0001, ADR-0002, ADR-0003, ADR-0004 |
 | 002 | [The party and the first summit](story-002-party.md) | Integration | Complete | ADR-0001, ADR-0003 |
 | 003 | [The room is the mountain](story-003-mountain.md) | Logic | Complete | ADR-0001, ADR-0004 |
-| 004 | [Too steep, and taking it back](story-004-steep.md) | Integration | Ready | ADR-0001, ADR-0003 |
+| 004 | [Too steep, and taking it back](story-004-steep.md) | Integration | Complete | ADR-0001, ADR-0003 |
 | 005 | [A rope where you look](story-005-look.md) | Integration | Ready | ADR-0002 |
 | 006 | [Wind and rescue](story-006-wind.md) | Integration | Ready | ADR-0001, ADR-0002 |
 | 007 | [Dusk, the result and the panels](story-007-result.md) | UI | Ready | ADR-0001, ADR-0002 |

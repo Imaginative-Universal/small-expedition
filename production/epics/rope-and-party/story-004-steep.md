@@ -1,7 +1,7 @@
 # Story 004: Too steep, and taking it back
 
 > **Epic**: rope-and-party
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Feature
 > **Type**: Integration
 > **Estimate**: M
@@ -25,9 +25,9 @@
 
 *Word for word from the GDD where numbered; AC-S are the story's own.*
 
-- [ ] AC-2 **[A]** Given flag 2, when a rope is tied straight from flag 1 to flag 2, then its upper part is red during the pull, the front climber tugs it and returns to flag 1, and nobody reaches flag 2 by it.
-- [ ] AC-3 **[A]** When that rope is pinched outside a gust, moved 0.15 m and released, then it is off within 1.2 s and the meter is back to its earlier value (±0.001).
-- [ ] AC-4 **[A]** When both hops by the stone are tied, then flag 3 and its coil (1.25 ±0.01) appear on the next frame, the two ropes cannot be taken back, and flag 2 is planted within 35 s.
+- [x] AC-2 **[A]** Given flag 2, when a rope is tied straight from flag 1 to flag 2, then its upper part is red during the pull, the front climber tugs it and returns to flag 1, and nobody reaches flag 2 by it.
+- [x] AC-3 **[A]** When that rope is pinched outside a gust, moved 0.15 m and released, then it is off within 1.2 s and the meter is back to its earlier value (±0.001).
+- [x] AC-4 **[A]** When both hops by the stone are tied, then flag 3 and its coil (1.25 ±0.01) appear on the next frame, the two ropes cannot be taken back, and flag 2 is planted within 35 s.
 
 ## Implementation Notes
 
@@ -57,9 +57,19 @@
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/SteepTest.kt`: must exist and pass
 - Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-004-steep/`
 
-**Status**: [ ] Not yet created
+**Status**: [x] In `production/qa/evidence/story-004-steep/`, app code 79dc523
 
 ## Dependencies
 
 - Depends on: `production/epics/rope-and-party/story-002-party.md`, `production/epics/rope-and-party/story-003-mountain.md`
 - Unlocks: `production/epics/rope-and-party/story-005-look.md`
+
+## Completion Notes
+**Completed**: 2026-12-24
+**Criteria**: 3/3 passing
+**Deviations**: None
+**Test Evidence**: SteepTest (9), all passing; autoplay steps 3 to 6 and "walked back to flag 1" in `production/qa/evidence/story-004-steep/log.txt`; pictures 01 to 03, opened
+**Reviewed by**: /code-review (lead-programmer agent, 05:09: CHANGES REQUIRED; its blocking findings fixed before the first run); criteria checked three times by the qa-lead agent
+
+## Calls beyond the design
+- none beyond the design (read: the GDD's rules and the files above)
