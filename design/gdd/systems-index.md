@@ -21,7 +21,7 @@ each below; a story for one of them carries its own acceptance criteria.
 ## Systems Enumeration
 | # | System Name | Category | Priority | Status | Design Doc | Depends On |
 |---|-------------|----------|----------|--------|------------|------------|
-| 1 | Rope and party | Gameplay | MVP | In Design | design/gdd/rope-and-party.md | Anchors and mountain solver |
+| 1 | Rope and party | Gameplay | MVP | Needs Revision | design/gdd/rope-and-party.md | Anchors and mountain solver |
 | 2 | Anchors and mountain solver | Core | MVP | Not Started | — (contract in 1) | Kit RoomModel |
 | 3 | Hands and gaze input (inferred) | Core | MVP | Not Started | — (contract in 1) | Kit HandRig, Head |
 | 4 | Figures and scenery | UI | MVP | Not Started | — | Rope and party |
