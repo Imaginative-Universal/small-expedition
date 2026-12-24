@@ -76,7 +76,7 @@
 **Criteria**: 4/4 passing (a real pinch on a panel button: pending owner headset review)
 **Deviations**: ADVISORY: the result panel is near the left edge of the view, and button lettering is mixed (TD-010). ADVISORY: leaving the app does not pause the game (TD-001). FIXED after the close: a stray poke by the system just after a start could open "START AGAIN?" and leave the game paused; the bar now takes no press in its first 2 s (81132bc, `docs/architecture/sdk-facts.md` section 10)
 **Test Evidence**: RunTest (7) and ResultTextTest (9), all passing; autoplay steps 0, 12 to 14, 27 and 29 to 33 in `production/qa/evidence/story-007-result/log.txt`; pictures 01 to 08, opened; AC-S7a PASS by the art-director agent
-**Reviewed by**: the stray-poke fix by the lead-programmer agent, 08:50: APPROVED (guard tested by a made-up press; no real stray poke met the bar in the r11 runs); before that /code-review (lead-programmer agent, 05:09: CHANGES REQUIRED; its blocking findings fixed before the first run); criteria checked three times by the qa-lead agent
+**Reviewed by**: the stray-poke fix by the lead-programmer agent, 08:49: APPROVED (guard tested by a made-up press; no real stray poke met the bar in the r11 runs); before that /code-review (lead-programmer agent, 05:09: CHANGES REQUIRED; its blocking findings fixed before the first run); criteria checked three times by the qa-lead agent
 
 ## Calls beyond the design
 - The menu opens 0.46 m away, in front of the mountain (`kit/Host.kt`) · kept by the lead, pending owner headset review, 2026-12-24
