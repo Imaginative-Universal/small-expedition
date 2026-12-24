@@ -3,7 +3,7 @@
 > **Layer**: Feature
 > **GDD**: design/gdd/rope-and-party.md
 > **Architecture Module**: `sim`, `play`, `view`, `ui`, `audio` (docs/architecture/architecture.md)
-> **Status**: Ready
+> **Status**: Complete
 > **Governing ADRs**: ADR-0001, ADR-0002, ADR-0003, ADR-0004 (all Accepted)
 > **Engine Risk**: MEDIUM
 

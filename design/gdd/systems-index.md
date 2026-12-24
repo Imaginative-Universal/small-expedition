@@ -21,13 +21,13 @@ each below; a story for one of them carries its own acceptance criteria.
 ## Systems Enumeration
 | # | System Name | Category | Priority | Status | Design Doc | Depends On |
 |---|-------------|----------|----------|--------|------------|------------|
-| 1 | Rope and party | Gameplay | MVP | Approved | design/gdd/rope-and-party.md | Anchors and mountain solver |
-| 2 | Anchors and mountain solver | Core | MVP | Not Started | — (contract in 1) | Kit RoomModel |
-| 3 | Hands and gaze input (inferred) | Core | MVP | Not Started | — (contract in 1) | Kit HandRig, Head |
-| 4 | Figures and scenery | UI | MVP | Not Started | — | Rope and party |
-| 5 | Panels | UI | MVP | Not Started | — | Rope and party |
-| 6 | Sound | Audio | MVP | Not Started | — | Rope and party |
-| 7 | Autoplay (inferred) | Meta | MVP | Not Started | — | Hands and gaze input |
+| 1 | Rope and party | Gameplay | MVP | Implemented | design/gdd/rope-and-party.md | Anchors and mountain solver |
+| 2 | Anchors and mountain solver | Core | MVP | Implemented | — (contract in 1) | Kit RoomModel |
+| 3 | Hands and gaze input (inferred) | Core | MVP | Implemented | — (contract in 1) | Kit HandRig, Head |
+| 4 | Figures and scenery | UI | MVP | Implemented | — | Rope and party |
+| 5 | Panels | UI | MVP | Implemented | — | Rope and party |
+| 6 | Sound | Audio | MVP | Implemented | — | Rope and party |
+| 7 | Autoplay (inferred) | Meta | MVP | Implemented | — | Hands and gaze input |
 | 8 | Zip lines, rope reuse, night camps, daily seeds | Gameplay | Full Vision | Not Started | — | Rope and party |
 
 ## Priority Tiers
