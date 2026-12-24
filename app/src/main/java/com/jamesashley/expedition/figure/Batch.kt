@@ -1,5 +1,6 @@
 package com.jamesashley.expedition.figure
 
+import kotlin.math.max
 import kotlin.math.sqrt
 
 /** The light on the figures: where it comes from (unit), the least a face gets (art bible, section 3: 0.35), and one tint for all. */
@@ -44,7 +45,7 @@ class Batch(val cap: Int) {
         // Two eyes, and a head that moves until the frame is shown: a face counts as turned away only when it is for all of them.
         val slack = if (cull) -EYES * s0 else -1e9f
         val sx = (light.x * a + light.y * d + light.z * h) * s0 * 0.595f; val sy = (light.x * b + light.y * e + light.z * i) * s1 * 0.595f; val sz = (light.x * c + light.y * g + light.z * j) * s2 * 0.595f
-        val floor = light.floor
+        val floor = max(light.floor, f.least)
 
         val pts = f.pts; val at = at; var k = 0
         while (k < pts.size) {

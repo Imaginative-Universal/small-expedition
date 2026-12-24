@@ -37,11 +37,24 @@ class Grabber(private val ctx: SceneContext) {
     private var stand = -1
     private var seen = ctx.pinch.count
     private var from = P3.ZERO
-    /** No hand is seen: hand 1 rests, open, so that what the gaze is on swells as it does before a far pinch. */
+    /** The hand that plays more: the system's pinch is its, when neither or both are seen. */
+    private val main get() = if (Kit.leftHanded) 0 else 1
+    /** No hand is seen: [main] rests, open, so that what the gaze is on swells as it does before a far pinch. */
     private var resting = false
 
     /** From Chapter.hand(), each frame for both hands; null: not tracked. Only stores it. */
     fun pinch(hand: Int, p: Pinch?) { now[hand] = p }
+
+    /**
+     * In place of [feed] while the mountain still rises: takes nothing, but keeps an eye on the hands, so that a pinch made
+     * now and held takes its rope as soon as the mountain stands. The press that began the climb stays spent until it opens.
+     */
+    fun wait(run: Run) {
+        val back = ctx.time - last > PAUSED; last = ctx.time
+        if (back) seen = ctx.pinch.count
+        for (k in 0..1) { val p = now[k] ?: continue; if (!p.closed) spent[k] = false else if (back) spent[k] = true }
+        targets(run, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z))
+    }
 
     /** From Chapter.update(), before the simulation's step. */
     fun feed(to: Hands) {
@@ -57,10 +70,10 @@ class Grabber(private val ctx: SceneContext) {
             if (k == stand) continue
             if (p == null) {
                 lost[k] = true
-                if (k == 1 && !ctx.handsLive && stand < 0 && !down[1]) { resting = true; to.move(1, aside(eye), eye, look) } else to.move(k, null, eye, look)
+                if (k == main && !ctx.handsLive && stand < 0 && !down[k]) { resting = true; to.move(k, aside(eye), eye, look) } else to.move(k, null, eye, look)
                 continue
             }
-            if (k == 1) resting = false
+            if (k == main) resting = false
             val at = P3(p.point.x, p.point.y, p.point.z)
             if (p.closed) {
                 // Still closed from pressing Begin, Restart or Resume: not meant for the mountain.
@@ -106,8 +119,8 @@ class Grabber(private val ctx: SceneContext) {
         if (down[0] || down[1] || now.any { it != null && it.closed }) return
         val run = to as? Run ?: return
         val at = (if (key.what == AROUND) aside(eye) else place(run, key)) ?: return
-        // The hand that is not seen; with both in view, the right one gives way.
-        stand = if (now[1] != null && now[0] == null) 0 else 1; from = at; resting = false
+        // The hand that is not seen; with both in view, the main one gives way.
+        val m = main; stand = if (now[m] != null && now[1 - m] == null) 1 - m else m; from = at; resting = false
         to.move(stand, at, eye, look)
         val took = to.grab(stand, at, eye, look)
         Log.i(Kit.TAG, "grab: the system's pinch (${s.by}) on $key took $took, hands ${if (ctx.handsLive) "seen" else "not seen"}")
@@ -142,10 +155,10 @@ class Grabber(private val ctx: SceneContext) {
     /** One object a thing, so that saying them every frame makes none. */
     private fun marks(what: Int, id: Int, part: Int) = made.getOrPut((what * 8 + part) * 65536 + id) { Mark(what, id, part) }
 
-    /** Where an unseen hand rests: low at the right, away from everything. */
+    /** Where an unseen hand rests: low at its own side, away from everything. */
     private fun aside(eye: P3): P3 {
-        val c = cos(ctx.yaw); val s = sin(ctx.yaw)
-        return P3(eye.x + 0.38f * c - 0.12f * s, eye.y - 0.62f, eye.z - 0.38f * s - 0.12f * c)
+        val c = cos(ctx.yaw); val s = sin(ctx.yaw); val x = if (Kit.leftHanded) -0.38f else 0.38f
+        return P3(eye.x + x * c - 0.12f * s, eye.y - 0.62f, eye.z - x * s - 0.12f * c)
     }
 
     /** The fingers are at something of the mountain: that wins over a panel the eyes happen to cross behind it. */
@@ -191,7 +204,8 @@ class Grabber(private val ctx: SceneContext) {
 
 /**
  * Where the panels stand in the root's frame, for telling a press on one from a grab and for autoplay's fake hand. A
- * copy of the places in kit Host.kt (the bar, the menu) and TheGame.kt (title, result): change them together.
+ * copy of the places in TheGame.kt (title, result): change them together. All that stands to a side stands on the side of the hand
+ * that plays less: the left, or for the left-handed the right.
  */
 internal object Boards {
     const val BAR_W = 640; const val BAR_H = 80; const val RESULT_SCALE = 1f
@@ -202,26 +216,30 @@ internal object Boards {
     /** How near a panel's face a pinch must be to be on it, and the slack round its edge, metres. */
     private const val TOUCH = 0.06f; private const val EDGE = 0.01f
 
-    fun bar(ctx: SceneContext) = Vector3(-0.74f, ctx.eyeHeight - 0.55f, -0.58f)
+    /** 1: panels stand to the left; -1: to the right, for the left-handed. */
+    val side get() = if (Kit.leftHanded) -1f else 1f
+    fun bar(ctx: SceneContext) = ctx.barSpot()
+    /** Metres from the bar's middle, to the right, of its [button]: "quit", "restart" or "menu". The inner one is always Menu. */
+    fun barKey(ctx: SceneContext, button: String) = side * ctx.mPerDp * when (button) { "quit" -> -212f; "menu" -> 212f; else -> 0f }
     fun title(ctx: SceneContext) = ctx.ahead(0.75f, ctx.eyeHeight - 0.12f)
-    /** To the left of the mountain and near: a panel hides what is behind it. */
+    /** Beside the mountain and near: a panel hides what is behind it. */
     fun result(ctx: SceneContext): Vector3 {
-        val m = mountain ?: return ctx.ahead(0.72f, ctx.eyeHeight - 0.05f, -0.50f)
+        val m = mountain ?: return ctx.ahead(0.72f, ctx.eyeHeight - 0.05f, -0.50f * side)
         val mid = atan2(-(m.x - home.x), -(m.z - home.z))
-        // Past the leftmost ledge, its rim and half the panel; but never so far that the head must turn right round.
-        val edge = outline.maxOfOrNull { p -> var d = atan2(-(p.x - home.x), -(p.z - home.z)) - mid; while (d > PI) d -= 2 * PI.toFloat(); while (d < -PI) d += 2 * PI.toFloat(); d } ?: 0f
-        val a = mid + (edge + 0.48f).coerceIn(0.80f, 1.45f)
+        // Past the outermost ledge on that side, its rim and half the panel; but never so far that the head must turn right round.
+        val edge = outline.maxOfOrNull { p -> var d = atan2(-(p.x - home.x), -(p.z - home.z)) - mid; while (d > PI) d -= 2 * PI.toFloat(); while (d < -PI) d += 2 * PI.toFloat(); d * side } ?: 0f
+        val a = mid + side * (edge + 0.48f).coerceIn(0.80f, 1.45f)
         return Vector3(home.x - sin(a) * 0.68f, ctx.eyeHeight - 0.08f, home.z - cos(a) * 0.68f)
     }
     /** Where the player's head was when the result came up. */
     var home = P3.ZERO
     /** Where the menu opens while a mountain stands: beside it, on the result panel's side; null when none does. For FuiScene.menuSpot. */
     fun menuSpot(ctx: SceneContext): Vector3? = mountain?.let { m ->
-        val x = m.x - ctx.eye.x; val z = m.z - ctx.eye.z; val a = atan2(-x, -z) + aside(sqrt(x * x + z * z))
+        val x = m.x - ctx.eye.x; val z = m.z - ctx.eye.z; val a = atan2(-x, -z) + side * aside(sqrt(x * x + z * z))
         Vector3(ctx.eye.x - sin(a) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(a) * MENU_AHEAD)
     }
     /** How far to the side of a mountain [d] metres away the menu must turn so that no rock is in or before it (MenuSpotTest: all the levels). */
-    internal fun aside(d: Float) = (1.2f - (d - 0.60f) * 2f).coerceIn(0.8f, 1.2f)
+    internal fun aside(d: Float) = (1.27f - (d - 0.60f) * 2f).coerceIn(0.8f, 1.25f)
     /** Where the menu opens now, for autoplay's hand: [menuSpot], else ahead of the face as the kit does it. */
     fun menu(ctx: SceneContext) = menuSpot(ctx) ?: Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
 

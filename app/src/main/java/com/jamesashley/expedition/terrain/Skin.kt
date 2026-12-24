@@ -103,7 +103,9 @@ internal class Skinner(private val shape: Shape) {
             while (top > 0) { val o = stack[--top]; if (n < at.size) at[n] = o; n++; for (q in intArrayOf(o - 1, o + 1, o - nx, o + nx, o - big, o + big)) if (core[q] && tag[q] == 0) { tag[q] = id; stack[top++] = q } }
             list += if (n < at.size) at.copyOf(n) else IntArray(0)
         }
-        for (c in list) for (o in c) if (o / nx % ny >= 6) for (k in -2..2) for (j in -2..2) for (i in -2..2) if (i * i + j * j + k * k <= 6) { val q = o + i + j * nx + k * big; if (f[q] < 0) f[q] = 1e-4f }
+        // But not what carries a ledge: over a rope's way it may well hang on by no more.
+        fun carries(o: Int): Boolean { val x = xs[o % nx]; val y = ys[o / nx % ny]; val z = zs[o / big]; return shape.shelves.any { val dx = x - it.c.x; val dz = z - it.c.z; y < it.c.y && y > it.c.y - 0.09f && dx * dx + dz * dz < 0.0064f } }
+        for (c in list) if (c.none(::carries)) for (o in c) if (o / nx % ny >= 6) for (k in -2..2) for (j in -2..2) for (i in -2..2) if (i * i + j * j + k * k <= 6) { val q = o + i + j * nx + k * big; if (f[q] < 0) f[q] = 1e-4f }
     }
 
     // Crossings: place and slope of the surface on every grid edge it cuts.
@@ -133,6 +135,15 @@ internal class Skinner(private val shape: Shape) {
         sample(); knobs(); mend(); whole(); mend()
         return shape.shelves.filter { s -> var i = 0; while (xs[i + 1] < s.c.x) i++; var k = 0; while (zs[k + 1] < s.c.z) k++; var j = 0; while (ys[j + 1] < s.c.y - 0.022f) j++; (0..7).count { f[corner(ix(i, j, k), it)] < 0 } < 8 }.map { it.spec.key }
     }
+    /** For a camp at a wall: the slice each sample was carried back from. */
+    private var from: IntArray? = null
+    private var rooted = 0f
+    /** Carries all that lies behind [z] straight back to the wall [Shape.BACK] behind the foot, so that the skin is one with it. After [hanging]. */
+    fun root(z: Float) {
+        val big = nx * ny; val s = IntArray(f.size) { it / big }
+        for (k in nz - 3 downTo 1) if (zs[k] < z && zs[k] > -Shape.BACK) for (o in k * big until (k + 1) * big) if (f[o] >= 0f && f[o + big] < 0f) { val i = o % nx; val j = o / nx % ny; if (i > 0 && j > 0 && i < nx - 1 && j < ny - 1) { f[o] = -1e-4f; s[o] = s[o + big] } }
+        from = s; rooted = z; seen.fill(0); mend(); whole(); mend()
+    }
     fun skin(): Skin {
         val big = nx * ny; val ex = IntArray(f.size) { -1 }; val ey = IntArray(f.size) { -1 }; val ez = IntArray(f.size) { -1 }
         // In bricks, so that the shape is told only once where to look.
@@ -140,11 +151,21 @@ internal class Skinner(private val shape: Shape) {
         for (k0 in 0 until nz step b) for (j0 in 0 until ny step b) for (i0 in 0 until nx step b) {
             val i1 = minOf(i0 + b, nx) - 1; val j1 = minOf(j0 + b, ny) - 1; val k1 = minOf(k0 + b, nz) - 1; var told = false
             fun tell() { if (told) return; told = true; val x = xs[minOf(i1 + 1, nx - 1)]; val y = ys[minOf(j1 + 1, ny - 1)]; val z = zs[minOf(k1 + 1, nz - 1)]; val dx = (x - xs[i0]) / 2; val dy = (y - ys[j0]) / 2; val dz = (z - zs[k0]) / 2; shape.focus(xs[i0] + dx, ys[j0] + dy, zs[k0] + dz, sqrt(dx * dx + dy * dy + dz * dz) + 0.0002f) }
+            /** A cut across: of a carried sample it is made where the sample came from, and leans neither back nor forth. */
+            fun side(i: Int, j: Int, k: Int, u: Int, w: Int, a: Boolean): Int {
+                val own = from; val i0 = if (a) i else i + u; val j0 = if (a) j else j + w; var c = own?.get(ix(i0, j0, k)) ?: k
+                // Of all slices in front that fill it, the one that reaches furthest: that is the outline.
+                if (own != null && zs[k] < rooted) { val ox = ix(if (a) i + u else i, if (a) j + w else j, 0); val ix0 = ix(i0, j0, 0); var least = 1e9f; var q = c; while (q < nz && zs[q] < rooted + STEP) { if (f[ix0 + q * big] < 0f && own[ix0 + q * big] == q && f[ox + q * big] in 0f..least) { least = f[ox + q * big]; c = q }; q++ } }
+                if (c == k) { tell(); return cross(xs[i], ys[j], zs[k], xs[i + u], ys[j + w], zs[k], a) }
+                shape.focus((xs[i] + xs[i + u]) / 2, (ys[j] + ys[j + w]) / 2, zs[c], STEP); told = false
+                val h = cross(xs[i], ys[j], zs[c], xs[i + u], ys[j + w], zs[c], a); val q = h * 6; val l = sqrt(hp[q + 3] * hp[q + 3] + hp[q + 4] * hp[q + 4]) + 1e-9f; hp[q + 2] = zs[k]; hp[q + 3] /= l; hp[q + 4] /= l; hp[q + 5] = 0f; return h
+            }
             for (k in k0..k1) for (j in j0..j1) for (i in i0..i1) {
                 val o = ix(i, j, k); val a = f[o] < 0
-                if (i < nx - 1 && (f[o + 1] < 0) != a) { tell(); ex[o] = cross(xs[i], ys[j], zs[k], xs[i + 1], ys[j], zs[k], a) }
-                if (j < ny - 1 && (f[o + nx] < 0) != a) { tell(); ey[o] = cross(xs[i], ys[j], zs[k], xs[i], ys[j + 1], zs[k], a) }
-                if (k < nz - 1 && (f[o + big] < 0) != a) { tell(); ez[o] = cross(xs[i], ys[j], zs[k], xs[i], ys[j], zs[k + 1], a) }
+                if (i < nx - 1 && (f[o + 1] < 0) != a) ex[o] = side(i, j, k, 1, 0, a)
+                if (j < ny - 1 && (f[o + nx] < 0) != a) ey[o] = side(i, j, k, 0, 1, a)
+                if (k < nz - 1 && (f[o + big] < 0) != a) { tell(); ez[o] = cross(xs[i], ys[j], zs[k], xs[i], ys[j], zs[k + 1], a)
+                    if (from != null && zs[k] <= -Shape.BACK && !a) { val q = ez[o] * 6; hp[q + 2] = -Shape.BACK; hp[q + 3] = 0f; hp[q + 4] = 0f; hp[q + 5] = -1f } }
             }
         }
         val cell = IntArray(f.size) { -1 }; var nv = 0; var v = FloatArray(3 * 20000); val e = IntArray(12)

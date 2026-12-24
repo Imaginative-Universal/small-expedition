@@ -1,0 +1,144 @@
+package com.jamesashley.expedition.audio
+
+import com.jamesashley.expedition.sim.*
+import com.jamesashley.expedition.sim.Target
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Every event and state of sim/Api.kt has its sound, and it comes from where the thing is. */
+class DirectorTest {
+    private class Played(val sound: Sound, var volume: Float, var pan: Float, val rate: Float, val loop: Boolean, var on: Boolean = true)
+    /** Writes down what it is asked to play. */
+    private class Book : Speaker {
+        val all = ArrayList<Played>()
+        override fun ready(sound: Sound) = true
+        override fun play(sound: Sound, volume: Float, pan: Float, rate: Float, gapMs: Long, loop: Boolean, priority: Int): Int { all.add(Played(sound, volume, pan, rate, loop)); return all.size }
+        override fun volume(stream: Int, volume: Float, pan: Float) { if (stream != 0) all[stream - 1].let { it.volume = volume; it.pan = pan } }
+        override fun rate(stream: Int, rate: Float) {}
+        override fun stop(stream: Int) { if (stream != 0) all[stream - 1].on = false }
+        private var from = 0
+        /** From here on. The loops go on. */
+        fun turn() { from = all.size }
+        operator fun get(s: Sound) = all.drop(from).lastOrNull { it.sound === s }
+        val names get() = all.drop(from).map { it.sound.label }.toSet()
+    }
+    private object Head : Ear { override val x = 0f; override val y = 0f; override val z = 0f; override val yaw = 0f }
+    private object Still : Player { override val pass = 0; override fun cue(wait: Float) {}; override fun feed(gains: FloatArray, level: Float) {} }
+
+    private class Ledge(override val id: Int, override val at: P3, override val key: String) : Anchor {
+        override val kind = AnchorKind.Stone; override val normal = P3.UP; override val real = false; override val flag = 0; override val planted = false
+    }
+    private class Soul(override val id: Int) : Climber {
+        override var at = P3(0f, 0f, -0.5f); override var state = ClimberState.Wait; override var rope = -1; override var left = 1f; override var walked = 0f
+        override val clock = 0f; override val facing = P3(0f, 0f, 1f); override val slope = 0f; override val ropeT = 0f; override val grip = 1f
+        override val cheer = 0f; override val wave = 0f; override val pointing: P3? = null; override val gazing: P3? = null; override val front = false
+    }
+    private class Fake : Run {
+        override var level: Level? = null; override var leg = 0; override var climbers: List<Climber> = List(6) { Soul(it) }
+        override var anchors: List<Anchor> = listOf(Ledge(0, P3(0f, 0f, -0.5f), "camp")); override var palm: Palm? = null; override var basket: Basket? = null
+        override var gust = Gust(GustStage.None, 0f, 1, 0f); override var result: Result? = null
+        override val phase = Phase.Climb; override val time = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f
+        override val coilOn get() = anchors[0]; override val ropes = emptyList<Rope>(); override val pull: Pull? = null; override val hover: Hover? = null; override val cue: Cue? = null
+        override fun way(flag: Int) = emptyList<Anchor>()
+        override fun drain(to: MutableList<Event>) {}
+        fun soul(i: Int) = climbers[i] as Soul
+    }
+    private val book = Book(); private val run = Fake(); private val director = Director(book, Head, Still) {}
+    private fun go(seconds: Float = DT, vararg events: Event) { director.climb(run, events.toList(), DT); var t = DT; while (t < seconds) { director.climb(run, emptyList(), DT); t += DT } }
+
+    /** What each event is heard as. No `else`: a new event does not compile until it has a line here. */
+    private fun sound(e: Event): Sound? = when (e) {
+        is Event.Grabbed -> Snd.GRAB; is Event.DryClick -> Snd.DRY; is Event.Tied -> if (e.tie == Tie.Peg) Snd.KNOCK else Snd.CLINK; is Event.Recoiled -> Snd.RECOIL
+        is Event.TooSteep -> Snd.GROAN; is Event.TakenBack -> Snd.TAKEBACK; is Event.SteppedOn -> Snd.SNAP; is Event.FlagShown -> Snd.FLUTTER
+        is Event.FlagPlanted -> Snd.HORN; is Event.GustWarn -> null; is Event.GustBlow -> Snd.GUST; is Event.GustEnd -> null // the wind itself: below
+        is Event.Slipped -> Snd.YELP; is Event.Rescued -> Word.THANKS.by(e.climber); is Event.Fell -> Snd.TUMBLE; is Event.Waved -> Word.HELLO.by(e.climber)
+        is Event.DuskWarn -> Snd.BELL; is Event.Done -> if (e.result.dusk) Snd.GENTLE else Snd.WARM; is Event.Zipped -> Word.WHOOP.by(e.climber); is Event.Caught -> Snd.PAT
+        is Event.SteppedOnPalm -> Snd.PAT; is Event.SteppedOffPalm -> Snd.PAT; is Event.Ice -> arrayOf(Snd.ICE_GROAN, Snd.ICE_CRACK, Snd.ICE_FALL)[e.stage]
+        is Event.Hauled -> if (e.up) Snd.RATCHET else Snd.SLIPBACK; is Event.Wasted -> null /* ticks while it pulses: below */; is Event.Found -> Snd.FOUND
+    }
+
+    @Test fun every_event_is_heard_from_its_place() {
+        for (side in intArrayOf(-1, 1)) {
+            val p = P3(0.4f * side, 0f, -0.4f); val won = BooleanArray(6) { true }
+            val all = listOf(Event.Grabbed(p, Target.Anchor), Event.DryClick(p), Event.Tied(p, 1, Tie.Anchor, false), Event.Tied(p, 1, Tie.Peg, false), Event.Recoiled(p), Event.TooSteep(p, 1), Event.TakenBack(p),
+                Event.SteppedOn(p, 1), Event.FlagShown(p, 1, 0, 1), Event.FlagPlanted(p, 1, 1), Event.GustBlow(p, side), Event.Slipped(p, 1), Event.Rescued(p, 1), Event.Fell(p, 1), Event.Waved(p, 1), Event.DuskWarn(p),
+                Event.Done(p, Result(1, won, 0f, 9f, false)), Event.Done(p, Result(1, won, 0f, 9f, true)), Event.Zipped(p, 1, false), Event.Caught(p, 1), Event.SteppedOnPalm(p, 1), Event.SteppedOffPalm(p, 1),
+                Event.Ice(p, 0), Event.Ice(p, 1), Event.Ice(p, 2), Event.Hauled(p, true), Event.Hauled(p, false), Event.Found(p, "mitten"))
+            for (e in all) {
+                val b = Book(); val r = Fake(); for (c in r.climbers) (c as Soul).at = p; val d = Director(b, Head, Still) {}
+                d.climb(r, listOf(e), DT); repeat(90) { d.climb(r, emptyList(), DT) }
+                val s = sound(e)!!; val heard = b[s]; assertNotNull("${e::class.java.simpleName} is silent", heard)
+                if (s !== Snd.WARM && s !== Snd.GENTLE) assertTrue("${s.label} from the wrong side: ${heard!!.pan}", heard.pan * side > 0.1f)
+            }
+        }
+    }
+
+    @Test fun the_wind_warns_blows_and_dies_down() {
+        run.gust = Gust(GustStage.Warn, 1.5f, -1, 0f); go(1f, Event.GustWarn(P3.ZERO, -1)); assertTrue(book[Snd.WIND]!!.let { it.volume > 0.01f && it.pan < 0f })
+        run.gust = Gust(GustStage.Blow, 1f, -1, 1f); go(1f); val blow = book.all.filter { it.sound === Snd.WIND }.maxOf { it.volume }
+        run.gust = Gust(GustStage.None, 0f, 1, 0f); go(6f); assertTrue(blow > 0.3f); assertTrue(book.all.filter { it.sound === Snd.WIND }.none { it.on })
+    }
+
+    @Test fun a_flier_puffs_where_they_vanish_not_where_they_come_back() {
+        run.soul(2).state = ClimberState.Fly; run.soul(2).at = P3(0.6f, 0f, -0.2f); go(0.5f)
+        run.soul(2).state = ClimberState.Tent; run.soul(2).at = P3(-0.6f, 0f, -0.2f); go(0.1f)
+        assertTrue(book[Snd.PUFF]!!.pan > 0f)
+        book.turn(); run.soul(3).state = ClimberState.Fly; go(0.5f); run.soul(3).state = ClimberState.Held; go(0.1f); assertEquals(null, book[Snd.PUFF])
+    }
+
+    @Test fun a_ledge_sounds_of_what_it_is_made_of() {
+        for ((g, s) in listOf(Ground.Rock to Snd.STEP, Ground.Snow to Snd.CRUNCH, Ground.Ice to Snd.ICESTEP)) {
+            val b = Book(); val r = Fake(); val d = Director(b, Head, Still) {}; val w = r.soul(0)
+            r.level = Level(1, "t", emptySet(), Sky.Dawn, 1, listOf(LedgeSpec("a", w.at, ground = g)), emptyList(), emptyList())
+            w.rope = 1; w.state = ClimberState.Walk; d.climb(r, emptyList(), DT); w.rope = -1; w.state = ClimberState.Wait; d.climb(r, emptyList(), DT)
+            assertNotNull("arrives on $g", b[s]); b.turn()
+            repeat(60) { w.walked += 0.002f; d.climb(r, emptyList(), DT) }; assertNotNull("walks about on $g", b[s])
+        }
+    }
+
+    @Test fun who_stands_in_the_dark_is_afraid() { go(0.5f); run.soul(4).state = ClimberState.Freeze; go(0.6f); assertNotNull(book[Word.WORRY.by(4)]) }
+
+    @Test fun who_hangs_calls_again_and_again() { run.soul(1).state = ClimberState.Dangle; run.soul(1).rope = 1; run.soul(1).left = 0.5f; go(6f); assertTrue(book.all.count { it.sound === Snd.CALL } >= 3) }
+
+    @Test fun a_rider_is_heard_on_the_rope() { val s = run.soul(0); s.state = ClimberState.Zip; repeat(60) { s.at = P3(-0.5f + it * 0.008f, 0f, -0.4f); go() }; assertTrue(book[Snd.ZIPLINE]!!.volume > 0.05f) }
+
+    @Test fun hob_says_hello_when_he_joins_and_thanks_when_he_is_up() {
+        go(0.5f); run.climbers = List(7) { Soul(it) }; run.soul(6).state = ClimberState.Ride
+        run.basket = Basket(0.1f, P3(0f, 0f, -0.5f), P3(0.5f, 0.4f, -0.4f), P3(-0.5f, 0f, -0.4f), 0f, true); go(1.5f); assertNotNull(book[Word.HELLO.by(6)])
+        go(DT, Event.Hauled(P3(-0.3f, 0f, -0.5f), true)); assertTrue("the ratchet is at the pulley", book[Snd.RATCHET]!!.pan > 0f)
+        repeat(30) { run.basket = Basket(0.1f + it * 0.01f, P3.ZERO, P3.ZERO, P3(-0.5f, 0f, -0.4f), 0f, true); go() }; assertTrue("the rope runs through the hand", book[Snd.PAYOUT]!!.let { it.volume > 0.02f && it.pan < 0f })
+        run.basket = Basket(1f, P3.ZERO, P3.ZERO, P3.ZERO, 1f, false); go(1f); assertNotNull(book[Word.THANKS.by(6)])
+    }
+
+    @Test fun an_unsteady_palm_frightens_and_the_carved_one_is_of_wood() {
+        val p = P3(0.2f, 0f, -0.4f); run.soul(3).at = p; run.soul(3).state = ClimberState.Ride
+        run.palm = Palm(1, p, P3.UP, 0.1f, 1, false); go(0.5f); assertNotNull(book[Word.WORRY.by(3)])
+        book.turn(); var x = 0.6f; repeat(60) { x -= 0.004f; run.palm = Palm(0, P3(x, 0f, -0.4f), P3.UP, 1f, 0, true); go() }; go(0.2f)
+        assertTrue("sets out: ${book.names}", book[Snd.CREAK] != null); assertTrue("arrives: ${book.names}", book[Snd.KNOCK] != null)
+        go(DT, Event.SteppedOnPalm(p, 1)); assertNotNull("wood under the boot", book[Snd.STEP])
+    }
+
+    @Test fun at_the_end_of_the_way_home_everyone_says_thank_you() {
+        run.level = Level(8, "t", emptySet(), Sky.Dawn, 1, listOf(LedgeSpec("camp", run.anchors[0].at)), emptyList(), listOf(Leg("camp", 1f, listOf("camp"), flag = false)))
+        run.climbers = List(7) { Soul(it) }
+        for (i in 0..6) go(0.5f, Event.SteppedOnPalm(run.anchors[0].at, i))
+        for (i in 0..5) assertNotNull(book[Word.THANKS.by(i)]); assertNotNull(book[Word.JOY.by(6)])
+    }
+
+    /** The host does not call the game under the menu: what was still to come must not come by itself, and comes after. */
+    @Test fun what_waits_to_sound_waits_under_the_menu() {
+        go(DT, Event.FlagPlanted(P3(0f, 0f, -0.4f), 1, 0)); val n = book.all.size
+        Thread.sleep(700); assertEquals(n, book.all.size)
+        go(2f); for (i in 0..5) assertNotNull(book[Word.JOY.by(i)])
+    }
+
+    @Test fun nothing_goes_on_when_the_climb_is_left() {
+        run.gust = Gust(GustStage.Blow, 1f, 1, 1f); go(1f, Event.Zipped(P3.ZERO, 1, false)); director.quiet()
+        assertFalse(book.all.any { it.loop && it.on }); assertFalse(book[Word.WHOOP.by(1)]!!.on)
+    }
+
+    private companion object { const val DT = 1f / 60 }
+}

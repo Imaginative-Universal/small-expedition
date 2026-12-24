@@ -60,7 +60,7 @@ class Mountains(private val the: TheGame) {
     private var last: Mountain? = null
 
     /** Its height is left out: that is fitted to the eye when the mountain is made. */
-    private fun name(id: Int, s: Stand) = "$id/${the.trip.stageOf(id)}/${s.foot.x}/${s.foot.z}/${s.yaw}"
+    private fun name(id: Int, s: Stand) = "${the.trip.nameOf(id)}/${s.foot.x}/${s.foot.z}/${s.yaw}"
 
     /** Begins expedition [id]'s mountain on [stand], if it is not begun already. */
     fun prepare(id: Int, stand: Stand, quick: Boolean = false): Deferred<Mountain> {

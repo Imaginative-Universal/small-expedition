@@ -62,7 +62,7 @@ internal class Cords(private val budget: Int) {
             for (k in 0..1) { val d = if (k == 0) 1f else dark; val o = i * 6 + k * 3
                 tones[o] = (c.r + (Paint.SNOW.r - c.r) * snow) * d; tones[o + 1] = (c.g + (Paint.SNOW.g - c.g) * snow) * d; tones[o + 2] = (c.b + (Paint.SNOW.b - c.b) * snow) * d }
         }
-        tones(LAID, Paint.ROPE, Props.DARK, 0f); tones(STEEP, Paint.RED, 0.75f, 0f); tones(BAR, Paint.SNOW, 0.9f, 0f)
+        tones(LAID, Paint.ROPE, DARK, 0f); tones(STEEP, Paint.RED, 0.75f, 0f); tones(BAR, Paint.SNOW, 0.9f, 0f)
         tones(GHOST, Paint.ROPE, 0.85f, 0.5f); tones(GHOST_STEEP, Paint.RED, 0.85f, 0.5f)
     }
 
@@ -251,7 +251,9 @@ internal class Cords(private val budget: Int) {
     private fun roped(c: Climber) = c.rope >= 0 && (c.state == ClimberState.Walk || c.state == ClimberState.Crouch)
 
     private companion object {
-        const val ROPE_R = Puppet.ROPE_R; const val GHOST_R = 0.0013f; const val LINE_R = 0.00075f; const val KNOT = 0.0042f
+        /** The second strand of a rope is this much darker than the first (art bible, section 2). */
+        const val DARK = 0.35f
+        const val ROPE_R = 0.002f; const val GHOST_R = 0.0013f; const val LINE_R = 0.00075f; const val KNOT = 0.0042f
         /** The knot at a tie ring, over the snow. */
         const val RING = 0.0042f
         /** Pieces of rope over the snow at each end while there are no more than [FEW] ropes: one a rope when there are more. */

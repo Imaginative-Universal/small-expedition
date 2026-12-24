@@ -68,8 +68,16 @@ internal val FOLK = arrayOf(
 /** [FOLK] by [Word], in that order. */
 private val SPOKEN = Array(FOLK.size * Word.values().size) { Spoken(it / Word.values().size, Word.values()[it % Word.values().size], it) }
 
-/** Every sound there is, in the order they are made: the title's first. */
-internal val SOUNDS: List<Sound> = Snd.values().toList<Sound>() + SPOKEN
+/** Every sound there is, by [Sound.slot]. */
+internal val SOUNDS: List<Sound> = Snd.values().toList<Sound>() + SPOKEN + Taste
+
+/** Those of the first minute: the title's air, the first ropes, the first steps, the first flag. */
+private val EARLY: List<Sound> = listOf<Sound>(Snd.BED, Snd.GRAB, Snd.PAYOUT, Snd.CLINK, Snd.RECOIL, Snd.DRY, Snd.STEP, Snd.SNAP, Snd.CRUNCH) +
+    (0..5).map { Word.HELLO.by(it) } + Snd.FLUTTER + Snd.HORN + (0..5).map { Word.JOY.by(it) }
+
+/** [SOUNDS] in the order they are made; the first [FIRST] are the first minute's. */
+internal val ORDER: List<Sound> = EARLY + SOUNDS.filter { it !in EARLY }
+internal val FIRST = EARLY.size
 
 private class Spoken(who: Int, word: Word, at: Int) : Sound {
     private val person = FOLK[who]

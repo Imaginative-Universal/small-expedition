@@ -36,10 +36,12 @@ internal object Cutter {
 
         // Each ledge's snow, lip and shadow line; under them the rock is whole.
         for ((i, l) in level.ledges.withIndex()) {
-            val o = l.out.unit(); val wide = if (i == 0) 0.095f else 0.082f; val back = if (i == 0) -0.092f else -0.070f
+            val o = l.out.unit(); val wide = if (i == 0) 0.095f else 0.082f; val back = if (i == 0) -0.092f else -0.076f
             for (f in 0 until m.count) {
                 if (of[f] >= 0) continue
                 val h = y(f) - l.at.y; if (h > 0.014f || h < -0.0165f) continue
+                // One that reaches far up or down is the rock's, wherever its middle is.
+                if ((0..2).any { abs(m.pos[f * 9 + it * 3 + 1] - l.at.y) >= 0.03f }) continue
                 val dx = x(f) - l.at.x; val dz = z(f) - l.at.z; val u = abs(dx * o.z - dz * o.x); val v = dx * o.x + dz * o.z
                 if (u > wide || v < back || v > 0.064f) continue
                 val white = m.paint[f].toInt().let { it == RockMesh.SNOW || it == RockMesh.ICE }

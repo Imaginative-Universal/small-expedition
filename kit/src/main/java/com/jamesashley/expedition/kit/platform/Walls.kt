@@ -156,6 +156,13 @@ class Walls(private val context: Context) {
         "${anchors.size} planes (${anchors.values.groupBy { "${it.planeOrientation}/${it.semantics}" }.mapValues { it.value.size }})"
 
     companion object {
+        /** As [RoomScan.mark]: equal when the same planes were only told again. */
+        fun mark(planes: List<PlaneAnchor>): Long {
+            var all = planes.size.toLong()
+            for (a in planes) all += ((RoomScan.mark(a.transform, a.vertices) * 31 + a.planeOrientation.ordinal) * 31 + a.semantics.ordinal) * -7046029254386353131L
+            return all
+        }
+
         /**
          * What the planes show of real surfaces, as triangles in [frame]'s space, nine floats each: every upright plane but
          * doors, windows and openings, and every level one facing up (floor, tables, beds). Nothing is made up between them.

@@ -1,6 +1,7 @@
 package com.jamesashley.expedition.terrain
 
 import com.jamesashley.expedition.sim.Ground
+import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Sky
 import com.jamesashley.expedition.sim.Spot
@@ -14,12 +15,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Paints the rock's facets and adds what is too fine for the skin: ledge lips, shadow lines, icicles, pines, loose stones. */
-internal class Trim(private val m: Massif, private val shape: Shape, sky: Sky = m.level.sky) {
-    private val level = m.level; private val rnd = Random(level.seed * 101L + 5)
+internal class Trim(private val level: Level, private val m: Body, private val shape: Shape, sky: Sky = level.sky) {
+    private val rnd = Random(level.seed * 101L + 5)
     private fun r(a: Float, b: Float) = a + (b - a) * rnd.nextFloat()
     private val sun = Tones.toward(sky)
     private var pos = FloatArray(9 * 14000); private var nor = FloatArray(3 * 14000); private var paint = ByteArray(14000); private var band = ByteArray(14000); private var shade = FloatArray(3 * 14000); private var n = 0
     var solid = 0; private set
+    private var bare = 0
     private val top = max(level.peaks.maxOf { it.tip.y }, level.ledges.maxOf { it.at.y })
 
     /** A facet a, b, c, counter-clockwise from outside. [tone] -1: by the light. */
@@ -32,13 +34,13 @@ internal class Trim(private val m: Massif, private val shape: Shape, sky: Sky = 
         shade[n * 3] = sh; shade[n * 3 + 1] = sh; shade[n * 3 + 2] = sh; n++
     }
     private fun quad(a: P3, b: P3, c: P3, d: P3, p: Int, tone: Int = -1) { face(a, b, c, p, tone); face(a, c, d, p, tone) }
-    private fun done() = RockMesh(pos.copyOf(n * 9), nor.copyOf(n * 3), paint.copyOf(n), band.copyOf(n), shade.copyOf(n * 3))
+    private fun done() = RockMesh(pos.copyOf(n * 9), nor.copyOf(n * 3), paint.copyOf(n), band.copyOf(n), shade.copyOf(n * 3), bare)
 
     fun mesh(): RockMesh {
         build(false); return done()
     }
     private fun build(sunk: Boolean) {
-        rock(sunk); for (s in shape.shelves) ledge(s); solid = n
+        rock(sunk); bare = n; for (s in shape.shelves) ledge(s); solid = n
         cracks(); icicles(); cornice(); if (!sunk) { pines(); stones() }
     }
 
@@ -126,10 +128,13 @@ internal class Trim(private val m: Massif, private val shape: Shape, sky: Sky = 
         val q = 7; val t = r(0f, 1f); val a = Array(q) { val b = t - 2 * PI.toFloat() * it / q; val g = r(0.85f, 1.15f); s.world(cos(b) * 0.030f * g, sin(b) * 0.0175f * g, 0.0004f) }
         for (i in 1 until q - 1) face(a[0], a[i], a[i + 1], p, Tones.MID)
         for (e in -1..1 step 2) {
-            val w = s.halfW; val h = r(0.007f, 0.013f); val x = r(0.03f, 0.05f); val back = -s.back - 0.012f
-            val c = s.world(e * w * 1.02f, back, h); val l = s.world(e * (w * 1.02f - x), back, h * 0.7f); val f0 = s.world(e * (w * 1.02f - x), -0.0415f, 0f); val f1 = s.world(e * (w - 0.004f), -0.0405f, 0f); val g = s.world(e * w * 1.05f, r(-0.03f, -0.01f), 0f)
-            fun f(a: P3, b: P3, c: P3) = if (((b - a).cross(c - a)).y >= 0f) face(a, b, c, p) else face(a, c, b, p)
-            f(c, l, f0); f(c, f0, f1); f(c, f1, g)
+            // A low mound with a foot 4 mm high all round, its back in the wall.
+            val w = s.halfW - 0.003f; val h = r(0.009f, 0.014f); val x = r(0.030f, 0.046f); val back = -s.back - 0.014f
+            val at = arrayOf(s.world(e * w, back, 0f), s.world(e * (w - x), back, 0f), s.world(e * (w - x * r(0.80f, 0.95f)), -0.0425f, 0f), s.world(e * (w - x * 0.35f), -0.0410f, 0f), s.world(e * w, r(-0.038f, -0.030f), 0f))
+            if (e < 0) at.reverse()
+            val m0 = at.reduce { a, b -> a + b } * 0.2f; val crown = m0 * 0.5f + s.world(e * (w - x * 0.4f), back, 0f) * 0.5f + P3(0f, h, 0f)
+            val up = Array(5) { at[it] + P3(0f, DRIFT, 0f) }
+            for (i in 0 until 5) { val o = (i + 1) % 5; quad(at[i], at[o], up[o], up[i], p, Tones.MID); face(up[i], up[o], crown, p); face(m0, at[o], at[i], p, Tones.DEEP) }
         }
     }
 
@@ -267,6 +272,38 @@ internal class Trim(private val m: Massif, private val shape: Shape, sky: Sky = 
             face(c + P3(0f, hs[0], 0f), at(i + 1, 0), at(i, 0), RockMesh.SNOW, Tones.SHADE)
         }
     }
+    /**
+     * The mountain at a wall, and at both sides five slabs of the wall that turned to rock, climbing away from it, each smaller
+     * and thinner than the last, with snow on top. Each is closed, flush with the wall, and laps over the one before.
+     */
+    fun wall(): RockMesh {
+        build(false); val back = -Shape.BACK; val v = m.skin.v; val t = m.skin.t
+        for (e in intArrayOf(-1, 1)) {
+            /** How far the rock at the wall reaches at a height. */
+            fun reach(y: Float): Float { var x = 0f; for (f in 0 until m.skin.tris) for (k in 0..2) { val a = t[f * 3 + k] * 3; val b = t[f * 3 + (k + 1) % 3] * 3; if (v[a + 2] > back + 0.02f || v[b + 2] > back + 0.02f || (v[a + 1] > y) == (v[b + 1] > y)) continue; x = max(x, e * (v[a] + (v[b] - v[a]) * (y - v[a + 1]) / (v[b + 1] - v[a + 1]))) }; return x }
+            var y = r(0.085f, 0.115f); var x = reach(y); var was = 0f
+            for (i in 0 until 5) {
+                val w = (0.092f - 0.012f * i) * r(0.92f, 1.08f); val h = w * r(0.56f, 0.78f); val front = back + 0.0125f - 0.0014f * i; val lean = r(0.05f, 0.20f) * h
+                // The first is half in the mountain; the next lies over the corner of the one before.
+                x += if (i == 0) w * 0.18f else (was + w) * 0.5f * r(0.66f, 0.78f)
+                fun p(u: Float, q: Float) = P3(e * (x + u * w + q * lean), y + q * h, 0f)
+                val pts = arrayListOf(p(-0.42f, -0.5f), p(0.30f, -0.44f), p(0.5f, -0.12f), p(0.42f, 0.40f), p(-0.36f, 0.5f), p(-0.5f, 0.05f)); if (e < 0) pts.reverse()
+                plate(pts, front, RockMesh.STONE, if (i % 2 == 0) Tones.MID else Tones.SHADE)
+                val a = p(0.44f, 0.38f); val b = p(-0.38f, 0.48f); val snow = arrayListOf(a, a + P3(-e * 0.003f, 0.0065f, 0f), b + P3(e * 0.004f, 0.0075f, 0f), b); if (e < 0) snow.reverse()
+                plate(snow, front + 0.002f, RockMesh.SNOW, Tones.MID)
+                was = w; y += h * r(0.50f, 0.66f)
+            }
+        }
+        // A pine or a stone close to the wall is cut off at it.
+        for (i in 2 until n * 9 step 3) if (pos[i] < back) pos[i] = back
+        return done()
+    }
+    /** A flat piece on the wall: [at] its outline, counter-clockwise seen from the room, closed from the wall to [front]. */
+    private fun plate(at: List<P3>, front: Float, p: Int, tone: Int) {
+        fun f(i: Int, z: Float) = at[i % at.size].let { P3(it.x, it.y, z) }
+        for (i in 1 until at.size - 1) { face(f(0, front), f(i, front), f(i + 1, front), p, tone); face(f(0, -Shape.BACK), f(i + 1, -Shape.BACK), f(i, -Shape.BACK), p, Tones.DEEP) }
+        for (i in at.indices) quad(f(i, -Shape.BACK), f(i + 1, -Shape.BACK), f(i + 1, front), f(i, front), p)
+    }
     /** The whole mountain again for a bank of cloud: its foot sunk into fat lobes, no table things round it. */
     fun cloud(): RockMesh {
         build(true); for (i in 1 until n * 9 step 3) if (pos[i] < SINK) pos[i] -= 0.034f * (1f - pos[i] / SINK)
@@ -282,5 +319,5 @@ internal class Trim(private val m: Massif, private val shape: Shape, sky: Sky = 
         for (i in rim.indices step 2) { val p = rim[i]; val w = r(0.045f, 0.07f); val c = mid + p * (1f + r(0.06f, 0.09f) / p.len()) + P3(0f, -0.014f, 0f); lobe(c, w, w * 0.85f, fit(c, w, r(0.030f, 0.045f)), r(0f, 1f)) }
         return done()
     }
-    private companion object { /** Square metres under which a patch of colour is a speck; how closed a nook is a band darker. */ const val SPECK = 0.0006f; const val NOOK = 0.40f; const val SINK = 0.030f }
+    private companion object { /** Snow blown onto a ledge is at least this thick at its edge. */ const val DRIFT = 0.004f; /** Square metres under which a patch of colour is a speck; how closed a nook is a band darker. */ const val SPECK = 0.0006f; const val NOOK = 0.40f; const val SINK = 0.030f }
 }

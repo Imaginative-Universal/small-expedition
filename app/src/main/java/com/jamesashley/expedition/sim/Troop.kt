@@ -4,7 +4,7 @@ package com.jamesashley.expedition.sim
 internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Unit) : Party(w, eyeNow, planted) {
     lateinit var trek: Trek
 
-    override val pace get() = if (trek.through || trek.byHand) trek.hurry else tu.trekPace
+    override val pace get() = if (trek.through || trek.byHand) trek.hurry else if (trek.groans) tu.iceRun else tu.trekPace
     override val uphill get() = tu.trekSlow
     override val home get() = trek.main
     /** Along the ropes where a way is whole; else as the crow flies, behind everyone who has a way. */
@@ -51,7 +51,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     override fun plan(c: Walker, dt: Float) {
         val p = c.ledge ?: return; val g = w.goal ?: return; if (w.phase != Phase.Climb || p === g) return
         val to = if (w.connected(p, g)) g else trek.gather
-        c.stray = if (to === p || w.connected(p, to) || c.id == HOB && p === trek.hoist?.top) 0f else c.stray + dt
+        c.stray = if (to === p || w.connected(p, to) || c.id == HOB && p === trek.hoist?.top && !trek.over) 0f else c.stray + dt
         if (trek.carry.busy) c.stray = minOf(c.stray, tu.strayPulse)
         if (c.stray >= (if (trek.carry.on && !trek.over) tu.palmStrand else tu.trekStrand)) { c.ledge = null; c.state = ClimberState.Tent; c.out = tu.respawn; return }
         if (c.dark && to !== p && c.stray == 0f) { c.state = ClimberState.Freeze; return }
@@ -91,7 +91,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         // At the rim: lets go a gap behind the one before.
         if (r.leaving) { comeTo(c, p); return }
         for (o in all) if (o !== c && o.on === r && o.last === p && o.state == ClimberState.Zip && o.gone < tu.zipGap) return
-        c.state = ClimberState.Zip; c.speed = tu.zipLeast; c.wild = alone(c, r, p); w.events.add(Event.Zipped(p.at, c.id, c.wild))
+        r.ridden = true; c.state = ClimberState.Zip; c.speed = tu.zipLeast; c.wild = alone(c, r, p); w.events.add(Event.Zipped(p.at, c.id, c.wild))
     }
     override fun act(c: Walker, dt: Float) {
         when (c.state) {

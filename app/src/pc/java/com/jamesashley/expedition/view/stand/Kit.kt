@@ -1,0 +1,6 @@
+package com.jamesashley.expedition.kit
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.math.*
+object Kit { var TAG = "x" }
+class Ctx2(val assets: android.content.res.AssetManager)
+class SceneContext(val context: android.content.Context, val root: Entity) { lateinit var scope: kotlinx.coroutines.CoroutineScope; var eyeHeight = 1.6f; var eye = Vector3(0f, 1.6f, 0f); var look = Vector3(0f, 0f, -1f); var yaw = 0f; var autoplay = false; var faking = false; val fake: Array<Any?> = arrayOf(null, null); var jointPos: Array<Vector3?> = arrayOfNulls(52); fun flag(n: String) = false }

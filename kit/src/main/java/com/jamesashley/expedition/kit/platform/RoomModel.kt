@@ -307,6 +307,11 @@ class RoomSource(private val ctx: com.jamesashley.expedition.kit.SceneContext, p
     private var clock = 0f; private var wait = FIRST; private var fewer = 0
     private var scans = 0; private var planes = 0
     private var near = 0f; private var polls = 0; private var polled = 0f
+    /** What the pieces were when a room was last made of them or found no better. Worker only. */
+    private var known = 0L
+    /** Looks at the pieces since the start, and those that found the very same ones. */
+    @Volatile private var looks = 0
+    @Volatile private var again = 0
     /** The slowest look since the last report: all of it, what of that this thread was really running, and its slowest part. */
     private var longest = 0L; private var ran = 0L; private var slowest = ""
     /** One worker for all rooms: starting a thread for each cost the frame it was started in. */
@@ -330,7 +335,7 @@ class RoomSource(private val ctx: com.jamesashley.expedition.kit.SceneContext, p
         // Written by the worker: putting such a line together costs more than the look it tells of.
         if (polled >= 30f) {
             val l = longest; val c = ran; val w = slowest; val n = polls; longest = 0; polls = 0; polled = 0f
-            worker?.execute { Log.i(TAG, "room: worst look %.2f ms on the main thread in $n frames, %.2f of it running, most in $w".format(l / 1e6, c / 1e6)) }
+            worker?.execute { Log.i(TAG, "room: worst look %.2f ms on the main thread in $n frames, %.2f of it running, most in $w; $again of $looks looks so far found the same pieces".format(l / 1e6, c / 1e6)) }
         }
         return r
     }
@@ -362,7 +367,10 @@ class RoomSource(private val ctx: com.jamesashley.expedition.kit.SceneContext, p
         val had = near; val old = room?.source; val level = g?.levelArea ?: 0f; val flat = g?.faces?.size ?: 0
         work.execute {
             try {
-                val t0 = System.nanoTime()
+                val t0 = System.nanoTime(); looks++
+                // The same room told again: making it anew left 20 MB of garbage every 12 s, and the collector takes its time from the frames.
+                val mark = RoomScan.mark(pieces) * 31 + Walls.mark(flats)
+                if (!moved && mark == known) { again++; same = true; return@execute }
                 val mesh = RoomScan.triangles(pieces, frame); val sheets = Walls.triangles(flats, frame)
                 val source = if (mesh.isEmpty()) "wall planes" else if (sheets.isEmpty()) "scan mesh" else "scan mesh and planes"
                 val tris = if (mesh.isEmpty()) sheets else if (sheets.isEmpty()) mesh else mesh + sheets
@@ -372,6 +380,8 @@ class RoomSource(private val ctx: com.jamesashley.expedition.kit.SceneContext, p
                 val alike = source == old && kotlin.math.abs(now - had) < 0.03f * had && kotlin.math.abs(gr.levelArea - level) < 0.02f + 0.05f * level && gr.faces.size == flat
                 // Much less than before is a scan in the middle of being redone, unless it stays so.
                 val less = source == old && now < 0.6f * had && ++fewer < 4
+                // One that is taken for unfinished counts anew each time.
+                known = if (less && !moved) 0L else mark
                 if (tris.size < 9 || (!moved && (alike || less))) same = true
                 else {
                     val r = RoomData(tris, source, samples, e)

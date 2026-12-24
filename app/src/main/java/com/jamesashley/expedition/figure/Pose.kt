@@ -48,7 +48,9 @@ class Pose {
         const val HOP = 26; const val SPIN = 27; const val SWING = 28; const val SQUASH = 29
         /** The pack against the back. */
         const val PACK = 30
-        const val N = 31
+        /** How much more than [Skeleton.STRETCH] an arm may be pulled long: a mitten thrown up over the hood. */
+        const val LONG = 31
+        const val N = 32
     }
 }
 
@@ -110,7 +112,7 @@ class Skeleton(private val rig: Rig) {
             at(torso, if (l == 0) Bone.ArmL else Bone.ArmR, a, 0)
             c[0] = p[h] * u; c[1] = p[h + 1] * u; c[2] = p[h + 2] * u
             m.way(bo, torso, side * 0.75f, -0.4f, -0.5f, w, 0)
-            limb(l, rig.upper, if (l == 0) rig.fore else rig.foreR)
+            limb(l, rig.upper, if (l == 0) rig.fore else rig.foreR, STRETCH + p[Pose.LONG])
         }
         for (l in 2..3) {
             val f = if (l == 2) Pose.FOOT_L else Pose.FOOT_R; val side = if (l == 2) 1f else -1f; val t = p[f + 3]; val out = p[f + 4] * side
@@ -119,7 +121,7 @@ class Skeleton(private val rig: Rig) {
             val up = if (t > 0f) sin(min(t, 1.5f)) * TOE else sin(min(-t, 1.5f)) * HEEL
             c[0] = p[f] * u; c[1] = p[f + 1] * u + rig.ankle + up * u; c[2] = p[f + 2] * u
             m.way(bo, body, sin(out), 0f, 1f, w, 0)
-            limb(l, rig.thigh, rig.shin)
+            limb(l, rig.thigh, rig.shin, STRETCH)
             val boot = (FIRST[l] + 2) * 12
             m.one(bo, boot); m.at(bo, (FIRST[l] + 1) * 12, piv[boot / 4] - piv[boot / 4 - 3], piv[boot / 4 + 1] - piv[boot / 4 - 2], piv[boot / 4 + 2] - piv[boot / 4 - 1], a, 0)
             bo[boot + 3] = a[0]; bo[boot + 7] = a[1]; bo[boot + 11] = a[2]
@@ -140,10 +142,10 @@ class Skeleton(private val rig: Rig) {
     }
 
     /** Two bones from [a] to [c], bulging to [w]; [l] 0, 1 the arms, 2, 3 the legs. */
-    private fun limb(l: Int, up: Float, low: Float) {
+    private fun limb(l: Int, up: Float, low: Float, most: Float) {
         for (q in 0..2) b[q] = c[q] - a[q]
         val far = unit(b, 0); val reach = up + low
-        val d = far.coerceIn(max(up - low, low - up) + 0.3f, reach * 0.998f); val k = (far / reach).coerceIn(1f, STRETCH)
+        val d = far.coerceIn(max(up - low, low - up) + 0.3f, reach * 0.998f); val k = (far / reach).coerceIn(1f, most)
         val x = (up * up + d * d - low * low) / (2f * d); val h = sqrt(max(0f, up * up - x * x))
         // The side it bulges to, made square to the reach.
         val s = w[0] * b[0] + w[1] * b[1] + w[2] * b[2]

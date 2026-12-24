@@ -27,7 +27,7 @@ One round, friendly dome with a small shoulder on the right.
 ```
 
 ## Ledges
-Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+Final numbers, proven in the real rock on 2026-12-24; the drawing above shows the first sketch.
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|

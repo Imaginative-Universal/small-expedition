@@ -1,6 +1,6 @@
 # 2. The Long Way Down
 
-Sky: Noon. Time: 75 s. Ideas: Zip. Three flags. Positions in cm, mountain frame.
+Sky: Noon. Time: 75 s. Ideas: Zip. Four flags. Positions in cm, mountain frame.
 
 ## The one idea
 **A rope that runs downhill is a zip line.**
@@ -28,30 +28,33 @@ Two peaks with a deep saddle: a tall one on the right, a low one on the left.
 ```
 
 ## Ledges
-Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+Final numbers, proven in the real rock on 2026-12-24; the drawing above shows the first sketch.
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
 | camp | -30 | 11 | 17 | Rock | start |
-| perch | 15 | 31 | 22 | Rock | flag 1, top of the first zip |
+| perch | 15 | 31 | 23 | Rock | flag 1, top of the first zip |
 | meadow | 38 | 10 | 22 | Rock | flag 2, a grassy shelf |
 | rib | 6 | 33 | 4 | Rock | step up, back toward the middle |
-| crown | 36 | 54 | 11 | Rock | launch of the long zip |
-| hollow | -42 | 35 | 23 | Rock | flag 3, end of the long zip |
+| crown | 36 | 54 | 11 | Rock | flag 3, launch of the long zip |
+| hollow | -42 | 35 | 23 | Rock | flag 4, end of the long zip |
 
 ## Legs
-| Leg | goal | coil (m) | way | rope used | slack |
+| Leg | goal | coil (m) | way | rope used | note |
 |---|---|---|---|---|---|
-| 1 | perch | 0.67 | camp, perch | 0.51 | 0.16 |
-| 2 | meadow | 0.53 | perch, meadow | 0.31 (zip) | 0.22 |
-| 3 | hollow | 1.84 | meadow, rib, crown, hollow | 1.70 (last is zip) | 0.14 |
+| 1 | perch | 0.67 | camp, perch | 0.51 |  |
+| 2 | meadow | 0.53 | perch, meadow | 0.31 | zip |
+| 3 | crown | 0.89 | meadow, rib, crown | 0.81 | two ropes up |
+| 4 | hollow | 0.99 | crown, hollow | 0.88 | the long zip, strung when they stand there |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-perch 0.89. perch-meadow zip, falls 21 over 23. meadow-rib 0.99. rib-crown 0.99. crown-hollow zip, falls 19 over 79. perch-meadow 1.14 (too steep to walk). meadow-crown 4.05 (too steep to walk). also in leg 3: meadow-rib-hollow, 0.98 m.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-perch 0.89. perch-meadow zip, falls 21 over 23. meadow-rib 0.99. rib-crown 0.99. crown-hollow zip, falls 19 over 79. perch-meadow 1.14 (too steep to walk). meadow-crown 4.05 (too steep to walk).
 
-- Wrong way: rib to hollow (0.98 m in all). It is almost level, so they walk it. No ride. The crown is where the fun is. The coil pays for either.
-- No short cut over the perch: the first zip is too steep to walk back up, or one rope from the perch to hollow would skip the long ride. The rib is now left of the middle, so the way winds: right, left, right, and the long zip back to the left.
+- No wrong way is planned any more: the crown has a flag of its own, so nobody walks from the rib to the hollow and misses the ride.
+- No short cut over the perch: the first zip is too steep to walk back up.
 
 ## Beats
+The film's bot, careful: 43 s by hand, 34 s by gaze. Four flags instead of three, so that the hands string the long rope while the party climbs to the crown; the times below are the sketch's.
+
 | s | What happens | Hands | |
 |---|---|---|---|
 | 0 | Six file out, squinting in the sun. | pull camp to perch | |

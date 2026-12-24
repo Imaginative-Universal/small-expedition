@@ -94,6 +94,32 @@ internal object Scenery {
         pen.shade = true
     }
 
+    /**
+     * What a haul's pulley hangs on, in a ledge's frame (z out from the face): a post at the back left, an arm out over the
+     * edge and a brace. [high] and [away]: where the pulley's hook is over the ledge and before its middle, mm.
+     */
+    fun gallows(pen: Pen, high: Float, away: Float) {
+        val x = -66f; val z = -30f; val y = high + 14f; pen.shade = true; pen.paint(Paint.WOOD)
+        pen.tube(x, -4f, z, x, y + 7f, z, 3.6f, 2.8f, 6, 3); pen.tube(x * 1.06f, y, z - 0.06f * (away - z), 0f, y, away + 6f, 3.0f, 2.4f, 6, 3)
+        pen.tube(x, y - 42f, z, x * 0.66f, y, z + (away - z) * 0.34f, 1.9f, 1.9f, 5, 3)
+        pen.paint(Paint.ROPE); pen.tube(x, y - 4.5f, z, x, y + 4.5f, z, 4.6f, 4.6f, 7, 3)
+        pen.paint(Paint.BRASS); pen.tube(0f, y + 3f, away, 0f, high - 1f, away, 1.1f, 1.1f, 5, 3)
+    }
+
+    /** A paper sun as on the posters: a disc and two sets of rays. [paint] reddens toward dusk. */
+    fun sun(pen: Pen, paint: Paint) {
+        val n = 16
+        for (i in 0 until n) {
+            val a = TAU * i / n; val long = i % 2 == 0; val tip = if (long) 98f else 80f; val half = TAU / n * 0.36f
+            val c0 = cos(a - half); val s0 = sin(a - half); val c1 = cos(a + half); val s1 = sin(a + half)
+            pen.paint(paint, if (long) 1f else 0.86f)
+            pen.quad(c0 * 60f, s0 * 60f, 0f, cos(a) * tip, sin(a) * tip, 0f, cos(a) * tip, sin(a) * tip, 0f, c1 * 60f, s1 * 60f, 0f, 0f, 0.5f, 1f)
+        }
+        pen.shift(0f, 0f, 2f); pen.paint(Paint.SNOW); pen.disc(0f, 0f, 0f, 55f, 55f, 24)
+        pen.shift(0f, 0f, 2f); pen.paint(paint); pen.disc(0f, 0f, 0f, 49f, 49f, 24)
+        pen.shift(0f, 0f, 2f); pen.paint(Paint.BRASS); pen.disc(0f, 0f, 0f, 5f, 5f, 8)
+    }
+
     /** One flat zigzag of paper, 160 mm high, its point at the origin. */
     fun lightning(pen: Pen) {
         val p = floatArrayOf(30f, 160f, 8f, 95f, 30f, 88f, 6f, 40f, 18f, 36f, 0f, 0f); pen.shade = false; pen.paint(Paint.YELLOW)

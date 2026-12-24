@@ -1,5 +1,6 @@
 package com.jamesashley.expedition.terrain
 
+import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Sky
@@ -16,50 +17,15 @@ import kotlin.math.sin
  * its paint (a place in view.Paint) in [paint], its band of light in [band] ([Tones]) and at each corner a [shade] 0..1 that
  * says how open the place is to the sky (1 free, less in corners): multiply by it or leave it out.
  */
-class RockMesh(val pos: FloatArray, val normal: FloatArray, val paint: ByteArray, val band: ByteArray, val shade: FloatArray) {
+class RockMesh(val pos: FloatArray, val normal: FloatArray, val paint: ByteArray, val band: ByteArray, val shade: FloatArray, /** Facets before this are the bare rock: no snow of a ledge, no trimming. */ val rock: Int = 0) {
     val count get() = paint.size
     companion object { const val PINE = 4; const val STONE = 7; const val SNOW = 8; const val ICE = 12; const val WOOD = 14 }
 }
 
-/**
- * The mountain of one [level], in the mountain's frame. Heavy to make (most of a second): once per level, off the main
- * thread. After that it never changes, and any thread may ask it anything.
- */
-class Massif(val level: Level) {
-    private val born = System.nanoTime()
+/** A closed skin of rock with the ledges' slabs, and the questions asked of it. Any thread may ask. */
+internal class Body(val skin: Skin, private val lips: List<Shelf>) {
     private val hits = ThreadLocal.withInitial { Near.Hit() }
-    private val shape: Shape
-    internal val skin: Skin
-    private val near: Near
-    private val lips: List<Shelf>
-    /** Samples changed and loose pieces dropped while making it. */
-    internal val mended: Int; internal val dropped: Int; internal val log = StringBuilder()
-    /** The rock with its ledges, foot, pines and icicles. */
-    val mesh: RockMesh
-    /** Facets of [mesh] before this are solid rock and ledges; the rest is trimming that [depth] does not know. */
-    val solid: Int
-    /** The same mountain with its foot in a bank of cloud, for Base.Cloud: drawn instead of [mesh]. Made when first asked for (some 0.1 s). */
-    val cloud: RockMesh by lazy { Trim(this, shape).cloud() }
-
-    init {
-        var c = born; fun lap(s: String) { val n = System.nanoTime(); log.append("$s ${(n - c) / 1000000} ms; "); c = n }
-        // A ledge whose arm was cut through somewhere gets another, then a column of its own, and if ropes cut that too, what arms are left.
-        val ban = HashSet<String>(); var sh = Shape(level); var sk = Skinner(sh); var loose = sk.hanging(); var n = 0
-        while (loose.isNotEmpty() && n++ < 8) { for (k in loose) { ban += sh.picks[k]!!; if (n == 3) ban += "$k column" else ban -= "$k column" }; sh = Shape(level, ban); sk = Skinner(sh); loose = sk.hanging() }
-        shape = sh; lap("shape, $n again")
-        val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}")
-        skin = Thin(fine) { x, y, z -> shape.shelves.any { abs(y - it.c.y - Shape.TOP) < 0.002f && it.c.to(P3(x, y, z)) < 0.12f } }.to(ROCK); lap("thin ${skin.tris}")
-        near = Near(skin); lap("near")
-        lips = shape.shelves
-        val t = Trim(this, shape); mesh = t.mesh(); solid = t.solid; lap("trim ${mesh.count}")
-    }
-
-    /**
-     * The bands of light of [mesh] (or of [cloud], if [sunk]) under another [sky], facet for facet: for a level whose light changes.
-     * Everything else of the mesh stays. As slow as painting it (some 0.1 s): once per sky, off the main thread.
-     */
-    fun bands(sky: Sky, sunk: Boolean = false): ByteArray =
-        if (sky == level.sky) (if (sunk) cloud else mesh).band else Trim(this, shape, sky).let { if (sunk) it.cloud() else it.mesh() }.band
+    private val near = Near(skin)
 
     /** Metres to the rock, negative inside. */
     fun depth(p: P3): Float = depth(p.x, p.y, p.z)
@@ -116,11 +82,78 @@ class Massif(val level: Level) {
         return out.take(n)
     }
     private fun middle(v: FloatArray, t: IntArray, f: Int): P3 { val a = t[f * 3] * 3; val b = t[f * 3 + 1] * 3; val c = t[f * 3 + 2] * 3; return P3((v[a] + v[b] + v[c]) / 3, (v[a + 1] + v[b + 1] + v[c + 1]) / 3, (v[a + 2] + v[b + 2] + v[c + 2]) / 3) }
+}
+
+/**
+ * The mountain of one [level], in the mountain's frame. Heavy to make (most of a second): once per level, off the main
+ * thread. After that it never changes, and any thread may ask it anything.
+ */
+class Massif(val level: Level) {
+    private val born = System.nanoTime()
+    private val shape: Shape
+    /** Kept with its samples for [rooted]. */
+    private val maker: Skinner
+    internal val body: Body
+    internal val skin get() = body.skin
+    /** Samples changed and loose pieces dropped while making it. */
+    internal val mended: Int; internal val dropped: Int; internal val log = StringBuilder()
+    /** The rock with its ledges, foot, pines and icicles. */
+    val mesh: RockMesh
+    /** Facets of [mesh] before this are solid rock and ledges; the rest is trimming that [depth] does not know. */
+    val solid: Int
+    /** The same mountain with its foot in a bank of cloud, for Base.Cloud: drawn instead of [mesh]. Made when first asked for (some 0.1 s). */
+    val cloud: RockMesh by lazy { synchronized(shape) { Trim(level, body, shape).cloud() } }
+    /** The rock that grows out of a wall [Shape.BACK] behind the foot: its outline carried straight back to the wall, flush and closed. */
+    internal val rooted: Body by lazy {
+        val s = synchronized(shape) { maker.root(BEHIND); thin(maker.skin()) }
+        for (i in 0 until s.points) if (s.v[i * 3 + 2] < -Shape.BACK + 0.001f) s.v[i * 3 + 2] = -Shape.BACK
+        Body(s, shape.shelves)
+    }
+    /** The same mountain for Base.Wall: [rooted], and slabs of the wall that turned to rock at both sides. Drawn instead of [mesh]; some 0.4 s when first asked for. */
+    val wall: RockMesh by lazy { val r = rooted; synchronized(shape) { Trim(level, r, shape).wall() } }
+    /** What is drawn where the camp stands [on]. */
+    fun mesh(on: Base): RockMesh = when (on) { Base.Cloud -> cloud; Base.Wall -> wall; else -> mesh }
+
+    init {
+        var c = born; fun lap(s: String) { val n = System.nanoTime(); log.append("$s ${(n - c) / 1000000} ms; "); c = n }
+        // A ledge whose arm was cut through somewhere gets another, then the air that another ledge is seen through, then a column of its own, and if ropes cut that too, what arms are left.
+        val ban = HashSet<String>(); var sh = Shape(level); var sk = Skinner(sh); var loose = sk.hanging(); var n = 0
+        while (loose.isNotEmpty() && n++ < 8) { for (k in loose) { ban += sh.picks[k]!!; if (n == 3) ban += "sight $k"; if (n == 4) ban += "$k column" else ban -= "$k column" }; sh = Shape(level, ban); sk = Skinner(sh); loose = sk.hanging() }
+        shape = sh; maker = sk; lap("shape, $n again")
+        val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}")
+        val thin = thin(fine); lap("thin ${thin.tris}")
+        body = Body(thin, shape.shelves); lap("near")
+        val t = Trim(level, body, shape); mesh = t.mesh(); solid = t.solid; lap("trim ${mesh.count}")
+    }
+
+    private fun thin(s: Skin) = Thin(s) { x, y, z -> shape.shelves.any { abs(y - it.c.y - Shape.TOP) < 0.002f && it.c.to(P3(x, y, z)) < 0.12f } }.to(ROCK)
+
+    /**
+     * The bands of light of [mesh] for a camp that stands [on] under another [sky], facet for facet: for a level whose light changes.
+     * Everything else of the mesh stays. As slow as painting it (some 0.1 s): once per sky, off the main thread.
+     */
+    fun bands(sky: Sky, on: Base): ByteArray {
+        if (sky == level.sky) return mesh(on).band
+        val b = if (on == Base.Wall) rooted else body
+        return synchronized(shape) { val t = Trim(level, b, shape, sky); when (on) { Base.Cloud -> t.cloud(); Base.Wall -> t.wall(); else -> t.mesh() }.band }
+    }
+    fun bands(sky: Sky, sunk: Boolean = false): ByteArray = bands(sky, if (sunk) Base.Cloud else Base.Top)
+
+    /** Metres to the rock, negative inside. */
+    fun depth(p: P3): Float = body.depth(p.x, p.y, p.z)
+    /** The same without a P3 to make. */
+    fun depth(x: Float, y: Float, z: Float): Float = body.depth(x, y, z)
+    /** The place on the rock nearest to [p], no further than [r]. */
+    fun nearest(p: P3, r: Float): Spot? = body.nearest(p, r)
+    /** The first rock along the unit line [look] from [eye], no further than [max]. */
+    fun along(eye: P3, look: P3, max: Float): Spot? = body.along(eye, look, max)
+    internal fun ground(p: P3) = body.ground(p)
+    internal fun parts(p: P3) = body.parts(p)
 
     /** This rock standing at [stand], together with the [room], in the root's frame. Spot.room tells which answered. */
-    fun placed(stand: Stand, room: Surfaces): Surfaces = Placed(this, stand, room)
+    fun placed(stand: Stand, room: Surfaces): Surfaces = Placed(if (stand.on == Base.Wall) rooted else body, stand, room)
 
-    private class Placed(private val m: Massif, stand: Stand, private val room: Surfaces) : Surfaces {
+    private class Placed(private val m: Body, stand: Stand, private val room: Surfaces) : Surfaces {
         private val f = stand.foot; private val c = cos(stand.yaw); private val s = sin(stand.yaw)
         private fun home(p: P3): P3 { val x = p.x - f.x; val z = p.z - f.z; return P3(c * x - s * z, p.y - f.y, s * x + c * z) }
         private fun turn(p: P3) = P3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z)
@@ -133,5 +166,5 @@ class Massif(val level: Level) {
         override fun depth(p: P3): Float { val x = p.x - f.x; val z = p.z - f.z; return m.depth(c * x - s * z, p.y - f.y, s * x + c * z) }
     }
 
-    internal companion object { /** Facets of the bare rock; ledges and trimming come on top. */ const val ROCK = 5200 }
+    internal companion object { /** What lies further back than this has no ledge and no rope. */ const val BEHIND = -0.05f; /** Facets of the bare rock; ledges and trimming come on top. */ const val ROCK = 5200 }
 }

@@ -156,6 +156,8 @@ internal class Cord(override val id: Int, override val a: Ledge, override val b:
     /** The front climber has tried it. */
     var tugged = false
     /** Coming off as soon as the tugging climber is back; [recoil]: by itself (rule 13), not by hand. */
+    /** Somebody has ridden down it: a way that was used, nothing to tug at. */
+    var ridden = false
     var leaving = false; var recoil = false
     /** Leaves the lesson without rope: it will come off by itself, nobody steps on. */
     var doomed = false

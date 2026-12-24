@@ -85,12 +85,12 @@ survey() {
     local shot=""; for i in $(seq 1 240); do
       on=$($A logcat -d | grep -F SmallExpedition | grep -oE "check: offer (Top|Wall)" | tail -1); on=${on##* }
       [ -n "$on" ] && [ "$on" != "$shot" ] && { $A exec-out screencap -p > "$OUT/stand-$n-$name-offer-$on.png"; shot=$on; }
-      says "climb: from leg" && break; sleep 0.5; done
-    says "climb: from leg" || echo "TIMED OUT waiting for the climb"
+      says "climb: expedition" && break; sleep 0.5; done
+    says "climb: expedition" || echo "TIMED OUT waiting for the climb"
     sleep 9; $A exec-out screencap -p > "$OUT/stand-$n-$name-climb.png"
     camera '{"kind":"in-place","horizontalDegrees":0,"verticalDegrees":-25,"durationMs":300}' "$OUT/down.json"; sleep 1
     $A exec-out screencap -p > "$OUT/stand-$n-$name-down.png"
-    $A logcat -d > "$OUT/stand-$n-$name.log"; grep -F SmallExpedition "$OUT/stand-$n-$name.log" | grep -E "place: put|climb: from|camp: (suggests|placed)|autoplay: (step|STUCK|4)|room: worst" | cut -c30-330
+    $A logcat -d > "$OUT/stand-$n-$name.log"; grep -F SmallExpedition "$OUT/stand-$n-$name.log" | grep -E "place: put|climb: expedition|mountain: exp|camp: (suggests|placed)|autoplay: (step|STUCK|4)|room: worst" | cut -c30-330
     grep -F "FATAL EXCEPTION" "$OUT/stand-$n-$name.log"
   done 3< "$OUT/$N-places.txt"
   $A shell rm -f $FILES/only1 $FILES/offers $FILES/suggest $FILES/autoplay; pico-cli capture camera reset -d emulator-5554 >/dev/null 2>&1; }

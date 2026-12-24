@@ -36,10 +36,19 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
     fun take(h: Int, p: P3, eye: P3, look: P3): Boolean {
         if (!open) return false
         var near = Float.MAX_VALUE; for (i in 0..4) near = minOf(near, (handle + (P3(handle.x, pulley.y, handle.z) - handle) * (i / 4f)).to(p))
-        if (near > tu.haulGrab) {
+        // What is nearer to the fingers is meant, unless nothing but the basket is missing.
+        if (near <= tu.haulGrab) {
+            if (!trek.pullNow) {
+                for (l in w.anchors) if (l.at.to(p) < near) return false
+                for (r in w.ropes) if (!r.leaving && r.near(p) < near) return false
+            }
+            for (c in trek.party.all) if (c.catchable && c.at.to(p) < near) return false
+        } else {
             val a = angle(eye, look, handle); if (a > tu.gazeWide) return false
-            for (l in w.anchors) if (l.at.to(p) <= tu.handZone || angle(eye, look, l.at) < a) return false
-            for (r in w.ropes) if (r.near(p) <= tu.grabRope) return false
+            // Nothing but the basket is missing: no ledge beside it competes.
+            if (!trek.pullNow) for (l in w.anchors) if (l.at.to(p) <= tu.handZone || angle(eye, look, l.at) < a) return false
+            for (r in w.ropes) if (!r.leaving && (r.near(p) <= tu.grabRope || !trek.pullNow && r.near(eye, look) < a)) return false
+            for (c in trek.party.all) if (c.catchable && angle(eye, look, c.at) <= tu.gazeWide) return false
         }
         holds[h] = true; hand = h; was = p; w.events.add(Event.Grabbed(handle, Target.Rope)); known = true; return true
     }

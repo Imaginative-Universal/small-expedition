@@ -32,6 +32,9 @@ internal class Frost(private val trek: Trek, val on: Boolean) {
     /** Its ropes come back to the coil. Who stands on it tumbles; who is on a rope near its other end makes it there. */
     private fun fall(l: Ledge) {
         if (trek.pulling?.from === l) trek.recoil()
+        // Nobody sets out over them any more while the others are seen to.
+        for (r in w.ropes) if (r.a === l || r.b === l) r.leaving = true
+        w.age++
         for (c in trek.party.all) {
             val r = c.on; if (c.ledge === l) { trek.troop.tumble(c); continue }
             if (r == null || r.a !== l && r.b !== l) continue

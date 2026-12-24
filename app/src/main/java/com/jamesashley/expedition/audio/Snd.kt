@@ -7,7 +7,7 @@ import kotlin.math.sin
  * The sounds: how each is made and how loud it plays. A small wooden and brass world, close to the ear: soft attacks, little
  * above 4 kHz. [level]: volume at half a metre. [gapMs]: never again sooner than this. [priority]: the lowest is dropped
  * when SoundPool's 12 streams are full (loops have 5). [wobble]: how far the pitch strays each time. [seam] > 0: it loops.
- * Every one is written to the cache at launch. What the climbers say is in Folk.kt, the music in Score.kt.
+ * Every one is kept in the cache ([Store]): after a change here, [RECIPE] must change. What the climbers say is in Folk.kt, the music in Score.kt.
  */
 internal enum class Snd(
     override val seconds: Float, override val level: Float, override val peak: Float = 0.6f, override val gapMs: Long = 60,
@@ -117,7 +117,7 @@ internal enum class Snd(
         pluck(0f, 55, 0.35f); box(0f, 79, 0.4f); box(0.14f, 83, 0.4f); box(0.28f, 86, 0.45f); box(0.62f, 93, 0.32f); box(0.62f, 81, 0.2f)
     }),
 
-    // In trouble they all cry alike, pitched for each by VOICE in Sounds.kt: the player must know it at once.
+    // In trouble they all cry alike, pitched for each by VOICE in Director.kt: the player must know it at once.
     YELP(0.32f, 0.32f, priority = 4, make = { say(0f, 0.30f, 0.6f, 0.05f, 950f, 1700f, 700f, 1500f) { x -> 520f + 330f * sin(TAU * 0.5f * (0.1f + 0.75f * x)) } }),
     /** "O-hee!": down, then up and held. */
     CALL(0.8f, 0.32f, priority = 4, wobble = 0.04f, make = {
@@ -126,7 +126,7 @@ internal enum class Snd(
     }),
 
     // Trouble and weather.
-    TUMBLE(1.2f, 0.34f, priority = 4, make = {
+    TUMBLE(1.2f, 0.48f, priority = 4, make = {
         var t = 0f
         for (i in 0 until 10) { wood(t, 720f * (1f - 0.062f * i), 0.75f - 0.05f * i); t += 0.055f + 0.010f * i }
         noise(t, 0.20f, 0.35f, 90f, 700f) { (1f - it) * (1f - it) }; tone(t, 115f, 0.6f, 0.05f, 0.004f)

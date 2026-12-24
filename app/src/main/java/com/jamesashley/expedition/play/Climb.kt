@@ -36,7 +36,8 @@ class Climb(private val the: TheGame) : Chapter() {
         TheGame.begun = true
         the.result.value = null; the.photo.value = null
         val stand: Stand = the.trip.stand ?: CampPlacer(ctx, the.surfaces, the.trip.level).suggest().also { the.trip.stand = it }
-        val which = "${the.trip.id}/${the.trip.stage}"
+        the.trip.think()
+        val which = the.trip.nameOf(the.trip.id)
         val m = the.mountains.take(the.trip.id, stand, the.trip.seen == which).also { mountain = it; the.trip.stand = it.stand }
         run = m.run; view = m.view
         Boards.mountain = stand.foot
@@ -54,7 +55,7 @@ class Climb(private val the: TheGame) : Chapter() {
     override fun update(dt: Float) {
         val t0 = System.nanoTime()
         // The mountain rises first; nobody walks on rock that is not there yet.
-        if (view.risen) { grabber.feed(run); palms.feed(run, dt); run.step(dt) }
+        if (view.risen) { grabber.feed(run); palms.feed(run, dt); run.step(dt) } else grabber.wait(run)
         val t1 = System.nanoTime()
         events.clear(); run.drain(events)
         for (e in events) say(e)

@@ -241,8 +241,12 @@ internal object Camps {
 
     /** The foot under the eye: best, lowest a suggestion goes, lowest where the hand itself has been, highest. */
     const val IDEAL = 0.45f; const val LOW = 0.80f; const val LOW_HAND = 0.95f; const val HIGH = 0.25f
-    /** From the eye to the middle of the foot, level: nearest, best, furthest. */
-    const val NEAR = 0.68f; const val WELL = 0.76f; const val FAR = 1.12f
+    /**
+     * From the eye to the middle of the foot, level: nearest, best, furthest. Nearer than the first the outer ledges leave the picture
+     * (35 degrees to the side there, 43 on expedition 2). From both a seated arm of 0.60 m with the zone
+     * round its pinch reaches every ledge a way needs; from 0.76 m it does not (CampsTest).
+     */
+    const val NEAR = 0.68f; const val WELL = 0.72f; const val FAR = 1.12f
     /** The level surface it needs under its middle, and how much of that must be there. */
     const val WIDE = 0.25f; const val DEEP = 0.20f; const val ENOUGH = 0.85f
     /** Half the foot's depth: the back against a wall. */

@@ -18,14 +18,14 @@ class MenuSpotTest {
     @Test fun test_menu_beside_the_mountain_is_clear_of_all_rock() {
         for (level in Levels.all) {
             val rock = Massif(level)
-            for (d in listOf(0.60f, 0.66f, 0.72f, 0.80f, 0.90f, 1.10f)) for (below in listOf(0.25f, 0.45f, 0.80f)) for ((w, h) in cards) {
-                val a = Boards.aside(d); var least = 9f
-                // The mountain's frame: its foot at 0, the eye [d] before it and [below] over it, the card to the player's left.
+            for (d in listOf(0.60f, 0.66f, 0.72f, 0.80f, 0.90f, 1.10f)) for (below in listOf(0.25f, 0.45f, 0.80f)) for ((w, h) in cards) for (side in listOf(1f, -1f)) {
+                val a = side * Boards.aside(d); var least = 9f
+                // The mountain's frame: its foot at 0, the eye [d] before it and [below] over it, the card to the player's left, or to the right for the left-handed.
                 for (i in -6..6) for (j in -6..6) {
                     val u = w * i / 6; val y = below - 0.06f + h * j / 6; val x = -ahead * sin(a) + u * cos(a); val z = d - ahead * cos(a) - u * sin(a)
                     for (f in listOf(0.5f, 0.75f, 1f)) least = min(least, rock.depth(P3(x * f, below + (y - below) * f, d + (z - d) * f)))
                 }
-                assertTrue("expedition ${level.id}, $d m away, $below under the eye, card $w: rock at $least", least > 0f)
+                assertTrue("expedition ${level.id}, $d m away, $below under the eye, card $w, ${if (side > 0f) "left" else "right"}: rock at $least", least > 0f)
             }
         }
     }

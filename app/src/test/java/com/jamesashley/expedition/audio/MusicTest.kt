@@ -39,7 +39,7 @@ class MusicTest {
         val b = band(); val block = FloatArray(BLOCK * 2); var last = 0f; var before = 0f; var worst = 0f
         for (i in 0 until (Theme.PASS * 1.3f * RATE / BLOCK).toInt()) {
             val on = i / 60 % 3 != 0
-            b.want(if (on) all else FloatArray(all.size)); b.level = if (i / 45 % 2 == 0) 1f else 0.4f
+            b.want(if (on) all else FloatArray(all.size))
             b.render(block, BLOCK)
             for (k in 0 until BLOCK) { val y = block[k * 2]; worst = maxOf(worst, abs(y - 2 * last + before)); before = last; last = y }
         }
@@ -66,9 +66,31 @@ class MusicTest {
         assertTrue("does not start again", peak(b.play(1.5f)) > 0.03f)
     }
 
-    @Test fun music_level_nought_is_silence() {
-        val b = band(); b.want(all); b.play(2f); b.level = 0f; b.play(3f)
-        assertEquals(0f, peak(b.play(3f)), 0f)
+    @Test fun a_duck_is_quick_and_the_way_back_is_slow() {
+        val f = Fader(); fun after(open: Boolean, level: Float, seconds: Float): Float { repeat((seconds / 0.0116f).toInt()) { f.step(open, level, 0.0116f) }; return f.now }
+        assertEquals(1f, after(true, 1f, 3f), 0.01f)
+        assertTrue("down in 0.3 s: ${f.now}", after(true, 0.4f, 0.3f) < 0.45f)
+        assertTrue("not back in 0.3 s: ${f.now}", after(true, 1f, 0.3f) < 0.75f)
+        assertEquals(1f, after(true, 1f, 2f), 0.02f)
+        assertEquals("shut within a quarter of a second", 0f, after(false, 1f, 0.25f), 0f)
+        assertTrue(f.shut)
+    }
+
+    @Test fun music_level_nought_is_silence() { val f = Fader(); repeat(400) { f.step(true, 1f, 0.0116f) }; repeat(400) { f.step(true, 0f, 0.0116f) }; assertEquals(0f, f.now, 0f) }
+
+    /** What the buffer is for: blocks that come as late as the worst seen on the emulator (77 ms), and later, are not heard. */
+    @Test fun a_late_block_is_not_heard() {
+        fun least(stall: Float): Float { // seconds of music left when it was least; one block in 200 takes [stall]
+            val block = Fader.BLOCK / RATE.toFloat(); var left = Fader.AHEAD_S; var low = left
+            for (i in 1..2000) { val took = if (i % 200 == 0) stall else 0.0009f; left -= took; low = minOf(low, left); left = minOf(Fader.AHEAD_S, left + block) }
+            return low
+        }
+        assertTrue("77 ms leave ${least(0.077f)} s", least(0.077f) > 0.19f)
+        assertTrue("a quarter of a second leaves ${least(0.25f)} s", least(0.25f) > 0f)
+    }
+
+    @Test fun the_volume_cards_music_is_as_loud_as_the_title() {
+        val top = peak(Taste.raw()); assertEquals("Taste.level should be ${top / Taste.peak}", top / Taste.peak, Taste.level, Taste.level * 0.06f)
     }
 
     @Test fun the_settings_stay_between_nought_and_one() {

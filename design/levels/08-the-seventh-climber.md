@@ -31,28 +31,28 @@ The great mountain: three heads, the tallest of all, with a torn cornice.
 ```
 
 ## Ledges
-Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+Final numbers, proven in the real rock on 2026-12-24; the drawing above shows the first sketch.
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -30 | 5 | 20 | Rock | start and home |
+| camp | -30 | 6 | 20 | Rock | start and home |
 | rib | -4 | 19 | 10 | Rock | calm two-rope way |
 | hut | 22 | 28 | 13 | Rock | flag 1 |
-| ice | -5 | 37 | 21 | Ice | crossing |
-| nook | -28 | 39 | 9 | Rock | flag 2, Hob |
-| ridge | -5 | 57 | 16 | Rock | pulley |
-| cornice | 30 | 50 | 17 | Snow | wrong way |
-| summit | 30 | 70 | 12 | Rock | flag 3, top of the zip |
+| ice | -7 | 35 | 24 | Ice | crossing |
+| nook | -32 | 25 | 11 | Rock | flag 2, Hob |
+| ridge | 5 | 48 | 14 | Rock | pulley |
+| cornice | 34 | 44 | 19 | Snow | wrong way |
+| summit | 21 | 56 | 4 | Rock | flag 3, top of the zip |
 
 ## Legs
 | Leg | goal | coil (m) | way | rope | mix |
 |---|---|---|---|---|---|
 | 1 | hut | 0.65 | camp, hut | 0.59 (or 0.59 by rib) | wind |
-| 2 | nook | 0.35 | hut, ice, nook | 0.56 | ice, night |
-| 3 | summit | 0.77 | nook, ridge, summit | 0.68 | haul, wind |
-| 4 | camp | 1.04 | summit, camp | 0.90 | zip; no new flag |
+| 2 | nook | 0.35 | hut, ice, nook | 0.62 | ice, night |
+| 3 | summit | 0.74 | nook, ridge, summit | 0.65 | haul, wind |
+| 4 | camp | 1.04 | summit, camp | 0.74 | zip; no new flag |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-hut 0.96. hut-ice 0.60. ice-nook 0.34. nook-ridge 0.99. ridge-summit 0.72. summit-camp zip, falls 65 over 61. also in leg 1: camp-rib-hut, 0.59 m. too dear in leg 2: hut-nook, 0.53 m.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-hut 0.94. hut-ice 0.54. ice-nook 0.64. nook-ridge 0.99. ridge-summit 0.61. summit-camp zip, falls 50 over 53. also in leg 1: camp-rib-hut, 0.59 m. too dear in leg 2: hut-nook, 0.57 m.
 
 - Wrong way: the cornice under the summit. It is snow. No tie.
 - Short cut: leg 1, one long rope held in the gust instead of two calm ones.

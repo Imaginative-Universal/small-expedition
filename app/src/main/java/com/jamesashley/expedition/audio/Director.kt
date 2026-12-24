@@ -1,6 +1,7 @@
 package com.jamesashley.expedition.audio
 
 import com.jamesashley.expedition.sim.*
+import com.jamesashley.expedition.sim.Target
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
@@ -56,9 +57,10 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     private var pulling = false; private var wasTaut = false; private var length = 0f; private var speed = 0f
     private var windStage = GustStage.None; private var windSide = -1; private var creakIn = 0f
     private var stepIn = 0f; private var stepNext = 0
-    private val trodden = FloatArray(MOST); private val callAt = FloatArray(MOST)
+    private val roped = BooleanArray(MOST); private val trodden = FloatArray(MOST); private val callAt = FloatArray(MOST)
     /** What each was doing a frame ago, and where. */
     private val was = arrayOfNulls<ClimberState>(MOST); private val from = arrayOfNulls<P3>(MOST)
+    private var wooden = false; private var wasAt: P3? = null; private var gliding = false; private var unsteadyAt = 0f; private var aground = false
     private var party = 0; private val greeted = BooleanArray(MOST); private var worryAt = 0f
     private var zipSpeed = 0f; private var loadIn = 0f; private var tickIn = 0f; private var hauled = 0f; private var haulSpeed = 0f
 
@@ -86,11 +88,12 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         feet(run, dt)
         load(run, dt)
         party(run)
+        palm(run, dt)
         riders(run, dt)
         val hanging = run.result == null && calls(run)
         val wasted = ticks(run, dt)
         air(dt, run.daylight, run.gust.stage == GustStage.None)
-        val high = Mood.height(run); val storm = run.level?.sky == Sky.Storm
+        val high = Mood.height(run); val storm = Mood.sky(run) == Sky.Storm
         ridge.feed(dt, Snd.RIDGE.level * (if (storm) 0.35f + 0.65f * high else high * high) * (if (windStage == GustStage.None) 1f else 0.3f), 0f, 0.82f + 0.36f * high, 1.2f)
 
         mood.climb(run, music.pass)
@@ -122,8 +125,9 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     private fun begin(run: Run) {
         seen = run; clock = 0f; baseYaw = 0f
         pulling = false; wasTaut = false; speed = 0f; creakIn = 0f; stepIn = 0f
-        trodden.fill(0f); callAt.fill(0f); was.fill(null); from.fill(null); greeted.fill(false)
+        trodden.fill(0f); roped.fill(false); callAt.fill(0f); was.fill(null); from.fill(null); greeted.fill(false)
         party = run.climbers.size; worryAt = 0f; zipSpeed = 0f; loadIn = 2f; tickIn = 0f; hauled = 0f; haulSpeed = 0f
+        wooden = false; wasAt = null; gliding = false; unsteadyAt = 0f; aground = false
         titled = false; duckFor = 0f; music.cue(0.5f) // every climb starts at the theme's first bar
         for (l in later) l.due = -1f
     }
@@ -156,16 +160,17 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             is Event.Zipped -> { play(Snd.SNAP, e.at); ride(e.climber, e.at, e.last) }
             is Event.Caught -> { play(Snd.PAT, e.at, 0.85f); say(Word.THANKS, e.climber, e.at, 0.25f) }
             is Event.SteppedOnPalm -> {
-                play(Snd.PAT, e.at, step(e.climber))
-                if (!greeted[at(e.climber)]) { greeted[at(e.climber)] = true; say(Word.HELLO, e.climber, e.at, 0.3f) }
+                boot(run, e.at, step(e.climber), 1f)
+                if (home(run, e.at)) say(if (e.climber == HOB) Word.JOY else Word.THANKS, e.climber, e.at, 0.3f)
+                else if (!greeted[at(e.climber)]) { greeted[at(e.climber)] = true; say(Word.HELLO, e.climber, e.at, 0.3f) }
             }
-            is Event.SteppedOffPalm -> { play(Snd.PAT, e.at, step(e.climber) * 1.25f, 0.6f); if (rnd.nextInt(3) == 0) say(Word.THANKS, e.climber, e.at, 0.35f) }
+            is Event.SteppedOffPalm -> { boot(run, e.at, step(e.climber) * 1.25f, 0.6f); if (rnd.nextInt(3) == 0) say(Word.THANKS, e.climber, e.at, 0.35f) }
             is Event.Ice -> when (e.stage) {
                 0 -> { play(Snd.ICE_GROAN, e.at); worry(nearest(run, e.at), 0.7f) }
                 1 -> { play(Snd.ICE_CRACK, e.at); worry(nearest(run, e.at), 0.4f) }
                 else -> play(Snd.ICE_FALL, e.at)
             }
-            is Event.Hauled -> if (e.up) play(Snd.RATCHET, e.at, 0.88f + 0.4f * (run.basket?.up ?: 0f)) else play(Snd.SLIPBACK, e.at)
+            is Event.Hauled -> if (e.up) play(Snd.RATCHET, run.basket?.pulley ?: e.at, 0.88f + 0.4f * (run.basket?.up ?: 0f)) else play(Snd.SLIPBACK, e.at)
             is Event.Wasted -> tickIn = 0f // [ticks] does the rest, for as long as it pulses
             is Event.Found -> { play(Snd.FOUND, e.at); duck(0.45f, 2f) }
         }
@@ -214,8 +219,38 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             val c = all[i]; val old = was[i]; was[i] = c.state
             if (old == null || old == c.state) continue
             if (c.state == ClimberState.Freeze) worry(i, 0.15f)
-            if (old == ClimberState.Fly && (c.state == ClimberState.Walk || c.state == ClimberState.Wait || c.state == ClimberState.Tent)) play(Snd.PUFF, c.at, step(i))
+            if (old == ClimberState.Fly && (c.state == ClimberState.Walk || c.state == ClimberState.Wait || c.state == ClimberState.Tent)) play(Snd.PUFF, from[i] ?: c.at, step(i)) // [at] is already the ledge they come back to
         }
+        // The basket is up: Hob climbs out and says so.
+        val b = run.basket
+        if (b != null && !aground && b.up >= 1f) { aground = true; if (all.size > HOB) say(Word.THANKS, HOB, all[HOB].at, 0.5f) }
+    }
+
+    /** A boot on the palm; on the carved hand, wood on wood. */
+    private fun boot(run: Run, at: P3, rate: Float, gain: Float) { play(Snd.PAT, at, rate, gain); if (run.palm?.wooden == true) play(Snd.STEP, at, rate, 1.4f * gain) }
+
+    /** At the end of the way home, where they all step onto the hand to be set down. */
+    private fun home(run: Run, p: P3): Boolean {
+        val leg = run.level?.legs?.getOrNull(run.leg) ?: return false
+        if (leg.flag) return false
+        val all = run.anchors; for (i in all.indices) if (all[i].key == leg.goal) return all[i].at.to(p) < 0.01f
+        return false
+    }
+
+    /** The carved hand creaks as it sets out and knocks as it arrives; on a hand that will not keep still somebody is afraid. */
+    private fun palm(run: Run, dt: Float) {
+        val p = run.palm
+        if (p == null || run.result != null) { wooden = false; wasAt = null; gliding = false; return }
+        if (p.wooden) {
+            val o = wasAt; val fast = o != null && wooden && o.to(p.at) / dt.coerceAtLeast(0.001f) > 0.03f
+            if (!wooden || fast && !gliding) play(Snd.CREAK, p.at, 0.75f, 0.9f)
+            if (gliding && !fast) play(Snd.KNOCK, p.at, 0.8f, 0.6f)
+            gliding = fast; wasAt = p.at
+        } else { wasAt = null; gliding = false }
+        wooden = p.wooden
+        if (p.wooden || p.aboard == 0 || p.steady > UNSTEADY || clock < unsteadyAt) return
+        val all = run.climbers
+        for (i in all.indices) if (all[i].state == ClimberState.Ride && all[i].at.to(p.at) < ON_PALM) { unsteadyAt = clock + UNSTEADY_GAP; worry(i, 0.05f); return }
     }
 
     /** The whoop of [who], riding: [last], the one who will not brake, is afraid first and then louder. */
@@ -344,8 +379,10 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     /** The gust's side as the player hears it now, however they have turned since the camp was placed. */
     private fun sidePan() = windSide * WIND_PAN * cos(ear.yaw - baseYaw)
 
-    /** A few footsteps, not all: one climber after another gets to be heard. */
+    /** A few footsteps, not all: one climber after another gets to be heard. The first on a ledge, off a rope, always is. */
     private fun feet(run: Run, dt: Float) {
+        val all = run.climbers
+        for (i in 0 until min(all.size, MOST)) { val c = all[i]; val off = roped[i] && c.rope < 0 && stands(c); roped[i] = c.rope >= 0; if (off) { trodden[i] = c.walked; play(under(run, c.at), c.at, step(i), 1.15f) } }
         stepIn -= dt
         if (stepIn > 0f) return
         val n = min(run.climbers.size, MOST)
@@ -353,14 +390,17 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             val i = (stepNext + k) % n
             val c: Climber = run.climbers[i]
             if (c.walked < trodden[i]) trodden[i] = c.walked // walked out of the tent again
-            if (c.state != ClimberState.Walk || c.walked - trodden[i] < STRIDE) continue
+            if (c.state != ClimberState.Walk && !(c.rope < 0 && stands(c)) || c.walked - trodden[i] < STRIDE) continue // on a ledge they shuffle about while they wait
             trodden[i] = c.walked; stepNext = i + 1
             stepIn = 0.14f + 0.12f * rnd.nextFloat()
             if (c.rope >= 0) play(Snd.STEP, c.at, step(i), 0.6f)
-            else play(when (ground(run, c.at)) { Ground.Rock -> Snd.STEP; Ground.Snow -> Snd.CRUNCH; Ground.Ice -> Snd.ICESTEP }, c.at, step(i))
+            else play(under(run, c.at), c.at, step(i))
             return
         }
     }
+
+    private fun stands(c: Climber) = c.state == ClimberState.Wait || c.state == ClimberState.Cheer || c.state == ClimberState.Walk
+    private fun under(run: Run, p: P3) = when (ground(run, p)) { Ground.Rock -> Snd.STEP; Ground.Snow -> Snd.CRUNCH; Ground.Ice -> Snd.ICESTEP }
 
     /** What is under a foot at [p]: the nearest ledge of the level. */
     private fun ground(run: Run, p: P3): Ground {
@@ -484,6 +524,10 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         const val WAITING = 32
         const val RIDES = 3
         const val WORRY_GAP = 1.5f
+        /** A palm less steady than this frightens them, this often at the most, seconds; metres within which they stand on it. */
+        const val UNSTEADY = 0.35f
+        const val UNSTEADY_GAP = 4f
+        const val ON_PALM = 0.12f
         /** Seconds from the end to the theme's first bar: a bar after WARM's last chord; after GENTLE. */
         const val SUMMIT_REST = 4.1f
         const val DUSK_REST = 4.6f

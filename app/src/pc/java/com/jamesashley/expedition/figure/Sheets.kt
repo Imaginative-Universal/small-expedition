@@ -41,6 +41,9 @@ class Sheets {
         Scene("point", ClimberState.Wait, 0.7f, every = 0.3f) { pointing = P3(-0.20f, 0.20f, 0.10f) }, Scene("look at hand", ClimberState.Wait, 0.4f, every = 0.4f) { gazing = P3(0.08f * sin(it * 2.5f), 0.09f, 0.08f) },
         Scene("zip", ClimberState.Zip, 1.1f, -0.35f, true, 0.12f, moves = true, mid = hangs), Scene("fly", ClimberState.Fly, 0.6f, every = 0.25f, warm = 0.4f), Scene("ride", ClimberState.Ride, 0.4f, every = 0.4f) { steady = 1f },
         Scene("ride, tilting", ClimberState.Ride, 0.5f, every = 0.3f) { steady = 0.1f }, Scene("freeze", ClimberState.Freeze, 0.5f, every = 0.5f), Scene("wind on ledge", ClimberState.Wait, 0.6f) { windy = true; windX = 0.5f },
+        Scene("lean in", ClimberState.Wait, 0.3f) { windy = true; windX = -0.13f; windZ = -0.43f }, Scene("ice groans", ClimberState.Wait, 0.4f, every = 0.25f) { crack = 0.15f }, Scene("ice breaks", ClimberState.Wait, 0.4f, every = 0.12f) { crack = 0.95f },
+        Scene("haul", ClimberState.Wait, 0.6f, every = 0.15f) { hauling = true; hauled = (it * 0.12f) % 1f }, Scene("in the basket", ClimberState.Ride, 0.3f, every = 0.3f) { boxed = true }, Scene("in the basket, waves", ClimberState.Ride, 0.3f, every = 0.1f) { boxed = true; wave = 1f },
+        Scene("steps on the palm", ClimberState.Ride, 0.4f, every = 0.06f, warm = 0.05f), Scene("summit, between cheers", ClimberState.Wait, 0.2f, every = 0.6f) { glad = true }, Scene("cheers walking", ClimberState.Walk, 0.8f, rope = true, moves = true, every = 0.08f, mid = 0.017f) { cheer = 1f },
         Scene("help up", ClimberState.Wait, 1.1f, every = 0.3f) { help = P3(0.002f, -0.002f, 0.013f) },
     )
 
@@ -48,6 +51,17 @@ class Sheets {
 
     @Test fun posesOfAda() = poses(0)
     @Test fun posesOfEvan() = poses(4)
+    /** Every state and its variants, two moments each, for all seven: the page to look at after a change. */
+    @Test fun states() { val p = Shot(14, scenes.size, 104); for ((i, s) in scenes.withIndex()) for (id in 0..6) film(p, i * 14 + id * 2, 1, 2, Kit.rigs[id], s, Rig.NAMES[id]); p.save("states") }
+    /** The party on a summit ledge as seen from 0.7 m, at the emulator's own scale (its 0.7 m gave some 100 pixels for 45 mm) and three times as big, second by second after the flag. */
+    @Test fun summit() {
+        val c = Cast(Kit.rigs); val b = Batch(6000); val at = listOf(-0.055f to 0.012f, 0f to 0.014f, 0.045f to 0.012f, -0.032f to -0.014f, 0.022f to -0.014f, 0.065f to -0.012f)
+        val men = List(6) { CastTest.Man(it, ClimberState.Cheer, P3(at[it].first, 0f, at[it].second)).apply { cheer = 1f } }; val run = CastTest.Fake(men); run.result = com.jamesashley.expedition.sim.Result(3, BooleanArray(7) { true }, 0.4f, 90f, false)
+        val big = Shot(3, 4, 480); val small = Shot(3, 4, 160); var t = 0f
+        for (i in 0 until 12) { while (t < 0.5f + i * 0.75f) { t += dt; if (t > 2f) for (m in men) { m.state = ClimberState.Wait; m.cheer = 0f }; c.step(run, dt, 0f, 0.16f, 0.68f) }
+            for (p in listOf(big, small)) { val e = p.open(0f, 0.012f, 0f, 0.16f, 0f, 0.2f, 0.7f); p.floor(0f, 0f, 0f, 0.09f); b.begin(); b.eye(e[0], e[1], e[2]); for (f in c.figures) f.write(b); p.draw(b); p.close(i, "%.2f s".format(t)) } }
+        big.save("summit"); small.save("summit_small")
+    }
     /** Everyone in every pose, as small as in the game. */
     @Test fun small() { val p = Shot(21, scenes.size, 60); for ((i, s) in scenes.withIndex()) for (id in 0..6) film(p, i * 21 + id * 3, 1, 3, Kit.rigs[id], s, ""); p.save("small") }
     /** One pose, all seven, large. */

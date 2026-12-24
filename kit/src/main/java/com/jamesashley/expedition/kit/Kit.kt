@@ -17,6 +17,8 @@ object Kit {
     /** Bumped by Restart: the whole Stage content is rebuilt. */
     var generation by mutableIntStateOf(0)
     var chinese by mutableStateOf(false)
+    /** The player's main hand is the left: the menu's bar stands on the right, out of its way, and the game mirrors its own panels. */
+    var leftHanded by mutableStateOf(false)
     /** True while the host's menu is open or the player is [away] (the scene is paused): live sound ([audio.Voices]) fades out. */
     @Volatile var paused = false
     /** True while the app is not in front: the player went home, took the headset off, or the system asks something. */

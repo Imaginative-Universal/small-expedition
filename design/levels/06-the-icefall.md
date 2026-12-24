@@ -14,7 +14,7 @@ A wide flat-topped wall with stepped blue ice blocks, like a frozen staircase.
 |---|---|---|---|
 | left block | -28, 55, -12 | -26, -10 | 24 |
 | mid block | 2, 58, -14 | 2, -12 | 24 |
-| right block | 28, 67, -9 | 28, -7 | 24 |
+| right block | 28, 65, -9 | 28, -7 | 24 |
 
 ```
  y
@@ -31,32 +31,32 @@ A wide flat-topped wall with stepped blue ice blocks, like a frozen staircase.
 ```
 
 ## Ledges
-Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+Final numbers, proven in the real rock on 2026-12-24; the drawing above shows the first sketch.
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -28 | 8 | 19 | Rock | start |
-| ice1 | -3 | 20 | 22 | Ice | the lesson |
+| camp | -28 | 8 | 18 | Rock | start |
+| ice1 | -2 | 19 | 23 | Ice | the lesson |
 | r1 | 24 | 30 | 20 | Rock | flag 1 |
-| ice2 | 4 | 41 | 21 | Ice | crossing back left |
-| ice3 | -19 | 39 | 20 | Ice | crossing |
+| ice2 | 4 | 38 | 21 | Ice | crossing back left |
+| ice3 | -19 | 36 | 23 | Ice | crossing |
 | icicle | 2 | 59 | 6 | Ice | wrong way, high and fragile |
-| r2 | -38 | 54 | 11 | Rock | flag 2 |
-| ice4 | -17 | 60 | 20 | Ice | last run |
-| ice5 | 14 | 60 | 22 | Ice | last run |
-| summit | 31 | 66 | 13 | Rock | flag 3 |
+| r2 | -38 | 53 | 12 | Rock | flag 2 |
+| ice4 | -14 | 55 | 19 | Ice | last run |
+| ice5 | 16 | 54 | 23 | Ice | last run |
+| summit | 35 | 54 | 11 | Rock | flag 3 |
 
 ## Legs
 | Leg | goal | coil (m) | way | rope needed in all | ropes' worth |
 |---|---|---|---|---|---|
-| 1 | r1 | 0.45 | camp, ice1, r1 | 0.57 | one and a half |
-| 2 | r2 | 0.46 | r1, ice2, ice3, r2 | 0.72 | two |
-| 3 | summit | 0.35 | r2, ice4, ice5, summit | 0.76 | one |
+| 1 | r1 | 0.46 | camp, ice1, r1 | 0.58 | one and a half |
+| 2 | r2 | 0.46 | r1, ice2, ice3, r2 | 0.73 | two |
+| 3 | summit | 0.34 | r2, ice4, ice5, summit | 0.79 | one |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-ice1 0.73. ice1-r1 0.64. r1-ice2 0.75. ice2-ice3 0.32. ice3-r2 0.92. r2-ice4 0.49. ice4-ice5 0.31. ice5-summit 0.50. also in leg 2: r1-ice3-r2, 0.71 m. too dear in leg 1: camp-r1, 0.58 m. too dear in leg 2: r1-r2, 0.70 m. too dear in leg 3: r2-summit, 0.75 m. too dear in leg 3: r2-ice4-summit, 0.74 m. too dear in leg 3: r2-ice5-summit, 0.76 m.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-ice1 0.68. ice1-r1 0.68. r1-ice2 0.60. ice2-ice3 0.32. ice3-r2 0.99. r2-ice4 0.33. ice4-ice5 0.34. ice5-summit 0.22. also in leg 2: r1-ice3-r2, 0.73 m. too dear in leg 1: camp-r1, 0.58 m. too dear in leg 2: r1-r2, 0.70 m. too dear in leg 3: r2-summit, 0.79 m. too dear in leg 3: r2-ice4-summit, 0.77 m. too dear in leg 3: r2-ice5-summit, 0.80 m.
 
 - Wrong way: ice3 up to icicle. It looks like the high road. It costs more rope and it is one more ledge of ice.
-- Short cut: r1 straight to ice3 with one rope (0.45). One fewer ledge to crack. It uses most of the coil, so take it back fast.
+- Short cut: r1 straight to ice3 with one rope (0.46). One fewer ledge to crack. It uses most of the coil, so take it back fast.
 
 ## Beats
 | s | What happens | Hands | |

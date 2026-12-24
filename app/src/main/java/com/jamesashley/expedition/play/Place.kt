@@ -18,6 +18,7 @@ class Place(private val the: TheGame) : Chapter() {
     override suspend fun build() {
         TheGame.begun = true
         Boards.mountain = null
+        the.trip.think()
         placer = CampPlacer(ctx, the.surfaces, the.trip.level)
         the.trip.stand?.let { placer.lift(it) }
         the.trip.rock(ctx.scope)

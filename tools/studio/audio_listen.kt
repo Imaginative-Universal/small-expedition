@@ -1,0 +1,145 @@
+package com.jamesashley.expedition.audio
+
+import com.jamesashley.expedition.film.Bot
+import com.jamesashley.expedition.film.Skill
+import com.jamesashley.expedition.film.Stage
+import com.jamesashley.expedition.levels.Pages
+import com.jamesashley.expedition.sim.*
+import com.jamesashley.expedition.terrain.Massif
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.min
+
+/*
+ * Whole expeditions as they sound, made on the PC (tools/studio/audio.sh listen): the film's bot plays the real simulation, the app's
+ * own Director, Band and Fader answer it, and [Desk] stands where SoundPool stands. Not part of the app.
+ *   check         plays all expeditions and says which events and sounds were heard; fails if an event was silent
+ *   mix <folder>  first.wav (90 s) and storm.wav (60 s)
+ */
+private const val FRAME = RATE / 60
+private const val DT = 1f / 60
+
+/** SoundPool's part: twelve streams, the least important gives way, both sides mixed. */
+private class Desk : Speaker {
+    class Stream(val id: Int, val sound: Sound, val pcm: FloatArray, var l: Float, var r: Float, var rate: Float, val loop: Boolean, val rank: Int) { var at = 0.0; var nl = l; var nr = r }
+    private val made = HashMap<Sound, FloatArray>(); val now = ArrayList<Stream>(); val last = HashMap<Sound, Float>(); private var next = 1
+    var clock = 0f; var stolen = 0; var most = 0; val count = LinkedHashMap<Sound, Int>()
+    override fun ready(sound: Sound) = true
+    override fun play(sound: Sound, volume: Float, pan: Float, rate: Float, gapMs: Long, loop: Boolean, priority: Int): Int {
+        if (clock - (last[sound] ?: -9f) < gapMs / 1000f) return 0
+        last[sound] = clock
+        if (now.size >= 12) { val o = now.minWith(compareBy({ it.rank }, { it.id })); if (o.rank > priority) return 0; now.remove(o); stolen++ }
+        val pcm = made.getOrPut(sound) { sound.render() }
+        now.add(Stream(next, sound, pcm, side(volume, pan, -1), side(volume, pan, 1), rate, loop, priority)); most = maxOf(most, now.size); count[sound] = (count[sound] ?: 0) + 1
+        return next++
+    }
+    private fun side(v: Float, pan: Float, s: Int) = v * (1f - (pan * -s).coerceIn(0f, 1f))
+    override fun volume(stream: Int, volume: Float, pan: Float) { now.firstOrNull { it.id == stream }?.let { it.nl = side(volume, pan, -1); it.nr = side(volume, pan, 1) } }
+    override fun rate(stream: Int, rate: Float) { now.firstOrNull { it.id == stream }?.rate = rate.coerceIn(0.5f, 2f) }
+    override fun stop(stream: Int) { now.removeAll { it.id == stream } }
+    /** Adds one frame's worth to [out] (left, right, ...). */
+    fun mix(out: FloatArray) {
+        val gone = ArrayList<Stream>()
+        for (s in now) {
+            for (i in 0 until FRAME) {
+                var j = s.at.toInt(); if (j >= s.pcm.size) { if (!s.loop) { gone += s; break }; s.at -= s.pcm.size; j = s.at.toInt() }
+                val k = (i + 1f) / FRAME; val f = (s.at - j).toFloat(); val b = if (j + 1 < s.pcm.size) s.pcm[j + 1] else if (s.loop) s.pcm[0] else 0f
+                val x = s.pcm[j] + (b - s.pcm[j]) * f; out[i * 2] += x * (s.l + (s.nl - s.l) * k); out[i * 2 + 1] += x * (s.r + (s.nr - s.r) * k); s.at += s.rate
+            }
+            s.l = s.nl; s.r = s.nr
+        }
+        now.removeAll(gone); clock += DT
+    }
+}
+
+private class Head : Ear { var at = P3(0f, 0f, 0f); override val x get() = at.x; override val y get() = at.y; override val z get() = at.z; override val yaw = 0f }
+
+/** The app's MusicOut without a speaker. */
+private class Deck : Player {
+    val band = Band().apply { tune() }; private val fader = Fader(); private var level = 0f; private val out = FloatArray(FRAME * 2)
+    override val pass get() = band.pass
+    override fun cue(wait: Float) = band.cue(wait)
+    override fun feed(gains: FloatArray, level: Float) { band.want(gains); this.level = level }
+    fun mix(to: FloatArray) { val a = fader.now; val b = fader.step(true, level, DT); band.render(out, FRAME); for (i in 0 until FRAME) { val g = a + (b - a) * (i + 1) / FRAME; to[i * 2] += out[i * 2] * g; to[i * 2 + 1] += out[i * 2 + 1] * g } }
+}
+
+/** One take: everything that plays goes to one strip. */
+private class Take(private val quiet: Boolean = false) {
+    val desk = Desk(); val head = Head(); val log = ArrayList<Pair<Float, String>>(); private val deck = Deck()
+    val director = Director(desk, head, deck) { log += desk.clock to it }
+    private val parts = ArrayList<FloatArray>(); val clock get() = desk.clock
+    fun frame() { val f = FloatArray(FRAME * 2); if (!quiet) deck.mix(f); desk.mix(f); if (!quiet) parts += f }
+    fun strip(from: Float, seconds: Float): FloatArray {
+        val a = (from * 60).toInt(); val n = min((seconds * 60).toInt(), parts.size - a); val x = FloatArray(n * FRAME * 2); for (i in 0 until n) parts[a + i].copyInto(x, i * FRAME * 2)
+        val ramp = RATE / 2; for (i in 0 until ramp) { val g = i / ramp.toFloat(); for (c in 0..1) { x[i * 2 + c] *= g; x[x.size - 2 - i * 2 + c] *= g } }
+        return x
+    }
+}
+
+fun main(args: Array<String>) = if (args[0] == "check") check(args.drop(1).mapNotNull { it.toIntOrNull() }) else mix(File(args[1]))
+
+private fun play(id: Int, gaze: Boolean, skill: Skill, take: Take, seed: Int = 1, rocks: HashMap<Int, Massif>, each: (Stage, Bot, Take) -> Unit): Stage {
+    val page = Pages.all.first { it.level.id == id }; val st = Stage(page, rocks.getOrPut(id) { Massif(page.level) })
+    st.play(gaze, skill, seed) { b -> take.head.at = b.eye; take.director.climb(st.run, b.fresh, DT); take.frame(); each(st, b, take) }
+    return st
+}
+
+private fun check(ids: List<Int>) {
+    val rocks = HashMap<Int, Massif>(); val events = LinkedHashMap<String, Int>(); val states = LinkedHashMap<String, Int>(); val sounds = LinkedHashMap<Sound, Int>(); var most = 0; val silent = LinkedHashMap<String, Int>()
+    for (id in ids.ifEmpty { Pages.all.map { it.level.id } }) for ((gaze, skill) in listOf(false to Skill.average, true to Skill.clumsy)) {
+        val take = Take(quiet = true); val waiting = ArrayList<Triple<Float, String, Sound>>()
+        val st = play(id, gaze, skill, take, 1, rocks) { st, b, t ->
+            for (c in st.run.climbers) states.merge(c.state.name, 1, Int::plus)
+            // Every event's own sound must begin within a second and a half, or have begun just before (two at once are one).
+            for (e in b.fresh) { val n = e::class.java.simpleName; events.merge(n, 1, Int::plus); if (st.run.result == null || e is Event.Done) sound(e)?.let { waiting += Triple(t.clock, n, it) } }
+            waiting.removeAll { (at, n, s) -> val h = t.desk.last[s]; (h != null && h > at - 0.6f) || (t.clock - at > 1.5f).also { if (it) silent.merge("$n (${s.label})", 1, Int::plus) } }
+        }
+        for ((s, n) in take.desk.count) sounds.merge(s, n, Int::plus); most = maxOf(most, take.desk.most)
+        println("expedition $id ${if (gaze) "by looks" else "by hand"}, $skill: %.0f s, ${take.desk.count.size} different sounds, ${take.desk.count.values.sum()} in all, at most ${take.desk.most} at once, ${take.desk.stolen} dropped; music ${take.log.filter { it.second.startsWith("music") }.joinToString { "%s %.0f".format(it.second.drop(7), it.first) }}".format(st.run.time))
+    }
+    println("events: " + events.entries.joinToString { "${it.key} ${it.value}" })
+    val all = Event::class.java.declaredClasses.map { it.simpleName }.filter { it.isNotEmpty() && it != "Companion" }; println("events that never came: " + (all - events.keys).joinToString())
+    println("states: ${states.keys.joinToString()}; never: ${(ClimberState.values().map { it.name } - states.keys).joinToString()}")
+    println("sounds never heard: " + (SOUNDS - sounds.keys).joinToString { it.label }); println("silent events: $silent"); check(silent.isEmpty())
+}
+
+private fun sound(e: Event): Sound? = when (e) {
+    is Event.Grabbed -> Snd.GRAB; is Event.DryClick -> Snd.DRY; is Event.Tied -> if (e.tie == Tie.Peg) Snd.KNOCK else Snd.CLINK; is Event.Recoiled -> Snd.RECOIL; is Event.TooSteep -> Snd.GROAN; is Event.TakenBack -> Snd.TAKEBACK
+    is Event.SteppedOn -> Snd.SNAP; is Event.FlagShown -> Snd.FLUTTER; is Event.FlagPlanted -> Snd.HORN; is Event.GustWarn -> null; is Event.GustBlow -> Snd.GUST; is Event.GustEnd -> null; is Event.Slipped -> Snd.YELP
+    is Event.Rescued -> Word.THANKS.by(e.climber); is Event.Fell -> Snd.TUMBLE; is Event.Waved -> Word.HELLO.by(e.climber); is Event.DuskWarn -> Snd.BELL; is Event.Done -> if (e.result.dusk) Snd.GENTLE else Snd.WARM
+    is Event.Zipped -> Word.WHOOP.by(e.climber); is Event.Caught -> Snd.PAT; is Event.SteppedOnPalm -> Snd.PAT; is Event.SteppedOffPalm -> Snd.PAT; is Event.Ice -> arrayOf(Snd.ICE_GROAN, Snd.ICE_CRACK, Snd.ICE_FALL)[e.stage]
+    is Event.Hauled -> if (e.up) Snd.RATCHET else Snd.SLIPBACK; is Event.Wasted -> Snd.TICK; is Event.Found -> Snd.FOUND
+}
+
+private fun mix(dir: File) {
+    dir.mkdirs(); val rocks = HashMap<Int, Massif>()
+    // The sounds and their levels as they are now, for the table.
+    val sfx = File(dir.parentFile, "sfx").apply { mkdirs() }; val sheet = StringBuilder("file,level,loop,seconds\n")
+    for (s in SOUNDS) { File(sfx, "${s.label}.wav").writeBytes(Store.wav(s.render())); sheet.append("${s.label},${s.level},${if (s.seam > 0f) 1 else 0},${s.seconds}\n") }
+    File(dir.parentFile, "sfx.csv").writeText(sheet.toString())
+    // The first expedition: the title, the camp, the climb and what comes after, as long as it takes.
+    val a = Take(); a.head.at = P3(0f, 0.45f, 0.75f)
+    repeat(60 * TITLE) { a.director.title(DT); a.frame() }
+    val st = play(1, false, Skill.average, a, 1, rocks) { _, _, _ -> }
+    val fresh = ArrayList<Event>(); while (a.clock < 90f) { st.run.step(DT); fresh.clear(); st.run.drain(fresh); a.director.climb(st.run, fresh, DT); a.frame() }
+    println("first: title 0 to $TITLE s, climb done at %.0f s; %s".format(TITLE + (st.run.result?.seconds ?: 0f), said(a, 0f, 90f))); wav(File(dir, "first.wav"), a.strip(0f, 90f))
+    // The storm: the minute of expedition 8 with the most of it.
+    val b = Take(); val gusts = ArrayList<Float>(); val from = ArrayList<Float>()
+    play(8, false, Skill.average, b, 1, rocks) { s, bot, t -> if (Mood.sky(s.run) == Sky.Storm) from += t.clock; for (e in bot.fresh) if (e is Event.GustWarn || e is Event.GustBlow || e is Event.Slipped || e is Event.Rescued || e is Event.Hauled) gusts += t.clock }
+    val best = from.filter { it + 60f <= b.clock }.maxByOrNull { f -> gusts.count { it in f..f + 58f } } ?: from.first()
+    println("storm: from %.0f s of expedition 8 (storm from %.0f to %.0f s); %s".format(best, from.first(), from.last(), said(b, best, best + 60f))); wav(File(dir, "storm.wav"), b.strip(best, 60f))
+}
+private const val TITLE = 12
+
+private fun said(t: Take, a: Float, b: Float) = t.log.filter { it.first in a..b && !it.second.startsWith("wind: N") }.joinToString("; ") { "%.0f %s".format(it.first - a, it.second.substringBefore(": near").substringBefore(", pan")) }
+
+private fun wav(f: File, x: FloatArray) {
+    val top = x.maxOf { abs(it) }; println("${f.name}: peak %.1f dBFS, %.1f s".format(20 * Math.log10(top.toDouble()), x.size / 2f / RATE))
+    val d = ByteBuffer.allocate(44 + x.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+    d.put("RIFF".toByteArray()).putInt(36 + x.size * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(2).putInt(RATE).putInt(RATE * 4).putShort(4).putShort(16).put("data".toByteArray()).putInt(x.size * 2)
+    for (v in x) d.putShort((v.coerceIn(-1f, 1f) * 32767f).toInt().toShort())
+    f.writeBytes(d.array())
+}

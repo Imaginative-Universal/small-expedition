@@ -29,9 +29,9 @@ enum class Bone(val up: Int) {
 /**
  * The faces that hang on one bone, ready to be turned and written: [pts] the different corners from the bone's pivot, mm;
  * [idx] four corners a face; [plane] unit normal and how far out it lies; [rgb] linear colour with the baked shade;
- * [shines] faces that take no light (the lantern's glass).
+ * [shines] faces that take no light (the lantern's glass); [least] the light all of it gets at least, over [Light.floor].
  */
-class Flesh(val bone: Int, val name: String, val pts: FloatArray, val idx: IntArray, val plane: FloatArray, val rgb: FloatArray, val shines: BooleanArray) {
+class Flesh(val bone: Int, val name: String, val pts: FloatArray, val idx: IntArray, val plane: FloatArray, val rgb: FloatArray, val shines: BooleanArray, val least: Float = 0f) {
     val faces get() = shines.size
 }
 
@@ -162,13 +162,15 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
             val c = (if (p.paint[f] == Sxm.PARKA) parka else p.paint[f]) * 3; val k = p.shade[f] / 200f
             for (q in 0..2) rgb[i * 3 + q] = paints.linear[c + q] * k
         }
-        return Flesh(bone.ordinal, p.name, pts.toFloatArray(), idx, plane, rgb, shines)
+        return Flesh(bone.ordinal, p.name, pts.toFloatArray(), idx, plane, rgb, shines, if (p.name.startsWith("face_")) FACE_LIGHT else 0f)
     }
 
     companion object {
         val NAMES = listOf("ada", "bram", "cora", "dot", "evan", "fitz", "hob")
         /** The smallest piece a far figure keeps, corner to corner, mm. */
         private const val FAR_PIECE = 6f
+        /** A face is never in the shade: at 0.7 m it is some 30 pixels high, and dark eyes on dull skin are lost. The sky's tint still falls on it. */
+        private const val FACE_LIGHT = 0.86f
         /** From Ada's hip to her shoulder. */
         private const val ADA_CHEST = 7f
     }

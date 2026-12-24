@@ -10,11 +10,52 @@ class CastTest {
         override var cheer = 0f; override var wave = 0f; override var pointing: P3? = null; override var gazing: P3? = null; override var front = false
     }
     class Fake(override var climbers: List<Climber>) : Run {
-        override val phase = Phase.Climb; override val time = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f; override val coilOn: Anchor get() = error("not asked for"); override val anchors = emptyList<Anchor>(); override val ropes = emptyList<Rope>()
-        override val pull: Pull? = null; override val hover: Hover? = null; override val cue: Cue? = null; override var gust = Gust(GustStage.None, 0f, 1, 0f); override val result: Result? = null
+        override val phase = Phase.Climb; override val time = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f; override val coilOn: Anchor get() = error("not asked for"); override val ropes = emptyList<Rope>()
+        override val pull: Pull? = null; override val hover: Hover? = null; override val cue: Cue? = null; override var gust = Gust(GustStage.None, 0f, 1, 0f); override var result: Result? = null; override var anchors: List<Anchor> = emptyList(); override var basket: Basket? = null
         override fun way(flag: Int) = emptyList<Anchor>(); override fun drain(to: MutableList<Event>) {}
     }
     private fun Cast.run(r: Run, s: Float) { for (i in 0 until (s * 72).toInt()) step(r, 1f / 72, 0f, 0.2f, 0.6f) }
+
+    class Ice(override val at: P3, override val crack: Float) : Anchor { override val id = 1; override val kind = AnchorKind.Stone; override val normal = P3.UP; override val real = false; override val flag = 0; override val planted = false }
+
+    /** The head comes in: whoever is near holds the hat and the scarf goes away from the player; who is far along the mountain does not. */
+    @Test fun step_playerLeansIn_nearOnesHoldTheirHats() {
+        val c = Cast(Kit.rigs); val r = Fake(listOf(Man(0), Man(1, at = P3(0.03f, 0f, 0f)), Man(3, at = P3(0.7f, 0f, 0f))))
+        fun go(a: Float, b: Float, s: Float) { val n = (s * 72).toInt(); for (i in 0 until n) c.step(r, 1f / 72, 0f, 0.1f, a + (b - a) * i / n) }
+        go(0.7f, 0.7f, 1f); assertFalse(c.figures[0].windy); go(0.7f, 0.33f, 0.7f); go(0.33f, 0.33f, 0.4f)
+        assertTrue(c.figures[0].windy && c.figures[1].windy); assertFalse(c.figures[3].windy); assertTrue(c.figures[0].windZ < -0.2f)
+        // Ada's right mitten is at her hood.
+        val m = FloatArray(3); c.figures[0].mitten(true, m, 0); assertTrue("mitten at ${m[1] * 1000} mm", m[1] > 0.018f)
+        go(0.33f, 0.33f, 4f); assertFalse(c.figures[0].windy)
+    }
+
+    /** After the summit the cheer goes on in rounds, from the player's left to the right, and nobody looks glum between them. */
+    @Test fun step_summitWon_cheersGoRoundAndAllBeam() {
+        val men = List(6) { Man(it, at = P3(0.1f - 0.03f * it, 0f, 0f)) }; val r = Fake(men); val c = Cast(Kit.rigs); c.run(r, 1f)
+        r.result = Result(3, BooleanArray(7) { it != 2 }, 0.5f, 60f, false)
+        val first = FloatArray(6) { -1f }; var up = 0; var n = 0; var glum = 0
+        for (i in 0 until 20 * 72) { c.step(r, 1f / 72, 0f, 0.2f, 0.6f); for (k in 0..5) { val f = c.figures[k]; if (f.cheer > 0f && first[k] < 0f) first[k] = i / 72f; if (k != 2 && i > 72) { n++; if (f.cheer > 0f) up++; if (f.face != Face.Joy) glum++ } } }
+        // 5 stands farthest left.
+        assertTrue(first.joinToString(), first[5] < first[4] && first[4] < first[3] && first[3] < first[1] && first[1] < first[0]); assertEquals("was not up there", -1f, first[2], 0f)
+        assertTrue("${up * 100 / n}% of the time", up * 100 / n in 25..45); assertTrue("$glum of $n", glum < n / 50)
+        r.result = Result(1, BooleanArray(7) { true }, 0f, 60f, true); c.run(r, 6f); assertTrue("dusk is no feast", c.figures.all { it.cheer == 0f && !it.glad })
+    }
+
+    @Test fun step_iceHaulAndBasket_haveTheirOwnPose() {
+        val r = Fake(listOf(Man(0, at = P3(0.03f, 0f, 0f)), Man(1, at = P3(0.4f, 0f, 0f)), Man(6, ClimberState.Ride, P3(0.4f, -0.1f, 0.1f)))); val c = Cast(Kit.rigs)
+        r.anchors = listOf(Ice(P3(0f, 0f, 0f), 0.4f)); r.basket = Basket(0.5f, P3(0.4f, -0.112f, 0.1f), P3(0.4f, 0.13f, 0.085f), P3.ZERO, 0.5f, true); c.run(r, 1f)
+        assertEquals(0.4f, c.figures[0].crack, 0f); assertEquals(Face.Worry, c.figures[0].face); assertEquals(0f, c.figures[1].crack, 0f)
+        assertTrue(c.figures[1].hauling); assertFalse(c.figures[0].hauling); assertTrue(c.figures[6].boxed); assertEquals(Face.Joy, c.figures[6].face)
+        // Hob holds on over his head; Ada's feet are wide.
+        val m = FloatArray(3); c.figures[6].mitten(false, m, 0); assertTrue(m[1] > -0.1f + 0.017f)
+    }
+
+    /** Only those who just stand may be left out of a frame. */
+    @Test fun resting_onlyWhoJustStands() {
+        val f = Figure(Kit.rigs[0]); fun go(s: ClimberState) { f.state = s; for (i in 0..90) f.step(1f / 72, 0f, 0.2f, 0.6f) }
+        go(ClimberState.Wait); assertTrue(f.resting); f.cheer = 1f; go(ClimberState.Wait); assertFalse(f.resting); f.cheer = 0f
+        for (s in ClimberState.entries) if (s != ClimberState.Wait) { go(s); assertFalse("$s", f.resting) }
+    }
 
     @Test fun step_climberNearARim_isGivenAHand() {
         val up = Man(1, ClimberState.Walk, P3(0f, -0.012f, -0.014f)).apply { rope = 3; slope = 0.8f }; val top = Man(0); val far = Man(2, at = P3(0.2f, 0f, 0f))

@@ -285,7 +285,8 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         /** By the hand (or, far, by the eyes) alone, and with the ghost. */
         var plan = Plan(Tie.Recoil, null, null)
         var lit: Glimpse? = null; private var ghostLine: Curve? = null; private var ghostOf: Glimpse? = null
-        val ghosted get() = lit != null && plan.target == null && plan.tie != Tie.Recoil
+        /** Free air holds nothing by itself but does not keep the ghost out; the cancel and a hand at something it may not tie to do. */
+        val ghosted get() = lit != null && plan.target == null && (plan.tie != Tie.Recoil || plan === FREE)
         override val tie get() = if (ghosted) lit!!.tie else plan.tie
         override val target: Anchor? get() = if (ghosted) lit!!.anchor else plan.target
         override val ledge: Spot? get() = (if (ghosted) lit!!.place.takeIf { lit!!.anchor == null } else plan.place)?.let { p -> if (spotOf !== p) { spotOf = p; spot = Spot(p.at, p.normal, !p.rock) }; spot }
@@ -315,7 +316,9 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         }
     }
 
-    private fun reaches(from: Ledge, to: P3) = Hang.length(from.at, to, tu) <= w.left
+    private fun reaches(from: Ledge, to: P3) = Hang.length(from.at, to, tu) <= w.left + spare
+    /** How much longer than what is left a rope may be, metres: what the reckoning of ways on allows for rounding. */
+    internal open val spare get() = 0f
     private fun free(p: Tow, a: Ledge) = a !== p.from && !w.joined(p.from, a) && reaches(p.from, a.at) && holds(a) && !blocked(p.from, a)
     private fun anchorPlan(a: Ledge) = Plan(Tie.Anchor, a, null)
 
@@ -338,7 +341,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         val q = surfaces.near(f, tu.catchR); val s = ledgeOn(q)?.takeIf { it.at.to(f) <= tu.catchR + tu.ledgeD && (!it.rock || q!!.at.to(f) <= tu.pegNear) }
         var plan = if (s != null) onSurface(p, s) else null
         if (plan != null) { val e = Hang.fit(p.from.at, f, w.left, tu); p.taut = e !== f; p.to(plan.target?.at ?: e, plan.target) }
-        else if (!airPegs) { val e = Hang.fit(p.from.at, f, w.left, tu); p.taut = e !== f; plan = (if (p.taut) onRock(p, e) else null) ?: NOTHING; p.to(plan.target?.at ?: e, plan.target) }
+        else if (!airPegs) { val e = Hang.fit(p.from.at, f, w.left, tu); p.taut = e !== f; plan = (if (p.taut) onRock(p, e)?.takeIf { it !== NOTHING } else null) ?: FREE; p.to(plan.target?.at ?: e, plan.target) }
         else { val e = Hang.fit(p.from.at, f, pegLimit(), tu); p.taut = e !== f; plan = inAir(p, e); p.to(plan.target?.at ?: e, plan.target) }
         // Rule 4.1, also for a pinch that closed well beside its anchor and opens again without having gone anywhere.
         if (plan.target == null && (p.end.to(p.from.at) < tu.cancelR || f.to(h.from) < tu.cancelR)) plan = NOTHING
@@ -414,7 +417,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     /** Rule 4. Ties by the state of `releaseBack` ago; a ghost lit since then counts too, as it is what the player sees. */
     private fun tieUp(p: Tow) {
         p.recall(time - tu.releaseBack); val old = p.oldPlan
-        val g = if (old.target != null || old.tie == Tie.Recoil) null else p.oldGhost ?: if (p.ghosted) p.lit else null
+        val g = if (old.target != null || old.tie == Tie.Recoil && old !== FREE) null else p.oldGhost ?: if (p.ghosted) p.lit else null
         val a = if (g != null) g.anchor else old.target; val place = if (g != null) g.place else old.place
         val made = g?.tie ?: old.tie
         if (made == Tie.Recoil || (a != null && (a !in w.anchors || !free(p, a)))) { recoil(); return }
@@ -457,5 +460,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         /** A climber's height, metres. */
         const val BODY = 0.03f
         internal val NOTHING = Plan(Tie.Recoil, null, null)
+        /** The rope's end in free air where the air takes no pegs: it springs back too, unless the eyes have lit a ghost. */
+        internal val FREE = Plan(Tie.Recoil, null, null)
     }
 }

@@ -14,6 +14,8 @@ internal class Draw(private val eye: P3, look: P3, private val w: Int = 1200, pr
     init { for (y in 0 until H) for (x in 0 until W) { val g = 0.50f - 0.12f * y / H; val o = (y * W + x) * 3; c[o] = g * 1.04f; c[o + 1] = g * 0.98f; c[o + 2] = g * 0.88f } }
 
     /** The table: a plain at y = 0. */
+    /** The room's wall behind the camp, for what is not covered. */
+    fun wall() { for (y in 0 until H) for (x in 0 until W) { val d = fx * ((x - W / 2f) / k) + fy * ((H / 2f - y) / k) + fz; if (d.z < -1e-4f) { val t = (-0.2502f - eye.z) / d.z; if (t < zb[y * W + x]) { val o = (y * W + x) * 3; val g = 0.52f - 0.05f * (eye + d * t).y; c[o] = g; c[o + 1] = g * 0.99f; c[o + 2] = g * 0.94f; zb[y * W + x] = t } } } }
     fun table() { for (y in 0 until H) for (x in 0 until W) { val d = fx * ((x - W / 2f) / k) + fy * ((H / 2f - y) / k) + fz; if (d.y < -1e-4f) { val t = -eye.y / d.y; val p = eye + d * t; if (abs(p.x) < 0.75f && p.z > -0.5f && p.z < 0.55f) { val o = (y * W + x) * 3; c[o] = 0.36f; c[o + 1] = 0.27f; c[o + 2] = 0.19f; zb[y * W + x] = t - 0.0005f } } } }
 
     fun tri(a: P3, b: P3, d: P3, r: Float, g: Float, l: Float, s0: Float = 1f, s1: Float = 1f, s2: Float = 1f) {
@@ -54,8 +56,9 @@ internal class Draw(private val eye: P3, look: P3, private val w: Int = 1200, pr
         private fun srgb(v: Int) = ((v and 255) / 255f).pow(2.2f)
         private fun lin(p: Int, ch: Int) = srgb(hex[p] shr (16 - 8 * ch))
 
-        fun view(m: Massif, name: String, eye: P3, at: P3, cloud: Boolean = false, ropes: Boolean = false, fov: Float = 62f, extras: Boolean = true) {
-            val d = Draw(eye, at, fov = fov); if (!cloud) d.table(); d.mesh(if (cloud) m.cloud else m.mesh, m.level.sky)
+        fun view(m: Massif, name: String, eye: P3, at: P3, cloud: Boolean = false, ropes: Boolean = false, fov: Float = 62f, extras: Boolean = true, wall: Boolean = false) {
+            val d = Draw(eye, at, fov = fov); if (!cloud) d.table(); d.mesh(if (cloud) m.cloud else if (wall) m.wall else m.mesh, m.level.sky)
+            if (wall) d.wall()
             val sh = Shape(m.level).shelves
             if (extras) for ((i, s) in sh.withIndex()) { d.ball(s.c + P3(0f, 0.003f, 0f), 0.003f, 0xFF2090); if (i == 0 || i == sh.size / 2 || i == sh.size - 1) d.party(s) }
             if (ropes) { var a = m.level.camp; for (l in m.level.legs) for (k in l.way) { val b = m.level.ledge(k); d.rope(m.level.rope(a.key, b.key)); a = b } }

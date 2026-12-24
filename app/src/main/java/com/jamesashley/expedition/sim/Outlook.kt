@@ -45,9 +45,9 @@ internal class Outlook(private val w: World, private val surfaces: Surfaces) {
 
     /**
      * Ways to [goal], as if the ropes for which [gone] says so were off. [chain]: ropes behind the party come back for the next
-     * hop (Ice), so a way needs its longest rope, not the sum. [palm]: the player's hand carries them anywhere near, for no rope.
+     * hop (Ice), so a way needs its longest rope, not the sum. [shut]: a rope that hangs but is not to be used. [palm]: the player's hand carries them anywhere near, for no rope.
      */
-    fun look(goal: Ledge, chain: Boolean, palm: Boolean = false, gone: (Cord) -> Boolean = { false }): Sight {
+    fun look(goal: Ledge, chain: Boolean, palm: Boolean = false, shut: Cord? = null, gone: (Cord) -> Boolean = { false }): Sight {
         val n = w.anchors.size; val s = Sight(n, chain); val done = BooleanArray(n); s.need[goal.ix] = 0f
         while (true) {
             var u = -1; for (i in 0 until n) if (!done[i] && s.need[i] < FAR && (u < 0 || s.need[i] < s.need[u])) u = i
@@ -55,7 +55,7 @@ internal class Outlook(private val w: World, private val surfaces: Surfaces) {
             done[u] = true; val at = w.anchors[u]
             for (v in w.anchors) if (!done[v.ix]) {
                 var cost = FAR; var new = true; val r = rope(v, at)
-                if (r != null && !gone(r)) { if (r.climbable || r.zip && r.top === v) { cost = STEP; new = false } }
+                if (r != null && r === shut) {} else if (r != null && !gone(r)) { if (r.climbable || r.zip && r.top === v) { cost = STEP; new = false } }
                 else if (may(v, at)) cost = hop(v, at).length
                 var hand = false
                 if (palm && new && at.ground != Ground.Snow && v.ground != Ground.Snow && v.at.to(at.at) <= tu.palmFar) { cost = 5 * STEP; hand = true }

@@ -62,6 +62,23 @@ class RoomScan(private val context: Context) {
     fun pieces(): List<MeshAnchor> = anchors.values.toList()
 
     companion object {
+        /** One number for all that [pieces] hold: equal when the same room was only told again. Reads finished lists, makes nothing. */
+        fun mark(pieces: List<MeshAnchor>): Long {
+            var all = pieces.size.toLong()
+            for (a in pieces) {
+                var h = mark(a.transform, a.vertices); val ix = a.indices
+                for (i in ix.indices) h = h * 31 + ix[i]
+                all += h * -7046029254386353131L // a sum: the pieces come in no order
+            }
+            return all
+        }
+        fun mark(t: com.pico.spatial.core.math.Transform, points: List<Vector3>): Long {
+            val o = t.position; val q = t.quaternion
+            var h = o.hashCode() * 31L + q.hashCode()
+            for (i in points.indices) { val v = points[i]; h = ((h * 31 + v.x.toRawBits()) * 31 + v.y.toRawBits()) * 31 + v.z.toRawBits() }
+            return h
+        }
+
         /** All the pieces' triangles in [frame]'s space, nine floats each. Off the main thread: a room is some 100,000 numbers. */
         fun triangles(pieces: List<MeshAnchor>, frame: Rigid): FloatArray {
             val out = Tris()

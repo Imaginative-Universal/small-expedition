@@ -212,6 +212,9 @@ class SceneContext(val context: Context, val root: Entity, val sfx: Sfx, val wal
     /** A point [dist] metres ahead of where the player faced at launch, at height [y]. */
     fun ahead(dist: Float, y: Float = eyeHeight, side: Float = 0f) = Vector3(side, y, -dist)
 
+    /** Where the bar with Menu, Restart and Quit stands: low at the left, or at the right for the left-handed. */
+    fun barSpot() = Vector3(if (Kit.leftHanded) 0.74f else -0.74f, eyeHeight - 0.55f, -0.58f)
+
     /** Whether the flag file [name] is in the app's external files dir (adb shell touch …/files/<name>). */
     fun flag(name: String): Boolean = File(context.getExternalFilesDir(null), name).exists()
 }
@@ -422,6 +425,7 @@ private fun Host(make: () -> FuiScene) {
                 Log.i(Kit.TAG, "built in %.0f ms (autoplay=${ctx.autoplay})".format((System.nanoTime() - t0) / 1e6))
                 var worstGap = 0L; var slowFrames = 0; var logClock = 0f
                 var updSum = 0L; var updMax = 0L; var updN = 0 // what the scene's own update costs, in ns
+                var updRan = 0L; var late = 0; var loops = 0 // of it on the processor, in ns: the rest waited; updates over 11 ms; turns of this loop
                 var last = System.nanoTime()
                 var floorFound = false
                 var menuAt = Vector3(0f, 0f, 0f)
@@ -478,8 +482,8 @@ private fun Host(make: () -> FuiScene) {
                             Hands.Pinch(Vector3((tip.x + th.x) / 2, (tip.y + th.y) / 2, (tip.z + th.z) / 2), fakePinch[k].closed, firm)
                         }
                     }
-                    // The menu button stands low on the left, in the room (not head-locked), where the player faced at launch.
-                    ctx.show(MENU_BTN, if (menuOpen) null else Vector3(-0.74f, ctx.eyeHeight - 0.55f, -0.58f))
+                    // The menu button stands low beside the hand that plays less (the left, for most), in the room (not head-locked), where the player faced at launch.
+                    ctx.show(MENU_BTN, if (menuOpen) null else ctx.barSpot())
                     // The menu opens ahead of the face, nearer than anything a game shows, and stays where it opened.
                     follow = if (Kit.away) BACK_FOLLOWS else (follow - dt).coerceAtLeast(0f)
                     if (menuOpen && (!ctx.away || follow > 0f)) menuAt = runCatching { scene.menuSpot() }.getOrNull() ?: Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
@@ -505,17 +509,17 @@ private fun Host(make: () -> FuiScene) {
                         runCatching {
                             for (i in 0..1) scene.hand(i, pinches[i])
                             if (ctx.autoplay) scene.autoplay(ctx.time, dt)
-                            val u0 = System.nanoTime()
+                            val c0 = android.os.Debug.threadCpuTimeNanos(); val u0 = System.nanoTime()
                             scene.update(dt)
                             val un = System.nanoTime() - u0; updSum += un; updN++; if (un > updMax) updMax = un
+                            updRan += android.os.Debug.threadCpuTimeNanos() - c0; if (un > 11_000_000L) late++
                         }.onFailure { Log.e(Kit.TAG, "frame failed", it) }
                     }
                     ctx.targets.sweep(if (ctx.pinch.down) ctx.pinch.key else null)
-                    logClock += dt
+                    logClock += dt; loops++
                     if (logClock >= 10f) {
-                        logClock = 0f
-                        Log.i(Kit.TAG, "frames: worst gap $worstGap ms, $slowFrames over 50 ms in 10 s; update %.1f ms, worst %.1f, $updN times".format(updSum / 1e6 / updN.coerceAtLeast(1), updMax / 1e6))
-                        worstGap = 0L; slowFrames = 0; updSum = 0L; updMax = 0L; updN = 0
+                        Log.i(Kit.TAG, "frames: worst gap $worstGap ms, $slowFrames over 50 ms in 10 s; update %.1f ms, worst %.1f, $updN times; %.1f ms of it running, $late over 11 ms; %.0f loops a second".format(updSum / 1e6 / updN.coerceAtLeast(1), updMax / 1e6, updRan / 1e6 / updN.coerceAtLeast(1), loops / logClock.coerceAtLeast(1f)))
+                        worstGap = 0L; slowFrames = 0; updSum = 0L; updMax = 0L; updN = 0; updRan = 0L; late = 0; loops = 0; logClock = 0f
                     }
                 }
             }
@@ -527,18 +531,28 @@ private fun Host(make: () -> FuiScene) {
 @Composable
 private fun MenuButton(open: () -> Unit, restart: () -> Unit, quit: () -> Unit) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        // Quit is farthest from the middle of the view and Menu nearest: looking ahead, only the bar's right end shows.
+        // Quit is farthest from the middle of the view and Menu nearest: looking ahead, only the bar's inner end shows.
+        if (Kit.leftHanded) { MenuKey(open); RestartKey(restart); QuitKey(quit) } else { QuitKey(quit); RestartKey(restart); MenuKey(open) }
+    }
+}
+
+@Composable
+private fun QuitKey(quit: () -> Unit) =
         Button(onClick = quit, modifier = Modifier.pressName("quit").width(180.dp).height(68.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Ink.TintLow, contentColor = Ink.Red),
         ) { Text("✕  " + t("Quit", "退出"), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+
+@Composable
+private fun RestartKey(restart: () -> Unit) =
         Button(onClick = restart, modifier = Modifier.pressName("restart").width(180.dp).height(68.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Ink.TintLow, contentColor = Ink.Text),
         ) { Text("↺  " + t("Restart", "重新开始"), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+
+@Composable
+private fun MenuKey(open: () -> Unit) =
         Button(onClick = open, modifier = Modifier.pressName("menu").width(180.dp).height(68.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Ink.TintLow, contentColor = Ink.Cyan),
         ) { Text("≡  " + t("Menu", "菜单"), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-    }
-}
 
 @Composable
 private fun MenuPanel(scene: FuiScene, close: () -> Unit, settings: (() -> Unit)?, restart: () -> Unit, quit: () -> Unit) {

@@ -58,7 +58,7 @@ class MassifTest {
 
     /** Nothing beside the cloud or the foot: every piece of either mesh reaches into the rest. */
     @Test fun test_nothing_floats() = each { m ->
-        for (q in listOf(m.mesh, m.cloud)) {
+        for (q in listOf(m.mesh, m.cloud, m.wall)) {
             val ids = HashMap<P3, Int>(); val at = ArrayList<P3>(); val id = IntArray(q.count * 3) { val p = P3(q.pos[it * 3], q.pos[it * 3 + 1], q.pos[it * 3 + 2]); ids.getOrPut(p) { at += p; at.size - 1 } }
             val r = IntArray(at.size) { it }; fun root(a: Int): Int { var x = a; while (r[x] != x) { r[x] = r[r[x]]; x = r[x] }; return x }
             for (f in 0 until q.count) { r[root(id[f * 3])] = root(id[f * 3 + 1]); r[root(id[f * 3 + 1])] = root(id[f * 3 + 2]) }
@@ -66,7 +66,7 @@ class MassifTest {
             for ((i, p) in at.withIndex()) { val b = box.getOrPut(root(i)) { floatArrayOf(9f, 9f, 9f, -9f, -9f, -9f) }; val c = floatArrayOf(p.x, p.y, p.z); for (k in 0..2) { b[k] = minOf(b[k], c[k]); b[k + 3] = maxOf(b[k + 3], c[k]) } }
             val all = box.values.toList(); val seen = BooleanArray(all.size); val stack = ArrayList<Int>(); val big = all.indices.maxByOrNull { all[it][4] - all[it][1] }!!; stack += big; seen[big] = true
             while (stack.isNotEmpty()) { val a = all[stack.removeAt(stack.size - 1)]; for (i in all.indices) if (!seen[i] && (0..2).all { all[i][it] <= a[it + 3] + 0.002f && all[i][it + 3] >= a[it] - 0.002f }) { seen[i] = true; stack += i } }
-            assertEquals(m.name((if (q === m.cloud) "cloud, loose " else "loose ") + all.indices.filter { !seen[it] }.map { all[it].toList() }), 0, seen.count { !it })
+            assertEquals(m.name((if (q === m.cloud) "cloud, loose " else if (q === m.wall) "wall, loose " else "loose ") + all.indices.filter { !seen[it] }.map { all[it].toList() }), 0, seen.count { !it })
         }
     }
 
@@ -75,6 +75,30 @@ class MassifTest {
         val q = m.mesh; val e = HashMap<Pair<P3, P3>, Int>(); fun p(i: Int) = P3(q.pos[i * 3], q.pos[i * 3 + 1], q.pos[i * 3 + 2])
         for (f in 0 until m.skin.tris) for (k in 0..2) { val a = p(f * 3 + k); val b = p(f * 3 + (k + 1) % 3); e.merge(a to b, 1, Int::plus); e.merge(b to a, -1, Int::plus) }
         assertEquals(m.name("open edges"), 0, e.values.count { it != 0 })
+    }
+
+    /** Snow blown into a ledge's corners is a solid with a thick foot: its sides at least 4 mm high, its top turned up. */
+    @Test fun test_drifts_are_thick_and_turned_up() = each { m ->
+        val q = m.mesh; fun p(i: Int) = P3(q.pos[i * 3], q.pos[i * 3 + 1], q.pos[i * 3 + 2])
+        for (l in m.level.ledges) if (l.ground != Ground.Ice) { val s = Shelf(l, 0f, 0f, 0f); val top = s.world(0f, 0f, 0f).y; var up = 0
+            for (f in q.rock until m.solid) { val a = List(3) { p(f * 3 + it) }; if (a.any { it.y < top + 0.0035f || it.y > top + 0.03f || abs(s.u(it)) > 0.10f || s.v(it) > 0f || s.v(it) < -0.09f }) continue; up++; assertTrue(m.name("${l.key} a drift's top looks down"), q.normal[f * 3 + 1] > 0.3f) }
+            assertEquals(m.name("${l.key} facets of drifts"), 10, up) }
+    }
+
+    /** At a wall the mountain grows out of it: closed, flush, nothing behind the wall, and each ledge and rope as free as elsewhere. */
+    @Test fun test_wall_flush_closed_and_free() = each { m ->
+        val q = m.wall; val back = (0 until q.count * 3).minOf { q.pos[it * 3 + 2] }; assertEquals(m.name("back"), -Shape.BACK, back, 0f); assertTrue(m.name("${q.count}"), q.count <= 12000)
+        fun p(i: Int) = P3(q.pos[i * 3], q.pos[i * 3 + 1], q.pos[i * 3 + 2])
+        fun open(from: Int, to: Int): Int { val e = HashMap<Pair<P3, P3>, Int>(); for (f in from until to) for (k in 0..2) { val a = p(f * 3 + k); val b = p(f * 3 + (k + 1) % 3); e.merge(a to b, 1, Int::plus); e.merge(b to a, -1, Int::plus) }; return e.values.count { it != 0 } }
+        assertEquals(m.name("open edges of the rock at the wall"), 0, open(0, q.rock))
+        // The slabs come last: twice five, each a stone of six corners and its snow of four.
+        val slabs = 2 * 5 * ((4 * 2 + 12) + (2 * 2 + 8)); assertEquals(m.name("open edges of the slabs"), 0, open(q.count - slabs, q.count))
+        var size = 0f; for (f in q.count - slabs until q.count) size += (p(f * 3) dot (p(f * 3 + 1).cross(p(f * 3 + 2)))) / 6f; assertTrue(m.name("slabs turned outward, $size"), size > 1e-4f)
+        // What the rock reaches at the wall it reaches there with a face, not with an edge in the air: no facet but the wall's own looks back.
+        for (f in 0 until q.rock) if (q.normal[f * 3 + 2] < -0.99f) assertTrue(m.name("facet $f looks back"), (0..2).all { p(f * 3 + it).z > Massif.BEHIND || p(f * 3 + it).z == -Shape.BACK })
+        val at = m.placed(Stand(P3.ZERO, 0f, Base.Wall), NoSurfaces)
+        for (l in m.level.ledges) for (i in -2..2) for (j in -2..2) for (h in 0..6) { val s = Shelf(l, 0f, 0f, 0f).world(0.03f * i, 0.02f * j, 0.01f * h); val d = at.depth(s); if (h == 0) assertEquals(m.name("wall ${l.key}"), 0f, d, 0.001f) else assertTrue(m.name("wall ${l.key} $h cm up"), d > 0f) }
+        for ((a, b) in ways(m.level)) if (hypot(b.at.x - a.at.x, b.at.z - a.at.z) >= 0.05f) { val c = m.level.rope(a.key, b.key); for (i in 3..97) { val s = c.at(i / 100f); assertEquals(m.name("wall ${a.key}-${b.key} at $i%"), m.depth(s).coerceAtMost(0.01f), at.depth(s).coerceAtMost(0.01f), 0.002f) } }
     }
 
     /** Every level's shape can be made at all, and those of Free Climb. */

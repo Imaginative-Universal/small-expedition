@@ -74,7 +74,7 @@ class TheGame : Game() {
 
     override suspend fun shared() {
         ctx.skeleton = true
-        trip = Trip(ctx.context).also { it.mix() }
+        trip = Trip(ctx.context).also { it.mix(); if (ctx.flag("lefty")) com.jamesashley.expedition.kit.Kit.leftHanded = true }
         surfaces = RoomSurfaces(ctx).also { it.start() }
         sounds = Sounds(ctx).also { it.load() }
     }
@@ -86,7 +86,7 @@ class TheGame : Game() {
     override fun menuSpot() = Boards.menuSpot(ctx)
     override val settings: (@Composable (done: () -> Unit) -> Unit)? = { done ->
         var s by remember { mutableStateOf(Triple(trip.sound, trip.music, trip.leftHanded)) }
-        SettingsPanel(s.first, s.second, s.third, { a, b, c -> s = Triple(a, b, c); trip.set(a, b, c) }, done)
+        SettingsPanel(s.first, s.second, s.third, { a, b, c -> val was = s; s = Triple(a, b, c); trip.set(a, b, c); if (a != was.first) sounds.sample(music = false) else if (b != was.second) sounds.sample(music = true) }, done)
     }
     override fun first() = if (begun) PLACE else 0
     override fun saves(i: Int) = false
@@ -104,7 +104,7 @@ class TheGame : Game() {
     /** Beside the mountain, to its right and a little nearer: it hides nothing of the way up. */
     fun showHint(h: Hint) {
         val m = trip.stand?.foot ?: return; val e = ctx.eye
-        val a = kotlin.math.atan2(-(m.x - e.x), -(m.z - e.z)) - 0.72f
+        val a = kotlin.math.atan2(-(m.x - e.x), -(m.z - e.z)) - 0.72f * Boards.side
         hint.value = h
         ctx.show(HINT, com.pico.spatial.core.math.Vector3(e.x - kotlin.math.sin(a) * 0.72f, m.y + 0.42f, e.z - kotlin.math.cos(a) * 0.72f), 1f)
         Log.i(Kit.TAG, "hint: $h")

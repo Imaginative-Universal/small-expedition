@@ -2,6 +2,7 @@ package com.jamesashley.expedition.audio
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.pow
@@ -35,8 +36,10 @@ internal class Tape(seconds: Float, seed: Int) {
 
     /** One struck partial, dying away in about 5 x [decay]. */
     fun tone(from: Float, hz: Float, amp: Float, decay: Float, attack: Float = 0.002f) {
-        val w = TAU64 * hz / RATE
-        each(from, decay * 7f) { i, t -> amp * min(1f, t / attack) * exp(-t / decay) * sin(w * i).toFloat() }
+        // A point turning on a shrinking circle: no sine and no power a sample, which cost the headset's runtime seconds.
+        val w = TAU64 * hz / RATE; val k = exp(-1.0 / (decay * RATE.toDouble())); val c = cos(w) * k; val d = sin(w) * k
+        var x = amp.toDouble(); var y = 0.0
+        each(from, decay * 7f) { _, t -> val v = y.toFloat() * min(1f, t / attack); val z = x * c - y * d; y = x * d + y * c; x = z; v }
     }
 
     /** Noise between about [low] and [high] Hz; [env] gives its level at 0..1 along its length. */
@@ -62,10 +65,10 @@ internal class Tape(seconds: Float, seed: Int) {
 
     /** Air through a gap: noise in a narrow band that wanders between [lo] and [hi] Hz. Smaller [damp]: more of a whistle. */
     fun whistle(from: Float, len: Float, amp: Float, lo: Float, hi: Float, damp: Float) {
-        var low = 0f; var band = 0f
-        each(from, len) { _, t ->
-            val x = 0.5f + 0.3f * sin(TAU * 0.37f * t) + 0.2f * sin(TAU * 0.83f * t + 1f)
-            val f = 2f * sin(TAU * 0.5f * (lo + (hi - lo) * x) / RATE)
+        var low = 0f; var band = 0f; var f = 0f; var turn = 0f
+        fun at(t: Float): Float { val x = 0.5f + 0.3f * sin(TAU * 0.37f * t) + 0.2f * sin(TAU * 0.83f * t + 1f); return 2f * sin(TAU * 0.5f * (lo + (hi - lo) * x) / RATE) }
+        each(from, len) { i, t ->
+            if (i % 64 == 0) { f = at(t); turn = (at(t + 64f / RATE) - f) / 64f } else f += turn // it wanders slowly: straight lines of 1.5 ms
             low += f * band
             band += f * (rnd.nextFloat() * 2f - 1f - low - damp * band)
             amp * band

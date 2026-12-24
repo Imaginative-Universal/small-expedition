@@ -1,0 +1,101 @@
+# Loudness
+
+Made by `bash tools/studio/audio.sh listen`. Both files are the game's own code playing a climb by the test bot, made on the PC;
+the volume is as in the game with both settings at full, so turn the PC up rather than expect a loud file. Nobody has listened to them yet.
+
+| File | | Peak, dBFS | Average, LUFS |
+|---|---|---|---|
+| First expedition, 90 s | `first.m4a` | -8.0 | -25.7 |
+| Storm, 60 s | `storm.m4a` | -3.2 | -22.8 |
+
+No sound is more than 6 dB from the middle of its group. Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
+
+| Sound | Peak, dBFS | Average, dB | From its group |
+|---|---|---|---|
+| **The hand** | | -30.8 | |
+| grab | -15.5 | -30.4 | +0.4 |
+| dry | -18.4 | -32.4 | -1.6 |
+| clink | -14.9 | -27.1 | +3.7 |
+| knock | -16.1 | -33.0 | -2.2 |
+| recoil | -16.1 | -28.0 | +2.8 |
+| takeback | -16.1 | -31.2 | -0.4 |
+| **The climbers' feet and ropes** | | -36.1 | |
+| creak | -18.4 | -33.4 | +2.7 |
+| snap | -22.9 | -34.5 | +1.6 |
+| step | -21.5 | -38.2 | -2.1 |
+| crunch | -20.9 | -36.1 | +0.0 |
+| icestep | -24.4 | -38.4 | -2.3 |
+| **Bodies** | | -31.2 | |
+| puff | -16.1 | -32.0 | -0.8 |
+| pat | -16.1 | -30.4 | +0.8 |
+| **A rope that is wrong** | | -31.5 | |
+| groan | -14.3 | -30.1 | +1.3 |
+| tick | -18.4 | -32.8 | -1.3 |
+| **The haul** | | -33.0 | |
+| ratchet | -15.5 | -31.7 | +1.3 |
+| slipback | -16.8 | -34.3 | -1.3 |
+| **Ice** | | -30.2 | |
+| ice groan | -14.3 | -29.0 | +1.2 |
+| ice crack | -13.8 | -30.7 | -0.5 |
+| ice fall | -13.3 | -30.2 | +0.0 |
+| **Flags and finds** | | -27.2 | |
+| flutter | -16.8 | -32.3 | -5.0 |
+| horn | -17.6 | -24.3 | +3.0 |
+| found | -14.9 | -27.2 | +0.0 |
+| **Trouble** | | -22.0 | |
+| yelp | -14.3 | -20.3 | +1.7 |
+| call | -14.3 | -22.0 | +0.0 |
+| tumble | -10.8 | -27.6 | -5.6 |
+| **Weather** | | -27.5 | |
+| wind | -10.0 | -23.9 | +3.6 |
+| gust | -11.1 | -27.5 | +0.0 |
+| bell | -13.8 | -29.0 | -1.5 |
+| **The end** | | -29.0 | |
+| warm | -14.3 | -28.7 | +0.3 |
+| gentle | -15.5 | -29.3 | -0.3 |
+| **Air (always there)** | | -36.6 | |
+| bed | -21.9 | -37.7 | -1.0 |
+| ridge | -22.9 | -35.6 | +1.0 |
+| **Moving loops, at full speed** | | -28.0 | |
+| payout | -14.9 | -29.2 | -1.2 |
+| zipline | -14.9 | -26.8 | +1.2 |
+| **Voices: hello** | | -26.2 | |
+| hello ada | -16.8 | -23.9 | +2.4 |
+| hello bram | -16.8 | -26.5 | -0.3 |
+| hello cora | -16.8 | -27.5 | -1.2 |
+| hello dot | -16.8 | -25.8 | +0.4 |
+| hello evan | -16.8 | -26.2 | +0.0 |
+| hello fitz | -16.8 | -25.3 | +1.0 |
+| hello hob | -16.8 | -27.3 | -1.0 |
+| **Voices: worry** | | -25.3 | |
+| worry ada | -16.8 | -25.1 | +0.1 |
+| worry bram | -16.8 | -25.5 | -0.2 |
+| worry cora | -16.8 | -25.3 | +0.0 |
+| worry dot | -16.8 | -25.8 | -0.6 |
+| worry evan | -16.8 | -24.2 | +1.0 |
+| worry fitz | -16.8 | -23.5 | +1.7 |
+| worry hob | -16.8 | -26.4 | -1.2 |
+| **Voices: joy** | | -25.7 | |
+| joy ada | -16.8 | -22.7 | +3.0 |
+| joy bram | -16.8 | -25.7 | +0.0 |
+| joy cora | -16.8 | -25.3 | +0.4 |
+| joy dot | -16.8 | -24.7 | +1.0 |
+| joy evan | -16.8 | -26.9 | -1.3 |
+| joy fitz | -16.8 | -26.7 | -1.0 |
+| joy hob | -16.8 | -26.6 | -1.0 |
+| **Voices: whoop** | | -22.0 | |
+| whoop ada | -14.3 | -21.4 | +0.6 |
+| whoop bram | -14.3 | -23.3 | -1.3 |
+| whoop cora | -14.3 | -23.8 | -1.9 |
+| whoop dot | -14.3 | -21.0 | +1.0 |
+| whoop evan | -14.3 | -21.9 | +0.1 |
+| whoop fitz | -14.3 | -22.9 | -0.9 |
+| whoop hob | -14.3 | -22.0 | +0.0 |
+| **Voices: thanks** | | -25.3 | |
+| thanks ada | -16.5 | -24.8 | +0.5 |
+| thanks bram | -16.5 | -25.3 | +0.0 |
+| thanks cora | -16.5 | -25.6 | -0.3 |
+| thanks dot | -16.5 | -25.1 | +0.2 |
+| thanks evan | -16.5 | -26.3 | -1.0 |
+| thanks fitz | -16.5 | -24.5 | +0.8 |
+| thanks hob | -16.5 | -26.4 | -1.0 |

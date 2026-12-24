@@ -1,6 +1,6 @@
 # 4. The Windy Ridge
 
-Sky: Noon, pale and hard, with white wind streaks. Time: 100 s. Ideas: Wind, Zip, Palm allowed. Three flags.
+Sky: Noon, pale and hard, with white wind streaks. Time: 100 s. Ideas: Wind, Zip, Palm allowed. Six flags.
 
 ## The one idea
 **Gusts come. Hold the rope. Pluck back whoever slips.**
@@ -33,32 +33,40 @@ A long knife ridge of leaning teeth, rising left to right.
 ```
 
 ## Ledges
-Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+Final numbers, proven in the real rock on 2026-12-24; the drawing above shows the first sketch.
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -35 | 13 | 17 | Rock | start |
-| gap | 12 | 16 | 15 | Rock | flag 1, over the notch |
+| camp | -35 | 14 | 18 | Rock | start |
+| gap | 12 | 15 | 14 | Rock | flag 1, over the notch |
 | shelter | -9 | 21 | 10 | Rock | the calm two-rope way (leg 1) |
-| fang | 33 | 33 | 9 | Rock | first step up |
-| notch | 11 | 42 | 4 | Rock | sheltered stop, leg 2 |
-| saddle | -16 | 50 | 10 | Rock | flag 2 |
-| horn | 8 | 48 | 23 | Rock | tempting, in leg 3 |
-| summit | 29 | 65 | 9 | Rock | flag 3 |
+| fang | 32 | 17 | 14 | Rock | first step up |
+| notch | 11 | 35 | 2 | Rock | sheltered stop, leg 2 |
+| saddle | -18 | 41 | 9 | Rock | flag 2 |
+| crest | -35 | 54 | 13 | Rock | flag 3, launch of the ride |
+| lee | 31 | 37 | 8 | Rock | flag 4, end of the ride |
+| horn | 9 | 53 | 11 | Rock | the calm way, legs 5 and 6 |
+| brow | -11 | 59 | 3 | Rock | flag 5 |
+| summit | 38 | 54 | 16 | Rock | flag 6 |
 
 ## Legs
-| Leg | goal | coil (m) | way | rope used | wind |
+| Leg | goal | coil (m) | way | rope used | note |
 |---|---|---|---|---|---|
-| 1 | gap | 0.71 | camp, gap | 0.49 | one long rope, must be held |
-| 2 | saddle | 0.96 | gap, fang, saddle | 0.81 | the second rope is long |
-| 3 | summit | 0.53 | saddle, summit | 0.49 | one long rope, two gusts |
+| 1 | gap | 0.74 | camp, gap | 0.49 | one long rope, held; or two by the shelter |
+| 2 | saddle | 0.94 | gap, fang, saddle | 0.77 | the second rope is long; or two by the notch |
+| 3 | crest | 0.34 | saddle, crest | 0.22 | short and steep |
+| 4 | lee | 0.81 | crest, lee | 0.73 | a ride over the whole ridge; or saddle to lee on foot, long, in the wind |
+| 5 | brow | 0.55 | lee, brow | 0.49 | one long rope, held; or two by the horn |
+| 6 | summit | 0.61 | brow, summit | 0.53 | the same choice, with less to spare |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-gap 0.53. gap-fang 1.00. fang-saddle 0.84. saddle-summit 0.78. gap-saddle 1.48 (too steep to walk). gap-notch 2.46 (too steep to walk). also in leg 1: camp-shelter-gap, 0.51 m. also in leg 2: gap-fang-notch-saddle, 0.81 m. too dear in leg 3: saddle-horn-summit, 0.58 m.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-gap 0.49. gap-fang 0.30. fang-saddle 0.98. saddle-crest 0.92. crest-lee zip, falls 17 over 66. lee-brow 0.94. brow-summit 0.61. gap-saddle 1.16 (too steep to walk). gap-notch 1.78 (too steep to walk). saddle-brow 2.04 (too steep to walk). lee-summit 1.71 (too steep to walk). also in leg 1: camp-shelter-gap, 0.51 m. also in leg 2: gap-fang-notch-saddle, 0.81 m. also in leg 5: lee-horn-brow, 0.50 m. also in leg 6: brow-horn-summit, 0.52 m.
 
-- Wrong way: in leg 3, saddle to horn to summit looks safe (two short ropes) but needs 0.58. The coil has 0.53. It stops just short. Take it back.
-- Short cut: none in rope. In leg 2 the notch costs the same as the one long rope, in two short ones the wind cannot take; in leg 1 the shelter does the same (0.51 m in all).
+- The choice of every leg but the third: one long rope that must be held in the gust, or two short ones the wind cannot take, for about the same rope (shelter, notch, horn). In leg 4: the ride, or a long walk in the wind.
+- The horn is no trap any more. Standing far enough forward to cost too much, it hid the gap from the player.
 
 ## Beats
+The film's bot, careful: 77 s by hand, 63 s by gaze. Flags 3 to 6 are new; the beats below are the sketch's, and its flag 3 is now flag 6.
+
 | s | What happens | Hands | |
 |---|---|---|---|
 | 0 | Pennants flap. Dot's scarf stands straight out. | string camp to gap | |

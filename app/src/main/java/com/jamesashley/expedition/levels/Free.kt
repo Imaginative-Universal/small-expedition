@@ -7,8 +7,8 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /** How hard a stage of Free Climb is (design/levels/09-free-climb.md, "Getting harder"). */
-class Stage(val ideas: Int, val flags: Int, val slack: Float, val decoys: Int, /** Daylight, as a multiple of a slow reckoning (the maker's day()). Bots: the careful use about half, the clumsy up to nine tenths. */ val day: Float) {
-    companion object { fun of(n: Int) = when { n <= 2 -> Stage(1, 2, 1.35f, 1, 1.5f); n <= 4 -> Stage(2, 2, 1.25f, 1, 1.2f); n <= 7 -> Stage(2, 3, 1.18f, 1, 1.0f); else -> Stage(3, 3, 1.10f, 2, 0.8f) } }
+class Stage(val ideas: Int, val flags: Int, val slack: Float, val decoys: Int, /** Daylight, as a multiple of a slow reckoning (the maker's day()). The film's bot, careful, keeps a quarter of it (bots/BotsTest). */ val day: Float) {
+    companion object { fun of(n: Int) = when { n <= 2 -> Stage(1, 2, 1.35f, 1, 1.5f); n <= 4 -> Stage(2, 2, 1.25f, 1, 1.35f); n <= 7 -> Stage(2, 3, 1.18f, 1, 1.25f); else -> Stage(3, 3, 1.10f, 2, 1.1f) } }
 }
 
 /**
@@ -54,17 +54,16 @@ private class Maker(private val seed: Int, private val stage: Int, private val r
         for ((i, idea) in order.withIndex()) if (!leg(i, idea)) return null
         val all = ideas.toSet(); val sky = when { Idea.Night in all -> Sky.Night; stage >= STORM && r.nextBoolean() -> Sky.Storm; else -> DAY[Math.floorMod(seed + stage, DAY.size)] }
         fun page() = Page(Level(0, Free.NAME, all, sky, seed * 31 + stage, ledges.toList(), peaks(), legs, day(), null, haul), red, emptyList(), emptyList(), emptyList(), zips, palms)
-        val check = Check(tu, b); if (check.faults(page()).isNotEmpty() || !clear(page())) return null
-        // A decoy is a gift, not a duty: the mountain stands without it.
-        repeat(s.decoys) { n -> for (t in 0 until DECOY_TRIES) {
-                val d = decoy("decoy${n + 1}") ?: continue; ledges += d; val fits = check.faults(page()).isEmpty(); if (fits && clear(page())) break
-                ledges.removeAt(ledges.size - 1); if (fits) break // to ask the rock is dear: once
-            } }
+        // The rock is dear to ask: only for a mountain that stands without it, and once more if its decoys are in the way.
+        val check = Check(tu, b); if (check.faults(page()).isNotEmpty()) return null
+        val bare = ledges.size
+        repeat(s.decoys) { n -> for (t in 0 until DECOY_TRIES) { ledges += decoy("decoy${n + 1}") ?: continue; if (check.faults(page()).isEmpty()) break; ledges.removeAt(ledges.size - 1) } }
+        if (!clear(page())) { if (ledges.size == bare) return null; while (ledges.size > bare) ledges.removeAt(ledges.size - 1); if (!clear(page())) return null }
         return page()
     }
 
-    /** Every rope hangs clear of the rock. */
-    private fun clear(p: Page) = dips(p, tu).values.all { it < SPARE }
+    /** Every rope of the way hangs clear of the rock. One that is too steep may meet it: it springs back, which says the same. */
+    private fun clear(p: Page) = dips(p, tu, p.ropes - p.red.toSet()).values.all { it < SPARE }
 
     private fun ideas(): List<Idea> {
         val out = ArrayList<Idea>()

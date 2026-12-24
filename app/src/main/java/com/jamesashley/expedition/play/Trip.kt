@@ -1,7 +1,9 @@
 package com.jamesashley.expedition.play
 
 import android.content.Context
+import android.util.Log
 import com.jamesashley.expedition.audio.Mix
+import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.levels.Levels
 import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.Result
@@ -12,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
 
 /**
  * The journey (design/full-game-brief.md): which expedition is climbed, where the mountain stands, what has been done. What
@@ -29,6 +32,8 @@ class Trip(context: Context) {
         private set
     var seed = 1
         private set
+    /** The row being climbed, or the one a Free Climb would begin: known early, so that its first mountain can be made ready. */
+    private val row get() = if (id == 0) seed else kept.getInt("row", 1)
     /** The mountain that has been seen to rise: a Restart does it quickly. */
     var seen = ""
     /** The most Free Climb mountains climbed in a row. */
@@ -37,9 +42,22 @@ class Trip(context: Context) {
 
     init { choose(next()) }
 
-    val level: Level get() = if (id == 0) Levels.free(seed, stage) else Levels.of(id)
+    val level: Level get() = levelOf(id, stage)
     /** Expedition [e]'s level when it is climbed next: for Free Climb the next mountain of the row, if one is being climbed. */
-    fun levelOf(e: Int): Level = if (e == 0) Levels.free(seed, stageOf(0)) else Levels.of(e)
+    fun levelOf(e: Int): Level = levelOf(e, stageOf(e))
+    private fun levelOf(e: Int, stage: Int): Level = if (e == 0) free(row, stage) else Levels.of(e)
+    /** The last few mountains of Free Climb: each takes tens of milliseconds to think up, so none is thought up twice. */
+    private val frees = LinkedHashMap<Long, Level>()
+    private fun free(seed: Int, stage: Int): Level {
+        val k = seed * 1000L + stage; synchronized(frees) { frees[k]?.let { return it } }
+        val l = Levels.free(seed, stage + 1)
+        synchronized(frees) { while (frees.size > 3) frees.remove(frees.keys.first()); frees[k] = l }
+        return l
+    }
+    /** Thinks up expedition [e]'s mountain off the main thread; [levelOf] then has it at once. */
+    suspend fun think(e: Int = id) { withContext(Dispatchers.Default) { levelOf(e) } }
+    /** One mountain's name: no two that differ share it. */
+    fun nameOf(e: Int) = if (e == 0) "0/$row/${stageOf(0)}" else "$e"
     /** Set once a Free Climb's summit is reached: what is made ready is then the mountain after it. */
     private var up = false
     fun stageOf(e: Int) = if (e != 0 || id != 0) 0 else if (up) stage + 1 else stage
@@ -49,11 +67,15 @@ class Trip(context: Context) {
     val begun get() = (1..LAST).any { done(it) }
     /** The first expedition not yet climbed, or 0 when all are. */
     fun next(): Int = (1..LAST).firstOrNull { !done(it) } ?: 0
-    fun choose(expedition: Int, seed: Int = kept.getInt("row", 1)) { id = expedition; stage = 0; up = false; this.seed = seed }
+    /** A Free Climb chosen anew is a new row of mountains. */
+    fun choose(expedition: Int) {
+        id = expedition; stage = 0; up = false
+        if (id == 0) { seed = kept.getInt("row", 1); kept.edit().putInt("row", seed + 1).apply(); Log.i(Kit.TAG, "free climb: row $seed") }
+    }
 
     /** A run has ended: true when it was won. */
     fun over(r: Result): Boolean {
-        if (r.dusk) { if (id == 0) kept.edit().putInt("row", seed + 1).apply(); return false }
+        if (r.dusk) return false
         if (id > 0) kept.edit().putBoolean("done$id", true).apply()
         else { up = true; if (stage + 1 > best) { best = stage + 1; kept.edit().putInt("best", best).apply() } }
         return true
@@ -68,12 +90,12 @@ class Trip(context: Context) {
 
     private val rocks = LinkedHashMap<String, Deferred<Massif>>()
     fun rock(scope: CoroutineScope, e: Int = id): Deferred<Massif> {
-        val which = "$e/$seed/${stageOf(e)}"
+        val which = nameOf(e)
         rocks[which]?.let { if (!it.isCancelled) return it }
-        val plan = levelOf(e)
+        val s = stageOf(e)
         // This one and the one before it: the one being climbed stays for a Restart.
         while (rocks.size > 1) rocks.remove(rocks.keys.first())
-        return scope.async(Dispatchers.Default) { Massif(plan) }.also { rocks[which] = it }
+        return scope.async(Dispatchers.Default) { Massif(levelOf(e, s)) }.also { rocks[which] = it }
     }
 
     // ---- The settings, in steps 0..5.
@@ -86,7 +108,8 @@ class Trip(context: Context) {
         kept.edit().putInt("set.sound", sound).putInt("set.music", music).putBoolean("set.left", left).apply()
         mix()
     }
-    fun mix() { Mix.sound = sound / 5f; Mix.music = music / 5f }
+    /** Puts the settings to work. */
+    fun mix() { Mix.sound = sound / 5f; Mix.music = music / 5f; Kit.leftHanded = leftHanded }
 
     companion object { const val LAST = 8 }
 }

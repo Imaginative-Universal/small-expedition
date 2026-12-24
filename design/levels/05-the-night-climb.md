@@ -1,6 +1,6 @@
 # 5. The Night Climb
 
-Sky: Night. The mountain is deep ink blue by paint; lit things are full colour. The real room is not darkened. Time: 100 s. Ideas: Night, Zip, Palm allowed. Three flags.
+Sky: Night. The mountain is deep ink blue by paint; lit things are full colour. The real room is not darkened. Time: 100 s. Ideas: Night, Zip, Palm allowed. Five flags.
 
 ## The one idea
 **They only walk where there is light, and your eyes carry the light.**
@@ -30,36 +30,39 @@ One crooked horn that hooks over to the left.
 ```
 
 ## Ledges
-Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+Final numbers, proven in the real rock on 2026-12-24; the drawing above shows the first sketch.
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -30 | 8 | 20 | Rock | start, tent lamp |
-| porch | -3 | 13 | 22 | Rock | flag 1 |
-| step | 31 | 21 | 16 | Rock | way up on the right |
-| hollow | -2 | 33 | 2 | Rock | hidden far back; the long way |
+| camp | -31 | 6 | 20 | Rock | start, tent lamp |
+| porch | -3 | 11 | 22 | Rock | flag 1 |
+| step | 31 | 21 | 17 | Rock | way up on the right |
+| hollow | -2 | 33 | 3 | Rock | hidden far back; the long way |
 | gleam | 10 | 31 | 22 | Rock | **short cut**, one small glint |
-| hook | 25 | 41 | 9 | Rock | flag 2 |
-| fang | 30 | 63 | 13 | Rock | wrong way, pale, looks like the summit |
-| well | -18 | 29 | 20 | Rock | bottom of the dark zip |
-| chin | -39 | 44 | 11 | Rock | climb back up |
-| tip | 2 | 68 | 6 | Rock | flag 3 |
+| hook | 23 | 37 | 8 | Rock | flag 2 |
+| fang | 37 | 52 | 14 | Rock | flag 5, end of the last ride, pale |
+| well | -16 | 27 | 20 | Rock | flag 3, bottom of the dark zip |
+| chin | -38 | 44 | 11 | Rock | climb back up |
+| tip | 11 | 59 | 4 | Rock | flag 4 |
 
 ## Legs
-| Leg | goal | coil (m) | way | rope used | slack |
+| Leg | goal | coil (m) | way | rope used | note |
 |---|---|---|---|---|---|
-| 1 | porch | 0.51 | camp, porch | 0.28 | 0.23 |
-| 2 | hook | 1.25 | porch, step, hollow, hook | 1.04 (short cut 0.83) | 0.21 |
-| 3 | tip | 1.40 | hook, well, chin, tip | 1.23 (first is zip) | 0.17 |
+| 1 | porch | 0.50 | camp, porch | 0.29 |  |
+| 2 | hook | 1.24 | porch, step, hollow, hook | 1.01 | short cut by gleam 0.80 |
+| 3 | well | 0.60 | hook, well | 0.43 | zip into the dark |
+| 4 | tip | 0.95 | well, chin, tip | 0.83 |  |
+| 5 | fang | 0.52 | tip, fang | 0.29 | zip |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-porch 0.46. porch-step 0.58. step-hollow 0.69. hollow-hook 0.57. hook-well zip, falls 12 over 44. well-chin 0.89. chin-tip 0.99. hook-fang 3.50 (red). hook-tip 1.40 (too steep to walk). step-hook 2.26 (too steep to walk). porch-gleam 1.51 (too steep to walk). gleam-tip 2.25 (too steep to walk). also in leg 2: porch-step-gleam-hook, 0.83 m. also in leg 3: hook-chin-tip, 1.17 m.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-porch 0.46. porch-step 0.63. step-hollow 0.69. hollow-hook 0.41. hook-well zip, falls 10 over 41. well-chin 0.95. chin-tip 0.80. tip-fang zip, falls 7 over 28. well-tip 1.33 (red). hook-fang 1.14 (too steep to walk). hook-tip 1.87 (too steep to walk). step-hook 1.45 (too steep to walk). porch-gleam 1.67 (too steep to walk). gleam-tip 1.73 (too steep to walk). also in leg 2: porch-step-gleam-hook, 0.80 m.
 
-- Wrong way: hook to fang. Its pale cap catches the eye. The rope is red.
+- Wrong way: hook to fang. Its pale cap catches the eye. From the hook it is too steep; the way there is a last ride down from the tip.
 - Short cut: step, gleam, hook. Only a player who sweeps the light over the face finds it.
-- A straight rope from hook to tip is too steep, by the numbers and not by the rock: the hook is lower and nearer than first drawn.
-- Also allowed: hook straight across to chin, nearly level (1.17 m with the last rope, against 1.23). It is long and dull and skips the dark zip.
+- A straight rope from hook to tip is too steep, by the numbers and not by the rock.
 
 ## Beats
+The film's bot, careful: 63 s by hand, 49 s by gaze, and 12 to 13 s of only watching during the last ride. Flags 3 and 5 are new; the beats below are the sketch's.
+
 | s | What happens | Hands / eyes | |
 |---|---|---|---|
 | 0 | Dark. The light follows the look. Eyes blink. | look around | first striking thing |
@@ -79,7 +82,7 @@ Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest 
 Looking is both the light and the aim, so the two take turns: look at the far ledge and tie, then look back and they walk. Nobody falls while frozen, so there is no punishment. Without eye tracking the light follows the head.
 
 ## The find
-`lantern` at `tip`, still lit.
+`lantern` at `fang`, still lit.
 Diary: "Hob's lantern, still lit. He is climbing without it."
 
 ## For the programmer

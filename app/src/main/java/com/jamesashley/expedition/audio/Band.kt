@@ -12,7 +12,8 @@ import kotlin.random.Random
 
 /**
  * The little band: plays every [Part] of the theme live from its notes, on one clock, into stereo blocks. Plain Kotlin; [MusicOut]
- * carries it to the speaker, a script to a file. The game's thread sets [want], [level] and [cue]; one other thread calls [render].
+ * carries it to the speaker, a script to a file. The game's thread sets [want] and [cue]; one other thread calls [render]. How loud
+ * all of it is: [Fader].
  *
  * Example: `val band = Band().apply { tune() }; band.want(gains); band.render(out, 512)`
  */
@@ -23,9 +24,7 @@ internal class Band {
     /** Written after [wanted], read before it: the other thread sees whole sets. */
     @Volatile private var stamp = 0
     private var read = 0
-    /** How loud all of it is, 0..1: the setting times whatever ducks it. */
-    @Volatile var level = 1f
-    private var loud = 0f; private var fade = 1f
+    private var fade = 1f
     /** Seconds until the theme starts again from its first bar, or below 0. */
     @Volatile private var again = -1f
     private var waiting = -1f
@@ -87,9 +86,8 @@ internal class Band {
         hall.add(send, dry, frames)
         val to = if (waiting >= 0f) 0f else 1f
         val f0 = fade; fade += (to - fade) * (1f - exp(-block / 0.07f)); if (to == 0f && fade < 0.003f) fade = 0f
-        val l0 = loud; loud += (level - loud) * (1f - exp(-block / if (level < loud) 0.10f else 0.45f)); if (level == 0f && loud < 0.0005f) loud = 0f
         for (i in 0 until frames) {
-            val k = (i + 1f) / frames; val g = MASTER * (l0 + (loud - l0) * k) * (f0 + (fade - f0) * k)
+            val k = (i + 1f) / frames; val g = MASTER * (f0 + (fade - f0) * k)
             out[i * 2] = soft(dry[i * 2] * g); out[i * 2 + 1] = soft(dry[i * 2 + 1] * g)
         }
     }

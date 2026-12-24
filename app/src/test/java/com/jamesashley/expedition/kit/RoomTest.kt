@@ -48,4 +48,14 @@ class RoomTest {
         val g = Ground(s.result(), 0f, 1.65f, 0f)
         assertTrue("10 cm deep, 1.6 m wide", g.cover(0f, -0.7f, 1.1f, 0f, 0.5f, 0.06f) == 1f)
     }
+
+    /** The room told again in new objects is the same room; a point or a piece that moved by a millimetre is not. */
+    @Test fun test_the_mark_goes_by_what_a_piece_holds() {
+        fun at(x: Float) = com.pico.spatial.core.math.Transform(Vector3(x, 0f, 0f), com.pico.spatial.core.math.Quat(0f, 0f, 0f, 1f), Vector3(1f, 1f, 1f))
+        fun points(y: Float) = listOf(Vector3(0f, y, 0f), Vector3(1f, 0f, 0f), Vector3(0f, 0f, 1f))
+        val one = com.jamesashley.expedition.kit.platform.RoomScan.mark(at(1f), points(0f))
+        assertEquals(one, com.jamesashley.expedition.kit.platform.RoomScan.mark(at(1f), points(0f)))
+        assertTrue(one != com.jamesashley.expedition.kit.platform.RoomScan.mark(at(1.001f), points(0f)))
+        assertTrue(one != com.jamesashley.expedition.kit.platform.RoomScan.mark(at(1f), points(0.001f)))
+    }
 }

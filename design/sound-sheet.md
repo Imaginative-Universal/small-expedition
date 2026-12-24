@@ -1,7 +1,7 @@
 # Sound sheet: Small Expedition
 
 The palette: a small wooden and brass world, close to the ear. Soft attacks, little above 4 kHz, nothing that needs a bass
-speaker (the headset gives little below 180 Hz). Every sound is made in Kotlin at launch; no audio files. The slice's sounds
+speaker (the headset gives little below 180 Hz). Every sound is made in Kotlin, at the first launch; no audio files. The slice's sounds
 ("sounds good", owner) stay as they were unless the table says otherwise.
 
 **Level** is the volume at half a metre; everything placed also falls with distance (half at the far flag), pans as the head
@@ -19,17 +19,18 @@ turns, and never sits in one ear only. **Varies**: how the same sound is kept fr
 | creak | rope goes taut; gust on a rope; **load: ropes with climbers on them** | the rope's middle | 0.20 | more climbers: lower, louder, sooner (3 s down to 1 s) |
 | groan | TooSteep | the rope | 0.32 | |
 | snap, step | SteppedOn; walking on rock or rope | the climber | 0.12-0.14 | climber, rock or rope |
-| **crunch**, **icestep** | walking on a snow, ice ledge | the climber | 0.15, 0.10 | climber |
-| **puff** | a flier lands in snow | the climber | 0.26 | |
+| **crunch**, **icestep** | coming onto a snow, ice ledge and walking about there | the climber | 0.15, 0.10 | climber |
+| **puff** | a flier nobody caught vanishes into the snow | where they vanish | 0.26 | |
 | flutter, horn | FlagShown, FlagPlanted | the flag | 0.24 | the horn call is now D-G: the theme's own first step |
 | **zipline** | whoever rides a rope down; the nearest one is heard | the rider, live | 0.30 | speed and nearness: it rises, passes the face, falls |
 | **ice groan / crack / fall** | Ice 0, 1, 2 | the ledge | 0.32 / 0.34 / 0.36 | |
 | **ratchet**, **slipback** | Hauled up, Hauled down | the pulley | 0.28, 0.24 | ratchet climbs in pitch with the basket |
-| **pat** | SteppedOnPalm; SteppedOffPalm higher and softer; Caught | the palm | 0.26 | climber |
+| **pat** | SteppedOnPalm; SteppedOffPalm higher and softer; Caught | the palm | 0.26 | climber; on the carved hand a wooden step under it |
+| creak, knock | the carved hand sets out, arrives | the hand | 0.18, 0.16 | lower than a rope's |
 | **tick** | a wasted rope: two soft wooden notes, the second higher | the rope's middle | 0.20 | every 1.3 s, down to 0.55 s as its time runs out |
 | **found** | Found | the find | 0.30 | |
 | bell | DuskWarn; far off now and then | the flag; far | 0.34, 0.05 | the far one is tuned to the music (G) |
-| tumble, yelp, call | Fell, Slipped, hanging on a rope | the climber | 0.32-0.34 | one shape for all, by pitch: the player must know a cry for help at once |
+| tumble, yelp, call | Fell, Slipped, hanging on a rope | the climber | 0.48, 0.32, 0.32 | one shape for all, by pitch: the player must know a cry for help at once. Tumble 0.48: it is low and short |
 | warm, gentle | Done, Done at dusk | everywhere | 0.32, 0.28 | |
 
 ## The seven voices
@@ -46,9 +47,10 @@ No words, no language. Each has a pitch, a mouth and a habit, and five things to
 | Fitz | showy | yodels: jumps of a fourth and more |
 | Hob | lowest, mouth half shut | mumbles downward, embarrassed |
 
-**hello** (Waved; first time on the palm; Hob when he joins) · **worry** (TooSteep, GustWarn, Ice, the lantern leaves them) ·
+**hello** (Waved; first time on the palm; Hob when he joins) · **worry** (TooSteep, GustWarn, Ice, the lantern leaves them, the palm shakes) ·
 **joy** (FlagPlanted, Done: all, one after another, Hob late) · **whoop** (Zipped: it travels with them, and drops in pitch
-as they pass) · **thanks** (Rescued, Caught, stepping off the palm). Never two worries within 1.5 s.
+as they pass) · **thanks** (Rescued, Caught, stepping off the palm; Hob when the basket is
+up; everyone as they step onto the hand at the end of the way home, where Hob is glad instead). Never two worries within 1.5 s.
 
 ## Mix
 
@@ -65,15 +67,18 @@ First to last: a cry for help, the weather's warning, the hand's own sounds, the
 
 Down in 0.15 s, back in about 1 s. Ridge wind falls to 0.3 in a gust. Twelve sounds at once at most (SoundPool): feet and
 creaks are dropped first, loops never. The music has its own output and takes none of the twelve. Menu, or away from the app:
-everything stops, and the music goes on from the same note.
+everything stands still, waiting sounds wait too, and all of it goes on from the same place.
 
-**Settings:** `Mix.sound` and `Mix.music`, 0..1 each, at any moment.
+**Settings:** `Mix.sound` and `Mix.music`, 0..1 each, at any moment. `Sounds.sample(music)` plays one short sound at the new
+volume, also under the menu: a clink, or two bars of the theme.
 
 ## Music
 
 One theme, the slice's title waltz grown to 32 bars (A A' B A'), G major, 3/4, 0.42 s a beat, 40 s a pass. It is played live
 from its notes by a small band on one clock, so layers cannot drift and there is no loop point to click. The parts change
 over three passes (one full, one resting, one with only the end), so nothing repeats exactly for two minutes.
+
+The light decides between climbing, night and storm, and a stretch can change it (expedition 8).
 
 | Where | Who plays | Loudness against the title (-29 LUFS, the slice's tune) |
 |---|---|---|
@@ -82,11 +87,32 @@ over three passes (one full, one resting, one with only the end), so nothing rep
 | climbing | first climber on the mountain: the plucked waltz joins; third: harmonium swells; fifth: music box answers | -4 up to -2 dB |
 | night | high glass notes and one held reed, far apart; the zither almost gone | -8 dB |
 | storm | a pulse, a bare fifth, splinters of the tune; with Hob found the zither and waltz come back over the pulse | -7 dB, -4 with Hob |
+| way home | the title's tune again, zither, waltz and harmonium under it, Hob's answer | -2 dB |
 | summit | from bar 1: everything, and the horn has the tune. After one pass it settles to zither and harmonium | +1.5 dB |
 | dusk result | zither alone, softly | -8 dB |
 
+## Kept, not made again
+
+The finished sounds belong to the process: a Restart finds them ready. They are also kept as files in the app's cache, in a
+folder named after `RECIPE`, a checksum of every sample, so a second launch only reads them; a test fails when a sound changes
+and the number does not. The first launch makes the first minute's sounds first (air, the hand, the rope, steps, hello, flag, cheer).
+
+## The music's buffer
+
+A block is 11.6 ms of music. The worst seen on the emulator took 77 ms to make, so the music is made 279 ms ahead: a block may be
+24 times late before there is a gap. That would delay every duck by as much, so loudness is not in the buffer: it is set on
+the track itself and is heard at once. Layers coming in, and the theme's restart, do come 0.28 s late; the restart allows for it.
+
+Every half minute the log says `music: a block of ... at least N ms were left to play; N gaps so far`. Only the headset can show
+the true N under hand tracking at full frame rate, whether the ducks are smooth, and how late a clink comes after the pinch.
+
 ## Limits
 
-Making it all: under 1.5 s on the PC, on a worker. Music: no more than 40 notes at once, from memory (14 MB). No clipping: the loudest mix stays under -3 dBFS.
+No clipping: the loudest mix stays under -3 dBFS. Music: no more than 40 notes at once, from memory (14 MB). Within a group of
+sounds none is more than 6 dB from the middle one (`production/listen/loudness.md`).
 
-Measured and drawn by `bash tools/studio/audio.sh` (about two minutes, no Gradle): `shots/audio/`.
+| Command (no Gradle) | What it does |
+|---|---|
+| `bash tools/studio/audio.sh` | tests, measures and draws every sound and scene: `shots/audio/` |
+| `bash tools/studio/audio.sh check` | the film's bot plays all eight expeditions; fails if an event was not heard |
+| `bash tools/studio/audio.sh listen` | `production/listen/`: a first expedition, a storm, the table of loudness |

@@ -238,11 +238,15 @@ data class Tuning(
     /** Seconds somebody stands in the dark before a ring shows where. Safe: 2-6. */
     val lampHint: Float = 3f,
     /** Ice: seconds from the first boot until it cracks and falls, and until it has frozen back. Safe: 6-12, 12-22, 5-10. */
-    val iceCrack: Float = 9f,
-    val iceFall: Float = 17f,
+    val iceCrack: Float = 11f,
+    val iceFall: Float = 20f,
     val iceBack: Float = 8f,
     /** Seconds with idle hands until the ghost hand shows the next rope, on ice. Safe: 1.5-5. */
     val iceIdle: Float = 3f,
+    /** Their pace once ice has groaned under somebody. Safe: 1.5-3. */
+    val iceRun: Float = 2.4f,
+    /** Seconds a rope behind them pulses until it comes off by itself, on ice. Safe: 3-7. */
+    val iceWaste: Float = 5f,
     /** The haul: metres of rope through the hands for the whole way, notches, how much of the way slips back a second, ease of the grip. Safe: 1-1.8, 4-8, 0.05-0.2, 0.06-0.10. */
     val haulPull: Float = 1.3f,
     val haulNotches: Int = 6,

@@ -12,9 +12,9 @@ Three thin separate spires with sky between them.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| left spire | -30, 53, 4 | -30, 4 | 13 |
+| left spire | -32, 47, 2 | -31, 3 | 13 |
 | middle spire | 0, 20, 8 | 0, 6 | 11 |
-| right spire | 23, 66, -3 | 23, -1 | 14 |
+| right spire | 22, 58, -5 | 23, -2 | 14 |
 
 ```
  y
@@ -29,28 +29,28 @@ Three thin separate spires with sky between them.
 ```
 
 ## Ledges
-Final numbers, proven in the real rock 2026-12-24; the drawing above shows the first sketch.
+Final numbers, proven in the real rock on 2026-12-24; the drawing above shows the first sketch.
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
 | camp | -32 | 12 | 20 | Rock | start, on the left spire |
 | turret | 2 | 18 | 22 | Rock | flag 1, first ride |
 | knob | 30 | 30 | 12 | Rock | one rope, before the lift |
-| crown | 16 | 66 | 14 | Rock | flag 2, too high for any rope |
-| bracket | -14 | 42 | 18 | Rock | wrong way, and a rest on the way over |
-| bell | -28 | 58 | 24 | Rock | flag 3, across the sky, close to the player |
+| crown | 16 | 56 | 11 | Rock | flag 2, too high for any rope |
+| bracket | -14 | 39 | 18 | Rock | wrong way, and a rest on the way over |
+| bell | -31 | 50 | 22 | Rock | flag 3, across the sky, close to the player |
 
 ## Legs
 | Leg | goal | coil (m) | way | why the hand is needed |
 |---|---|---|---|---|
 | 1 | turret | 0.05 | camp, turret | the coil cannot reach anything |
-| 2 | crown | 0.40 | turret, knob, crown | rope to knob (0.32). Knob to crown rises 36; one rope gains 31 at most. No rope left for a peg. |
+| 2 | crown | 0.40 | turret, knob, crown | rope to knob (0.32). Knob to crown rises 26 over 14: too steep for a rope. No rope left for a peg. |
 | 3 | bell | 0.25 | crown, bell | 45 cm of air |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): turret-knob 0.70. turret-bracket 1.62 (red). knob-crown 2.69 (too steep to walk). turret-crown 3.14 (too steep to walk).
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): turret-knob 0.70. turret-bracket 1.44 (red). knob-crown 1.99 (too steep to walk). turret-crown 2.31 (too steep to walk).
 
 - Wrong way: turret to bracket. It looks like a stepping stone. The rope is red. It comes back.
-- Short cut: skip the knob. Lift them from the turret straight to the crown on the palm (51 cm). One big brave ride.
+- Short cut: skip the knob. Lift them from the turret straight to the crown on the palm (42 cm). One big brave ride.
 
 ## Beats
 | s | What happens | Hands | |

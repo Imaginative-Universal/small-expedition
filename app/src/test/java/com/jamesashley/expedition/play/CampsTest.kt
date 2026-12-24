@@ -6,6 +6,7 @@ import com.jamesashley.expedition.levels.Levels
 import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Stand
+import com.jamesashley.expedition.sim.Tuning
 import com.pico.spatial.core.math.Vector3
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -190,6 +191,23 @@ class CampsTest {
         val s = Camps.suggest(g, seated, 0f, 0.65f).stand
         assertEquals(0.72f, s.foot.y, 0.01f); assertEquals(s, Camps.fit(s, seated, Levels.all.last()))
         val c = Camps.fit(Stand(P3(0f, 0.9f, -0.7f), 0f, Base.Cloud), seated, Levels.all.last()); assertEquals(seated.y - Camps.under(Levels.all.last()), c.foot.y, 0.001f)
+    }
+
+    /** Seated, nobody has to lean: an arm of 0.60 m and the zone round a pinch reach every ledge a way needs (at 0.76 m three were beyond). */
+    @Test fun test_every_ledge_of_every_way_is_in_the_hands_reach() {
+        val arm = 0.60f; val zone = Tuning().handZone; val eye = P3(0f, 1.06f, 0f)
+        for (d in listOf(Camps.NEAR, Camps.WELL)) {
+            var all = 0; var bare = 0
+            for (l in Levels.all) {
+                val p = l.placed(P3(0f, eye.y - Camps.under(l), -d), 0f)
+                for (key in p.legs.flatMap { it.way + it.goal }.distinct()) {
+                    val at = p.ledge(key).at; val r = listOf(0.18f, -0.18f).minOf { at.to(P3(it, eye.y - 0.25f, 0f)) }
+                    all++; if (r <= arm) bare++
+                    assertTrue("expedition ${l.id} at $d m: $key is $r m from the shoulder", r <= arm + zone)
+                }
+            }
+            println("at $d m: $bare of $all ledges within the arm itself")
+        }
     }
 
     @Test fun test_near_does_not_shiver() {

@@ -9,6 +9,7 @@ import com.jamesashley.expedition.kit.Press
 import com.jamesashley.expedition.sim.Anchor
 import com.jamesashley.expedition.sim.AnchorKind
 import com.jamesashley.expedition.sim.ClimberState
+import com.jamesashley.expedition.sim.CueKind
 import com.jamesashley.expedition.sim.Event
 import com.jamesashley.expedition.sim.GustStage
 import com.jamesashley.expedition.sim.Hang
@@ -25,12 +26,12 @@ import com.jamesashley.expedition.ui.Place as Button
  * result. Reads the run to choose its next move and never calls a simulation command. Logs "autoplay: step N (what)" when a
  * step came true and "autoplay: STUCK at step N (what, state)" when it did not come in time, and one line for each leg.
  *
- * More flag files: `gaze`: no hand comes near anything, only looks and pinches; `only1`..`only8`: that expedition alone;
+ * More flag files: `gaze`: no hand comes near anything, only looks and pinches; `only1`..`only8`: that expedition alone, `only0`: [ROW] mountains of Free Climb;
  * `leg1`..`leg3`: begin at that leg; `suggest`: the camp goes where the game itself suggests; `soak`, `leave`: tools/studio/extra.sh.
  */
 class Autoplay(game: TheGame) : Actor(game) {
     private val gaze get() = ctx.flag("gaze")
-    private val only get() = (1..Trip.LAST).firstOrNull { ctx.flag("only$it") }
+    private val only get() = (0..Trip.LAST).firstOrNull { ctx.flag("only$it") }
     private var placer: CampPlacer? = null
 
     /** Each frame while the camp is being placed. */
@@ -63,11 +64,13 @@ class Autoplay(game: TheGame) : Actor(game) {
         if (ctx.flag("soak")) { soak(); return }
         if (ctx.flag("leave")) { leaveSteps(); return }
         if (ctx.flag("checks")) { checks(); return }
-        val until = only ?: PLAYED
+        var climbed = 0
         while (true) {
             val id = game.trip.id; val was = run
             val won = expedition(id)
-            if (!won || id >= until || only != null) break
+            climbed++
+            // A full run ends with one mountain of Free Climb.
+            if (!won || if (only == null) id == 0 else climbed >= (if (only == 0) ROW else 1)) break
             look = { Boards.on(ctx, Boards.result(ctx), 0f, 0f) }; pause(3f)
             tap(Places.next, Boards.RESULT_SCALE) { Boards.result(ctx) }
             if (!await(20f) { run !== was }) { stuck(100 * id + 90, "on to the next expedition"); break }
@@ -152,7 +155,7 @@ class Autoplay(game: TheGame) : Actor(game) {
     private suspend fun checks() {
         await(8f) { run.climbers[0].state != ClimberState.Tent }
         settingsAndBack(Places.done.name)
-        hops(legWay()).firstOrNull { (a, b) -> joined(a, b) == null }?.let { (a, b) -> ropeBySystemPinch(a, b) }
+        hop()?.let { (a, b) -> ropeBySystemPinch(a, b) }
         palmOnAndOff()
         moveCamp { placer }
         pause(3f); left.park(); right.park(); pause(1f)
@@ -167,11 +170,11 @@ class Autoplay(game: TheGame) : Actor(game) {
     private suspend fun expedition(id: Int): Boolean {
         val start = run.time; var leg = run.leg; var legAt = start; var idle = 0f; val from = mark()
         ready()
-        var firstTie = -1f; var tries = 0
+        var firstTie = -1f; var tries = 0; var moved = run.time
         while (run.result == null) {
             if (run.leg != leg) {
                 pass(100 * id + 1 + leg, "expedition $id leg $leg done in %.1f s, rope left %.2f".format(run.time - legAt, run.meter))
-                leg = run.leg; legAt = run.time; tries = 0
+                leg = run.leg; legAt = run.time; moved = run.time; tries = 0
             }
             if (run.time - legAt > LEG_SECONDS) { stuck(100 * id + 1 + leg, "expedition $id leg $leg"); left.park(); right.park(); return false }
             when {
@@ -180,7 +183,8 @@ class Autoplay(game: TheGame) : Actor(game) {
                 clock < idle -> frame()
                 else -> {
                     val load = run.level!!.legs[run.leg].basket && (run.basket?.up ?: 1f) < 1f
-                    val did = nextRope() || load && haul()
+                    val did = nextRope() || load && hop() == null && haul() || run.time - moved > 14f && followHint()
+                    if (did) moved = run.time
                     if (did) { if (firstTie < 0f) firstTie = run.time - start; tries = 0 } else if (++tries > 6) { idle = clock + 1f; tries = 0 }
                     if (!did) { watch(); idle = maxOf(idle, clock + 0.4f) } else ready()
                 }
@@ -196,28 +200,47 @@ class Autoplay(game: TheGame) : Actor(game) {
         return !r.dusk
     }
 
-    /** The leg's way, from the last goal. */
-    private fun legWay(): List<Anchor> {
-        val l = run.level ?: return emptyList(); val now = l.legs[run.leg]
-        val from = if (run.leg == 0) l.ledges[0].key else l.legs[run.leg - 1].goal
-        return (listOf(from) + now.way.filter { it != from }).mapNotNull { k -> run.anchors.firstOrNull { it.key == k } }
+    // The way so far, as keys: the camp and every leg's ways up to this one (after the film studio's player, app/src/pc).
+
+    private val path get() = run.level!!.let { l -> listOf(l.camp.key) + l.legs.take(run.leg + 1).flatMap { it.way } }
+    private val start get() = path.size - 1 - run.level!!.legs[run.leg].way.size
+    private fun ledge(key: String) = run.anchors.firstOrNull { it.key == key }
+    /** How far along [path] the last of them is. */
+    private fun far(path: List<String>) = run.climbers.minOf { c ->
+        val r = if (c.rope >= 0) run.ropes.firstOrNull { it.id == c.rope } else null
+        if (r != null) minOf(path.lastIndexOf(r.a.key), path.lastIndexOf(r.b.key)) else path.lastIndexOf(run.anchors.minBy { it.at.to(c.at) }.key)
+    }
+    /** The first two ledges of the way still to be joined, or null. */
+    private fun hop(): Pair<Anchor, Anchor>? {
+        val way = path; val from = maxOf(start, far(way))
+        for (i in from until way.size - 1) { val a = ledge(way[i]) ?: return null; val b = ledge(way[i + 1]) ?: return null; if (joined(a, b) == null) return a to b }
+        return null
     }
 
-    /** Strings the first rope missing on the leg's way; true when it hangs. */
+    /** Strings the first rope missing on the leg's way, or carries them over; true when it is done. */
     private suspend fun nextRope(): Boolean {
-        val hop = hops(legWay()).firstOrNull { (a, b) -> joined(a, b) == null && !passed(b) } ?: return false
-        val (a, b) = hop
-        val short = run.coil < Hang.length(a.at, b.at, tun)
+        val (a, b) = hop() ?: return false
+        val long = Hang.length(a.at, b.at, tun); val short = run.coil < long
         if (Idea.Palm in run.level!!.ideas && (short || !Hang.climbable(a.at, b.at, tun) && !zips(a, b))) {
             // The way goes over the player's hand; it waits until those who are coming have come.
             if (here(a) == 0 || run.climbers.any { it.rope >= 0 || it.state == ClimberState.Walk }) return false
             return carry(a, b)
         }
-        val need = a.at.to(b.at) * SLACK
-        if (run.meter < need) { val r = behind(a) ?: return false; takeBack(r.id, gaze || !inReach(r.at(0.5f))); return false }
+        if (run.meter < long + 0.002f) {
+            val way = path; val last = far(way)
+            val r = run.ropes.firstOrNull { r -> !r.fixed && riders(r.id) == 0 && maxOf(way.lastIndexOf(r.a.key), way.lastIndexOf(r.b.key)) in 0..last } ?: return false
+            takeBack(r.id, gaze || !inReach(r.at(0.5f))); return false
+        }
         val ok = if (gaze) tieFar(a, b) else tie(a, b)
         if (!ok) note("the rope ${a.key} to ${b.key} did not hold: ${state()}")
         return ok
+    }
+    /** Nothing has moved on for a while: does what the ghost hand shows. */
+    private suspend fun followHint(): Boolean {
+        val q = run.cue?.takeIf { it.kind == CueKind.GhostHand && it.to != null } ?: return false
+        val a = run.anchors.minBy { it.at.to(q.at) }; val b = run.anchors.minBy { it.at.to(q.to!!) }
+        note("the ghost hand shows ${a.key.ifEmpty { a.kind.name }} to ${b.key.ifEmpty { b.kind.name }}${if (q.flat) " on the palm" else ""}")
+        return if (q.flat) carry(a, b) else if (gaze) tieFar(a, b) else tie(a, b)
     }
     private fun zips(a: Anchor, b: Anchor) = Idea.Zip in run.level!!.ideas && a.at.y - b.at.y >= tun.zipFall * Hang.run(a.at, b.at, tun)
     private fun here(a: Anchor) = run.climbers.count { it.rope < 0 && it.state != ClimberState.Ride && it.at.to(a.at) < 0.09f }
@@ -258,17 +281,6 @@ class Autoplay(game: TheGame) : Actor(game) {
         return now > was + 0.01f
     }
 
-    /** Everyone is at [b] or beyond it: no rope to it is needed any more. */
-    private fun passed(b: Anchor): Boolean {
-        val way = legWay(); val i = way.indexOfFirst { it.id == b.id }
-        return run.climbers.all { c -> val at = way.indexOfLast { it.at.to(c.at) < 0.09f }; at >= i }
-    }
-    /** A rope of this leg nobody is on or still needs. */
-    private fun behind(next: Anchor): Rope? {
-        val way = legWay()
-        return run.ropes.firstOrNull { r -> !r.fixed && riders(r.id) == 0 && way.none { it.id == next.id && (r.a.id == next.id || r.b.id == next.id) && !passed(next) } }
-    }
-
     // ---- The rest of the game.
 
     /** After the last expedition: the menu, the questions it asks, Restart and Quit. */
@@ -279,7 +291,7 @@ class Autoplay(game: TheGame) : Actor(game) {
         if (await(8f) { run !== was }) pass(14, what) else { stuck(14, what); return }
         settle(5); ready(); pause(3f)
         dryStep(); menuStep()
-        askStep("restart", 0f); askStep("quit", -212f)
+        askStep("restart"); askStep("quit")
         restartStep()
     }
 
@@ -303,17 +315,17 @@ class Autoplay(game: TheGame) : Actor(game) {
         }
     }
 
-    /** 29 and 30: the bar's Restart and Quit ask first, and "Keep playing" goes on with the same run. [x]: the button's place on the bar, dp. */
-    private suspend fun askStep(which: String, x: Float) {
+    /** 29 and 30: the bar's Restart and Quit ask first, and "Keep playing" goes on with the same run. */
+    private suspend fun askStep(which: String) {
         val n = if (which == "restart") 29 else 30; val what = "$which asked first, then kept playing"; val old = run
-        val said = overlay(which, x, "menu/$which/Keep playing", -23f, 2f)
+        val said = overlay(which, "menu/$which/Keep playing", -23f, 2f)
         if (said != null && said.startsWith("same") && run === old) pass(n, "$what; $said") else stuck(n, "$what: ${said ?: "it did not open"}")
     }
 
     /** 31: the bar's Restart, answered with Restart. The kit builds a new scene, whose own Autoplay goes on in [quitStep]. */
     private suspend fun restartStep() {
         leaving = true
-        if (!leave("restart", 0f, "menu/restart/Restart")) { leaving = false; stuck(31, "the bar's Restart, answered with Restart") }
+        if (!leave("restart", "menu/restart/Restart")) { leaving = false; stuck(31, "the bar's Restart, answered with Restart") }
     }
 
     /** 31's proof and 32: the camp is asked for again, without the title; then the bar's Quit, answered with Quit. The app ending is Android's to log. */
@@ -323,18 +335,18 @@ class Autoplay(game: TheGame) : Actor(game) {
         camp()
         if (await(20f) { now != null } && titles == 0) pass(31, what) else stuck(31, "$what: titles seen $titles")
         pause(2f)
-        if (leave("quit", -212f, "menu/quit/Quit")) pass(32, "the bar's Quit, answered with Quit") else stuck(32, "the bar's Quit, answered with Quit")
+        if (leave("quit", "menu/quit/Quit")) pass(32, "the bar's Quit, answered with Quit") else stuck(32, "the bar's Quit, answered with Quit")
     }
 
     /** Presses [open] on the bar, then the answer [yes]; true when both buttons were there. This script ends with it. */
-    private suspend fun leave(open: String, x: Float, yes: String): Boolean {
+    private suspend fun leave(open: String, yes: String): Boolean {
         val pump = pump()
         try {
             val dp = ctx.mPerDp
-            press(left, open, Boards.on(ctx, Boards.bar(ctx), x * dp, 0f))
+            press(aside, open, Boards.on(ctx, Boards.bar(ctx), Boards.barKey(ctx, open), 0f))
             if (!await(4f) { Kit.paused }) return false
             pause(1.5f)
-            val there = press(left, yes, Boards.on(ctx, Boards.menu(ctx), 0f, -115f * MENU_SCALE * dp))
+            val there = press(aside, yes, Boards.on(ctx, Boards.menu(ctx), 0f, -115f * MENU_SCALE * dp))
             if (there) done = true
             return there
         } finally { pump.cancel() }
@@ -342,13 +354,10 @@ class Autoplay(game: TheGame) : Actor(game) {
 
     private companion object {
         const val SOAK = 40
-        /** The last expedition a full run plays. */
+        const val ROW = 3
         /** Metres a second at which the palm carries them. */
         const val CARRY = 0.22f
-        const val PLAYED = 4
         const val LEG_SECONDS = 150f
-        /** A rope's sag, on top of the straight line. */
-        const val SLACK = 1.06f
         /** From the shoulder to the pinching fingers, metres. */
         const val REACHES = 0.60f
         /** Restart was pressed on the bar: the next scene's script goes on from there. */

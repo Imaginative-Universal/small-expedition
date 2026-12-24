@@ -124,14 +124,14 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         figures = OneMesh(root, FIGURES, centre, half); made++; delay(PAUSE)
         if (ctx.autoplay) { hands = dyn("peak hands", HAND_CAP, centre, half); delay(PAUSE) }
 
-        val bake = BakeMesh(); val tints = skies.map { Tint().set(it) }; val rims = HashMap<String, FloatArray>()
+        val bake = BakeMesh(); val tints = skies.map { Tint().set(it) }; val bands = withContext(Dispatchers.Default) { skies.map { rock.bands(it, stand.on == Base.Cloud) } }; val rims = HashMap<String, FloatArray>()
         for ((n, p) in pieces.withIndex()) {
-            val coats = tints.map { t -> prop(rockMesh(bake, "rock $n", p, t, rock.level)).also { delay(PAUSE) } }
+            val coats = tints.mapIndexed { i, t -> prop(rockMesh(bake, "rock $n", p, t, bands[i], rock.level)).also { delay(PAUSE) } }
             rocks.add(Rock(p, coats)); if (p.part == Part.Ledge) rims[p.key] = turned(Cutter.rim(mesh, p))
         }
         live = PeakLive(CAP, stand, level, rims, top, cast)
         if (Sky.Night in skies) {
-            pool = withContext(Dispatchers.Default) { Pool(rock, mesh, stand) }
+            pool = withContext(Dispatchers.Default) { Pool(rock, mesh, stand, bands[skies.indexOf(Sky.Night)]) }
             val e = Patch(POOL, centre, half, "peak pool"); meshes.keep(e.mesh); made++; root.addChild(ModelEntity(e.mesh, plain).place(Vector3(0f, 0f, 0f))); patch = e; delay(PAUSE)
         }
         props(); scenery()
@@ -154,7 +154,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         for (p in pegs) { p.prop.hide(); spare.add(p.prop) }; pegs.clear(); promise.hide(); promised = false
         for (c in coils) c.hide(); coilOn = null; coilSize = 0f; coilShown = -1; coilHop = 0f
         for (p in poles) p.hide(); poleSize.fill(0f); find?.hide(); foundSize = 0f; wooden.hide(); lamp.hide(); lampLit.hide(); tent.hide()
-        basket?.hide(); block?.hide(); wheel?.hide()
+        basket?.hide(); block?.hide(); wheel?.hide(); gallows?.hide()
         for (p in suns) p.hide(); card?.hide(); bolt?.hide(); slabs?.hide(); for ((p, _) in clouds) p.hide(); shown.fill(0f)
         skyNow = level.sky; skyClock = 9f; paintSky(level.sky)
         Log.i(Kit.TAG, "peak: level ${level.id} from the start again")
@@ -165,11 +165,11 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         made++; return Solids(cap, centre, half, name).also { meshes.keep(it.mesh); val e = ModelEntity(it.mesh, plain).place(Vector3(0f, 0f, 0f)); if (name == "peak still") stillBody = e; root.addChild(e) }
     }
 
-    /** One piece under one sky, about its own pivot; a ledge carries its tie ring, which takes no tint. */
-    private fun rockMesh(b: BakeMesh, name: String, piece: Piece, tint: Tint, home: Level): MeshResource {
+    /** One piece under one sky, with that sky's [band]s of light, about its own pivot; a ledge carries its tie ring, which takes no tint. */
+    private fun rockMesh(b: BakeMesh, name: String, piece: Piece, tint: Tint, band: ByteArray, home: Level): MeshResource {
         b.clear(); val p = FloatArray(12); val c = FloatArray(12)
         for (f in piece.facets) {
-            val o = (mesh.paint[f] * 4 + mesh.band[f]) * 3
+            val o = (mesh.paint[f] * 4 + band[f]) * 3
             for (k in 0..3) {
                 val q = min(k, 2); val i = f * 9 + q * 3; val a = Tint.open(mesh.shade[f * 3 + q])
                 p[k * 3] = mesh.pos[i] - piece.pivot.x; p[k * 3 + 1] = mesh.pos[i + 1] - piece.pivot.y; p[k * 3 + 2] = mesh.pos[i + 2] - piece.pivot.z
@@ -190,7 +190,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     private lateinit var tent: Prop
     private lateinit var lamp: Prop; private lateinit var lampLit: Prop
     private lateinit var wooden: Prop
-    private var basket: Prop? = null; private var block: Prop? = null; private var wheel: Prop? = null; private var wheelTurn = 0f
+    private var basket: Prop? = null; private var block: Prop? = null; private var wheel: Prop? = null; private var gallows: Prop? = null; private var wheelTurn = 0f
     private var find: Prop? = null; private var foundSize = 0f
     private val coils = ArrayList<Prop>(); private var coilOn: Anchor? = null; private var coilSize = 0f; private var coilShown = -1; private var coilHop = 0f
     private val poles = ArrayList<Prop>(); private val poleSize = FloatArray(PeakLive.FLAGS)
@@ -211,14 +211,18 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         pegMesh = baked("peg ledge") { Scenery.peg(it); it.model(shed["tie_ring"], stand.yaw); it.push(); it.shift(0f, -10f, -20f); it.model(shed["peg"], stand.yaw); it.pop() }
         repeat(3) { spare.add(prop(pegMesh)) }; promise = prop(pegMesh); delay(PAUSE)
         level.find?.let { f -> FINDS[f.what]?.let { find = model(it, byFind) } ?: Log.w(Kit.TAG, "peak: no model for the find '${f.what}'") }
-        if (level.haul != null) { basket = model("basket", byBasket); block = model("pulley", byPulley) { it == "block" }; wheel = model("pulley", byPulley) { it == "wheel" } }
+        if (level.haul != null) { basket = model("basket", byBasket); block = model("pulley", byPulley) { it == "block" }; 
+            // Baked about its own axle, which the model has 24 mm under the hook.
+            wheel = prop(baked("pulley wheel") { it.shift(0f, AXLE, 0f); it.model(shed["pulley"], stand.yaw) { p -> p == "wheel" } }, byPulley); delay(PAUSE)
+            gallows = prop(baked("gallows") { Scenery.gallows(it, HOOK_UP, HOOK_OUT) }, byPulley); delay(PAUSE)
+        }
     }
 
     // ---- scenery
 
     private val suns = ArrayList<Prop>(); private var card: Prop? = null; private val clouds = ArrayList<Pair<Prop, P3>>(); private var bolt: Prop? = null; private var slabs: Prop? = null
     private suspend fun scenery() {
-        if (skies.any { it == Sky.Dawn || it == Sky.Noon || it == Sky.Dusk }) for (p in arrayOf(Paint.YELLOW, Paint.ROPE, Paint.RED)) { suns.add(prop(baked("sun $p") { it.scale(0.71f); it.shade = false; Props.sun(it, p) })); delay(PAUSE) }
+        if (skies.any { it == Sky.Dawn || it == Sky.Noon || it == Sky.Dusk }) for (p in arrayOf(Paint.YELLOW, Paint.ROPE, Paint.RED)) { suns.add(prop(baked("sun $p") { it.scale(0.71f); it.shade = false; Scenery.sun(it, p) })); delay(PAUSE) }
         if (Sky.Night in skies) { card = prop(baked("night card") { Scenery.card(it, mesh, true) }); delay(PAUSE) }
         if (Sky.Storm in skies) {
             // Two of the five hang before the mountain, where no ledge is near behind them.
@@ -402,8 +406,9 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
             basket?.put(b.at.x, b.at.y, b.at.z, k, basket?.let { if (it.out) null else yawQuat(y) }); block?.put(b.pulley.x, b.pulley.y, b.pulley.z, k, block?.let { if (it.out) null else yawQuat(y) })
             // Rope over a wheel of 12 mm: it turns by what goes over it.
             val far = b.pulley.y - b.at.y; wheelTurn = -far / 0.011f
-            wheel?.put(b.pulley.x, b.pulley.y - 0.024f * k, b.pulley.z, k, yawQuat(y) * Quat(Z, wheelTurn % TAU))
+            wheel?.put(b.pulley.x, b.pulley.y - 0.001f * AXLE * k, b.pulley.z, k, yawQuat(y) * Quat(Z, wheelTurn % TAU))
         }
+        level.haul?.let { u -> anchor(run, u.top)?.let { a -> gallows?.let { on(it, a, 0f, 0f, Rise.things(rise)) } } }
         val h = run.palm
         if (h != null && h.wooden) { val d = ctx.eye; handAt = h.at; wooden.put(h.at.x, h.at.y, h.at.z, fade, yawQuat(atan2(d.x - h.at.x, d.z - h.at.z))) } else wooden.hide()
     }
@@ -503,6 +508,8 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         internal val FINDS = mapOf("mitten" to "mitten", "campfire" to "campfire_cold", "rope end" to "rope_cut", "lantern" to "lantern_lit", "ski" to "ski_broken")
         private val X = Vector3(1f, 0f, 0f); private val Z = Vector3(0f, 0f, 1f)
         /** Quads a mesh, 176 bytes each: 1000 are 172 KB; the figures have 64 bytes a quad. */
+        /** Millimetres: the wheel under the pulley's hook; the hook over a ledge and before its middle (sim/Hoist.kt: HIGH, AWAY). */
+        private const val AXLE = 24f; private const val HOOK_UP = 130f; private const val HOOK_OUT = 85f
         private const val CAP = 1000; private const val STILL = 1000; private const val FIGURES = 3400; private const val POOL = 800; private const val HAND_CAP = 320; private const val QUAD = 176
         private const val SENDS = 4; private const val PAUSE = 12L; private const val QUICK = 1.2f; private const val SWEEP = 1.8f; private const val WIDE = 6f
         /** The tent stands at the left and back of the camp, its lamp beside the door; the coil has the right. */

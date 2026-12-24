@@ -11,7 +11,7 @@ APP=$1; SECS=${2:-30}
 cd "$(dirname "$0")/../.."
 ROOT=$PWD; OUT=$ROOT/shots/$APP; mkdir -p "$OUT"; WOUT=$(cygpath -w "$OUT")
 PKG=com.jamesashley.expedition
-APK=$ROOT/app/build/outputs/apk/debug/app-debug.apk
+APK=${APK:-$ROOT/app/build/outputs/apk/debug/app-debug.apk}
 L=/d/Source/Repos/.emu-lock
 TAG="expedition-pico: check $(date '+%F %H:%M')"
 W0=$(date +%s); H=""; until [ -z "$(cat $L)" ]; do [ "$(cat $L)" = "$H" ] || { H=$(cat $L); echo "lock held: $H"; }; sleep 2; done

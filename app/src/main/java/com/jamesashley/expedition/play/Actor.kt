@@ -276,7 +276,8 @@ abstract class Actor(internal val game: TheGame) {
     }
 
     /** Looks at the climber with the least way left, or at the ropes' last anchor. */
-    internal fun watch() { look = { (run.climbers.firstOrNull { it.front } ?: run.climbers[0]).at } }
+    /** Looks on: at whoever has stopped in the dark, so that the lantern finds them, else at the first of the party. */
+    internal fun watch() { look = { (run.climbers.firstOrNull { it.state == ClimberState.Freeze } ?: run.climbers.firstOrNull { it.front } ?: run.climbers[0]).at } }
 
     // ---- The log.
 
@@ -320,7 +321,8 @@ abstract class Actor(internal val game: TheGame) {
         // A dangling climber comes first under the gaze (rule 2): save them, or the pinch takes them instead.
         if (far && dangling() && run.hover?.id != from.id) { rescue(); look = { from.at }; a.send { spot }; arrive(a); looked() }
         shut(a)
-        if (await(0.4f) { run.pull?.from?.id == from.id }) return true
+        // While the mountain rises the pinch is held, as an eager player would hold it.
+        if (await(if (run.time == 0f) RISING else 0.4f) { run.pull?.from?.id == from.id }) return true
         note("the pinch at anchor ${from.id} (far=$far) took no rope: ${state()}")
         loosen(a)
         return false
@@ -478,6 +480,8 @@ abstract class Actor(internal val game: TheGame) {
     // ---- Panels.
 
     /** Moves [a] to a panel, pinches there and presses button [name] the way the system would. */
+    /** The hand on the side where the bar and the cards stand. */
+    internal val aside get() = if (Kit.leftHanded) right else left
     internal suspend fun press(a: Arm, name: String, at: P3): Boolean {
         look = { at }; a.want = 0f; a.send { at }
         arrive(a); looked(); pause(0.2f)
@@ -488,17 +492,17 @@ abstract class Actor(internal val game: TheGame) {
     }
 
     /** The menu for [secs]. Menu is the bar's right-hand button: its middle is a button and a gap from the bar's. */
-    internal suspend fun menu(secs: Float) = overlay("menu", 212f, "menu/Resume", 6f, secs)
+    internal suspend fun menu(secs: Float) = overlay("menu", "menu/Resume", 6f, secs)
 
     /**
-     * Presses [open], [x] dp from the bar's middle, for [secs], then [close], [y] dp above its panel's middle; what changed meanwhile, or null when it did not open. The kit calls no scene
+     * Presses [open] on the bar, for [secs], then [close], [y] dp above its panel's middle; what changed meanwhile, or null when it did not open. The kit calls no scene
      * under the menu, so a coroutine of the scene's own turns the script's frames until it closes.
      */
-    internal suspend fun overlay(open: String, x: Float, close: String, y: Float, secs: Float): String? {
+    internal suspend fun overlay(open: String, close: String, y: Float, secs: Float): String? {
         val pump = pump()
         try {
-            val m = mark(); val dp = ctx.mPerDp
-            press(left, open, Boards.on(ctx, Boards.bar(ctx), x * dp, 0f))
+            val m = mark()
+            press(aside, open, Boards.on(ctx, Boards.bar(ctx), Boards.barKey(ctx, open), 0f))
             if (!await(4f) { Kit.paused }) return null
             return closed(m, close, y) { pause(secs) }
         } finally { pump.cancel() }
@@ -511,7 +515,7 @@ abstract class Actor(internal val game: TheGame) {
         wait()
         for (go in 0..2) {
             if (!Kit.paused) break
-            press(left, close, Boards.on(ctx, Boards.menu(ctx), 0f, y * MENU_SCALE * dp))
+            press(aside, close, Boards.on(ctx, Boards.menu(ctx), 0f, y * MENU_SCALE * dp))
             if (await(3f) { !Kit.paused }) break
             note("the menu did not close")
         }
@@ -535,7 +539,7 @@ abstract class Actor(internal val game: TheGame) {
 
     internal companion object {
         /** Seconds to close or open the fingers; seconds of travel per metre; how fast the eyes turn. */
-        const val PINCH = 0.2f; const val PACE = 1.5f; const val GLANCE = 0.07f
+        const val PINCH = 0.2f; const val PACE = 1.5f; const val GLANCE = 0.07f; const val RISING = 3.6f
         /** From the shoulder to the pinch point with a little lean, metres. */
         const val REACH = 0.80f
     }

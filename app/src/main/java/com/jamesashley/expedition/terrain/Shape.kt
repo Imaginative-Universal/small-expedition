@@ -116,10 +116,12 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             for (k in level.legs[l].way) { val b = level.ledge(k); corridor(a, b); a = b }
         }
         for (s in shelves) repeat(9) { beads += s.world(0.04f * (it / 3 - 1), 0f, 0.03f) }; for (s in shelves) for (i in -1..1) heads += s.world(0.02f * i, 0f, 0.03f)
-        // Every ledge of the way is seen from where the player stands, whatever carries the others.
-        val eye = P3(0f, 0.45f, 0.79f); val way = level.legs.flatMap { it.way }.toSet()
-        for (s in shelves) if (s.spec.key in way) {
-            val p = s.world(0f, 0f, 0.03f); val e = (eye - p).unit(); val side = P3(e.z, 0f, -e.x).unit(); val up = e.cross(side); val k = Cut()
+        // Where another ledge hangs close over the line from a ledge to the player's eye, its bracket leaves that line free.
+        val eye = P3(0f, 0.45f, 0.79f)
+        for (s in shelves) {
+            val p = s.world(0f, 0f, 0.03f); val e = (eye - p).unit()
+            if (shelves.none { val q = it.c - p; val t = q dot e; it !== s && "sight ${it.spec.key}" !in ban && t in 0.04f..0.40f && it.c.to(p + e * t) < 0.10f && it.c.y > p.y + e.y * t }) continue
+            val side = P3(e.z, 0f, -e.x).unit(); val up = e.cross(side); val k = Cut()
             k.through(e, p + e * 0.34f); k.through(e * -1f, p); k.through(side, p + side * 0.021f); k.through(side * -1f, p - side * 0.021f); k.through(up, p + up * 0.021f); k.through(up * -1f, p - up * 0.021f)
             tight += k.block(); air += k.block()
         }
@@ -219,7 +221,9 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         s.cut(k, 0f, 0f, 1f, TOP); s.cut(k, 0f, 1f, 0f, hf); s.cut(k, 1f, 0f, -r(0.10f, 0.35f), w); s.cut(k, -1f, 0f, -r(0.10f, 0.35f), w)
         // Two faces that meet in an edge off the middle, each going in at its own slant.
         s.cut(k, t0, 1f, -r(0.10f, 0.26f), hf + t0 * nose + 0.007f); s.cut(k, -t1, 1f, -r(0.10f, 0.26f), hf - t1 * nose + 0.007f)
-        s.cut(k, 1f, 1f, -0.2f, w + hf - 0.030f); s.cut(k, -1f, 1f, -0.2f, w + hf - 0.026f); s.cut(k, 0f, -1f, 0.6f, hb + 0.03f)
+        s.cut(k, 1f, 1f, -0.2f, w + hf - 0.030f); s.cut(k, -1f, 1f, -0.2f, w + hf - 0.026f)
+        // Back into its own wall: a rope that passes under the ledge may cut every arm, but not this.
+        s.cut(k, 0f, -1f, 0.3f, hb + 0.070f)
         s.cut(k, r(-0.5f, 0.5f), 0.9f, -1f, d + 0.4f * hf)
         ribs += k.block()
         // What carries it, part of the mountain's own rough rock: a column to the ground or an arm back into the rock, whichever is
@@ -328,7 +332,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             if (by >= 0.07f) { tight += k.block(); bores += k.block() }
             else if (by >= 0.045f) {
                 // Close by another ledge only the rope itself gets through, so that the ledge keeps its bracket.
-                val o = Cut(); o.through(run, m + run * h); o.through(run * -1f, m - run * h); o.through(side, m + side * 0.018f); o.through(side * -1f, m - side * 0.018f); o.through(up * -1f, m - up * 0.017f); o.through(up, m + up * 0.04f)
+                val o = Cut(); o.through(run, m + run * h); o.through(run * -1f, m - run * h); o.through(side, m + side * 0.0135f); o.through(side * -1f, m - side * 0.0135f); o.through(up * -1f, m - up * 0.0135f); o.through(up, m + up * 0.032f)
                 tight += o.block()
             }
             // And nothing of the mountain stands between the rope and the player.

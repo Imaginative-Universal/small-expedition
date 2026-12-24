@@ -25,7 +25,7 @@ internal class Patch(cap: Int, centre: Vector3, half: Vector3, name: String) : D
  * a hair above it in the lamp's tones, which mix back to the night at the rim. A change of colour, not of light. Where the
  * look meets nothing the pool stays on the rock nearest to it. All in the mountain's frame inside; told and asked in the root's.
  */
-internal class Pool(private val rock: Massif, private val m: RockMesh, private val stand: Stand) {
+internal class Pool(private val rock: Massif, private val m: RockMesh, private val stand: Stand, private val band: ByteArray) {
     private val c = cos(stand.yaw); private val s = sin(stand.yaw)
     private val night = Tint().set(Sky.Night).rgb; private val lamp = Tint().lamp().rgb
     /** The middle of each facet and how far its corners are from it. */
@@ -79,7 +79,7 @@ internal class Pool(private val rock: Massif, private val m: RockMesh, private v
             val nx = m.normal[f * 3]; val ny = m.normal[f * 3 + 1]; val nz = m.normal[f * 3 + 2]
             if ((ex - mid[o]) * nx + (ey - mid[o + 1]) * ny + (ez - mid[o + 2]) * nz < -0.04f) continue
             for (k in 0..2) { a[k * 3] = m.pos[f * 9 + k * 3] + nx * UP; a[k * 3 + 1] = m.pos[f * 9 + k * 3 + 1] + ny * UP; a[k * 3 + 2] = m.pos[f * 9 + k * 3 + 2] + nz * UP }
-            split(to, (m.paint[f] * 4 + m.band[f]) * 3, Tint.open(m.shade[f * 3]), a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], 0)
+            split(to, (m.paint[f] * 4 + band[f]) * 3, Tint.open(m.shade[f * 3]), a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], 0)
         }
     }
 

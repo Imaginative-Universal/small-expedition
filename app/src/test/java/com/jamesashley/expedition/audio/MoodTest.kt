@@ -16,8 +16,8 @@ class MoodTest {
         override val walked = 0f; override val ropeT = 0f; override val grip = 1f; override val left = 1f; override val cheer = 0f
         override val wave = 0f; override val pointing: P3? = null; override val gazing: P3? = null; override val front = false
     }
-    private class Fake(override val climbers: List<Climber>, sky: Sky? = null, override val result: Result? = null) : Run {
-        override val level = sky?.let { Level(1, "test", emptySet(), it, 1, listOf(LedgeSpec("camp", P3(0f, CAMP, 0f))), emptyList(), emptyList()) }
+    private class Fake(override val climbers: List<Climber>, sky: Sky? = null, override val result: Result? = null, legs: List<Leg> = emptyList(), override val leg: Int = 0) : Run {
+        override val level = sky?.let { Level(1, "test", emptySet(), it, 1, listOf(LedgeSpec("camp", P3(0f, CAMP, 0f))), emptyList(), legs) }
         override val anchors = listOf(Ledge(P3(0f, CAMP, -0.5f)))
         override val phase = Phase.Climb; override val time = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f
         override val coilOn = anchors[0]; override val ropes = emptyList<Rope>(); override val pull: Pull? = null; override val hover: Hover? = null
@@ -47,6 +47,12 @@ class MoodTest {
         assertEquals(Scene.Storm to setOf(Part.PULSE, Part.DRONE, Part.SHARDS), heard(Fake(party(3), Sky.Storm)))
         val hob = heard(Fake(party(3, 7), Sky.Storm)).second
         assertTrue("the tune comes back with Hob", Part.ZITHER in hob && Part.PULSE in hob && Part.SHARDS !in hob)
+    }
+
+    @Test fun the_light_and_the_music_follow_the_stretch() {
+        val legs = listOf(Leg("a", 1f, listOf("a"), sky = Sky.Night), Leg("b", 1f, listOf("b"), sky = Sky.Storm), Leg("c", 1f, listOf("c")), Leg("camp", 1f, listOf("camp"), flag = false, sky = Sky.Dawn))
+        assertEquals(listOf(Scene.Night, Scene.Storm, Scene.Storm, Scene.Home), legs.indices.map { heard(Fake(party(6, 7), Sky.Noon, legs = legs, leg = it)).first })
+        assertTrue("the way home has the tune", Part.TUNE in heard(Fake(party(6, 7), Sky.Noon, legs = legs, leg = 3)).second)
     }
 
     @Test fun the_summit_is_everyone_once_and_then_settles() {

@@ -77,7 +77,8 @@ private fun rawMesh(name: String, quads: Int, dynamic: Boolean, box: BoundingBox
 /**
  * All figures in one mesh of at most [cap] quads, written anew each frame without the faces that look away: one entity,
  * one upload, no parts to come apart. [centre] and [half]: a box round everywhere they can be, for the SDK's culling.
- * [near]: only that many, the nearest, are drawn whole; the others without their smallest pieces.
+ * While all of them only stand and breathe ([Figure.resting]) and nobody is close, every other frame is neither written nor
+ * sent: the mesh keeps the one before. [near]: only that many, the nearest, are drawn whole; the others without their smallest pieces.
  */
 class OneMesh(private val root: Entity, cap: Int, centre: Vector3, half: Vector3, private val near: Int = Int.MAX_VALUE) : FigureDraw {
     private val batch = Batch(cap)
@@ -96,18 +97,21 @@ class OneMesh(private val root: Entity, cap: Int, centre: Vector3, half: Vector3
     // The renderer goes round several copies of the mesh: what was drawn lately and is not now must be blanked in each.
     private val past = IntArray(4); private var at = 0; private var whole = 4
     private var holdUntil = Long.MIN_VALUE; private var gone = false
+    /** The last frame was left out; and how many figures the last one sent had. */
+    private var skipped = false; private var sentOf = 0
     private val far = FloatArray(16); private val list = arrayOfNulls<Figure>(16); private var n = 0
     private var ex = 0f; private var ey = 0f; private var ez = 0f
 
     override fun begin(eye: Vector3) { batch.begin(); ex = eye.x; ey = eye.y; ez = eye.z; batch.eye(ex, ey, ez); writeNs = 0; n = 0 }
 
     override fun add(f: Figure) {
-        if (near == Int.MAX_VALUE) { val t = System.nanoTime(); f.write(batch); writeNs += System.nanoTime() - t; return }
         if (n < list.size) { list[n] = f; far[n] = (f.x - ex) * (f.x - ex) + (f.y - ey) * (f.y - ey) + (f.z - ez) * (f.z - ez); n++ }
     }
 
     override fun end(): Boolean {
         val t = System.nanoTime()
+        var rest = whole == 0 && n > 0 && !skipped && sentOf == n; for (i in 0 until n) if (!list[i]!!.resting || far[i] < CLOSE * CLOSE) rest = false
+        skipped = rest; if (rest) { callNs = 0; bytes = 0; return true }
         for (i in 0 until n) { var before = 0; for (j in 0 until n) if (far[j] < far[i] || far[j] == far[i] && j < i) before++; list[i]!!.write(batch, before >= near) }
         val count = batch.count; var used = count
         for (h in past) used = max(used, h)
@@ -121,7 +125,7 @@ class OneMesh(private val root: Entity, cap: Int, centre: Vector3, half: Vector3
         callNs = System.nanoTime() - t1
         // As in the kit's Dyn: a call that waited means the renderer has no free copy; let it be for a moment.
         if (callNs > 100_000_000L) { holdUntil = System.nanoTime() + 200_000_000L; Log.w(Kit.TAG, "figures: upload blocked ${callNs / 1_000_000} ms (ok=$ok)") }
-        if (ok) { bytes = floats * 4; past[at] = count; at = (at + 1) and 3; if (whole > 0) whole-- }
+        if (ok) { bytes = floats * 4; past[at] = count; at = (at + 1) and 3; if (whole > 0) whole--; sentOf = n }
         return ok
     }
 
@@ -129,6 +133,8 @@ class OneMesh(private val root: Entity, cap: Int, centre: Vector3, half: Vector3
         if (gone) return
         gone = true; runCatching { entity.removeFromParent() }; runCatching { mesh.close() }; runCatching { mat.close() }
     }
+
+    private companion object { /** Nearer to the eye than this, m, a hop at half the rate could be seen. */ const val CLOSE = 0.5f }
 }
 
 /**
