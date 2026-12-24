@@ -230,6 +230,8 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         return beads.count { over(it) } + 2 * heads.count { over(it) }
     }
 
+    /** Whether the climb needs this place free: ropes, the air of ledges. */
+    fun needed(x: Float, y: Float, z: Float) = air.any { it.at(x, y, z) < 0.010f } || tight.any { it.at(x, y, z) < 0.010f }
     private fun airy(p: P3, room: Float) = air.any { it.at(p.x, p.y, p.z) < room }
 
     /** A ridge from [a] to [b], falling steeply to both sides; lower where it would run into the air of the climb. */

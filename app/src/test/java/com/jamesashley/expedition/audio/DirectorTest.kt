@@ -26,7 +26,14 @@ class DirectorTest {
         val names get() = all.drop(from).map { it.sound.label }.toSet()
     }
     private object Head : Ear { override val x = 0f; override val y = 0f; override val z = 0f; override val yaw = 0f }
-    private object Still : Player { override val pass = 0; override fun cue(wait: Float) {}; override fun feed(gains: FloatArray, level: Float) {} }
+    private object Still : Player { override val pass = 0; override fun cue(wait: Float, hush: Float) {}; override fun strike(p: Piece?, wait: Float) {}; override fun feed(gains: FloatArray, level: Float) {} }
+    /** Writes down what the music is told. */
+    private class Desk : Player {
+        val struck = ArrayList<Pair<Piece?, Float>>(); var cued = -1f; var loud = FloatArray(0); var level = 0f; override var pass = 0
+        override fun cue(wait: Float, hush: Float) { cued = wait }; override fun strike(p: Piece?, wait: Float) { struck += p to wait }
+        override fun feed(gains: FloatArray, level: Float) { loud = gains; this.level = level }
+    }
+    private class Play : Show { override var scene = 0; override var sceneT = 0f; val deeds = HashMap<Int, Idle>(); val at = HashMap<Int, Float>(); override fun idle(who: Int) = deeds[who]; override fun idleT(who: Int) = at[who] ?: 0f }
 
     private class Ledge(override val id: Int, override val at: P3, override val key: String) : Anchor {
         override val kind = AnchorKind.Stone; override val normal = P3.UP; override val real = false; override val flag = 0; override val planted = false
@@ -41,7 +48,7 @@ class DirectorTest {
         override var anchors: List<Anchor> = listOf(Ledge(0, P3(0f, 0f, -0.5f), "camp")); override var palm: Palm? = null; override var basket: Basket? = null
         override var gust = Gust(GustStage.None, 0f, 1, 0f); override var result: Result? = null
         override val phase = Phase.Climb; override val time = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f
-        override val coilOn get() = anchors[0]; override val ropes = emptyList<Rope>(); override val pull: Pull? = null; override val hover: Hover? = null; override val cue: Cue? = null
+        override val coilOn get() = anchors[0]; override val ropes = emptyList<Rope>(); override val pull: Pull? = null; override val hover: Hover? = null; override var cue: Cue? = null
         override fun way(flag: Int) = emptyList<Anchor>()
         override fun drain(to: MutableList<Event>) {}
         fun soul(i: Int) = climbers[i] as Soul
@@ -55,7 +62,7 @@ class DirectorTest {
         is Event.TooSteep -> Snd.GROAN; is Event.TakenBack -> Snd.TAKEBACK; is Event.SteppedOn -> Snd.SNAP; is Event.FlagShown -> Snd.FLUTTER
         is Event.FlagPlanted -> Snd.HORN; is Event.GustWarn -> null; is Event.GustBlow -> Snd.GUST; is Event.GustEnd -> null // the wind itself: below
         is Event.Slipped -> Snd.YELP; is Event.Rescued -> Word.THANKS.by(e.climber); is Event.Fell -> Snd.TUMBLE; is Event.Waved -> Word.HELLO.by(e.climber)
-        is Event.DuskWarn -> Snd.BELL; is Event.Done -> if (e.result.dusk) Snd.GENTLE else Snd.WARM; is Event.Zipped -> Word.WHOOP.by(e.climber); is Event.Caught -> Snd.PAT
+        is Event.DuskWarn -> Snd.BELL; is Event.Done -> if (e.result.dusk) Snd.GENTLE else Word.JOY.by(0) /* and the band: below */; is Event.Zipped -> Word.WHOOP.by(e.climber); is Event.Caught -> Snd.PAT
         is Event.SteppedOnPalm -> Snd.PAT; is Event.SteppedOffPalm -> Snd.PAT; is Event.Ice -> arrayOf(Snd.ICE_GROAN, Snd.ICE_CRACK, Snd.ICE_FALL)[e.stage]
         is Event.Hauled -> if (e.up) Snd.RATCHET else Snd.SLIPBACK; is Event.Wasted -> null /* ticks while it pulses: below */; is Event.Found -> Snd.FOUND
     }
@@ -71,7 +78,7 @@ class DirectorTest {
                 val b = Book(); val r = Fake(); for (c in r.climbers) (c as Soul).at = p; val d = Director(b, Head, Still) {}
                 d.climb(r, listOf(e), DT); repeat(90) { d.climb(r, emptyList(), DT) }
                 val s = sound(e)!!; val heard = b[s]; assertNotNull("${e::class.java.simpleName} is silent", heard)
-                if (s !== Snd.WARM && s !== Snd.GENTLE) assertTrue("${s.label} from the wrong side: ${heard!!.pan}", heard.pan * side > 0.1f)
+                if (s !== Snd.GENTLE) assertTrue("${s.label} from the wrong side: ${heard!!.pan}", heard.pan * side > 0.1f)
             }
         }
     }
@@ -126,6 +133,52 @@ class DirectorTest {
         run.climbers = List(7) { Soul(it) }
         for (i in 0..6) go(0.5f, Event.SteppedOnPalm(run.anchors[0].at, i))
         for (i in 0..5) assertNotNull(book[Word.THANKS.by(i)]); assertNotNull(book[Word.JOY.by(6)])
+    }
+
+    private fun mountain(id: Int, sky: Sky, vararg legs: Leg) = Level(id, "t", emptySet(), sky, 1, listOf(LedgeSpec("camp", P3(0f, 0f, -0.5f))), emptyList(), legs.toList())
+    private val won = Result(1, BooleanArray(7) { true }, 0f, 9f, false)
+
+    @Test fun every_summit_has_its_own_bars_and_the_theme_comes_after_them() {
+        for (id in 1..8) for (walk in floatArrayOf(0.05f, 0.9f)) {
+            val band = Desk(); val r = Fake(); val show = Play(); val d = Director(Book(), Head, band) {}; r.climbers = List(7) { Soul(it) }
+            fun step(n: Int, vararg e: Event) { d.climb(r, e.toList(), DT, show); repeat(n - 1) { if (show.scene > 0) show.sceneT += DT; d.climb(r, emptyList(), DT, show) } }
+            step(10); band.struck.clear(); r.result = won; step(130, Event.FlagPlanted(P3.ZERO, 1, 2), Event.Done(P3.ZERO, won)); assertEquals(listOf(Piece.UP), band.struck.map { it.first }); assertEquals("nothing holds the fanfare down", 1f, band.level, 0.01f)
+            show.scene = id; show.sceneT = -walk; step(300)
+            val p = Piece.of(id); assertEquals(2, band.struck.size); assertEquals(p, band.struck[1].first); assertEquals(walk, band.struck[1].second, 0.02f); assertEquals(walk + (p?.let { it.seconds + 0.4f } ?: 0f), band.cued, 0.02f)
+            assertEquals("all seven sing on the last summit", id == 8, band.loud[Part.CHOIR.ordinal] > 0f); if (id == 4 || id == 6) assertEquals("no horn", 0f, band.loud[Part.HORN.ordinal], 0f)
+            show.scene = 0; step(60); assertEquals("broken off: nothing begins again", 2, band.struck.size)
+        }
+    }
+
+    @Test fun without_music_the_summit_still_has_its_fanfare() { Mix.music = 0f; try { go(3f, Event.Done(P3.ZERO, won)); assertNotNull(book[Snd.WARM]) } finally { Mix.music = 1f } }
+
+    /** After the storm: no horn over it, the bells of the light, and the theme when it has reached the camp. */
+    @Test fun the_morning_after_the_storm_is_the_bands() {
+        val band = Desk(); val b = Book(); val r = Fake(); val d = Director(b, Head, band) {}
+        val storm = Leg("a", 1f, listOf("a"), sky = Sky.Storm); val home = Leg("camp", 1f, listOf("camp"), flag = false, sky = Sky.Dawn)
+        r.level = mountain(8, Sky.Night, Leg("a", 1f, listOf("a")), storm, home); r.leg = 1; d.climb(r, emptyList(), DT); band.struck.clear()
+        r.leg = 2; d.climb(r, listOf(Event.FlagPlanted(P3.ZERO, 1, 2)), DT); repeat(180) { d.climb(r, emptyList(), DT) }
+        assertEquals(listOf<Pair<Piece?, Float>>(Piece.LIGHT to 0f), band.struck); assertEquals(DAWN, band.cued, 0f); assertEquals(null, b[Snd.HORN]); assertNotNull(b[Snd.FLUTTER]); assertNotNull(b[Word.JOY.by(3)]); assertEquals(1f, band.level, 0.01f)
+    }
+
+    private fun waits(vararg who: Pair<Int, Idle>, seconds: Float = 8f, d: Director = director, r: Run = run): Int { val from = book.all.size; val s = Play(); for ((i, x) in who) s.deeds[i] = x; var t = -0.2f; while (t < seconds) { for ((i, _) in who) s.at[i] = t; d.climb(r, emptyList(), DT, s); t += DT }; return book.all.drop(from).count { p -> Idle.values().any { it.snd === p.sound } } }
+
+    @Test fun each_pastime_is_heard_once_quietly_from_where_they_stand() {
+        for (x in Idle.values()) { run.soul(2).at = P3(0.4f, 0f, -0.4f); assertEquals("$x", 1, waits(2 to x)); val p = book[x.snd]!!; assertTrue("$x: ${p.pan}", p.pan > 0.1f); assertTrue("$x: ${p.volume}", p.volume < 0.23f) }
+    }
+
+    @Test fun two_pastimes_are_never_heard_within_four_seconds() { assertEquals(1, waits(1 to Idle.Tea, 2 to Idle.Nap, 3 to Idle.Balance)); assertEquals(1, waits(1 to Idle.Tea)) }
+
+    @Test fun a_pastime_is_silent_when_something_matters() {
+        run.cue = Cue(CueKind.GhostHand, P3.ZERO, P3.ZERO); assertEquals("a hint", 0, waits(1 to Idle.Tea)); run.cue = Cue(CueKind.Coil, P3.ZERO); assertEquals("the coil only glows", 1, waits(1 to Idle.Tea)); run.cue = null
+        run.soul(4).state = ClimberState.Dangle; assertEquals("a call for help", 0, waits(1 to Idle.Tea)); run.soul(4).state = ClimberState.Wait
+        run.gust = Gust(GustStage.Warn, 1f, 1, 0f); assertEquals("wind", 0, waits(1 to Idle.Tea)); run.gust = Gust(GustStage.None, 0f, 1, 0f)
+        run.result = won; assertEquals("the summit", 0, waits(1 to Idle.Tea))
+    }
+
+    @Test fun whoever_is_called_away_stops_snoring() {
+        val s = Play(); s.deeds[5] = Idle.Nap; var t = 1f; repeat(30) { s.at[5] = t; director.climb(run, emptyList(), DT, s); t += DT }
+        assertTrue(book[Snd.SNORE]!!.volume > 0f); s.deeds.clear(); director.climb(run, emptyList(), DT, s); assertEquals(0f, book[Snd.SNORE]!!.volume, 0f)
     }
 
     /** The host does not call the game under the menu: what was still to come must not come by itself, and comes after. */

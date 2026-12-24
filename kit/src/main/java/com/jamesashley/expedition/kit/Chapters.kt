@@ -66,6 +66,8 @@ abstract class Game : FuiScene() {
     open fun always(dt: Float) {}
     /** The chapter to start in: the saved one. Override to always start at the title. */
     open fun first(): Int = Save.int("chapter", 0).coerceIn(0, chapters.size - 1)
+    /** Chapter [i] could not be built: where to go instead. The menu works in any case. */
+    open fun failed(i: Int) { if (i != 0) go(0) }
     /** Whether reaching chapter [i] is saved as progress (false for a title or an ending). */
     open fun saves(i: Int) = true
 
@@ -117,10 +119,11 @@ abstract class Game : FuiScene() {
         if (saves(i)) Save.put("chapter", i)
         ctx.scope.launch {
             val t0 = System.nanoTime()
-            runCatching { next.build() }.onFailure { Log.e(Kit.TAG, "chapter ${next.name} build failed", it) }
+            val failed = runCatching { next.build() }.onFailure { Log.e(Kit.TAG, "chapter ${next.name} build failed", it) }.isFailure
             Log.i(Kit.TAG, "chapter %d %s built in %.0f ms".format(i, next.name, (System.nanoTime() - t0) / 1e6))
             if (atLaunch) Dyn.easeIn(1.5f)
-            building = false; live = true
+            building = false; live = !failed
+            if (failed) failed(i)
         }
     }
 

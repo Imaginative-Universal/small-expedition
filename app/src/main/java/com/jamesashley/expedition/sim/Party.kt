@@ -70,7 +70,7 @@ internal class Walker(override val id: Int, flags: Int = 3) : Climber {
  */
 internal open class Party(protected val w: World, private val eyeNow: () -> P3, private val planted: (Ledge, Walker) -> Unit) {
     /** An array, so that the many loops over it make no iterators; [climbers] is the same as a list. */
-    var all = Array(6) { Walker(it, w.last) }; protected set
+    var all = Array(6) { Walker(it, w.last) }; internal set
     var climbers: List<Walker> = all.asList(); protected set
     lateinit var weather: Weather
     protected val tu = w.tu

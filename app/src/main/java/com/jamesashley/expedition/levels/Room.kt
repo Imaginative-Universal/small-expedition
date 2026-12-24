@@ -28,15 +28,15 @@ internal fun Level.heads(ledge: String): List<P3> {
 }
 /** Whether they are seen, when [free] says which of [heads] are: two heads of three, and one of the middles (as film/Judge.kt asks). */
 internal fun Level.seen(ledge: String, free: (P3) -> Boolean): Boolean { val h = heads(ledge); return h.take(3).count(free) >= 2 && h.drop(3).any(free) }
-/** The ledges of the ways that the rock's shape hides from [eye]. The shape is a few millimetres off the Massif: the tests ask that. */
-internal fun hidden(p: Page, eye: P3 = Bounds().eye): List<String> {
+/** The ledges of the ways, or those [of] them, that the rock's shape hides from [eye]. The shape is a few millimetres off the Massif: the tests ask that. */
+internal fun hidden(p: Page, eye: P3 = Bounds().eye, of: List<String> = (listOf(p.level.camp.key) + p.level.legs.flatMap { it.way }).distinct()): List<String> {
     val s = Shape(p.level)
     fun free(h: P3): Boolean {
         val d = eye.to(h); val u = (eye - h).unit(); var t = 0.004f
         while (t < d - 0.2f) { val q = h + u * t; val far = s.focus(q.x, q.y, q.z, 0.03f); val g = if (far != 0f) far else s.at(q.x, q.y, q.z); if (g < -0.001f) return false; t += maxOf(g * 0.7f, 0.004f) }
         return true
     }
-    return (listOf(p.level.camp.key) + p.level.legs.flatMap { it.way }).distinct().filter { !p.level.seen(it, ::free) }
+    return of.filter { !p.level.seen(it, ::free) }
 }
 /** A head and a middle over the ledge's top, metres. */
 private const val HEAD = 0.020f; private const val MIDDLE = 0.012f

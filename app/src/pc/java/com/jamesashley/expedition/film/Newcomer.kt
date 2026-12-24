@@ -35,7 +35,7 @@ internal class Newcomer(run: Run, hands: Hands, step: (Float) -> Unit, foot: P3,
             is Event.TooSteep -> { knows.red++ }
             is Event.Fell -> slip("somebody falls", "")
             is Event.Ice -> if (e.stage == 2 && run.climbers.any { it.state == ClimberState.Fall }) slip("the ice falls with somebody on it", "")
-            is Event.Wasted -> slip("a rope is in the way and is marked", "")
+            is Event.Wasted -> slip(if (Idea.Ice in level.ideas) "a rope pulses, to be taken back (on ice that is part of the way)" else "a rope is in the way and is marked", "")
             is Event.FlagPlanted, is Event.SteppedOn -> settle()
             else -> {}
         }

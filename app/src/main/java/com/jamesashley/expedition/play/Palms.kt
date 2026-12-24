@@ -7,59 +7,29 @@ import com.jamesashley.expedition.kit.platform.HandPose
 import com.jamesashley.expedition.sim.Hands
 import com.jamesashley.expedition.sim.P3
 import kotlin.math.exp
-import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * The open palms the party can walk on (rule Palm): read from the hands' skeletons ([PalmRead]; `ctx.skeleton` must be on),
- * or the carved hand of the gaze way ([wood]). Feeds [Hands.palm] for both hands every frame.
+ * The open palms the party can walk on (rule Palm): read from the hands' skeletons ([PalmRead]; `ctx.skeleton` must be on).
+ * Feeds [Hands.palm] for both hands every frame.
  */
 class Palms(private val ctx: SceneContext) {
     /** What was read of each hand (0 left, 1 right), for the view and the log. */
     val read = arrayOf(PalmRead(), PalmRead())
-    /**
-     * Where the carved wooden hand is wanted (the middle of its palm), or null when it is put away. It glides there no
-     * faster than climbers can stand, and shows itself in the place of a hand that holds no palm out ([woodHand]).
-     */
-    var wood: P3? = null
-    /** Where the carved hand is now. */
-    var woodAt: P3? = null
-        private set
-    /** The hand it stands in for, or -1. */
-    var woodHand = -1
-        private set
-    private var speed = 0f
     private var said = 0f
 
     /** Each frame, before the simulation's step. */
     fun feed(to: Hands, dt: Float) {
         for (k in 0..1) { val p = ctx.poses[k]; read[k].update(p, dt) }
-        glide(dt)
         for (k in 0..1) {
             val r = read[k]
-            if (k == woodHand) to.palm(k, woodAt, P3.UP, 1f) else to.palm(k, if (r.on) r.at else null, r.normal, if (r.on) r.flat else 0f)
+            to.palm(k, if (r.on) r.at else null, r.normal, if (r.on) r.flat else 0f)
         }
         said += dt
         if (said >= 1f) {
             said = 0f
             for (k in 0..1) if (ctx.poses[k].tracked) read[k].let { r -> Log.i(Kit.TAG, "pose: palm $k ${if (r.on) "OPEN" else "no"} open %.2f level %.2f flat %.2f, curls %s, pinch %.2f, up %.2f, %.2f m/s".format(r.open, r.level, r.flat, ctx.poses[k].curl.joinToString(" ") { "%.2f".format(it) }, ctx.poses[k].pinch[0], ctx.poses[k].normal.y, r.speed)) }
         }
-    }
-
-    private fun glide(dt: Float) {
-        val want = wood
-        if (want == null) { woodAt = null; woodHand = -1; speed = 0f; return }
-        if (woodHand < 0 || read[woodHand].on) woodHand = if (!read[0].on) 0 else if (!read[1].on) 1 else -1
-        val at = woodAt; if (at == null) { woodAt = want; return }
-        val d = want - at; val far = d.len(); if (far < 0.0005f) { speed = 0f; return }
-        // Eases off as well as on: it stops on the place, not past it.
-        speed = min(min(speed + SPEED * dt / 0.3f, SPEED), sqrt(2f * SPEED / 0.3f * far))
-        woodAt = at + d * min(1f, speed * dt / far)
-    }
-
-    private companion object {
-        /** Metres a second. */
-        const val SPEED = 0.30f
     }
 }
 

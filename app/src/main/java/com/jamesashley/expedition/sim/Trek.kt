@@ -162,7 +162,8 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         // The next rope, or the hand, starts where they gather, not where the stretch began.
         if (!through) { 
             // A rope from where they stand if there is enough for it, though it may be cheaper from a ledge they have left; else they go back there.
-            todo = onward.first(gather); byHand = todo?.let { onward.carry[it.first.ix] } == true
+            val page = page(gather)
+            if (page != null) { todo = page.first; byHand = page.second } else { todo = onward.first(gather); byHand = todo?.let { onward.carry[it.first.ix] } == true }
             // Before anybody walks back, a rope that is too steep is tugged at and comes off.
             val steep = w.ropes.any { r -> (r.a === gather || r.b === gather) && barred(r, gather) && !r.waste }
             if (steep && todo?.first !== gather) { todo = null; byHand = false }
@@ -258,6 +259,21 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         }
         onward = sight; return main
     }
+    /**
+     * The next hop of the level's own way from [from], and whether the palm does it; null: they are not on it, or it is no longer open
+     * with the rope there is. It comes before a way that would take less rope: it is what the expedition is about.
+     */
+    private fun page(from: Ledge): Pair<Pair<Ledge, Ledge>, Boolean>? {
+        val way = w.ways[leg + 1]; val i = if (from === start) 0 else way.indexOf(from) + 1; if (i >= way.size || i == 0 && from !== start) return null
+        val hand = carry.on && helped; val have = (if (frost.on) w.coil else coming) + Outlook.SLACK
+        fun rope(a: Ledge, b: Ledge) = if (outlook.may(a, b)) Hang.length(a.at, b.at, tu) else FAR
+        fun palm(a: Ledge, b: Ledge) = hand && holds(a) && holds(b) && a.at.to(b.at) <= tu.palmFar
+        val to = way[i]; if (w.joined(from, to) || !holds(from) || !holds(to)) return null
+        // What the hops after this one take at least.
+        var rest = 0f; for (k in i + 1 until way.size) { val a = way[k - 1]; val b = way[k]; if (w.joined(a, b) || palm(a, b)) continue; val c = rope(a, b); if (c > have) return null; if (!frost.on) rest += c }
+        if (rope(from, to) + rest <= have) return (from to to) to false
+        return if (rest <= have && palm(from, to)) (from to to) to true else null
+    }
     /** The sight that holds at the place they gather. */
     private var onward = outlook.Sight(0)
     /** How the climb goes on from [to], the end of [r], without going back over [r]; null: not with the rope there is. */
@@ -338,15 +354,19 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         var to: Ledge? = null; var near = tu.gazeWide
         for (a in w.anchors) { val d = angle(eye, l, a.at); if (d <= near && holds(a)) { near = d; to = a } }
         if (to == null || to !== p.from && !carry.waits(p.from)) return false
+        // A rope pulled out and brought back is a rope thought better of, not a call.
+        if (p.left && to === p.from) return false
         end(p); carry.call(to); return true
     }
 
     // ---- hints ----
 
+    override val home: Anchor? get() = if (w.phase == Phase.Climb && !now.flag && !over) w.goal else null
+
     override val idling get() = w.phase == Phase.Climb && (todo?.let { can(it) } == true || pullNow) && !carry.busy && w.ropes.none { it.waste }
     /** Nothing but the basket is missing. */
     internal val pullNow get() = now.basket && !over && todo == null && hoist?.open == true
-    override val patience get() = if (groans) tu.iceIdle else if (tied) tu.trekIdle else tu.idleHint
+    override val patience get() = if (groans) tu.iceIdle else if (home != null) tu.homeIdle else if (tied) tu.trekIdle else tu.idleHint
 
     /** The player can do nothing more until they are over: the next rope is theirs that they still walk on. */
     internal val held get() = !through && !byHand && todo?.let { !can(it) } == true
@@ -355,21 +375,24 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     private fun can(n: Pair<Ledge, Ledge>) = holds(n.first) && holds(n.second) && (byHand || !w.joined(n.first, n.second) && outlook.may(n.first, n.second) && Hang.length(n.first.at, n.second.at, tu) <= w.left + Outlook.SLACK)
     override fun hint(): Cue? {
         if (w.phase != Phase.Climb) return null
+        carry.stuck?.let { at -> val g = w.goal; val to = todo?.second?.takeIf { g == null || g.at.to(at) > tu.palmFar } ?: g; if (to != null && pulling == null) return cue(CueKind.GhostHand, at, to.at, true) }
         if (pulling == null) for (r in w.ropes) if (r.waste) return cue(CueKind.Rope, restAt(r, 0.5f), null)
         weather.lesson?.let { if (!it.steady && party.hanging() == 0) return cue(CueKind.Rope, restAt(it, 0.5f), null) }
         for (c in party.all) if (c.state == ClimberState.Dangle && c.clock >= tu.hangHint) return cue(CueKind.Anchor, c.at, null)
         val next = todo
         if ((ghostHand || byHand && !carry.known) && pulling == null && !carry.busy && next != null && can(next)) return cue(CueKind.GhostHand, next.first.at, next.second.at, byHand)
         if (farewell && !carry.busy) { val g = w.goal!!.at; return cue(CueKind.GhostHand, g + P3(eye.x - g.x, 0f, eye.z - g.z).unit() * tu.palmTouch * 2f, g, true) }
-        if (pullNow && (ghostHand || !hoist!!.known)) hoist!!.shown.let { if (!it.held) return cue(CueKind.GhostHand, it.handle, it.handle + P3(0f, -STROKE, 0f)) }
+        if (pullNow && (ghostHand || !hoist!!.known)) hoist!!.shown.let { if (!it.held) return cue(CueKind.GhostHand, it.handle, it.handle + P3(0f, -tu.haulPull / tu.haulNotches * STROKE, 0f)) }
         for (c in party.all) if (c.dark && c.shade >= tu.lampHint && c.state == ClimberState.Freeze) return cue(CueKind.Anchor, c.at, null)
         for (c in party.all) if (c.stray >= tu.strayPulse) c.ledge?.let { return cue(CueKind.Anchor, it.at, null) }
+        // No flag to go to: the goal itself pulses until the ghost hand comes.
+        val h = home; if (h != null && !through && pulling == null) return cue(CueKind.Anchor, h.at, null)
         return if (!tied && pulling == null) cue(CueKind.Coil, w.coilOn.at, null) else null
     }
 
     private companion object {
         /** Pace to a hand that waits; the share of their pace that slopes leave them, about; metres over a ledge; a zip line's metres a second. */
-        const val HAND = 2.2f; /** A pull at the basket's handle as the ghost hand shows it, metres. */ const val STROKE = 0.2f; const val FLAT = 0.85f; const val ACROSS = 0.09f; const val RIDE = 0.4f
+        const val HAND = 2.2f; /** A pull at the basket's handle as the ghost hand shows it, in notches: a little more than the one it is to win. */ const val STROKE = 1.2f; const val FLAT = 0.85f; const val ACROSS = 0.09f; const val RIDE = 0.4f
         /** Level, across the player's view of the mountain, to the right. */
         fun acrossTo(level: Level, eye: P3): P3 {
             var x = 0f; var z = 0f; for (l in level.ledges) { x += l.at.x; z += l.at.z }

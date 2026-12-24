@@ -5,7 +5,7 @@ import com.jamesashley.expedition.sim.Run
 import com.jamesashley.expedition.sim.Sky
 
 /** What the music follows. */
-internal enum class Scene { Title, Camp, Climb, Night, Storm, Home, Summit, Dusk }
+internal enum class Scene { Title, Camp, Climb, Night, Storm, Home, Summit, Hushed, Seven, Dusk }
 
 /** How loud each [Part] should be for where the game is (design/sound-sheet.md, "Music"). Plain Kotlin; allocates nothing a frame. */
 internal class Mood {
@@ -15,13 +15,13 @@ internal class Mood {
 
     fun title() { scene = Scene.Title; clear(); put(Part.TUNE, 1f); put(Part.WALTZ, 0.85f); put(Part.REEDS, 0.45f) }
 
-    /** Any moment of a climb. [passes]: how often the theme has gone round since the summit. */
-    fun climb(run: Run, passes: Int) {
+    /** Any moment of a climb. [passes]: how often the theme has gone round since the summit; [found]: the summit's scene that was, 0 none. */
+    fun climb(run: Run, passes: Int, found: Int = 0) {
         val up = climbing(run)
         val result = run.result
         val sky = sky(run)
         show(when {
-            result != null -> if (result.dusk) Scene.Dusk else Scene.Summit
+            result != null -> if (result.dusk) Scene.Dusk else if (found == 8) Scene.Seven else if (found == 4 || found == 6) Scene.Hushed else Scene.Summit
             sky == Sky.Storm -> Scene.Storm
             sky == Sky.Night -> Scene.Night
             run.level?.legs?.getOrNull(run.leg)?.flag == false -> Scene.Home
@@ -52,6 +52,12 @@ internal class Mood {
             Scene.Summit -> if (passes < 1) {
                 put(Part.HORN, 1f); put(Part.TUNE, 0.75f); put(Part.ZITHER, 0.8f); put(Part.WALTZ, 1f); put(Part.REEDS, 1f); put(Part.ANSWER, 0.9f)
             } else { put(Part.ZITHER, 0.9f); put(Part.REEDS, 0.5f) }
+            // His rope, cut; half his ski: nobody blows a horn after that.
+            Scene.Hushed -> { put(Part.ZITHER, 0.7f); put(Part.REEDS, 0.45f) }
+            // Hob is found, seven for tea: everything there is, and all of them sing.
+            Scene.Seven -> if (passes < 1) {
+                put(Part.CHOIR, 1f); put(Part.HORN, 0.45f); put(Part.TUNE, 0.6f); put(Part.ZITHER, 0.7f); put(Part.WALTZ, 1f); put(Part.REEDS, 0.9f); put(Part.ANSWER, 0.8f)
+            } else { put(Part.TUNE, 0.5f); put(Part.ZITHER, 0.6f); put(Part.WALTZ, 0.7f); put(Part.REEDS, 0.5f) }
             Scene.Dusk -> put(Part.ZITHER, 0.6f)
         }
     }

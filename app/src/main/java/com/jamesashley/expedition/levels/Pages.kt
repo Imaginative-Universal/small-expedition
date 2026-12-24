@@ -61,11 +61,11 @@ internal object Pages {
     }
     val load = draw(7, "The Heavy Load", Sky.Dusk, Idea.Haul, Idea.Palm, Idea.Zip) {
         seed = 132
-        ledge("camp", -30, 7, 18); ledge("stair", 6, 20, 22); ledge("lip", -12, 31, 12); ledge("knob", 6, 48, 19); ledge("gallery", 26, 48, 18); snow("window", -32, 50, 16); ledge("crown", -8, 59, 4); ledge("hearth", 35, 26, 17); ledge("den", 15, 34, 4)
+        ledge("camp", -30, 7, 18); ledge("stair", 6, 16, 22); ledge("lip", -12, 31, 12); ledge("knob", 3, 46, 18); ledge("gallery", 36, 46, 13); snow("window", -32, 50, 16); ledge("crown", -8, 59, 4); ledge("hearth", 36, 19, 17); ledge("den", 16, 34, 8)
         peak(-8, 68, -10, -8, -8, 24); peak(22, 30, -6, 20, -4, 24)
-        leg(0.60f, "stair"); leg(0.45f, "lip", basket = true); leg(0.94f, "gallery crown"); leg(0.75f, "hearth"); leg(0.31f, "den")
-        red("lip-crown"); shut("camp-lip"); pays(3, "knob crown"); zip("crown-hearth"); haul = Haul("lip", "camp")
-        find = Find("campfire", "den"); diary = "A fire, still warm. He is close. Bram filled the kettle."
+        leg(0.60f, "stair"); leg(0.45f, "lip", basket = true); leg(0.66f, "hearth"); leg(0.36f, "den"); leg(0.80f, "gallery crown")
+        red("lip-crown"); shut("camp-lip den-crown"); pays(5, "knob crown"); zip("lip-hearth"); haul = Haul("lip", "camp")
+        find = Find("campfire", "crown"); diary = "A fire, still warm. He is close. Bram filled the kettle."
     }
     val seventh = draw(8, "The Seventh Climber", Sky.Storm, *Idea.values()) {
         seed = 206

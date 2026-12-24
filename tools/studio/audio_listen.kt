@@ -1,6 +1,8 @@
 package com.jamesashley.expedition.audio
 
+import com.jamesashley.expedition.figure.Cast
 import com.jamesashley.expedition.film.Bot
+import com.jamesashley.expedition.film.Models
 import com.jamesashley.expedition.film.Skill
 import com.jamesashley.expedition.film.Stage
 import com.jamesashley.expedition.levels.Pages
@@ -17,7 +19,7 @@ import kotlin.math.min
  * Whole expeditions as they sound, made on the PC (tools/studio/audio.sh listen): the film's bot plays the real simulation, the app's
  * own Director, Band and Fader answer it, and [Desk] stands where SoundPool stands. Not part of the app.
  *   check         plays all expeditions and says which events and sounds were heard; fails if an event was silent
- *   mix <folder>  first.wav (90 s) and storm.wav (60 s)
+ *   mix <folder>  first.wav (90 s), storm.wav (60 s), dawn.wav, summit1.wav .. summit8.wav, pastimes.wav
  */
 private const val FRAME = RATE / 60
 private const val DT = 1f / 60
@@ -26,11 +28,13 @@ private const val DT = 1f / 60
 private class Desk : Speaker {
     class Stream(val id: Int, val sound: Sound, val pcm: FloatArray, var l: Float, var r: Float, var rate: Float, val loop: Boolean, val rank: Int) { var at = 0.0; var nl = l; var nr = r }
     private val made = HashMap<Sound, FloatArray>(); val now = ArrayList<Stream>(); val last = HashMap<Sound, Float>(); private var next = 1
+    /** When each pastime was heard. */
+    val idles = ArrayList<Pair<Float, Sound>>()
     var clock = 0f; var stolen = 0; var most = 0; val count = LinkedHashMap<Sound, Int>()
     override fun ready(sound: Sound) = true
     override fun play(sound: Sound, volume: Float, pan: Float, rate: Float, gapMs: Long, loop: Boolean, priority: Int): Int {
         if (clock - (last[sound] ?: -9f) < gapMs / 1000f) return 0
-        last[sound] = clock
+        last[sound] = clock; if (Idle.values().any { it.snd === sound }) idles += clock to sound
         if (now.size >= 12) { val o = now.minWith(compareBy({ it.rank }, { it.id })); if (o.rank > priority) return 0; now.remove(o); stolen++ }
         val pcm = made.getOrPut(sound) { sound.render() }
         now.add(Stream(next, sound, pcm, side(volume, pan, -1), side(volume, pan, 1), rate, loop, priority)); most = maxOf(most, now.size); count[sound] = (count[sound] ?: 0) + 1
@@ -61,14 +65,21 @@ private class Head : Ear { var at = P3(0f, 0f, 0f); override val x get() = at.x;
 private class Deck : Player {
     val band = Band().apply { tune() }; private val fader = Fader(); private var level = 0f; private val out = FloatArray(FRAME * 2)
     override val pass get() = band.pass
-    override fun cue(wait: Float) = band.cue(wait)
+    /** What was struck, and when the band began it. */
+    val struck = ArrayList<Piece>()
+    override fun cue(wait: Float, hush: Float) = band.cue(wait, hush)
+    override fun strike(p: Piece?, wait: Float) { if (p != null) struck += p; band.strike(p, wait) }
     override fun feed(gains: FloatArray, level: Float) { band.want(gains); this.level = level }
     fun mix(to: FloatArray) { val a = fader.now; val b = fader.step(true, level, DT); band.render(out, FRAME); for (i in 0 until FRAME) { val g = a + (b - a) * (i + 1) / FRAME; to[i * 2] += out[i * 2] * g; to[i * 2 + 1] += out[i * 2 + 1] * g } }
 }
 
 /** One take: everything that plays goes to one strip. */
 private class Take(private val quiet: Boolean = false) {
-    val desk = Desk(); val head = Head(); val log = ArrayList<Pair<Float, String>>(); private val deck = Deck()
+    val desk = Desk(); val head = Head(); val log = ArrayList<Pair<Float, String>>(); val deck = Deck()
+    /** The figures, as in the app: their pastimes and the summit's scene. */
+    private val watch = Watch().apply { cast = Cast(Models.rigs) }
+    fun climb(run: Run, events: List<Event>) { watch.cast!!.step(run, DT, head.x, head.y, head.z); director.climb(run, events, DT, watch) }
+    val scene get() = watch.scene
     val director = Director(desk, head, deck) { log += desk.clock to it }
     private val parts = ArrayList<FloatArray>(); val clock get() = desk.clock
     fun frame() { val f = FloatArray(FRAME * 2); if (!quiet) deck.mix(f); desk.mix(f); if (!quiet) parts += f }
@@ -83,33 +94,41 @@ fun main(args: Array<String>) = if (args[0] == "check") check(args.drop(1).mapNo
 
 private fun play(id: Int, gaze: Boolean, skill: Skill, take: Take, seed: Int = 1, rocks: HashMap<Int, Massif>, each: (Stage, Bot, Take) -> Unit): Stage {
     val page = Pages.all.first { it.level.id == id }; val st = Stage(page, rocks.getOrPut(id) { Massif(page.level) })
-    st.play(gaze, skill, seed) { b -> take.head.at = b.eye; take.director.climb(st.run, b.fresh, DT); take.frame(); each(st, b, take) }
+    st.play(gaze, skill, seed) { b -> take.head.at = b.eye; take.climb(st.run, b.fresh); take.frame(); each(st, b, take) }
     return st
 }
 
+/** The climb is over, and they stand there: [seconds] more. */
+private fun stay(st: Stage, t: Take, seconds: Float) { val fresh = ArrayList<Event>(); val to = t.clock + seconds; while (t.clock < to) { st.run.step(DT); fresh.clear(); st.run.drain(fresh); t.climb(st.run, fresh); t.frame() } }
+
 private fun check(ids: List<Int>) {
     val rocks = HashMap<Int, Massif>(); val events = LinkedHashMap<String, Int>(); val states = LinkedHashMap<String, Int>(); val sounds = LinkedHashMap<Sound, Int>(); var most = 0; val silent = LinkedHashMap<String, Int>()
+    var pastimes = 0; val near = ArrayList<String>(); val scenes = ArrayList<String>()
     for (id in ids.ifEmpty { Pages.all.map { it.level.id } }) for ((gaze, skill) in listOf(false to Skill.average, true to Skill.clumsy)) {
         val take = Take(quiet = true); val waiting = ArrayList<Triple<Float, String, Sound>>()
         val st = play(id, gaze, skill, take, 1, rocks) { st, b, t ->
             for (c in st.run.climbers) states.merge(c.state.name, 1, Int::plus)
             // Every event's own sound must begin within a second and a half, or have begun just before (two at once are one).
-            for (e in b.fresh) { val n = e::class.java.simpleName; events.merge(n, 1, Int::plus); if (st.run.result == null || e is Event.Done) sound(e)?.let { waiting += Triple(t.clock, n, it) } }
+            for (e in b.fresh) { val n = e::class.java.simpleName; events.merge(n, 1, Int::plus); if (st.run.result == null || e is Event.Done) (if (e is Event.FlagPlanted && Mood.sky(st.run) == Sky.Dawn && id == 8) Snd.FLUTTER else sound(e))?.let { waiting += Triple(t.clock, n, it) } }
             waiting.removeAll { (at, n, s) -> val h = t.desk.last[s]; (h != null && h > at - 0.6f) || (t.clock - at > 1.5f).also { if (it) silent.merge("$n (${s.label})", 1, Int::plus) } }
         }
+        stay(st, take, 14f)
+        // The summit's own bars, and the pastimes: never two within four seconds.
+        val won = st.run.result?.dusk == false; val p = Piece.of(id); if (won && (p != null && p !in take.deck.struck || Piece.UP !in take.deck.struck || id == 8 && Piece.LIGHT !in take.deck.struck)) scenes += "$id ${if (gaze) "by looks" else "by hand"}: ${take.deck.struck}"
+        pastimes += take.desk.idles.size; take.desk.idles.zipWithNext().filter { (x, y) -> y.first - x.first < 3.98f }.forEach { near += "$id: $it" }; println("  pastimes heard: " + take.desk.idles.joinToString { "%s %.0f".format(it.second.label, it.first) } + "; bars: ${take.deck.struck}")
         for ((s, n) in take.desk.count) sounds.merge(s, n, Int::plus); most = maxOf(most, take.desk.most)
         println("expedition $id ${if (gaze) "by looks" else "by hand"}, $skill: %.0f s, ${take.desk.count.size} different sounds, ${take.desk.count.values.sum()} in all, at most ${take.desk.most} at once, ${take.desk.stolen} dropped; music ${take.log.filter { it.second.startsWith("music") }.joinToString { "%s %.0f".format(it.second.drop(7), it.first) }}".format(st.run.time))
     }
     println("events: " + events.entries.joinToString { "${it.key} ${it.value}" })
     val all = Event::class.java.declaredClasses.map { it.simpleName }.filter { it.isNotEmpty() && it != "Companion" }; println("events that never came: " + (all - events.keys).joinToString())
     println("states: ${states.keys.joinToString()}; never: ${(ClimberState.values().map { it.name } - states.keys).joinToString()}")
-    println("sounds never heard: " + (SOUNDS - sounds.keys).joinToString { it.label }); println("silent events: $silent"); check(silent.isEmpty())
+    println("sounds never heard: " + (SOUNDS - sounds.keys).joinToString { it.label }); println("silent events: $silent"); println("pastimes: $pastimes, two within 4 s: $near; summits without their bars: $scenes"); check(silent.isEmpty() && near.isEmpty() && scenes.isEmpty() && pastimes > 0)
 }
 
 private fun sound(e: Event): Sound? = when (e) {
     is Event.Grabbed -> Snd.GRAB; is Event.DryClick -> Snd.DRY; is Event.Tied -> if (e.tie == Tie.Peg) Snd.KNOCK else Snd.CLINK; is Event.Recoiled -> Snd.RECOIL; is Event.TooSteep -> Snd.GROAN; is Event.TakenBack -> Snd.TAKEBACK
     is Event.SteppedOn -> Snd.SNAP; is Event.FlagShown -> Snd.FLUTTER; is Event.FlagPlanted -> Snd.HORN; is Event.GustWarn -> null; is Event.GustBlow -> Snd.GUST; is Event.GustEnd -> null; is Event.Slipped -> Snd.YELP
-    is Event.Rescued -> Word.THANKS.by(e.climber); is Event.Fell -> Snd.TUMBLE; is Event.Waved -> Word.HELLO.by(e.climber); is Event.DuskWarn -> Snd.BELL; is Event.Done -> if (e.result.dusk) Snd.GENTLE else Snd.WARM
+    is Event.Rescued -> Word.THANKS.by(e.climber); is Event.Fell -> Snd.TUMBLE; is Event.Waved -> Word.HELLO.by(e.climber); is Event.DuskWarn -> Snd.BELL; is Event.Done -> if (e.result.dusk) Snd.GENTLE else Word.JOY.by(0)
     is Event.Zipped -> Word.WHOOP.by(e.climber); is Event.Caught -> Snd.PAT; is Event.SteppedOnPalm -> Snd.PAT; is Event.SteppedOffPalm -> Snd.PAT; is Event.Ice -> arrayOf(Snd.ICE_GROAN, Snd.ICE_CRACK, Snd.ICE_FALL)[e.stage]
     is Event.Hauled -> if (e.up) Snd.RATCHET else Snd.SLIPBACK; is Event.Wasted -> Snd.TICK; is Event.Found -> Snd.FOUND
 }
@@ -124,13 +143,24 @@ private fun mix(dir: File) {
     val a = Take(); a.head.at = P3(0f, 0.45f, 0.75f)
     repeat(60 * TITLE) { a.director.title(DT); a.frame() }
     val st = play(1, false, Skill.average, a, 1, rocks) { _, _, _ -> }
-    val fresh = ArrayList<Event>(); while (a.clock < 90f) { st.run.step(DT); fresh.clear(); st.run.drain(fresh); a.director.climb(st.run, fresh, DT); a.frame() }
+    if (a.clock < 90f) stay(st, a, 90f - a.clock)
     println("first: title 0 to $TITLE s, climb done at %.0f s; %s".format(TITLE + (st.run.result?.seconds ?: 0f), said(a, 0f, 90f))); wav(File(dir, "first.wav"), a.strip(0f, 90f))
     // The storm: the minute of expedition 8 with the most of it.
     val b = Take(); val gusts = ArrayList<Float>(); val from = ArrayList<Float>()
     play(8, false, Skill.average, b, 1, rocks) { s, bot, t -> if (Mood.sky(s.run) == Sky.Storm) from += t.clock; for (e in bot.fresh) if (e is Event.GustWarn || e is Event.GustBlow || e is Event.Slipped || e is Event.Rescued || e is Event.Hauled) gusts += t.clock }
     val best = from.filter { it + 60f <= b.clock }.maxByOrNull { f -> gusts.count { it in f..f + 58f } } ?: from.first()
     println("storm: from %.0f s of expedition 8 (storm from %.0f to %.0f s); %s".format(best, from.first(), from.last(), said(b, best, best + 60f))); wav(File(dir, "storm.wav"), b.strip(best, 60f))
+    // The morning after it: from 6 s before the flag on the summit to 14 s after the light has reached the camp.
+    val dawn = b.log.first { it.second == "music: dawn" }.first; wav(File(dir, "dawn.wav"), b.strip(dawn - 6f, 6f + DAWN + 14f)); println("dawn: the flag at 6.0 s, the light at the camp at %.1f s".format(6f + DAWN))
+    // Every summit: the last flag, the fanfare, the scene's own bars and the theme after them; 8 as long as they sing.
+    for (id in 1..8) {
+        val t = Take(); val s = play(id, false, Skill.average, t, 1, rocks) { _, _, _ -> }; val end = t.clock; stay(s, t, if (id == 8) 52f else 20f)
+        val at = t.log.firstOrNull { it.second.startsWith("music: scene") }; println("summit $id: ${at?.second} at %.1f s of the file".format((at?.first ?: 0f) - end + 1f)); wav(File(dir, "summit$id.wav"), t.strip(end - 1f, if (id == 8) 50f else 17f))
+    }
+    // The pastimes one by one, as loud as in the game, over the camp's air and its one voice.
+    val c = Take(); c.head.at = P3(0f, 0.45f, 0.75f); val page = Pages.all.first(); val run = Stage(page, rocks.getOrPut(1) { Massif(page.level) }).run; var next = 0
+    while (c.clock < 3.5f * (Idle.values().size + 1)) { run.step(DT); c.director.climb(run, emptyList(), DT); if (next < Idle.values().size && c.clock >= 3f + 3.5f * next) { val x = Idle.values()[next++].snd; c.desk.play(x, x.level, 0f, 1f, 0, false, 9) }; c.frame() }
+    println("pastimes: " + Idle.values().withIndex().joinToString { (i, x) -> "%.1f ${x.snd.label}".format(3f + 3.5f * i) }); wav(File(dir, "pastimes.wav"), c.strip(0f, c.clock))
 }
 private const val TITLE = 12
 

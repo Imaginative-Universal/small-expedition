@@ -43,7 +43,14 @@ class Place(private val the: TheGame) : Chapter() {
         if (!went) {
             went = true; the.trip.stand = s; Log.i(Kit.TAG, "place: put down, ${said(s)}")
             // The tent stands and waits until its mountain can rise.
-            the.mountains.prepare(the.trip.id, s).invokeOnCompletion { if (it == null) ctx.scope.launch { game.go(TheGame.CLIMB) } else Log.w(Kit.TAG, "place: no mountain", it) }
+            the.mountains.prepare(the.trip.id, s).invokeOnCompletion {
+                if (it == null) ctx.scope.launch { game.go(TheGame.CLIMB) }
+                else if (it !is kotlinx.coroutines.CancellationException) {
+                    // The tent folds again, to be put down once more: never a camp that waits for ever.
+                    Log.e(Kit.TAG, "place: no mountain", it)
+                    ctx.scope.launch { the.trip.passOver(); the.trip.think(); placer.lift(s); went = false }
+                }
+            }
         }
     }
 

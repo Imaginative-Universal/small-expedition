@@ -28,8 +28,10 @@ internal interface Ear { val x: Float; val y: Float; val z: Float; val yaw: Floa
 internal interface Player {
     /** Times the theme has gone round since the last [cue]. */
     val pass: Int
-    /** Silence, and in [wait] seconds the theme from its first bar. */
-    fun cue(wait: Float)
+    /** Silence, within a few times [hush] seconds, and in [wait] seconds the theme from its first bar. */
+    fun cue(wait: Float, hush: Float = Band.HUSH)
+    /** [p] once over the silent theme, its second 0 in [wait] seconds; null: whatever piece plays ends. */
+    fun strike(p: Piece?, wait: Float)
     /** Once a frame: how loud each part should be, and all of it. */
     fun feed(gains: FloatArray, level: Float)
 }
@@ -67,6 +69,10 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     private val mood = Mood(); private var scene = Scene.Title
     private var titled = false
     private var duckTo = 1f; private var duckFor = 0f
+    /** The summit's scene that has begun, 0 none yet. */
+    private var found = 0
+    /** How far each was in their pastime a frame ago, and which; the one that is heard, whose it is, and when the next may be. */
+    private val idleT = FloatArray(MOST); private val idles = arrayOfNulls<Idle>(MOST); private var idleStream = 0; private var idleWho = 0; private var idleLeft = 0f; private var idleAt = 0f
 
     /** A sound waiting its turn. [who]: from that climber, wherever they are by then; else from the place. */
     private class Later { var due = -1f; var snd: Sound = Snd.STEP; var rate = 1f; var gain = 1f; var who = -1; var placed = false; var x = 0f; var y = 0f; var z = 0f }
@@ -76,8 +82,8 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     private class Ride { var stream = 0; var who = 0; var wait = 0f; var level = 0f; var rate = 1f; var left = 0f; var far = 0f; var closing = 0f }
     private val rides = Array(RIDES) { Ride() }
 
-    /** Once a frame in a climb. */
-    fun climb(run: Run, events: List<Event>, dt: Float) {
+    /** Once a frame in a climb. [show]: what the figures do besides. */
+    fun climb(run: Run, events: List<Event>, dt: Float, show: Show? = null) {
         if (run !== seen) begin(run)
         clock += dt
         for (i in events.indices) hear(run, events[i])
@@ -93,10 +99,11 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         val hanging = run.result == null && calls(run)
         val wasted = ticks(run, dt)
         air(dt, run.daylight, run.gust.stage == GustStage.None)
+        if (show != null) { idle(run, show, dt, hanging || wasted); scene(run, show) }
         val high = Mood.height(run); val storm = Mood.sky(run) == Sky.Storm
         ridge.feed(dt, Snd.RIDGE.level * (if (storm) 0.35f + 0.65f * high else high * high) * (if (windStage == GustStage.None) 1f else 0.3f), 0f, 0.82f + 0.36f * high, 1.2f)
 
-        mood.climb(run, music.pass)
+        mood.climb(run, music.pass, found)
         if (mood.scene != scene) { scene = mood.scene; log("music: $scene") }
         var k = when (windStage) { GustStage.None -> 1f; GustStage.Warn -> 0.75f; GustStage.Blow -> 0.4f }
         if (hanging) k = min(k, 0.55f)
@@ -110,7 +117,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         air(dt, 1f, true)
         ridge.feed(dt, 0f, glide = 0.5f)
         mood.title(); scene = Scene.Title
-        if (!titled) { titled = true; music.cue(0f) }
+        if (!titled) { titled = true; music.strike(null, 0f); music.cue(0f) }
         music.feed(mood.gains, Mix.music)
     }
 
@@ -128,7 +135,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         trodden.fill(0f); roped.fill(false); callAt.fill(0f); was.fill(null); from.fill(null); greeted.fill(false)
         party = run.climbers.size; worryAt = 0f; zipSpeed = 0f; loadIn = 2f; tickIn = 0f; hauled = 0f; haulSpeed = 0f
         wooden = false; wasAt = null; gliding = false; unsteadyAt = 0f; aground = false
-        titled = false; duckFor = 0f; music.cue(0.5f) // every climb starts at the theme's first bar
+        titled = false; duckFor = 0f; found = 0; idles.fill(null); idleT.fill(0f); idleStream = 0; idleAt = 0f; music.strike(null, 0f); music.cue(0.5f) // every climb starts at the theme's first bar
         for (l in later) l.due = -1f
     }
 
@@ -146,7 +153,16 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             is Event.TakenBack -> play(Snd.TAKEBACK, e.at)
             is Event.SteppedOn -> play(Snd.SNAP, e.at)
             is Event.FlagShown -> play(Snd.FLUTTER, e.at, 1.15f, 0.7f)
-            is Event.FlagPlanted -> { play(Snd.FLUTTER, e.at); play(Snd.HORN, e.at); cheers(run, e.climber, 0.45f); duck(0.45f, 1.5f) }
+            is Event.FlagPlanted -> {
+                play(Snd.FLUTTER, e.at)
+                when {
+                    run.result?.dusk == false -> Unit // the last flag: Done has the band and the cheers
+                    dawn(run) -> { // the storm stops, a breath, and the light comes down; they are quiet about it
+                        cheers(run, e.climber, 0.7f, 0.6f, 0.28f); music.strike(Piece.LIGHT, 0f); music.cue(DAWN, 0.3f); log("music: dawn")
+                    }
+                    else -> { play(Snd.HORN, e.at); cheers(run, e.climber, 0.45f); duck(0.45f, 1.5f) }
+                }
+            }
             is Event.GustWarn -> { windSide = e.side; log("wind: rises from the ${if (e.side < 0) "left" else "right"}, pan %.2f".format(sidePan())); worry(onRope(run), 0.8f) }
             is Event.GustBlow -> { windSide = e.side; emit(Snd.GUST, Snd.GUST.level, sidePan(), 1f); creakIn = 0.4f }
             is Event.GustEnd -> Unit // the wind falls by itself
@@ -156,7 +172,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             is Event.Waved -> say(Word.HELLO, e.climber, e.at)
             is Event.DuskWarn -> { duck(0.3f, 3f); play(Snd.BELL, e.at); after(1.7f, Snd.BELL, 1f, 0.75f, e.at) }
             is Event.Done -> if (e.result.dusk) { after(0.8f, Snd.GENTLE, 1f, 1f, null); music.cue(DUSK_REST) }
-                else { cheers(run, 0, 0.1f); after(1.2f, Snd.WARM, 1f, 1f, null); music.cue(SUMMIT_REST) }
+                else { cheers(run, 0, 0.1f); if (Mix.music > 0f) music.strike(Piece.UP, 0.3f) else after(1.2f, Snd.WARM, 1f, 1f, null); music.cue(SUMMIT_REST) }
             is Event.Zipped -> { play(Snd.SNAP, e.at); ride(e.climber, e.at, e.last) }
             is Event.Caught -> { play(Snd.PAT, e.at, 0.85f); say(Word.THANKS, e.climber, e.at, 0.25f) }
             is Event.SteppedOnPalm -> {
@@ -197,12 +213,46 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     }
 
     /** Their little voices one after another, [first] first; Hob comes late, as if he had to be asked. */
-    private fun cheers(run: Run, first: Int, delay: Float) {
+    private fun cheers(run: Run, first: Int, delay: Float, gain: Float = 1f, step: Float = CHEER_STEP) {
         for (l in later) if (l.due >= 0f && l.who >= 0 && l.snd === Word.JOY.by(l.who)) l.due = -1f // the last flag ends the climb too: one cheer each
         val n = run.climbers.size
         for (k in 0 until n) {
             val c = (first.coerceAtLeast(0) + k) % n
-            after(delay + k * CHEER_STEP + rnd.nextFloat() * 0.05f + (if (c == HOB) 0.7f else 0f), Word.JOY.by(c), 1f, 1f, null, c)
+            after(delay + k * step + rnd.nextFloat() * 0.05f + (if (c == HOB) 0.7f else 0f), Word.JOY.by(c), 1f, gain, null, c)
+        }
+    }
+
+    /** This stretch brings the morning after the storm. */
+    private fun dawn(run: Run): Boolean {
+        val legs = run.level?.legs ?: return false; if (run.leg < 1 || legs.getOrNull(run.leg)?.sky != Sky.Dawn) return false
+        for (i in run.leg - 1 downTo 0) legs[i].sky?.let { return it == Sky.Storm }
+        return run.level?.sky == Sky.Storm
+    }
+
+    /** The summit's scene has its own few bars, and the theme after them; without any of its own the theme begins with it. */
+    private fun scene(run: Run, show: Show) {
+        val s = show.scene
+        if (s == 0 || found != 0 || run.result?.dusk != false) return
+        found = s; val p = Piece.of(s); val wait = -show.sceneT
+        music.strike(p, wait); music.cue(wait + (if (p == null) 0f else p.seconds + AFTER_SCENE))
+        log("music: scene $s, ${p ?: "the theme"} in %.2f s".format(wait))
+    }
+
+    /** One of those who wait does something that can be heard: never two close together, and never while [trouble], wind or a hint wants the ear. */
+    private fun idle(run: Run, show: Show, dt: Float, trouble: Boolean) {
+        val hint = run.cue.let { it != null && it.kind != CueKind.Coil }
+        val hush = trouble || hint || run.result != null || run.pull != null || windStage != GustStage.None || run.gust.stage != GustStage.None
+        if (hush) idleAt = maxOf(idleAt, clock + IDLE_REST)
+        if (idleStream != 0) {
+            idleLeft -= dt
+            if (idleLeft <= 0f) idleStream = 0 else if (hush || show.idle(idleWho) == null) { out.volume(idleStream, 0f, 0f); idleStream = 0 } // called away
+        }
+        for (i in 0 until min(run.climbers.size, MOST)) {
+            val d = show.idle(i); val t = show.idleT(i); val before = if (d == idles[i] && t >= idleT[i]) idleT[i] else -1f
+            idles[i] = d; idleT[i] = t
+            if (d == null || hush || clock < idleAt || !(before < d.at && t >= d.at && t < d.at + 0.3f)) continue
+            val p = run.climbers[i].at; val n = place(d.snd, p.x, p.y, p.z, 1f, 1f)
+            if (n != 0) { idleAt = clock + IDLE_GAP; idleStream = n; idleWho = i; idleLeft = d.snd.seconds }
         }
     }
 
@@ -528,8 +578,12 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         const val UNSTEADY = 0.35f
         const val UNSTEADY_GAP = 4f
         const val ON_PALM = 0.12f
-        /** Seconds from the end to the theme's first bar: a bar after WARM's last chord; after GENTLE. */
-        const val SUMMIT_REST = 4.1f
+        /** Seconds from the end to the theme's first bar if the figures have no scene by then; after GENTLE; from a scene's last bar to it. */
+        const val SUMMIT_REST = 5f
+        const val AFTER_SCENE = 0.4f
+        /** Seconds between two pastimes that are heard, and after trouble. */
+        const val IDLE_GAP = 4f
+        const val IDLE_REST = 1.5f
         const val DUSK_REST = 4.6f
         /** Pitch by climber: Ada, Bram (low), Cora, Dot (high), Evan, Fitz, Hob (lowest). */
         val VOICE = floatArrayOf(1f, 0.76f, 1.18f, 1.45f, 0.87f, 1.08f, 0.66f)

@@ -8,6 +8,7 @@ import java.util.concurrent.Executors
 
 /** Many new players, each through all expeditions in order, against somebody who knows the way. */
 internal object FirstTimer {
+    private const val FROM = "<!-- causes: kept by the next run -->"; private const val TO = "<!-- end of causes -->"
     private class Go(val level: Int, val gaze: Boolean, val seed: Int, val legs: List<Float>, val slips: List<Slip>, val stopped: String?)
     private fun times(starts: List<Float>, end: Float) = (starts + end).zipWithNext { a, b -> b - a }
 
@@ -46,7 +47,10 @@ Lost: mean time on the leg, less the time of a careful player who knows the way.
 ## The worst three
 
 """)
-        for ((i, r) in rows.take(3).withIndex()) { out.append("${i + 1}. **${title(r)}**: ${"%.0f".format(r.lost)} s lost on average, slowest ${"%.0f".format(r.slowest)} s, ${r.stuck} of ${r.of} gave up here.\n"); for ((w, l) in top(r.what, 3)) out.append("   - ${l.size} times: $w. The game showed: ${shown(l)}.\n") }
+        // By hand and by gaze is one place.
+        for ((i, k) in rows.map { it.level to it.leg }.distinct().take(3).withIndex()) { val both = rows.filter { it.level == k.first && it.leg == k.second }; out.append("${i + 1}. **${title(both[0]).substringBeforeLast(",")}**: ${both.joinToString("; ") { r -> "${if (r.gaze) "gaze" else "hands"} ${"%.0f".format(r.lost)} s lost on average, slowest ${"%.0f".format(r.slowest)} s, ${r.stuck} of ${r.of} gave up" }}.\n"); for ((w, l) in top(both.flatMap { it.what }, 3)) out.append("   - ${l.size} times: $w. The game showed: ${shown(l)}.\n") }
+        // Written by a person or a lane after reading the climbs; a new run keeps it.
+        val old = File("production/qa/first-timer.md"); val notes = if (old.exists()) old.readText().substringAfter(FROM, "").substringBefore(TO, "") else ""; out.append("\n$FROM$notes$TO\n")
         out.append("\n## Every leg, worst first\n\n| Where | Lost | Newcomer (median) | Knows the way | Slowest | Gave up | Goes wrong most | Times | Cost | The game showed |\n|---|---|---|---|---|---|---|---|---|---|\n")
         for (r in rows) { val t = top(r.what, 1).firstOrNull(); out.append("| ${title(r)} | %.0f s | %.0f s | %.0f s | %.0f s | ${r.stuck}/${r.of} | ${t?.key ?: "nothing"} | ${t?.value?.size ?: 0} | %.0f s | ${t?.let { shown(it.value) } ?: "-"} |\n".format(r.lost, r.time, r.known, r.slowest, t?.value?.sumOf { it.cost.toDouble() } ?: 0.0)) }
         out.append("\n## Mistakes over all levels\n\n| What | Times | Cost | Most often on | The game showed |\n|---|---|---|---|---|\n")

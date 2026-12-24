@@ -30,6 +30,8 @@ class Cast(rigs: List<Rig>) {
     val held: Held get() = finale?.held ?: LIES
     /** Which scene is on, 0 none; for logs and pictures. */
     val scene: Int get() = finale?.takeIf { it.over == 0f }?.scene ?: 0
+    /** The clock of the [scene] that is on, s: below 0 while they walk to their places, 0 when the parts begin; 0 when none is on. For sound. */
+    val sceneT: Float get() = finale?.takeIf { it.over == 0f }?.t ?: 0f
     private val strides = FloatArray(Pastime.N); private var eyeX = 0f; private var eyeZ = 0f
 
     /** Takes over the run's climbers and moves all of them on; [fade] 0..1 is the chapter coming in. */
@@ -154,7 +156,7 @@ class Cast(rigs: List<Rig>) {
             if (ride && palm != null) { x = palm.at.x; y = palm.at.y; z = palm.at.z }
             else { var best: com.jamesashley.expedition.sim.Anchor? = null; var least = ON_IT; for (i in run.anchors.indices) { val a = run.anchors[i]; val d = a.at.to(P3(x, y, z)); if (d < least) { least = d; best = a } }; if (best == null) return; x = best.at.x; y = best.at.y; z = best.at.z; w = out(run, best) }
             val there = BooleanArray(Finale.N); val ax = FloatArray(Finale.N); val az = FloatArray(Finale.N); for (c in all) if (c.id < Finale.N && won.there.getOrElse(c.id) { false }) { there[c.id] = true; ax[c.id] = c.at.x + asideX[c.id]; az[c.id] = c.at.z + asideZ[c.id] }
-            onPalm = ride; midX = x; midY = y; midZ = z; finale = Finale(Finale.sceneOf(level!!.id, level.seed, won.seconds, n), there, x, y, z, w, ax, az); return
+            onPalm = ride; midX = x; midY = y; midZ = z; finale = Finale(Finale.sceneOf(level!!.id, level.seed, won.seconds, n), there, x, y, z, w, ax, az, eyeX, eyeZ); return
         }
         // Set down again, or called away: over. Whoever leads holds their hat: over too, for the find would hang in the air.
         for (i in all.indices) { val c = all[i]; if (won.there.getOrElse(c.id) { false } && c.state != (if (onPalm) ClimberState.Ride else ClimberState.Wait) || c.id == f.lead && !onPalm && lean.on(c.at) > 0.2f) f.stop() }

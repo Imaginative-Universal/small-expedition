@@ -29,6 +29,7 @@ class Mountain(private val the: TheGame, val which: String, val stand: Stand) {
 
     suspend fun build(id: Int, quick: Boolean) {
         root.place(Vector3(0f, AWAY, 0f)); ctx.root.addChild(root)
+        if (ctx.flag("break") && made++ % 2 == 0) error("broken on purpose, flag file `break`")
         val t0 = System.nanoTime()
         val rock = the.trip.rock(ctx.scope, id).await()
         // What is drawn on a cloud or a wall is cut when first asked for: not on the main thread.
@@ -53,7 +54,7 @@ class Mountain(private val the: TheGame, val which: String, val stand: Stand) {
 
     fun dispose() { if (gone) return; gone = true; if (::view.isInitialized) view.dispose(); root.removeFromParent() }
 
-    private companion object { /** Metres below the room while it is being made. */ const val AWAY = -60f }
+    private companion object { /** Metres below the room while it is being made. */ const val AWAY = -60f; /** Mountains begun, for the flag file `break`: every other one fails. */ var made = 0 }
 }
 
 /** Keeps the mountain that is being made for later; a different wish drops it. */

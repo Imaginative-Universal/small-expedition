@@ -40,7 +40,11 @@ class Trip(context: Context) {
     var best = kept.getInt("best", 0)
         private set
 
-    init { choose(next()) }
+    /** The menu's Restart makes everything anew, but climbs the same expedition. */
+    init { left?.let { (i, r, n) -> id = i; seed = r; stage = n } ?: choose(next()) }
+    private fun note() { left = Triple(id, seed, stage) }
+    /** This mountain could not be made: in Free Climb the next one is tried. */
+    fun passOver() { if (id == 0) { stage++; up = false; note() } }
 
     val level: Level get() = levelOf(id, stage)
     /** Expedition [e]'s level when it is climbed next: for Free Climb the next mountain of the row, if one is being climbed. */
@@ -71,6 +75,7 @@ class Trip(context: Context) {
     fun choose(expedition: Int) {
         id = expedition; stage = 0; up = false
         if (id == 0) { seed = kept.getInt("row", 1); kept.edit().putInt("row", seed + 1).apply(); Log.i(Kit.TAG, "free climb: row $seed") }
+        note()
     }
 
     /** A run has ended: true when it was won. */
@@ -85,7 +90,7 @@ class Trip(context: Context) {
     fun begin() { up = false }
 
     /** On to the next expedition, or the next mountain of a Free Climb. */
-    fun onward() { if (id == 0) { stage++; up = false } else if (id == LAST) choose(0) else choose(id + 1) }
+    fun onward() { if (id == 0) { stage++; up = false; note() } else if (id == LAST) choose(0) else choose(id + 1) }
 
     fun entries(): List<JournalEntry> = Levels.all.map { JournalEntry(it.id, it.name, done(it.id), diary = it.diary) }
 
@@ -114,5 +119,9 @@ class Trip(context: Context) {
     /** Puts the settings to work. */
     fun mix() { Mix.sound = sound / 5f; Mix.music = music / 5f; Kit.leftHanded = leftHanded }
 
-    companion object { const val LAST = 8 }
+    companion object {
+        const val LAST = 8
+        /** What is being climbed: expedition, row, mountain in the row. Lasts as long as the process. */
+        var left: Triple<Int, Int, Int>? = null
+    }
 }

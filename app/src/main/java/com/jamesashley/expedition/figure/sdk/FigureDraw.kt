@@ -137,6 +137,68 @@ class OneMesh(private val root: Entity, cap: Int, centre: Vector3, half: Vector3
     private companion object { /** Nearer to the eye than this, m, a hop at half the rate could be seen. */ const val CLOSE = 0.5f }
 }
 
+/** One dynamic mesh of figures: what is written into [batch] is sent, and what the renderer's copies still hold of earlier times is blanked. */
+private class Sheet(root: Entity, name: String, cap: Int, centre: Vector3, half: Vector3, mat: com.pico.spatial.core.ecs.resource.UnlitMaterial) {
+    val batch = Batch(cap)
+    private val mesh = rawMesh(name, cap, true, BoundingBox(center = centre, halfExtent = half), batch.out)
+    private val entity: Entity = ModelEntity(mesh, mat).place(Vector3(0f, 0f, 0f)).also { root.addChild(it) }
+    private val past = IntArray(4); private var at = 0; private var whole = 4
+    var callNs = 0L; private set
+    /** Bytes sent, 0 when there was nothing to send, -1 when the SDK took none. */
+    fun send(): Int {
+        val count = batch.count; var used = count; for (h in past) used = max(used, h); if (whole > 0) used = batch.cap
+        callNs = 0; if (used == 0) return 0
+        val out = batch.out; if (used > count) out.fill(0f, count * 4 * Batch.STRIDE, used * 4 * Batch.STRIDE)
+        val floats = used * 4 * Batch.STRIDE; val t = System.nanoTime(); if (t < holdUntil) return -1
+        val ok = runCatching { mesh.updateRawMeshVertexBuffer(0) { bb -> bb.asFloatBuffer().put(out, 0, floats); true } }.getOrDefault(false)
+        callNs = System.nanoTime() - t; if (callNs > 100_000_000L) holdUntil = System.nanoTime() + 200_000_000L
+        if (!ok) return -1
+        past[at] = count; at = (at + 1) and 3; if (whole > 0) whole--; return floats * 4
+    }
+    fun close() { runCatching { entity.removeFromParent() }; runCatching { mesh.close() } }
+    private var holdUntil = Long.MIN_VALUE
+}
+
+/**
+ * Movers and resters in two meshes, never both sent in one frame. Whoever has only stood and breathed for [CALM] frames goes over to the
+ * second mesh and is then still, to the last corner, until something moves them; that mesh is sent [SENDS] times after a change
+ * (every copy the renderer goes round needs it, ADR-0003) and then costs nothing. In those frames the movers keep the frame before.
+ * The resters are written again when the eye has gone [LOOK] m, or the back sides left out would show. A way for [Bench] to measure, not yet in the game.
+ */
+class TwoMeshes(root: Entity, cap: Int, centre: Vector3, half: Vector3) : FigureDraw {
+    private val mat = flat(); private val moving = Sheet(root, "movers", cap, centre, half, mat); private val still = Sheet(root, "resters", cap, centre, half, mat)
+    override val light get() = moving.batch.light
+    override var writeNs = 0L; private set
+    override var callNs = 0L; private set
+    override var bytes = 0; private set
+    override val entities = 2
+    /** Frames in which nothing at all was sent, and those the resters took from the movers. */
+    var idle = 0; private set
+    var taken = 0; private set
+    private val list = arrayOfNulls<Figure>(16); private var n = 0; private val calm = IntArray(16); private val rests = BooleanArray(16); private var toSend = 0; private var turn = false
+    private var ex = 0f; private var ey = 0f; private var ez = 0f; private var lx = 0f; private var ly = 0f; private var lz = 0f; private var movers = 0
+
+    override fun begin(eye: Vector3) { ex = eye.x; ey = eye.y; ez = eye.z; n = 0; writeNs = 0; callNs = 0; bytes = 0 }
+    override fun add(f: Figure) { if (n < list.size) list[n++] = f }
+
+    override fun end(): Boolean {
+        val t = System.nanoTime(); var changed = false; var going = 0
+        for (i in 0 until n) { calm[i] = if (list[i]!!.resting) calm[i] + 1 else 0; val r = calm[i] > CALM; if (r != rests[i]) { rests[i] = r; changed = true }; if (!r) going++ }
+        val dx = ex - lx; val dy = ey - ly; val dz = ez - lz; if (dx * dx + dy * dy + dz * dz > LOOK * LOOK) changed = true
+        if (changed) { lx = ex; ly = ey; lz = ez; fill(still, true); toSend = SENDS; turn = true }
+        // Whoever changes over is for one frame in both or in the old one: the pose is the same, so it does not show.
+        if (toSend > 0 && turn) { turn = false; writeNs = System.nanoTime() - t; taken++; return sent(still.send(), still).also { if (it) toSend-- else turn = true } }
+        turn = true; if (going == 0 && movers == 0) { idle++; writeNs = System.nanoTime() - t; return true }
+        fill(moving, false); movers = if (going > 0) SENDS else movers - 1; writeNs = System.nanoTime() - t
+        return sent(moving.send(), moving)
+    }
+    private fun fill(s: Sheet, rest: Boolean) { s.batch.begin(); s.batch.eye(ex, ey, ez); for (i in 0 until n) if (rests[i] == rest) list[i]!!.write(s.batch) }
+    private fun sent(b: Int, s: Sheet): Boolean { callNs = s.callNs; bytes = max(0, b); return b >= 0 }
+    override fun close() { moving.close(); still.close(); runCatching { mat.close() } }
+
+    private companion object { const val CALM = 20; const val SENDS = 4; /** Less than [Batch]'s own allowance for an eye, 45 mm. */ const val LOOK = 0.03f }
+}
+
 /**
  * Each bone's flesh baked once into a mesh of its own, and only the entities moved: no upload, but some seventeen
  * entities a climber. The light is baked at rest and turns with the part, and a limb does not stretch.

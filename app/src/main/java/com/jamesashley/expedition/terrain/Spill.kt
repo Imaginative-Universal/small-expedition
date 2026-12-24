@@ -11,7 +11,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** A mountain as it stands on one real surface: what is drawn, and its bands of light under any sky, facet for facet. */
-class Standing internal constructor(val mesh: RockMesh, private val rock: Massif, private val from: IntArray?) {
+class Standing internal constructor(val mesh: RockMesh, private val rock: Massif, private val from: IntArray?, /** Which facets are the body of snow over the edge, without its icicles. */ internal val snow: IntRange = IntRange.EMPTY) {
     fun bands(sky: Sky): ByteArray {
         if (sky == rock.level.sky) return mesh.band
         val was = rock.bands(sky); if (from == null) return was
@@ -31,14 +31,16 @@ internal class Spill(private val m: Massif, private val top: Tabletop) {
     private val base = m.mesh; private val pos = base.pos
     private val x0: Float; private val z0: Float; private val nx: Int; private val nz: Int
     /** Metres to where the foot covers the ground, to rock at [CUT], beyond the edge; below nought: in it. And how high the foot is. */
+    /** Scraps of the foot beyond the edge that nothing would hold: left out. */
+    private val lost: BooleanArray
     private val foot: FloatArray; private val rock: FloatArray; private val out: FloatArray; private val high: FloatArray
 
     init {
         var a = 9f; var b = -9f; var c = 9f; var d = -9f
-        for (i in 0 until base.rock * 3) if (pos[i * 3 + 1] < CUT + 0.03f) { a = min(a, pos[i * 3]); b = max(b, pos[i * 3]); c = min(c, pos[i * 3 + 2]); d = max(d, pos[i * 3 + 2]) }
+        for (i in 0 until base.rock * 3) if (pos[i * 3 + 1] < CUT + 0.02f) { a = min(a, pos[i * 3]); b = max(b, pos[i * 3]); c = min(c, pos[i * 3 + 2]); d = max(d, pos[i * 3 + 2]) }
         x0 = a - 0.06f; z0 = c - 0.06f; nx = ((b + 0.06f - x0) / MAP).toInt() + 2; nz = ((d + 0.06f - z0) / MAP).toInt() + 2
         out = FloatArray(nx * nz) { top.beyond(x0 + it % nx * MAP, z0 + it / nx * MAP) }
-        high = FloatArray(nx * nz); val low = IntArray(nx * nz); val mid = IntArray(nx * nz)
+        high = FloatArray(nx * nz); val low = IntArray(nx * nz); val mid = IntArray(nx * nz); val tops = FloatArray(nx * nz)
         // Looking straight down through the skin: how often a line up from each height has left the rock.
         if (out.any { it > 0f }) for (f in 0 until base.rock) {
             val o = f * 9; val ax = pos[o]; val az = pos[o + 2]; val bx = pos[o + 3]; val bz = pos[o + 5]; val cx = pos[o + 6]; val cz = pos[o + 8]
@@ -49,8 +51,18 @@ internal class Spill(private val m: Massif, private val top: Tabletop) {
                 val wa = ((bx - x) * (cz - z) - (bz - z) * (cx - x)) / area; val wb = ((cx - x) * (az - z) - (cz - z) * (ax - x)) / area; val wc = 1 - wa - wb
                 if (wa < 0 || wb < 0 || wc < 0) continue
                 val y = wa * pos[o + 1] + wb * pos[o + 4] + wc * pos[o + 7]; val w = if (area < 0) 1 else -1; val q = k * nx + i
-                if (y > 0.0015f) low[q] += w; if (y > CUT) mid[q] += w else if (w > 0) high[q] = max(high[q], y)
+                if (y > 0.0015f) low[q] += w; tops[q] = max(tops[q], y); if (y > CUT) mid[q] += w else if (w > 0) high[q] = max(high[q], y)
             }
+        }
+        // What stays: all that joins the surface through the foot at its edge or through rock at the cut, and whatever is part of something tall.
+        lost = BooleanArray(low.size); val seen = BooleanArray(low.size); val stack = IntArray(low.size)
+        fun solid(q: Int) = mid[q] > 0 || low[q] > 0 && out[q] < 0.025f
+        for (s in low.indices) if (!seen[s] && solid(s)) {
+            var n = 0; var t = 0; stack[t++] = s; seen[s] = true; var held = false; val all = ArrayList<Int>()
+            while (t > 0) { val q = stack[--t]; all += q; n++; if (out[q] < -0.015f || tops[q] > 0.07f) held = true; val i = q % nx; val k = q / nx
+                if (i > 0 && !seen[q - 1] && solid(q - 1)) { seen[q - 1] = true; stack[t++] = q - 1 }; if (i < nx - 1 && !seen[q + 1] && solid(q + 1)) { seen[q + 1] = true; stack[t++] = q + 1 }
+                if (k > 0 && !seen[q - nx] && solid(q - nx)) { seen[q - nx] = true; stack[t++] = q - nx }; if (k < nz - 1 && !seen[q + nx] && solid(q + nx)) { seen[q + nx] = true; stack[t++] = q + nx } }
+            if (!held) for (q in all) { lost[q] = true; low[q] = 0; mid[q] = 0; high[q] = 0f }
         }
         foot = field(BooleanArray(low.size) { low[it] > 0 }); rock = field(BooleanArray(mid.size) { mid[it] > 0 })
         for (q in high.indices) if (mid[q] > 0) high[q] = CUT
@@ -127,24 +139,27 @@ internal class Spill(private val m: Massif, private val top: Tabletop) {
         lap("maps")
         // Nothing of the foot reaches over the edge.
         if (out.indices.none { out[it] > 0.002f && foot[it] < 0f }) return Standing(m.mesh, m, null)
-        val o = Out(); val tree = Bsp.of(top.rim)
+        val o = Out(); val tree = Bsp.of(top.rim); var rockEnd = -1
         for (f in 0 until base.count) {
-            if (f >= base.rock) { if (gone(f)) continue; o.copy(f); continue }
+            if (f >= base.rock) { if (rockEnd < 0) rockEnd = o.n; if (gone(f)) continue; o.copy(f); continue }
             var y0 = 9f; var y1 = -9f; for (k in 0..2) { val y = pos[f * 9 + k * 3 + 1]; y0 = min(y0, y); y1 = max(y1, y) }
             val e = (0..2).map { top.beyond(pos[f * 9 + it * 3], pos[f * 9 + it * 3 + 2]) }
             val size = (0..2).maxOf { k -> val a = f * 9 + k * 3; val b = f * 9 + (k + 1) % 3 * 3; val x = pos[a] - pos[b]; val z = pos[a + 2] - pos[b + 2]; sqrt(x * x + z * z) }
+            if (y0 >= CUT - 0.001f && y1 < 0.07f && e.min() > 0f) { val i = (((pos[f * 9] + pos[f * 9 + 3] + pos[f * 9 + 6]) / 3 - x0) / MAP + 0.5f).toInt().coerceIn(0, nx - 1); val k = (((pos[f * 9 + 2] + pos[f * 9 + 5] + pos[f * 9 + 8]) / 3 - z0) / MAP + 0.5f).toInt().coerceIn(0, nz - 1); if (lost[k * nx + i]) continue }
             if (y0 >= CUT || e.max() < 0f && e.min() < -size) { o.copy(f); continue }
             val t = listOf(o.corner(f, 0), o.corner(f, 1), o.corner(f, 2)); val upper = clip(t, 0f, -1f, 0f, -CUT); if (upper.size > 2) o.fan(upper, f)
-            for (p in tree.inside(clip(t, 0f, 1f, 0f, CUT))) o.fan(p, f)
+            // One that lies on the surface whole stays whole: no needless corners along its sides.
+            val low = clip(t, 0f, 1f, 0f, CUT); val on = tree.inside(low); if (upper.size < 3 && on.sumOf { size(it) } > size(low) * 0.9999) { o.copy(f); continue }
+            for (p in on) o.fan(p, f)
         }
-        val rockEnd = o.n
-        lap("cut"); val snow = Snow(); val sk = Skinner(snow, Skinner.THREADS, 0.0095f)
+        val rockTrims = o.n; if (rockEnd < 0) rockEnd = o.n
+        lap("cut"); val snow = Snow(); val sk = Skinner(snow, Skinner.THREADS, 0.0115f)
             .ready().skin(); lap("skin ${sk.tris}"); val want = min(MOST, sk.tris)
         val thin = Thin(sk) { _, _, _ -> false }.to(want); val sun = Tones.toward(m.level.sky)
         for (f in 0 until thin.tris) { fun p(k: Int) = thin.t[f * 3 + k].let { P3(thin.v[it * 3], thin.v[it * 3 + 1], thin.v[it * 3 + 2]) }
             o.snow(p(0), p(1), p(2), RockMesh.SNOW, sun) }
-        lap("thin"); icicles(o, thin, sun)
-        return Standing(o.done(rockEnd), m, o.from.copyOf(o.n))
+        val snowEnd = o.n; lap("thin"); icicles(o, thin, sun)
+        return Standing(o.done(rockEnd), m, o.from.copyOf(o.n), rockTrims until snowEnd)
     }
 
     /** Pines, stones and icicles go with the snow they stood on. */
@@ -163,6 +178,7 @@ internal class Spill(private val m: Massif, private val top: Tabletop) {
         }
     }
 
+    private fun size(p: List<V>): Double { var a = 0.0; for (i in 1 until p.size - 1) { val u = p[i]; val v = p[i + 1]; val o = p[0]; a += (P3(u.x - o.x, u.y - o.y, u.z - o.z).cross(P3(v.x - o.x, v.y - o.y, v.z - o.z))).len() }; return a }
     private class V(val x: Float, val y: Float, val z: Float)
     /** What of a flat piece lies where a x + b y + c z <= d. */
     private fun clip(p: List<V>, a: Float, b: Float, c: Float, d: Float) = Bsp.half(p, a, b, c, d)
@@ -217,7 +233,7 @@ internal class Spill(private val m: Massif, private val top: Tabletop) {
 
     companion object {
         /** Beyond the edge the rock as built ends at this height: over the flat snow, under every ledge. */
-        const val CUT = 0.022f
+        const val CUT = 0.032f
         const val MAP = 0.01f; private const val WAYS = 8; const val MOST = 900
         fun tone(x: Float, y: Float, z: Float, sun: P3): Int = if (y < -0.6f) Tones.DEEP else Tones.band(x * sun.x + y * sun.y + z * sun.z)
     }

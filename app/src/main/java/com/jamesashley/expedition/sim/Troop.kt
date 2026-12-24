@@ -22,7 +22,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     // ---- over the ledge to the rope, and queues ----
 
     override val hop get() = HOP
-    override val stroll get() = tu.speed * maxOf(pace, tu.trekPace)
+    override val stroll get() = tu.speed * maxOf(pace, if (trek.through) tu.trekBehind else tu.trekPace)
     /** To the rim where [c]'s rope begins. */
     private fun stepOut(c: Walker) { c.on!!.still(c.ropeT, f); c.stood = c.at; val x = f[0] - c.at.x; val z = f[2] - c.at.z; c.step = kotlin.math.sqrt(x * x + z * z); c.steps = maxOf(c.step, 1e-4f) }
     /** Metres along [r] from the rim at [p]; less than 0 while still on the ledge. */
@@ -205,7 +205,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
          * seat (a little from the right and above). The tent has the left at the back (view/PeakView.kt, TENT_U, TENT_V), the coil
          * the right at the back; between the ring in the middle and the eye nobody stands, nor where a basket waits.
          */
-        val CAMP = arrayOf(floatArrayOf(0.052f, 0.024f), floatArrayOf(-0.050f, 0.034f), floatArrayOf(0.024f, -0.036f), floatArrayOf(0.068f, 0.020f), floatArrayOf(-0.031f, 0.036f), floatArrayOf(0.034f, 0.026f), floatArrayOf(-0.072f, 0.020f))
+        val CAMP = arrayOf(floatArrayOf(0.041f, 0.023f), floatArrayOf(-0.055f, 0.017f), floatArrayOf(0.005f, -0.022f), floatArrayOf(0.068f, 0.041f), floatArrayOf(-0.025f, 0.035f), floatArrayOf(0.044f, -0.016f), floatArrayOf(-0.073f, 0.041f))
         const val NO_WAY = 100f; const val BEHIND = 0.01f; const val EVAN = 4; const val HOB = 6; /** Metres over the basket's floor. */ const val ON_LOAD = 0.012f
         /** The longest walk from a rim to a place on the ledge, metres; how near those who set out come to each other, of `spacing`. */
         const val HOP = 0.2f; const val CROWD = 0.6f

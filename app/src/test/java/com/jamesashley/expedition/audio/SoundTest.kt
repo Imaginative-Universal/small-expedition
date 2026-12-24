@@ -73,5 +73,5 @@ class SoundTest {
         } finally { cache.deleteRecursively() }
     }
 
-    @Test fun all_of_it_stays_small() = assertTrue(SOUNDS.sumOf { it.seconds.toDouble() } < 70.0)
+    @Test fun all_of_it_stays_small() = assertTrue(SOUNDS.sumOf { it.seconds.toDouble() } < 75.0)
 }

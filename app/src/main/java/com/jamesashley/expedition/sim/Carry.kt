@@ -27,6 +27,13 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     val all get() = aboard.size == trek.party.all.size
     /** Someone is on it, or stepping on or off. */
     val busy get() = aboard.isNotEmpty() || touch != null && boarders(touch!!) || woodWay < 1f && woodTo != null
+    private var quiet = 0f; private var riders = 0
+    /** Where the hand is if somebody has stood on it for `palmHint` and neither it nor they have moved on. */
+    val stuck: P3? get() = if (quiet >= tu.palmHint && aboard.isNotEmpty() && !trek.farewell) at else null
+    private fun rests(dt: Float) {
+        val moves = if (who == WOOD) woodWay < 1f || next != null else who < 0 || open[who].speed > MOVES
+        quiet = if (aboard.isEmpty() || aboard.size != riders || moves) 0f else quiet + dt; riders = aboard.size
+    }
     /** Somebody has stood on it in this run: the lesson is over. */
     var known = false; private set
     val shown: Palm? get() = if (who < 0) null else Palm(if (who == WOOD) 0 else who, at, normal, steady, aboard.size, who == WOOD)
@@ -40,7 +47,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
             val p = o.at; if (p == null) { o.known = false; continue }
             val v = if (o.known) p.to(o.last) / dt else 0f; o.speed += (v - o.speed) * (1 - exp(-dt / SMOOTH)); if (!o.known) o.speed = 0f; o.last = p; o.known = true
         }
-        glide(dt); choose(dt)
+        glide(dt); choose(dt); rests(dt)
         if (who < 0) { touch = null; return }
         catch()
         val t = beside(); if (t !== touch) { touch = t; touchFor = 0f; beat = 0f }
@@ -150,6 +157,6 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
         /** Metres: how near the mountain a hand counts; beyond the touch before a ledge is left; between two on the palm; a catch. */
         const val REACH = 0.30f; const val LEAVE = 0.03f; const val SEAT = 0.026f; const val CATCH = 0.10f
         /** Steady enough to walk on; how far the carved hand swings out, of its way. */
-        const val STAND = 0.5f; const val BULGE = 0.18f
+        const val STAND = 0.5f; /** Faster than this a hand is on its way, metres a second. */ const val MOVES = 0.05f; const val BULGE = 0.18f
     }
 }

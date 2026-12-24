@@ -114,6 +114,24 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
         for (c in list) if (c.none(::carries)) for (o in c) if (ys[o / nx % ny] > 0.05f) for (k in -2..2) for (j in -2..2) for (i in -2..2) if (i * i + j * j + k * k <= 6) { val q = o + i + j * nx + k * big; if (f[q] < 0) f[q] = 1e-4f }
     }
 
+    /** Small holes that one can look through from the front are closed with a thin wall of rock, unless a rope or a ledge needs them open. */
+    private fun holes() {
+        val sh = shape as? Shape ?: return; val big = nx * ny; val on = IntArray(big); val seen = ByteArray(big); val st = IntArray(big)
+        for (o in f.indices) if (f[o] < 0) on[o % big]++
+        fun flood(s: Int): ArrayList<Int> { val all = ArrayList<Int>(); var t = 0; st[t++] = s; seen[s] = 1; while (t > 0) { val q = st[--t]; all += q; val i = q % nx; val j = q / nx
+            fun go(p: Int) { if (seen[p] == 0.toByte() && on[p] == 0) { seen[p] = 1; st[t++] = p } }
+            if (i > 0) go(q - 1); if (i < nx - 1) go(q + 1); if (j > 0) go(q - nx); if (j < ny - 1) go(q + nx) }; return all }
+        flood(big - 1)
+        for (s in 0 until big) if (seen[s] == 0.toByte() && on[s] == 0) {
+            val all = flood(s); if (all.size > 45) continue; val mine = all.toHashSet()
+            // Where most of the rock round it stands, there goes the wall.
+            val votes = IntArray(nz); for (q in all) for (d in intArrayOf(-1, 1, -nx, nx)) { val p = q + d; if (p in 0 until big && p !in mine) for (k in 1 until nz - 1) if (f[k * big + p] < 0) votes[k]++ }
+            val order = (2 until nz - 2).sortedByDescending { votes[it - 1] + 2 * votes[it] + votes[it + 1] }
+            val k = order.firstOrNull { k -> votes[k] > 0 && all.all { !sh.needed(xs[it % nx], ys[it / nx], zs[k]) } } ?: continue
+            for (q in all) for (e in -1..1) { val o = (k + e) * big + q; if (!sh.needed(xs[q % nx], ys[q / nx], zs[k + e])) { f[o] = -1e-4f; mended++ } }
+        }
+    }
+
     /** Takes needles and fins thinner than some 2 cm off the back and the flanks: what no ledge, no summit and no foot needs. */
     private fun plane() {
         val big = nx * ny; val core = BooleanArray(f.size); val keep = BooleanArray(f.size)
@@ -162,7 +180,7 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
 
     /** The ledges with no rock of the one great piece under them. */
     fun hanging(): List<String> {
-        sample(); plane(); knobs(); mend(); whole(); mend()
+        sample(); plane(); knobs(); holes(); mend(); whole(); mend()
         return shelves.filter { s -> var i = 0; while (xs[i + 1] < s.c.x) i++; var k = 0; while (zs[k + 1] < s.c.z) k++; var j = 0; while (ys[j + 1] < s.c.y - 0.022f) j++; (0..7).count { f[corner(ix(i, j, k), it)] < 0 } < 8 }.map { it.spec.key }
     }
     /** For a camp at a wall: the slice each sample was carried back from. */

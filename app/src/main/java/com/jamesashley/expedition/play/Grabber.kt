@@ -5,6 +5,7 @@ import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.MENU_AHEAD
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.kit.platform.Hands.Pinch
+import com.jamesashley.expedition.kit.platform.TipPinch
 import com.jamesashley.expedition.sim.AnchorKind
 import com.jamesashley.expedition.sim.ClimberState
 import com.jamesashley.expedition.sim.Hands
@@ -32,6 +33,8 @@ class Grabber(private val ctx: SceneContext) {
     /** This pinch belongs to a panel or began under the menu: it does nothing until it opens. */
     private val spent = BooleanArray(2)
     private val lost = BooleanArray(2)
+    /** A pinch taken though it was not quite closed ([shut]): how far apart the tips open it; 0 for any other. */
+    private val opens = FloatArray(2)
     /** What this hand took it took by the look, from afar; and where it closed. */
     private val afar = BooleanArray(2); private val began = arrayOf(P3.ZERO, P3.ZERO)
     private var last = Float.NEGATIVE_INFINITY
@@ -78,18 +81,20 @@ class Grabber(private val ctx: SceneContext) {
             }
             if (k == main) resting = false
             val at = P3(p.point.x, p.point.y, p.point.z)
-            if (p.closed) {
+            if (shut(to, k, p, at)) {
                 // Still closed from pressing Begin, Restart or Resume: not meant for the mountain.
                 if (back && !down[k]) spent[k] = true
                 if (!down[k] && !spent[k]) {
                     // While the other hand pulls nothing lights, so then the distance says it.
                     val near = atSomething(to, k, at) || down[1 - k] && afar[1 - k] && (to as? Run)?.anchors?.any { it.at.to(at) <= REACH } == true
                     if (!near && onPanel(to, p.point)) { spent[k] = true; Log.i(Kit.TAG, "grab: hand $k pinched on a panel, ignored") }
-                    else if (!near && resting(to, k, at)) { spent[k] = true; Log.i(Kit.TAG, "grab: hand $k closed at rest while the other reaches, ignored") }
+                    else if (!near && resting(to, k)) { spent[k] = true; Log.i(Kit.TAG, "grab: hand $k closed at rest while the other is at work, ignored") }
                     else {
                         // A hand at the thing itself wins over one that took something from afar and has gone nowhere with it.
                         if (near && down[1 - k] && afar[1 - k] && now[1 - k]?.point?.let { P3(it.x, it.y, it.z).to(began[1 - k]) < STAYED } == true) { to.cancel(); down[1 - k] = false; spent[1 - k] = true; Log.i(Kit.TAG, "grab: hand $k takes over") }
-                        down[k] = true; afar[k] = !near; began[k] = at; to.grab(k, at, eye, look)
+                        down[k] = true; afar[k] = !near; began[k] = at
+                        val coil = if (near) null else (to as? Run)?.takeIf { vague(it) }?.let { (it.coilOn.at - eye).unit() }?.takeIf { (it dot look) > TOWARDS }
+                        to.grab(k, at, eye, coil ?: look)
                     }
                 }
                 to.move(k, at, eye, look)
@@ -128,8 +133,7 @@ class Grabber(private val ctx: SceneContext) {
         // The fingers have told of this pinch already, or it is another's.
         if (down[0] || down[1] || now.any { it != null && it.closed }) return
         val run = to as? Run ?: return
-        // On the mountain, but on nothing of it: before the first rope, or while only the head tells where they look, the rope on the coil is meant.
-        if (key.what == AROUND && run.hover == null && (!ctx.lookFromEyes || run.ropes.none { !it.fixed })) key = marks(ANCHOR, run.coilOn.id, 0)
+        if (key.what == AROUND && vague(run)) key = marks(ANCHOR, run.coilOn.id, 0)
         val at = (if (key.what == AROUND) aside(eye) else place(run, key)) ?: return
         // The hand that is not seen; with both in view, the main one gives way.
         val m = main; stand = if (now[m] != null && now[1 - m] == null) 1 - m else m; from = at; resting = false
@@ -137,6 +141,12 @@ class Grabber(private val ctx: SceneContext) {
         val took = to.grab(stand, at, eye, look)
         Log.i(Kit.TAG, "grab: the system's pinch (${s.by}) on $key took $took, hands ${if (ctx.handsLive) "seen" else "not seen"}")
     }
+
+    /**
+     * They look at nothing that can be taken. Before the first rope, or while only the head tells where they look, a pinch then means the
+     * rope on the coil.
+     */
+    private fun vague(run: Run) = run.hover == null && (!ctx.lookFromEyes || run.ropes.none { !it.fixed })
 
     /** A thing that can be taken, as the key of its pick target. */
     internal data class Mark(val what: Int, val id: Int, val part: Int = 0) {
@@ -179,12 +189,26 @@ class Grabber(private val ctx: SceneContext) {
         return P3(eye.x + x * c - 0.12f * s, eye.y - 0.62f, eye.z - x * s - 0.12f * c)
     }
 
-    /** Hand [k] closed far from everything while the other one reaches for the mountain: a hand in the lap, whose loose fist reads as a pinch. */
-    private fun resting(to: Hands, k: Int, at: P3): Boolean {
+    /**
+     * Whether hand [k] pinches. Fingers that came together at a ring and stopped just short of it count too, until they part again: at
+     * the thing itself nobody means anything else, and the headset may never show the tips nearer.
+     */
+    private fun shut(to: Hands, k: Int, p: Pinch, at: P3): Boolean {
+        if (p.closed) { if (opens[k] > 0f) opens[k] = maxOf(opens[k], TipPinch.OPENS); return true }
+        if (opens[k] > 0f && down[k]) { if (p.gap < opens[k]) return true } else if (p.almost && !down[k] && !spent[k] && atSomething(to, k, at)) {
+            opens[k] = maxOf(TipPinch.OPENS, p.gap + PARTS_BY); Log.i(Kit.TAG, "grab: hand $k almost pinched at it, tips %.0f mm".format(p.gap * 1000)); return true
+        }
+        opens[k] = 0f; return false
+    }
+
+    /**
+     * The hand that closed far from everything does nothing, for the other one is at work: at a ledge, or holding what it took there. So
+     * a loose fist in the lap, which reads as a pinch, takes nothing. A hand that merely lies open beside the mountain does not count.
+     */
+    private fun resting(to: Hands, k: Int): Boolean {
+        if (down[1 - k] && !afar[1 - k]) return true
         val o = now[1 - k]?.point ?: return false; val run = to as? Run ?: return false
-        var mine = 9f; var its = 9f; val q = P3(o.x, o.y, o.z)
-        for (a in run.anchors) { mine = minOf(mine, a.at.to(at)); its = minOf(its, a.at.to(q)) }
-        return its + NEARER < mine
+        val q = P3(o.x, o.y, o.z); return run.anchors.any { it.at.to(q) <= REACH }
     }
 
     /** The fingers are at something of the mountain: that wins over a panel the eyes happen to cross behind it. */
@@ -223,8 +247,10 @@ class Grabber(private val ctx: SceneContext) {
         private val WHOLE = Mark(AROUND, 0); private val BELOW = Mark(AROUND, 1)
         /** Where the view lays the coil from its anchor (PeakView): to the side at the camp, elsewhere, and back; metres. */
         private const val COIL_U = 0.062f; private const val COIL_UP = -0.050f; private const val COIL_V = -0.036f
-        /** The other hand reaches for the mountain when it is nearer to it than this one by so much, metres. */
-        private const val NEARER = 0.15f
+        /** Cosine of how far beside the coil a look still is at the mountain: 18 degrees. */
+        private const val TOWARDS = 0.951f
+        /** An almost closed pinch opens when the tips are this much further apart than they were, metres. */
+        private const val PARTS_BY = 0.012f
         /** Where along a rope it can be taken. */
         private val PARTS = floatArrayOf(0.5f, 0.3f, 0.7f)
         /** The unseen balls the system's gaze must meet: 4 to 5 degrees each way at arm's length. */

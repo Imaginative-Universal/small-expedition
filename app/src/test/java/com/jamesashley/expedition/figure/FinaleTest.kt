@@ -1,0 +1,99 @@
+package com.jamesashley.expedition.figure
+
+import com.jamesashley.expedition.figure.CastTest.Fake
+import com.jamesashley.expedition.figure.CastTest.Man
+import com.jamesashley.expedition.sim.*
+import org.junit.Assert.*
+import org.junit.Test
+import kotlin.math.max
+import kotlin.math.sqrt
+
+/** The little scenes on the summit: each is played through, nobody falls off or stands in another, and all of it ends when something calls. */
+class FinaleTest {
+    private val dt = 1f / 72f
+    private class Top(override val at: P3) : Anchor { override val id = 1; override val key = "top"; override val kind = AnchorKind.Stone; override val normal = P3.UP; override val real = false; override val flag = 1; override val planted = true }
+    private val finds = listOf("", "mitten", "campfire", "mitten", "rope end", "lantern", "ski", "campfire", "ski")
+    /** A summit just won on expedition [id], whose ledge looks [turn] radians aside. On 8 they stand on a palm. */
+    private fun won(id: Int, turn: Float = 0f, seconds: Float = 60f, who: (Int) -> Boolean = { true }): Pair<Fake, Cast> {
+        val s = kotlin.math.sin(turn); val k = kotlin.math.cos(turn); val palm = id == 8
+        val men = (if (palm) PastimeTest.party() else PastimeTest.party().take(6)).filter { who(it.id) }.map { m -> val a = m.at; Man(m.id, if (palm) ClimberState.Ride else ClimberState.Wait, P3(k * a.x + s * a.z, 0f, -s * a.x + k * a.z)) }
+        val r = Fake(men); r.level = Level(id, "", emptySet(), Sky.Dawn, 1, listOf(LedgeSpec("top", P3.ZERO, P3(s, 0f, k))), emptyList(), listOf(Leg("top", 1f, emptyList())), 0f, if (id in 1..8) Find(finds[id], if (palm) "elsewhere" else "top") else null); r.anchors = listOf(Top(P3.ZERO)); r.phase = Phase.Done
+        if (palm) r.palm = Palm(0, P3.ZERO, P3.UP, 1f, men.size, false)
+        r.result = Result(1, BooleanArray(7) { i -> men.any { it.id == i } }, 0.5f, seconds, false); return r to Cast(Kit.rigs)
+    }
+    private fun Cast.tick(r: Run) = step(r, dt, 0f, 0.05f, 0.6f)
+    private fun Cast.until(r: Run, s: Float) { var t = 0f; while (t < s) { t += dt; tick(r) } }
+
+    @Test fun step_everySummit_itsSceneInThreeToFiveAndAHalfSeconds() {
+        for (id in 1..7) for (turn in listOf(-0.8f, 0f, 0.8f)) {
+            val (r, c) = won(id, turn); var t = 0f; var from = -1f; var to = -1f; var close = 9f; var pair = ""; var wide = 0f; var glad = 0
+            while (t < 12f) { t += dt; c.tick(r); if (c.scene > 0) { assertEquals(id, c.scene); if (from < 0f) from = t; if (c.sceneT > 0f) for (m in r.climbers) { val f = c.figures[m.id]; val x = f.x * kotlin.math.cos(turn) - f.z * kotlin.math.sin(turn); val z = f.x * kotlin.math.sin(turn) + f.z * kotlin.math.cos(turn); wide = max(wide, sqrt(x * x / (0.066f * 0.066f) + z * z / (0.040f * 0.040f)))
+                        for (o in r.climbers) if (o.id > m.id) { val g = c.figures[o.id]; val d = sqrt((f.x - g.x) * (f.x - g.x) + (f.z - g.z) * (f.z - g.z)); if (d < close) { close = d; pair = "${Rig.NAMES[m.id]} and ${Rig.NAMES[o.id]} at ${c.sceneT}" } } } } else if (from > 0f && to < 0f) to = t
+                if (to > 0f && c.figures.any { it.cheer > 0f }) glad++ }
+            assertTrue("$id, $turn: began at $from", from in 2f..2.4f); assertTrue("$id, $turn: took ${to - from} s", to - from in 3f..5.2f); println("scene $id, ledge turned $turn: ${"%.1f".format(to - from)} s, nearest ${"%.1f".format(close * 1000)} mm $pair")
+            assertTrue("$id, $turn: off the ledge, $wide", wide <= 1.02f); assertTrue("$id, $turn: $pair ${close * 1000} mm apart", close > 0.0125f)
+            assertEquals("$id: cheers after it", id != 4 && id != 6, glad > 0)
+        }
+    }
+
+    /** What was found goes into the hands and down again beside them, and it never jumps. */
+    @Test fun held_goesFromHandToHandAndDown() {
+        for (id in 1..8) { val (r, c) = won(id); var t = 0f; var top = 0f; var worst = 0f; var x = 0f; var y = 0f; var z = 0f; var was = false
+            while (t < 10f) { t += dt; c.tick(r); val h = c.held; if (h.on) { if (was) worst = max(worst, sqrt((h.x - x) * (h.x - x) + (h.y - y) * (h.y - y) + (h.z - z) * (h.z - z))) else { x = 0.040f; y = 0f; z = -0.016f; worst = sqrt((h.x - x) * (h.x - x) + h.y * h.y + (h.z - z) * (h.z - z)) }; was = true; x = h.x; y = h.y; z = h.z; top = max(top, h.y) } }
+            assertEquals("$id", id == 1 || id == 3 || id == 4 || id == 5, was); if (!was) continue
+            assertTrue("$id: ${worst * 1000} mm in a frame", worst < 0.006f); assertTrue("$id: only ${top * 1000} mm up", top > (if (id == 4) 0.008f else 0.026f)); if (id != 4) assertEquals("$id: lies again", 0f, y, 0.0005f) }
+    }
+
+    /** A second after anything calls there is no part, nothing in hand, and in the very frame for whoever was called. */
+    @Test fun step_called_theSceneIsOver() {
+        val calls: List<Pair<String, (Fake, Man) -> Unit>> = listOf("walk" to { _, m -> m.state = ClimberState.Walk; m.rope = 1 }, "fall" to { _, m -> m.state = ClimberState.Fall }, "tent" to { _, m -> m.state = ClimberState.Tent }, "run over" to { r, _ -> r.result = null; r.phase = Phase.Climb })
+        for ((what, call) in calls) for (id in listOf(0) + (1..8)) for (at in listOf(0.2f, 1.6f, 3.4f)) { val (r, c) = won(id); c.until(r, 2.2f + at); assertTrue("$id", c.scene > 0)
+            val high = c.held.on && c.held.y > 0.001f; call(r, r.climbers[1] as Man); c.tick(r); assertEquals("$id, $what at $at", 0, c.scene); assertEquals(0f, c.sceneT, 0f)
+            for (f in c.figures) { assertTrue("$id, $what at $at: ${Rig.NAMES[f.id]} plays ${f.deed}", f.deed?.rite != true) }; for (f in c.figures) if (f.state != ClimberState.Tent) assertEquals("still in hand", 0, f.toys)
+            if (high && r.result != null) { c.until(r, 0.6f); assertEquals("$id, $what at $at: hangs in the air", 0f, c.held.y, 0.0005f) }; c.until(r, 2f); for (f in c.figures) assertTrue(f.x.isFinite() && f.y.isFinite()) }
+    }
+
+    /** The player puts their head in: whoever is near holds the hat, and the thing does not hang in the air. */
+    @Test fun step_playerLeansInToSee_hatsAreHeldAndTheFindFalls() {
+        val (r, c) = won(1); c.until(r, 4.6f); assertTrue("up ${c.held.y}", c.held.y > 0.02f); var z = 0.6f; var t = 0f; var hats = 0; while (t < 2.5f) { t += dt; z = max(0.22f, z - 0.6f * dt); c.step(r, dt, 0f, 0.05f, z); hats = max(hats, c.figures.count { it.windy && it.deed == null }) }
+        assertTrue("nobody holds a hat", hats > 0); assertEquals(0, c.scene); assertEquals(0f, c.held.y, 0.0005f); assertTrue(c.figures.all { it.deed == null })
+    }
+
+    /** On the palm: they follow it, sit down to tea and stay; a palm that tilts makes them hold on, and still again they go on. */
+    @Test fun step_seventh_allSitInThePalm() {
+        val (r, c) = won(8); var t = 0f; val at = P3(0.05f, 0.1f, 0.05f); val seats = r.climbers.map { it.at }
+        fun palm(p: P3, steady: Float) { r.palm = Palm(0, p, P3.UP, steady, 7, false); for ((i, m) in r.climbers.withIndex()) (m as Man).at = seats[i] + p }
+        while (t < 9f) { t += dt; palm(at * (t / 9f), 1f); c.tick(r) }; assertEquals(8, c.scene); assertTrue(c.figures.all { it.deed == Deed.Seven && it.toys == 1 })
+        for (f in c.figures) assertTrue("${Rig.NAMES[f.id]} at ${f.x}, ${f.y}, ${f.z}", kotlin.math.abs(f.x - at.x) < 0.045f && kotlin.math.abs(f.y - at.y) < 0.004f && kotlin.math.abs(f.z - at.z) < 0.045f)
+        for (i in 0..30) { palm(at, 0.1f); c.tick(r) }; assertTrue(c.figures.all { it.state == ClimberState.Ride && it.deed == null && it.toys == 0 })
+        for (i in 0..60) { palm(at, 1f); c.tick(r) }; assertTrue(c.figures.all { it.deed == Deed.Seven })
+        for (m in r.climbers) { (m as Man).state = ClimberState.Wait }; r.palm = null; c.tick(r); assertEquals(0, c.scene); assertTrue(c.figures.all { it.deed == null })
+    }
+
+    @Test fun sceneOf_freeClimb_oneOfThreeByMountainAndTime() {
+        val seen = HashMap<Int, Int>(); for (seed in 0..40) for (s in 0..40) { val k = Finale.sceneOf(0, seed, 60f + s * 1.7f, 6); assertEquals(k, Finale.sceneOf(0, seed, 60f + s * 1.7f, 6)); seen.merge(k, 1, Int::plus) }
+        assertEquals(setOf(Finale.RING, Finale.TOSS, Finale.HURRAH), seen.keys); for ((k, n) in seen) assertTrue("$k: $n of 1681", n in 400..720); assertEquals(Finale.HURRAH, Finale.sceneOf(0, 0, 60f, 3))
+        for (s in listOf(60f, 60.1f, 60.2f)) { val (r, c) = won(0, seconds = s); c.until(r, 2.4f); assertEquals(Finale.sceneOf(0, 1, s, 6), c.scene); c.until(r, 5.2f); assertEquals(0, c.scene) }
+    }
+
+    /** Not everybody is up there, whoever would lead least of all: somebody else does. */
+    @Test fun step_someAreMissing_othersTakeTheParts() {
+        for (id in 0..8) for (gone in listOf(setOf(2), setOf(1, 3), setOf(0, 1, 2, 3, 4))) { val (r, c) = won(id) { it !in gone }; c.until(r, 4f); assertTrue("$id without $gone", c.scene > 0); assertTrue(r.climbers.any { c.figures[it.id].deed != null }); c.until(r, 6f) }
+    }
+
+    /** Fitz's place is where the find comes up. */
+    @Test fun step_findOnTheLedge_nobodyStandsInIt() {
+        val (r, c) = won(2); r.result = null; r.phase = Phase.Climb; c.until(r, 2f); for (m in r.climbers) { val f = c.figures[m.id]; val d = sqrt((f.x - 0.040f) * (f.x - 0.040f) + (f.z + 0.016f) * (f.z + 0.016f)); assertTrue("${Rig.NAMES[m.id]} ${d * 1000} mm", d > 0.0215f) }
+    }
+
+    /** No part makes anybody jump, played or broken off. */
+    @Test fun parts_playedAndBrokenOff_nobodyJumps() {
+        for (id in listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)) for (cut in listOf(99f, 1.1f, 2.6f)) {
+            val (r, c) = won(if (id > 8) 0 else id, seconds = if (id == 9) 60.1f else if (id == 10) 60.2f else 60f); val was = Array(7) { FloatArray(9) }; val now = FloatArray(9); var worst = 0f; var say = ""; var t = 0f; var known = false
+            while (t < 9f) { t += dt; if (t > 2.2f + cut) for (m in r.climbers) (m as Man).cheer = 1f; c.tick(r)
+                for (m in r.climbers) { val f = c.figures[m.id]; f.mitten(false, now, 0); f.mitten(true, now, 3); val h = Bone.Head.ordinal * 12; for (q in 0..2) now[6 + q] = f.bones[h + q * 4 + 3]
+                    if (known) for (k in 0..2) { var s = 0f; for (q in 0..2) { val e = now[k * 3 + q] - was[m.id][k * 3 + q]; s += e * e }; if (sqrt(s) > worst) { worst = sqrt(s); say = "${Rig.NAMES[m.id]} ${f.deed} at ${c.sceneT}" } }; now.copyInto(was[m.id]) }; known = t > 0.6f }
+            assertTrue("$id cut at $cut: ${worst * 1000} mm in a frame, $say", worst < 0.0095f)
+        }
+    }
+}

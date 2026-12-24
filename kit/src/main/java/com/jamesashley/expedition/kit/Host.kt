@@ -346,7 +346,7 @@ private fun Host(make: () -> FuiScene) {
                     val c = ctxHolder[0]
                     if (c != null) for (e in events) {
                         touched[0] = true
-                        if (e.isDownEvent()) { if (!menuOpen) c.targets.keyOf(e.targetedEntity)?.let { k -> id = e.pointerId.value; Log.i(Kit.TAG, "system pinch: down on $k (${e.kind})"); c.pinch.press(k, "pointer") } }
+                        if (e.isDownEvent()) { if (!menuOpen) c.targets.keyOf(e.targetedEntity)?.let { k -> val took = c.pinch.press(k, "pointer"); if (took) id = e.pointerId.value; Log.i(Kit.TAG, "system pinch: down on $k (${e.kind})${if (took) "" else ", another is down already"}") } }
                         else if (e.isUpEvent() && e.pointerId.value == id) c.pinch.lift()
                     }
                     false
@@ -355,7 +355,7 @@ private fun Host(make: () -> FuiScene) {
             .pointerInput(Unit) {
                 detectSpatialDragGesture(
                     context, targetedToEntity = TargetEntity.any(),
-                    onDragStart = { _, v -> val e = v.targetEntity; pulling[0] = false; if (!menuOpen) ctxHolder[0]?.let { c -> c.targets.keyOf(e)?.let { pulling[0] = true; c.pinch.press(it, "drag") } }; if (!menuOpen && e != null) dragging[0] = runCatching { scene.dragStart(e) }.getOrDefault(false) },
+                    onDragStart = { _, v -> val e = v.targetEntity; pulling[0] = false; if (!menuOpen) ctxHolder[0]?.let { c -> c.targets.keyOf(e)?.let { pulling[0] = c.pinch.press(it, "drag") || c.pinch.holds(it) } }; if (!menuOpen && e != null) dragging[0] = runCatching { scene.dragStart(e) }.getOrDefault(false) },
                     onDragEnd = { _ -> if (pulling[0]) { pulling[0] = false; ctxHolder[0]?.pinch?.lift() }; if (dragging[0]) { dragging[0] = false; scene.dragEnd() } },
                     onDragCancel = { _ -> if (pulling[0]) { pulling[0] = false; ctxHolder[0]?.pinch?.lift() }; if (dragging[0]) { dragging[0] = false; scene.dragEnd() } },
                 ) { v ->
@@ -399,7 +399,9 @@ private fun Host(make: () -> FuiScene) {
             val panels = HashMap<String, Entity>()
             val ctx = SceneContext(context, root, sfx, walls) { panels[it] }
             ctxHolder[0] = ctx
-            ctx.scope = scope
+            // Work of its own that fails must not take the frame loop with it, or menu and Quit would be dead too.
+            ctx.scope = kotlinx.coroutines.CoroutineScope(scope.coroutineContext + kotlinx.coroutines.SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job]) +
+                kotlinx.coroutines.CoroutineExceptionHandler { _, e -> Log.e(Kit.TAG, "work beside the frame loop failed", e) })
             ctx.quit = { quit() }
             scene.ctx = ctx
             scope.launch {
@@ -452,7 +454,7 @@ private fun Host(make: () -> FuiScene) {
                         ctx.yaw = head.yaw
                     }
                     ctx.fakeLook?.let { ctx.look = it; ctx.lookFromEyes = true } // outside the block: read can return false
-                    if (!floorFound) runCatching { walls.floor(root) }.getOrNull()?.let { ctx.floor = it; floorFound = true; Log.i(Kit.TAG, "floor: %.2f".format(it)) }
+                    if (!floorFound && (ctx.time % 1f) < dt) runCatching { walls.floor(root) }.getOrNull()?.let { ctx.floor = it; floorFound = true; Log.i(Kit.TAG, "floor: %.2f".format(it)) }
                     hands.skeleton = ctx.skeleton
                     val real = hands.read(root, dt)
                     ctx.jointPos = hands.jointPos; ctx.jointRot = hands.jointRot
@@ -487,7 +489,7 @@ private fun Host(make: () -> FuiScene) {
                     // The menu opens ahead of the face, nearer than anything a game shows, and stays where it opened.
                     follow = if (Kit.away) BACK_FOLLOWS else (follow - dt).coerceAtLeast(0f)
                     if (menuOpen && (!ctx.away || follow > 0f)) menuAt = runCatching { scene.menuSpot() }.getOrNull() ?: Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
-                    for (what in listOf("", "settings", "restart", "quit")) ctx.show(if (what == "") MENU else "$MENU.$what", if (menuOpen && ask == what) menuAt else null, if (what == "settings") SETTINGS_SCALE else MENU_SCALE)
+                    for (i in MENU_ASKS.indices) { val what = MENU_ASKS[i]; ctx.show(MENU_CARDS[i], if (menuOpen && ask == what) menuAt else null, if (what == "settings") SETTINGS_SCALE else MENU_SCALE) }
                     val shows = if (!menuOpen) "" else ask.ifEmpty { "menu" }
                     if (Kit.menu != shows) { Kit.menu = shows; Log.i(Kit.TAG, "menu: shows ${shows.ifEmpty { "nothing" }}") }
                     ctx.away = menuOpen
@@ -592,3 +594,7 @@ private fun Choice(label: String, on: Boolean, modifier: Modifier = Modifier, pr
         else ButtonDefaults.buttonColors(containerColor = Ink.Raised, contentColor = tone),
     ) { Text(label, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
 }
+
+/** The menu and the cards that ask, named once: they are shown or hidden every frame. */
+private val MENU_ASKS = arrayOf("", "settings", "restart", "quit")
+private val MENU_CARDS = arrayOf(MENU, "$MENU.settings", "$MENU.restart", "$MENU.quit")

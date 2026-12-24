@@ -19,6 +19,7 @@ import com.jamesashley.expedition.play.Boards
 import com.jamesashley.expedition.play.Climb
 import com.jamesashley.expedition.play.Place
 import com.jamesashley.expedition.play.RoomSurfaces
+import com.jamesashley.expedition.play.Camps
 import com.jamesashley.expedition.play.Trip
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Result
@@ -50,7 +51,7 @@ class TheGame : Game() {
             JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() })
         },
         Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
-            ResultPanel(result.value, next = { trip.onward(); go(CLIMB) }, move = { if (result.value?.lost == null) trip.onward(); go(PLACE) }, again = { go(CLIMB) }, quit = { ctx.quit() }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) })
+            ResultPanel(result.value, next = { leave { onward() } }, move = { leave { if (result.value?.lost == null) trip.onward(); go(PLACE) } }, again = { leave { go(CLIMB) } }, quit = { ctx.quit() }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) })
         },
         Panel(HINT, PanelSize.HINT_W, PanelSize.HINT_H) { hint.value?.let { HintCard(it, !ctx.handsLive) } },
         Panel(CARDS, Gallery.W, Gallery.H) { if (card.intValue >= 0) GalleryPanel(card.intValue) },
@@ -99,11 +100,24 @@ class TheGame : Game() {
     fun showResult(run: Run, r: Result) {
         val level = run.level
         val lost = if (!r.dusk) null else if (level?.sky == Sky.Storm) Lost.Storm else Lost.Dusk
-        trip.over(r)
+        trip.over(r); left = false
         result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost)
         Boards.settle(ctx, run.climbers.map { it.at })
         ctx.show(RESULT, Boards.result(ctx), Boards.resultScale)
     }
+    /** One press on the card is enough: a second within the fade would skip an expedition. */
+    private var left = false
+    private fun leave(how: () -> Unit) { if (left) return; left = true; how() }
+    /** On to the next mountain. The old one and its party stay in sight until the new one is ready. */
+    private fun onward() {
+        trip.onward(); ctx.show(RESULT, null)
+        ctx.scope.launch {
+            val ready = runCatching { trip.think(); mountains.prepare(trip.id, Camps.fit(trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), trip.level)).await() }
+            ready.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "no next mountain", it); failed(CLIMB) } ?: go(CLIMB)
+        }
+    }
+    /** A mountain that could not be made: the tent again; in Free Climb for the mountain after it. */
+    override fun failed(i: Int) { if (i == CLIMB) { trip.passOver(); go(PLACE) } else super.failed(i) }
     fun hideResult() { ctx.show(RESULT, null); result.value = null }
 
     /** Beside the mountain, to its right and a little nearer: it hides nothing of the way up. */
@@ -119,7 +133,12 @@ class TheGame : Game() {
     private fun openJournal() { pages.value = trip.entries(); ctx.show(TITLE, null); ctx.show(JOURNAL, Boards.title(ctx)) }
     private fun closeJournal() { ctx.show(JOURNAL, null); ctx.show(TITLE, Boards.title(ctx)) }
 
-    override fun dispose() { super.dispose(); mountains.clear(); surfaces.stop(); sounds.release() }
+    private val born = Kit.generation
+    override fun dispose() {
+        super.dispose()
+        // Closed, not started again from the menu: should the process live on, the next launch begins with the title.
+        if (Kit.generation == born) { begun = false; Trip.left = null }
+        mountains.clear(); surfaces.stop(); sounds.release() }
 
     companion object {
         const val TITLE = "title"; const val RESULT = "result"; const val CARDS = "cards"; const val JOURNAL = "journal"; const val HINT = "hint"; const val PLACE = 1; const val CLIMB = 2

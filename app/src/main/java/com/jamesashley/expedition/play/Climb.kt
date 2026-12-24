@@ -36,7 +36,7 @@ class Climb(private val the: TheGame) : Chapter() {
         TheGame.begun = true
         the.result.value = null; the.photo.value = null
         val stand: Stand = the.trip.stand ?: CampPlacer(ctx, the.surfaces, the.trip.level).suggest().also { the.trip.stand = it }
-        the.trip.begin(); the.trip.think()
+        the.trip.begin(); the.trip.think(); mine = the.trip.id
         val which = the.trip.nameOf(the.trip.id)
         val m = the.mountains.take(the.trip.id, stand, the.trip.seen == which).also { mountain = it; the.trip.stand = it.stand }
         run = m.run; view = m.view
@@ -68,7 +68,10 @@ class Climb(private val the: TheGame) : Chapter() {
             if (it !== shown) { shown = it; since = 0f; the.showResult(run, it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
             // The next mountain is made while they cheer.
             val was = since; since += dt
-            if (was < NEXT_AFTER && since >= NEXT_AFTER && !it.dusk) the.mountains.prepare(the.trip.after, Camps.fit(the.trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), the.trip.levelOf(the.trip.after)))
+            if (was < NEXT_AFTER && since >= NEXT_AFTER && !it.dusk && the.trip.id == mine) ctx.scope.launch {
+                val e = the.trip.after; the.trip.think(e)
+                if (the.trip.id == mine) the.mountains.prepare(e, Camps.fit(the.trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), the.trip.levelOf(e)))
+            }
         }
         simNs += t1 - t0; drawNs += t2 - t1; frames++; worstNs = maxOf(worstNs, t2 - t0); clock += dt
         if (clock >= 10f) {
@@ -79,6 +82,8 @@ class Climb(private val the: TheGame) : Chapter() {
 
     // ---- The wordless card for a player who does nothing.
 
+    /** The expedition climbed here: once the card has been pressed the trip is already at the next. */
+    private var mine = -1
     private var quiet = 0f
     private var hinted = false
     /** After [HINT_AFTER] seconds in which the hands did nothing and nobody could go on, what this expedition is about is shown beside it. */

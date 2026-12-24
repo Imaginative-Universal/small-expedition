@@ -7,11 +7,13 @@
 #   view.sh sky 8 4                     shots/view/sky-8-4.png: the change of sky at the start of that leg, 0.5 s apart
 #   view.sh hand                        shots/view/hand.png: the hand that films show
 #   view.sh pull                        shots/view/pull.png: the ledges marked while a rope is pulled
+#   view.sh camp                        shots/view/camp.png: the place for the tent, and what stays between two mountains
+#   view.sh seat                        shots/view/seat.png: all eight from the chair, just risen
 #   view.sh load                        bytes given to mesh updates a frame, every expedition
 #   view.sh best [all]                  shots/view/best.png and best/<n>.png: a store frame per expedition, or the candidates
 #   view.sh ropes                       which ropes of the planned ways run inside the rock or out of sight
 #   view.sh long | quick                PeakLong (all expeditions) or PeakTest (one)
-# KEEP=1 does not compile again; VIEWOUT=<folder> compiles elsewhere, for two runs at a time. VIEW=<folder> takes another copy of view/. It cannot show what only the device does: transparency, clipping, speed.
+# KEEP=1 does not compile again; VIEWOUT=<folder> compiles elsewhere, for two runs at a time. VIEW=<folder> takes another copy of view/, LAND=<folder> of sim, terrain, levels and figure. It cannot show what only the device does: transparency, clipping, speed.
 set -u; export MSYS2_ARG_CONV_EXCL='*'; cd "$(dirname "$0")/../../../../../../../.."
 AS="C:/Program Files/Android/Android Studio"; J="$AS/jbr/bin/java"; K="$AS/plugins/Kotlin/kotlinc/lib"; G=~/.gradle/caches/modules-2/files-2.1
 R=com/jamesashley/expedition; P=app/src/main/java/$R; H=app/src/pc/java/$R; T=app/src/test/java/$R/view; X=kit/src/main/java/$R/kit/scene; OUT=${VIEWOUT:-build/viewpc}
@@ -21,7 +23,7 @@ mkdir -p $OUT shots/view
 [ -n "${KEEP:-}" ] || { rm -rf $OUT; mkdir -p $OUT
 "$J" -Xmx1400m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
   org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -module-name expedition -cp "$CP" -d $OUT $X/Dyn.kt $X/BakeMesh.kt $X/Solids.kt \
-  $(find ${VIEW:-$P/view} $P/sim $P/terrain $P/levels $P/figure ${PCVIEW:-$H/view} ${FILM:-$H/film} -name '*.kt' ! -name Snapshot.kt ! -name Bench.kt) ${TESTS:-$T/PeakChecks.kt $T/PeakTest.kt} || { echo "VIEW: DOES NOT COMPILE"; exit 1; }; }
+  $(find ${VIEW:-$P/view} ${LAND:-$P}/sim ${LAND:-$P}/terrain ${LAND:-$P}/levels ${LAND:-$P}/figure ${PCVIEW:-$H/view} ${FILM:-$H/film} -name '*.kt' ! -name Snapshot.kt ! -name Bench.kt) ${TESTS:-$T/PeakChecks.kt $T/PeakTest.kt} || { echo "VIEW: DOES NOT COMPILE"; exit 1; }; }
 run() { "$J" -Xmx1500m -Djava.awt.headless=true -cp "$OUT;$CP" "$@"; }
 case ${1:-} in
   strips) run com.jamesashley.expedition.film.StripsKt "shots/view/$2.png" "$2" "${3:-Top}" ;;
@@ -30,6 +32,8 @@ case ${1:-} in
   sky) run com.jamesashley.expedition.film.ShotsKt "shots/view/sky-$2-$3.png" "$2" "$3" ;;
   hand) run com.jamesashley.expedition.film.ShotsKt shots/view/hand.png hand ;;
   pull) run com.jamesashley.expedition.film.ShotsKt shots/view/pull.png pull ;;
+  camp) run com.jamesashley.expedition.film.CampPicKt shots/view/camp.png ;;
+  seat) run com.jamesashley.expedition.film.ShotsKt shots/view/seat.png seat ;;
   load) run com.jamesashley.expedition.film.ShotsKt - load ;;
   best) run com.jamesashley.expedition.film.BestKt shots/view/best.png "${2:-best}" ;;
   ropes) run com.jamesashley.expedition.view.RideCheckKt ;;

@@ -304,6 +304,8 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         }
         /** Far: where the end is gliding to. */
         var goal = from.at
+        /** Far: the end has been away from its start. */
+        var left = false
         /** The spot of rock the eyes rest on, and for how long. */
         var spotAt: P3? = null; var spotFor = 0f
         var seen: Glimpse? = null; var seenFor = 0f; var away = 0f
@@ -390,6 +392,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
                 plan = inAir(p, e); p.goal = plan.target?.at ?: e
             }
         }
+        if (p.goal.to(p.from.at) >= tu.cancelR) p.left = true
         p.plan = if (plan.target == null && p.goal.to(p.from.at) < tu.cancelR) NOTHING else plan
         val k = 1 - exp(-GLIDE * dt / tu.farGlide); val e = p.end + (p.goal - p.end) * k
         val there = e.to(p.goal) < 0.001f

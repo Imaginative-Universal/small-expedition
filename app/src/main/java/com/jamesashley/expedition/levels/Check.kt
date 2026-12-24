@@ -83,6 +83,10 @@ data class Bounds(
     val clear: Float = 0.015f,
     /** The least height a basket is hauled. */
     val lift: Float = 0.10f,
+    /** The party's last cheer is seen without turning the head: degrees to the side of the mountain's middle, at most. */
+    val aside: Float = 40f,
+    /** Free Climb ends on top: the last goal is higher than every other ledge by [over], and a peak at most [beside] to its side goes up behind it by [peak]. */
+    val over: Float = 0.02f, val beside: Float = 0.10f, val peak: Float = 0.08f,
 )
 
 /** Metres of whoever stands in the middle of [l] that its own rim hides from the eye. */
@@ -157,6 +161,12 @@ class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
         for (k in needed) {
             val l = v.ledge(k); val hid = b.hides(l, l === v.camp, tu)
             if (hid > b.lip) out += Fault("the rim of $k hides %.0f mm of those on it".format(hid * 1000), (hid - b.lip) * 1000) else if (!seen(k)) out += Fault("$k is hidden from the eye by rock", 10f)
+        }
+        val end = v.ledge(v.legs.last().goal); val away = Math.toDegrees(kotlin.math.atan2(abs(end.at.x - b.eye.x), b.eye.z - end.at.z).toDouble()).toFloat()
+        if (away > b.aside) out += Fault("${end.key}, the end, is ${away.s} degrees aside (at most ${b.aside.s})", away - b.aside)
+        if (v.id == 0) {
+            for (l in v.ledges) if (l !== end && l.at.y > end.at.y - b.over + 1e-4f) out += Fault("${l.key} is as high as ${end.key}, the end", (l.at.y - end.at.y + b.over) * 100)
+            if (v.peaks.none { abs(it.tip.x - end.at.x) <= b.beside && it.tip.y >= end.at.y + b.peak - 1e-4f && it.tip.z < end.at.z }) out += Fault("no peak goes up behind ${end.key}, the end", 5f)
         }
         v.haul?.let {
             val h = v.ledge(it.top).at.y - v.ledge(it.bottom).at.y; if (h < b.lift) out += Fault("the basket rises ${h.s} only", (b.lift - h) * 100)

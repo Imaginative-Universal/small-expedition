@@ -261,6 +261,8 @@ interface Run {
     val leg: Int get() = 0
     val palm: Palm? get() = null
     val basket: Basket? get() = null
+    /** The goal of a stretch without a flag, from its first moment until somebody is there: to be marked, as no flag marks it. */
+    val home: Anchor? get() = null
     val lantern: Lantern? get() = null
     /** The flags shown so far, in order, and the solver's stones before each: `way(2)` is [stone, flag 2]. */
     fun way(flag: Int): List<Anchor>

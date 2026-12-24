@@ -50,18 +50,18 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
                 p.hands(5.6f, 6.4f, 7.2f); p.hands(7.4f, 7.6f, 2f, after); p.hand(false, -3.2f + 0.3f * s, 9.6f, 8.6f, cold); p.hand(true, 3.2f + 0.3f * s, 8.0f, 9.2f, cold)
                 if (id == Figure.FITZ) {
                     // His tea, never finished: upside down, and nothing comes out.
-                    val k = span(t, 0.2f, 4.2f, 0.25f); val tip = ramp(t, 1.0f, 1.4f) * (1f - ramp(t, 2.3f, 2.6f)); trunk(0.10f + 0.05f * s); hip(-0.3f, 0f, 0.2f * s); p.hand(true, -3.6f, 11.6f + 7f * tip, 10.6f); p.hand(false, 6.8f, 7f, 2f); box.put(toys.cup, Toybox.RIGHT, 0f, 1.4f, 1.6f, 0f, 0f, 2.7f * tip, k); head(-0.2f + 0.5f * tip, 0f, 0.2f * tip)
+                    val k = span(t, 0.2f, 4.05f, 0.25f); val tip = ramp(t, 1.0f, 1.4f) * (1f - ramp(t, 2.3f, 2.6f)); trunk(0.10f + 0.05f * s); hip(-0.3f, 0f, 0.2f * s); p.hand(true, -3.6f, 11.6f + 7f * tip, 10.6f); p.hand(false, 6.8f, 7f, 2f); box.put(toys.cup, Toybox.RIGHT, 0f, 1.4f, 1.6f, 0f, 0f, 2.7f * tip, k); head(-0.2f + 0.5f * tip, 0f, 0.2f * tip)
                 }
             }
 
             // The first mitten comes out of the pack, and the two are a pair again. [n] 0 has the old one in the left hand, 1 the new one in the right.
             Deed.Pair -> {
                 val old = n == 0; val s = if (old) 1f else -1f
-                val low = if (old) 0f else span(t, -0.3f, 0.7f, 0.3f); val dig = if (old) span(t, 0.05f, 0.95f, 0.2f) else 0f; val meet = ramp(t, 1.15f, 1.5f); val clap = abs(sin((t - 1.5f) * 9f)) * span(t, 1.5f, 2.2f, 0.1f); val up = ramp(t, 2.3f, 2.6f) * (1f - ramp(t, 4.0f, 4.3f)); val h = abs(sin((t - 2.6f) * 5.6f)) * span(t, 2.6f, 4.0f, 0.15f)
+                val low = if (old) 0f else span(t, -0.3f, 0.7f, 0.3f); val dig = if (old) span(t, 0.05f, 0.95f, 0.2f) else 0f; val meet = ramp(t, 1.15f, 1.5f); val clap = abs(sin((t - 1.5f) * 9f)) * span(t, 1.5f, 2.2f, 0.1f); val up = ramp(t, 2.2f, 2.5f) * (1f - ramp(t, 3.5f, 3.8f)); val h = abs(sin((t - 2.5f) * 5.6f)) * span(t, 2.5f, 3.5f, 0.15f)
                 hip(-3.4f * low); trunk(0.95f * low + 0.05f, 0f, -s * 0.45f * dig); feet(3f); p[Pose.HOP] = 2.6f * h; p[Pose.LONG] = 0.3f * up
                 p.hands(7.4f, 7.4f, 2.4f); p.hand(!old, 3.4f * s, 2.6f, 11.6f, low); p.hand(!old, s * 7.8f, 10.5f, -5.6f, dig)
                 p.hand(!old, s * (7.6f + 1.6f * clap), 15.4f, 9.2f, meet); p.hand(!old, s * 8.6f, 28f, 3f, up); p.hand(old, -s * 10.4f, 20f + 5f * h, 2f, up); head(-0.2f * low + 0.32f * up, s * 0.45f * meet * (1f - up), s * 0.12f * up)
-                if (old) box.put(toys.mitten, Toybox.LEFT, 0f, 1.6f, 0.4f, 0f, 0f, 0f, ramp(t, 0.55f, 0.85f) * (1f - ramp(t, 4.5f, 4.8f)))
+                if (old) box.put(toys.mitten, Toybox.LEFT, 0f, 1.6f, 0.4f, 0f, 0f, 0f, ramp(t, 0.55f, 0.85f) * (1f - ramp(t, 4.0f, 4.25f)))
             }
             Deed.Clap -> {
                 val on = ramp(t, 1.4f, 1.6f); val c = abs(sin(t * 10.5f + n)); hip(-0.4f - 0.5f * c * on); trunk(0.10f, 0.08f * sin(t * 5f + n) * on); feet(3f); head(0.12f, 0f, 0.08f * sin(t * 5f + n) * on); p[Pose.HOP] = (if (id == Figure.DOT) 5f else 1.4f) * c * on
@@ -75,14 +75,14 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
                 hip(-3.2f * low - 0.4f); trunk(0.9f * low + 0.14f * have, 0f, 0.45f * take - 0.45f * give); feet(3.1f)
                 p.hands(7f, 7.2f, 2.2f); p.hands(3.8f, 2.8f, 11.4f, low); p.hands(4.0f, 11.0f, 10.2f, have); p.hand(false, 9.6f, 11.4f, 8.2f, take); p.hand(true, 1.0f, 10.6f, 10.4f, take); p.hand(true, -9.6f, 11.4f, 8.2f, give); p.hand(false, -1.0f, 10.6f, 10.4f, give)
                 // Looks at the cut, then away; the last one looks up at the mountain for a long time.
-                val gone = if (last) 0f else ramp(t, b + 0.5f, b + 0.9f); val far = if (last) ramp(t, a + 1.0f, a + 1.5f) else 0f
+                val gone = if (last) 0f else ramp(t, b + 0.5f, b + 0.9f); val far = if (last) ramp(t, a + 0.9f, a + 1.4f) else 0f
                 head(-0.36f * have - 0.14f + 0.62f * far - 0.18f * gone, 0.5f * take - 0.5f * give + 0.35f * far + (if (n == 1) 0.4f * sin(t * 11f) * span(t, b + 0.2f, b + 1.0f, 0.15f) else 0f), 0.10f * gone)
                 if (gone > 0f && id != Figure.EVAN) p.hand(true, -1.0f, 12.4f, 8.8f, gone)
             }
 
             // As tall as he is, and up it goes: a light for whoever is out there.
             Deed.Heave -> {
-                val low = ramp(t, -0.2f, 0.25f) * (1f - ramp(t, 0.7f, 1.05f)); val chest = ramp(t, 0.7f, 1.05f); val dip = span(t, 1.2f, 1.55f, 0.15f); val up = ramp(t, 1.5f, 1.85f) * (1f - ramp(t, 3.9f, 4.3f)); val down = ramp(t, 4.25f, 4.6f); val hold = span(t, 1.9f, 3.9f, 0.2f); val shake = sin(t * 27f) * (up * (1f - hold) + 0.3f * hold); val s = sin((t - 1.9f) * 3.1f) * hold
+                val low = ramp(t, -0.2f, 0.25f) * (1f - ramp(t, 0.7f, 1.05f)); val chest = ramp(t, 0.7f, 1.05f); val dip = span(t, 1.2f, 1.55f, 0.15f); val up = ramp(t, 1.5f, 1.85f) * (1f - ramp(t, 3.5f, 3.85f)); val down = ramp(t, 3.8f, 4.15f); val hold = span(t, 1.9f, 3.5f, 0.2f); val shake = sin(t * 27f) * (up * (1f - hold) + 0.3f * hold); val s = sin((t - 1.9f) * 3.1f) * hold
                 hip(-3.8f * max(low, down) - 2.2f * dip - 0.5f * hold, -0.6f * low, 1.5f * s); trunk(0.62f * max(low, down) - 0.12f * chest * (1f - down), 0.10f * s, 0.30f * s); p.foot(false, 4.4f, 1.4f * max(0f, -s), 0f, 0f, 0.35f); p.foot(true, -4.4f, 1.4f * max(0f, s), 0f, 0f, 0.35f); p[Pose.LONG] = 0.3f * up
                 p.hands(5.2f, 3.6f, 11.8f); p.hands(5.4f, 12.6f + 0.2f * shake, 9.8f, chest); p.hand(false, 6.4f + 1.5f * s, 29.0f + 0.3f * shake, 2.4f, up); p.hand(true, -6.4f + 1.5f * s, 29.0f - 0.3f * shake, 2.4f, up); p.hands(5.2f, 3.6f, 11.8f, down); head(0.10f + 0.30f * up - 0.2f * low, -0.25f * s)
             }
@@ -100,7 +100,7 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
 
             // Hats would come off if they could: heads down, and something held before the chest.
             Deed.Bow -> {
-                val on = ramp(t, 0.1f + 0.14f * n, 0.8f + 0.14f * n); val up = if (id == Figure.ADA) ramp(t, 3.4f, 3.9f) else 0f; val breath = sin(t * 1.9f + n)
+                val on = ramp(t, 0.1f + 0.14f * n, 0.8f + 0.14f * n); val up = if (id == Figure.ADA) ramp(t, 3.0f, 3.5f) else 0f; val breath = sin(t * 1.9f + n)
                 hip(-0.5f + 0.15f * breath); trunk(0.26f * on - 0.22f * up); feet(2.4f, 0f, 0.1f); head(-0.52f * on + 0.86f * up, 0f, 0.05f * breath); p.hands(7.2f, 7.2f, 2.0f); p.hand(true, -1.2f, 8.8f, 8.6f, on); p.hand(false, 1.4f, 7.6f, 8.6f, on)
                 when (id) {
                     Figure.EVAN -> { p.hands(3.4f, 9.6f, 9.2f, on); box.lend(goggles, Toybox.RIGHT, 3.4f, 0.6f, 1.8f, 0f, 0f, on) }
@@ -118,7 +118,7 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
                 hip(-1.4f * on, 0f, 0.9f * s); trunk(0.26f * on, 0.05f * s); feet(3.2f); head(-0.05f, 0.15f * s, 0.08f * s); p.hands(4.6f, 10.2f + 0.8f * sin(t * 3f + n), 11.6f, on); p.hand(false, 1.3f + 1.0f * sin(t * 18f), 11.6f, 10.4f, rub); p.hand(true, -1.3f + 1.0f * sin(t * 18f), 10.6f, 10.4f, rub)
                 when (id) {
                     // Turned round, for the other side is cold too.
-                    Figure.DOT -> { val w = sin(t * 9f); hip(-2.0f, -1.6f, 1.5f * w); trunk(0.62f, 0f, 0.1f * w); p.hands(5.0f, 5.0f, 5.4f); head(0.34f, 0f, 0.16f * w); p[Pose.HIP_TURN] = 0.35f * w }
+                    Figure.DOT -> { val w = sin(t * 9f); hip(-0.5f, -1.6f, 1.5f * w); trunk(0.34f, 0f, 0.1f * w); p.hands(5.0f, 5.8f, 5.4f); head(0.24f, 0f, 0.16f * w); p[Pose.HIP_TURN] = 0.35f * w }
                     Figure.FITZ -> { sit(); trunk(-0.05f, 0.05f * s); p.hands(5.2f, 8.6f, 11f); val k = sin(t * 5f); p.foot(false, 3f, 0.8f, 6.4f, -0.7f + 0.25f * k, 0.3f); p.foot(true, -3f, 0.8f, 6.4f, -0.7f - 0.25f * k, 0.3f) }
                     else -> {}
                 }
@@ -190,8 +190,8 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         Deed.Round -> if (t > 1.55f + 0.22f * n && t < 2.85f + 0.22f * n) Face.Effort else if (t < 1.2f) Face.Open else Face.Worry
         Deed.Pair -> if (n == 1 && t < 0.7f) Face.Effort else if (t < 1.2f) Face.Open else Face.Joy
         Deed.Clap -> if (t < 1.4f) Face.Open else Face.Joy
-        Deed.Pass, Deed.Bow -> if (d == Deed.Bow && t % 2.7f > 1.4f || id == Figure.ADA && d == Deed.Pass && t > 4.2f) (if (id == Figure.ADA && t > 3.4f) Face.Open else Face.Blink) else Face.Worry
-        Deed.Heave -> if (t in 1.95f..3.9f) Face.Joy else Face.Effort
+        Deed.Pass, Deed.Bow -> if (d == Deed.Bow && t % 2.7f > 1.4f || id == Figure.ADA && d == Deed.Pass && t > 3.7f) (if (id == Figure.ADA && t > 3.0f) Face.Open else Face.Blink) else Face.Worry
+        Deed.Heave -> if (t in 1.95f..3.5f) Face.Joy else Face.Effort
         Deed.Lookout -> if (id == Figure.EVAN) Face.Worry else if (id == Figure.DOT && t > 1.9f) Face.Joy else Face.Open
         Deed.Cover -> if (t > 3.55f) Face.Joy else Face.Fright
         Deed.Toss -> if (t > 3.6f) Face.Joy else Face.Effort

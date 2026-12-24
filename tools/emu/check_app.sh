@@ -53,7 +53,11 @@ play() { # <name> <seconds> <flag file or nothing> <WIDE or nothing>
     # As a player would: the head bent down a little, so that the camp is in the picture too. TILT=0: level.
     sleep 1; pico-cli capture camera move -d emulator-5554 --intent-json "{\"version\":1,\"steps\":[{\"kind\":\"in-place\",\"horizontalDegrees\":0,\"verticalDegrees\":-${TILT:-12}}]}" --format json > "$OUT/camera.json" 2>&1
   ) & fi
+  # The film ends when the player's hands are through, not when its time is up.
+  ( E=$(( $(date +%s) + SECS )); while [ $(date +%s) -lt $E ]; do sleep 6
+      $A logcat -d | grep -qE "autoplay: step 32 |soak: done" && { sleep 3; $A shell pkill -INT screenrecord; break; }; done ) & local WATCH=$!
   pico-cli capture record -d emulator-5554 -o "$(cygpath -w "$OUT/raw.mp4")" --replace -t $SECS 2>&1 | tail -3
+  kill $WATCH 2>/dev/null
   # A long recording that ends a little early is kept beside its place, as .raw.mp4.*.partial: it is good enough, do not play again.
   if [ ! -f "$OUT/raw.mp4" ]; then PART=$(ls -S "$OUT"/.raw.mp4.*.partial 2>/dev/null | head -1); [ -n "$PART" ] && [ "$(stat -c %s "$PART")" -gt 5000000 ] && mv "$PART" "$OUT/raw.mp4"; fi
   [ -f "$OUT/raw.mp4" ] || { sleep 3; pico-cli capture record -d emulator-5554 -o "$(cygpath -w "$OUT/raw.mp4")" --replace -t $SECS 2>&1 | tail -3; }

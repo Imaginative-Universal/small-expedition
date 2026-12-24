@@ -1,6 +1,7 @@
 package com.jamesashley.expedition.audio
 
 import android.util.Log
+import com.jamesashley.expedition.figure.Cast
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.sim.Event
@@ -8,7 +9,7 @@ import com.jamesashley.expedition.sim.Run
 
 /**
  * Every sound of the game and its music, synthesised in code (design/sound-sheet.md; [Snd] and [FOLK] say how each sound is made,
- * [Theme] what the [Band] plays, [Director] what is heard when). Reads sim/Api.kt only. Call it from the main thread. The sounds
+ * [Theme] what the [Band] plays, [Director] what is heard when). Reads sim/Api.kt and what the figures do ([Show]). Call it from the main thread. The sounds
  * and the band belong to the process, not to this: a Restart finds them ready. How loud the player wants it: [Mix].
  */
 class Sounds(private val ctx: SceneContext) {
@@ -23,14 +24,21 @@ class Sounds(private val ctx: SceneContext) {
     /** Gets the sounds and starts the music, at the title; off the main thread. */
     fun load() { music.start(); Box.load(ctx.context.cacheDir) }
 
-    /** Once a frame in a climb. */
-    fun climb(run: Run, events: List<Event>, dt: Float) = director.climb(run, events, dt)
+    private val watch = Watch()
+
+    /**
+     * Once a frame in a climb. [cast]: the figures, after they have moved: their pastimes and the summit's scene are heard too.
+     * Without it the summit has only its fanfare and the theme.
+     *
+     * Example: `the.sounds.climb(run, events, dt, view.cast)`
+     */
+    fun climb(run: Run, events: List<Event>, dt: Float, cast: Cast? = null) { watch.cast = cast; director.climb(run, events, dt, watch) }
 
     /** Once a frame at the title. */
     fun title(dt: Float) = director.title(dt)
 
     /** The climb ends or the scene goes: loops stop. The music goes on into whatever comes next, and stops by itself if nothing does. */
-    fun quiet() = director.quiet()
+    fun quiet() { director.quiet(); watch.cast = null }
 
     /**
      * One short sound as loud as [Mix] says now, for the volume card: a rope's clink, or two bars of the theme for [music]. Heard

@@ -34,13 +34,18 @@ class SystemPinch {
     private var next: Told? = null
     private var quiet = 0f; private var since = 99f
 
-    /** The runtime says a pinch went down on [k]. [way]: "pointer", "drag" or "tap". */
-    fun press(k: Any, way: String) {
+    /**
+     * The runtime says a pinch went down on [k]. [way]: "pointer", "drag" or "tap". False when one is down already: the drag of
+     * that same pinch, or the other hand's, whose end must not end the first one's.
+     */
+    fun press(k: Any, way: String): Boolean {
         quiet = 0f
         // The drag of a pinch the pointer has already told of.
-        if (next != null || now?.over == false) return
-        next = Told(k, way)
+        if (next != null || now?.over == false) return false
+        next = Told(k, way); return true
     }
+    /** The pinch that is down is on [k]. */
+    fun holds(k: Any) = (next ?: now)?.let { !it.over && it.key == k } == true
     /** It was carried on by [d] metres. */
     fun carry(d: Vector3) { quiet = 0f; (next ?: now)?.let { it.x += d.x; it.y += d.y; it.z += d.z } }
     fun lift() { (next ?: now)?.over = true }

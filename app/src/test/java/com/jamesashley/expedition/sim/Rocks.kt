@@ -63,3 +63,21 @@ object Real {
         return c.getMethod("placed", Stand::class.java, Surfaces::class.java).invoke(m, stand, room) as Surfaces
     }
 }
+
+/** Does what is asked for next: a rope back, a rope, a pull at the basket, a palm held out. False when nothing is for 20 s. */
+internal fun Player.next(): Boolean {
+    val t = trek; val leg = t.leg; look = away
+    if (!until(20f) { t.leg != leg || t.over || t.pullNow || t.ropes.any { it.wasted > 0f } || t.todo?.let { t.byHand || Hang.length(it.first.at, it.second.at, t.tu) <= t.meter + .002f && t.holds(it.first) && t.holds(it.second) } == true }) return false
+    if (t.leg != leg || t.over) return false
+    val w = t.ropes.firstOrNull { it.wasted > 0f }; val n = t.todo
+    if (w != null) { at[1] = w.at(.5f); frame(); if (grab(1) == Grab.Hold) slide(1, at[1] + P3(0f, .17f, 0f)); release(1); rest(1); wait(.5f) }
+    else if (t.pullNow) { at[1] = t.basket!!.handle; frame(); grab(1); slide(1, at[1] + P3(0f, -.3f, 0f)); release(1); rest(1) }
+    else if (t.byHand) { bring(n!!.first); until(6f) { (t.palm?.aboard ?: 0) == t.climbers.size }; bring(n.second); until(6f) { t.palm?.aboard == 0 }; palm[1] = null; rest(1) }
+    else if (tie(n!!.first.at, n.second.at) == null) return false
+    frame(); return true
+}
+/** The open hand beside [l], on the player's side of it. */
+internal fun Player.bring(l: Anchor) {
+    val to = l.at + P3(eye.x - l.at.x, 0f, eye.z - l.at.z).unit() * .07f; val a = palm[1] ?: to + P3(0f, -.05f, .3f); val n = maxOf(1, (a.to(to) / .2f / dt).toInt())
+    for (i in 1..n) { palm[1] = a + (to - a) * (i / n.toFloat()); at[1] = palm[1]!!; frame() }
+}

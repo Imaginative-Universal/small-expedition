@@ -67,4 +67,13 @@ class InputTest {
             show(0f); assertFalse(pinch.closed)
         }
     }
+
+    /** Two hands: the second pinch is told that it is not the one, so that its end ends nothing (Host.kt takes its id only if so). */
+    @Test fun test_systemPinch_the_other_hand_does_not_take_over() {
+        val s = SystemPinch(); assertTrue(s.press("ring", "pointer")); s.frame(dt)
+        assertTrue("its own drag", s.holds("ring")); assertFalse(s.press("ring", "drag"))
+        assertFalse("the other hand's", s.press("tent", "pointer")); assertFalse(s.holds("tent"))
+        s.frame(dt); assertTrue(s.down); assertTrue(s.key == "ring")
+        s.lift(); s.frame(dt); assertFalse(s.down); assertTrue("and then it may", s.press("tent", "pointer"))
+    }
 }

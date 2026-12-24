@@ -21,8 +21,9 @@ import kotlin.math.*
  * Only the tracker, the runtime's own pinch events and the eyes are made up. FirstRopeTest counts; tools/studio/first-rope.sh runs it.
  */
 
-/** Which way the pinch comes in: the fingertips alone, the system's look-and-pinch alone (no hand seen), or both at once, as on the headset. */
-enum class Way { Fingers, System, Both }
+/** Which way the pinch comes in: the fingertips alone, the system's look-and-pinch alone (no hand seen), or both at once, as on the headset.
+ * Lap: by the fingers, but looking at the ledge and pinching in the lap, while the other hand lies open beside the mountain. */
+enum class Way { Fingers, System, Both, Lap }
 
 /**
  * One person, by [seed]. From the headset's logs: 82 frames a second, the eye 1.06 m up, and of the owner's 14 pinches that dragged
@@ -136,6 +137,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     // The other one lies in the lap as a loose fist, the thumb somewhere on it.
     val rest = FakePose().set(p.f(0.45f, 0.9f), p.f(0.4f, 0.9f)); rest.touch = 0; rest.touchK = p.f(0f, 0.8f); rest.pitch = p.f(-0.6f, 0.2f); rest.wrist = Vector3(-hx * p.f(0.08f, 0.25f), eye0.y - p.f(0.48f, 0.60f), -p.f(0.15f, 0.30f))
     val lap = P3(hx * 0.2f, eye0.y - 0.5f, -0.25f)
+    if (way == Way.Lap) { rest.set(0.1f, 0f); rest.touchK = 0f; val c = run.anchors[0].at; rest.wrist = Vector3(c.x - hx * 0.30f, c.y - 0.05f, c.z + 0.12f) }
 
     var hand = lap; var gap = p.open; var busy = false; var gaze = foot + P3(0f, 0.3f, 0f)
     var clock = 0f; var t0 = -1f; val events = ArrayList<Event>(); var dryAt = -9f; var strange = 0
@@ -178,7 +180,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     fun soft(k: Float) = k.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
     /** The system tells of the pinch: what the eyes meet, or nothing. */
     fun press() {
-        if (way == Way.Fingers) return
+        if (way == Way.Fingers || way == Way.Lap) return
         val e = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val l = sees; val k = balls.hit(e, l); if (k == null) met = false
         if (story) {
             fun deg(q: P3): Double = Math.toDegrees(acos(((q - e).unit() dot l).coerceIn(-1f, 1f).toDouble()))
@@ -204,12 +206,12 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         took = null; tied = false; tiedTo = null; closedSeen = false; openedAt = -1f; met = true; broke = false; val sg = strange; val a0 = clock
         say("attempt ${why.size + 1}: ${from.key} to ${to.key}, tips will be %.0f mm apart, noise %.1f mm".format(p.shut * 1000, p.noise * 1000))
         // Reach: the eyes go first; the fingers may begin to close before the hand is there.
-        val at = p.beside(ring, eye0, k); val start = hand; val reach = p.f(0.6f, 1.2f); gaze = ring; busy = true; val shut = (p.shut + p.f(-0.002f, 0.002f)).coerceAtLeast(0.006f)
+        val at = if (way == Way.Lap) lap else p.beside(ring, eye0, k); val start = hand; val reach = p.f(0.6f, 1.2f); gaze = ring; busy = true; val shut = (p.shut + p.f(-0.002f, 0.002f)).coerceAtLeast(0.006f)
         var s = clock; val soon = reach * p.f(0.8f, 1.2f); var pressed = false; val told0 = p.f(0.3f, 0.7f)
         while (clock < s + max(reach, soon + p.closes)) { frame()
             hand = start + (at - start) * soft((clock - s) / reach); gap = p.open + (shut - p.open) * soft((clock - s - soon) / p.closes); put(hand, gap)
             if (!pressed && clock > s + soon + p.closes * 0.8f) { pressed = true; press() } }
-        val brk = way != Way.Fingers && p.chance(p.breaks)
+        val brk = way != Way.Fingers && way != Way.Lap && p.chance(p.breaks)
         if (brk) { val e = clock + p.f(0.02f, 0.10f); while (clock < e) { frame(); put(hand, gap) }; if (sys) { say("the system's pinch breaks off"); broke = true }; lift() }
         // They look whether something hangs from their fingers.
         s = clock; fun own(): Pull? = run.pull?.takeIf { sys || way == Way.System || it.hand == main }
@@ -220,7 +222,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         if (!mine) cause = if (way == Way.System && !met) "the look met nothing: the game was not told" else if (way == Way.System && broke) "the system's pinch broke off" else if (took == Target.Anchor.name && run.pull == null) "the pinch broke off at once" else if (run.pull != null) "took another ledge" else if (took != null) "took a ${took!!.lowercase()}" else if (!closedSeen) "the fingers never read as closed" else if (dryAt > a0) "closed on nothing" else "closed, but not told on"
         if (cause == null) {
             // Over to the other ledge; the eyes are there first.
-            val end = p.beside(there, eye0, k); val from0 = hand; gaze = there; s = clock; val stop = p.carries * (1f - p.early); var was = hand
+            val end = if (way == Way.Lap) lap + (there - from.at) + (p.beside(there, eye0, k) - there) * 0.5f else p.beside(there, eye0, k); val from0 = hand; gaze = there; s = clock; val stop = p.carries * (1f - p.early); var was = hand
             while (clock < s + stop && run.pull != null) { frame(); val n = from0 + (end - from0) * soft((clock - s) / p.carries); if (sys) (n - was).let { ctx.pinch.carry(Vector3(it.x, it.y, it.z)) }; was = n; hand = n; put(hand, gap) }
             if (run.pull == null && tied && tiedTo === to) ties = why.size + 1
             else if (run.pull == null) cause = if (tied) "let go on the way: tied elsewhere" else if (broke) "the system's pinch broke off" else if (way == Way.System) "sprang back while it held" else if (trackers[main].lost || last[main] == null) "hand lost for too long" else "read as open while it held"

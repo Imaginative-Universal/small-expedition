@@ -66,6 +66,29 @@ class MusicTest {
         assertTrue("does not start again", peak(b.play(1.5f)) > 0.03f)
     }
 
+    @Test fun a_piece_plays_alone_and_ends_before_the_theme() {
+        for (p in Piece.values()) {
+            for (l in p.lines) { assertTrue("$p", l.notes.isNotEmpty() && l.notes.all { it.beat in 0f..p.seconds && it.vel in 0f..1f }); assertTrue("$p in order", l.notes.zipWithNext().all { (x, y) -> x.beat <= y.beat }) }
+            assertTrue("$p has too many lines", p.lines.size <= 6)
+            val b = band(); b.want(all); b.play(6f); b.strike(p, 0.5f); b.cue(p.seconds + 6f)
+            val before = b.play(0.5f); assertTrue("$p: not silent before it: ${peak(before, before.size * 9 / 10)}", peak(before, before.size * 9 / 10) < 0.02f)
+            val x = b.play(p.seconds); assertTrue("$p: ${peak(x)}", peak(x) in 0.02f..0.5f)
+            val rest = b.play(4.5f); assertTrue("$p rings on: ${peak(rest, rest.size * 9 / 10)}", peak(rest, rest.size * 9 / 10) < 0.004f)
+            assertTrue("$p: the theme does not come", peak(b.play(2.5f)) > 0.03f)
+        }
+    }
+
+    /** The buffer is [Fader.AHEAD_S] deep: what should be heard now is asked for too late, and its first moment is left out, not played late. */
+    @Test fun a_piece_that_is_late_keeps_its_time() {
+        val a = band().run { want(FloatArray(all.size)); cue(99f); strike(Piece.MITTEN, 0f); play(4f) }; val b = band().run { want(FloatArray(all.size)); cue(99f); play(1f); strike(Piece.MITTEN, -1f); play(3f) }
+        val n = (0.8f * RATE).toInt() * 2; val x = a.copyOfRange(a.size - n, a.size); val y = b.copyOfRange(b.size - n, b.size); var xy = 0.0; var xx = 0.0; var yy = 0.0; for (i in x.indices) { xy += x[i] * y[i]; xx += x[i] * x[i]; yy += y[i] * y[i] }
+        assertTrue("alike ${xy / Math.sqrt(xx * yy)}", xy / Math.sqrt(xx * yy) > 0.9)
+    }
+
+    @Test fun the_choir_is_seven_and_hob_is_late() {
+        val n = Part.CHOIR.passes[0]; assertEquals((0..6).toSet(), n.map { it.who }.toSet()); assertTrue(n.first { it.who == 6 }.beat > 11f); assertTrue(n.all { it.midi in 47..90 })
+    }
+
     @Test fun a_duck_is_quick_and_the_way_back_is_slow() {
         val f = Fader(); fun after(open: Boolean, level: Float, seconds: Float): Float { repeat((seconds / 0.0116f).toInt()) { f.step(open, level, 0.0116f) }; return f.now }
         assertEquals(1f, after(true, 1f, 3f), 0.01f)

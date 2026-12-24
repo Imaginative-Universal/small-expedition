@@ -2,11 +2,11 @@ package com.jamesashley.expedition.audio
 
 import kotlin.random.Random
 
-/** One note: [beat] from the start of the pass, [midi] 69 = 440 Hz, [vel] 0..1, [len] in beats (what is plucked rings on regardless). */
-internal class Note(val beat: Float, val midi: Int, val vel: Float, val len: Float)
+/** One note: [beat] from the start of the pass, [midi] 69 = 440 Hz, [vel] 0..1, [len] in beats (what is plucked rings on regardless); [who] sings it. */
+internal class Note(val beat: Float, val midi: Int, val vel: Float, val len: Float, val who: Int = 0)
 
 /** What a part plays on: [Band] makes each. */
-internal enum class Tool { Zither, Bass, Box, Glass, Drum, Reed, Horn }
+internal enum class Tool { Zither, Bass, Box, Glass, Drum, Reed, Horn, Voice }
 
 /**
  * The players of the one theme. All read the same clock; only how loud each is follows the game ([Mood]). [gain] is their place in
@@ -34,7 +34,9 @@ internal enum class Part(val tool: Tool, val gain: Float, val pan: Float, val ro
     /** Storm: the tune's first three notes, and never the fourth. */
     SHARDS(Tool.Zither, 0.40f, 0.30f, 0.65f, arrayOf(Theme.shards(0), Theme.shards(1), Theme.shards(0))),
     /** The summit's horn: the tune, broad. */
-    HORN(Tool.Horn, 0.20f, -0.10f, 0.45f, arrayOf(Theme.horn(), Theme.horn(), Theme.horn()));
+    HORN(Tool.Horn, 0.20f, -0.10f, 0.45f, arrayOf(Theme.horn(), Theme.horn(), Theme.horn())),
+    /** The last summit: all seven sing the tune, each as high as they are; Hob joins late. */
+    CHOIR(Tool.Voice, 0.17f, 0f, 0.40f, arrayOf(Theme.choir()));
 }
 
 /** The theme: 32 bars of three beats, A A' B A', in G. The first five bars are the slice's title tune. */
@@ -141,14 +143,28 @@ internal object Theme {
         return out
     }
 
-    /** The tune's bones: its strong notes held, over the octave a horn is warm in. */
+    /** The tune's bones, eight bars each: its strong notes, over the octave a horn is warm in. */
+    private val BONES = listOf(
+        line("0:62 1:67 2:71 3:69 6:64 7:67 8:72 9:71 11:66 12:67 15:64 17:67 18:69 20:72 21:66"),
+        line("0:62 1:67 2:71 3:69 6:64 7:67 8:72 9:71 11:66 12:67 13:71 14:74 15:76 17:72 18:71 19:69 20:66 21:67"),
+        line("0:64 3:66 5:62 6:64 9:62 12:60 13:64 14:69 15:67 18:69 21:66 22:69 23:72")).let { listOf(it[0], it[1], it[2], it[1]) }
+
+    /** The tune's bones, held. */
     fun horn(): List<Note> {
         val h = Hand(15); val out = ArrayList<Note>()
-        val a = line("0:62 1:67 2:71 3:69 6:64 7:67 8:72 9:71 11:66 12:67 15:64 17:67 18:69 20:72 21:66")
-        val z = line("0:62 1:67 2:71 3:69 6:64 7:67 8:72 9:71 11:66 12:67 13:71 14:74 15:76 17:72 18:71 19:69 20:66 21:67")
-        val b = line("0:64 3:66 5:62 6:64 9:62 12:60 13:64 14:69 15:67 18:69 21:66 22:69 23:72")
-        for ((e, l) in listOf(a, z, b, z).withIndex()) for ((i, n) in l.withIndex())
+        for ((e, l) in BONES.withIndex()) for ((i, n) in l.withIndex())
             out += Note(e * 24 + n.first + h.late(), n.second, h.touch(if (n.first % 3f == 0f) 1f else 0.85f), (l.getOrNull(i + 1)?.first ?: 24f) - n.first - 0.06f)
         return out
+    }
+
+    /** The same sung by all: Dot and Cora an octave up, Bram and Hob one down. Nobody is quite together, and Hob comes in at the fifth bar, a little behind. */
+    fun choir(): List<Note> {
+        val h = Hand(17); val out = ArrayList<Note>()
+        for ((e, l) in BONES.withIndex()) for ((i, n) in l.withIndex()) for (who in 0..6) {
+            if (who == 6 && e == 0 && n.first < 12f) continue
+            val up = when (who) { 2, 3 -> 12; 1, 6 -> -12; else -> 0 }; val late = 3f * h.late() + (if (who == 6) 0.12f else 0f)
+            out += Note(e * 24 + n.first + late, n.second + up, h.touch(if (n.first % 3f == 0f) 1f else 0.85f), (l.getOrNull(i + 1)?.first ?: 24f) - n.first - 0.10f, who)
+        }
+        return out.sortedBy { it.beat }
     }
 }

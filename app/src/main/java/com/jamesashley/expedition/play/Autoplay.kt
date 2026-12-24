@@ -58,6 +58,8 @@ class Autoplay(game: TheGame) : Actor(game) {
         val placing = placer
         if (ctx.flag("offers") && placing != null) offersOnTopAndWall(placing)
         else if (!ctx.flag("checks") || placing == null || !tentBySystemPinch(placing)) camp()
+        // A mountain that could not be made hands the tent back (flag file `break`): put it down once more.
+        for (again in 0..2) if (await(20f) { now != null || placer?.placed == null } && now == null) { note("the tent came back, no mountain"); camp() }
         if (!await(20f) { now != null }) { stuck(2, "the climb began"); return }
         settle(5)
         note("expedition ${game.trip.id} from leg ${run.leg}, ${if (gaze) "by looks and pinches alone" else "by hand"}")
@@ -85,7 +87,7 @@ class Autoplay(game: TheGame) : Actor(game) {
             pause(1f)
             Log.i(Kit.TAG, "soak: round $n")
             if (n == 0 || n == SOAK / 2 || n == SOAK) pause(8f) // the memory is read here
-            if (n == SOAK) return
+            if (n == SOAK) { Log.i(Kit.TAG, "soak: done"); return }
             val was = now
             game.go(TheGame.CLIMB)
             while (now === was) frame()

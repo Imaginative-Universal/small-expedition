@@ -7,18 +7,26 @@ Lost: mean time on the leg, less the time of a careful player who knows the way.
 
 ## The worst three
 
-1. **3 A Helping Hand, leg 3, gaze**: 98 s lost on average, slowest 302 s, 0 of 8 gave up here.
+1. **3 A Helping Hand, leg 3**: gaze 98 s lost on average, slowest 302 s, 0 of 8 gave up; hands -1 s lost.
    - 40 times: has tried everything in sight and does not know what to do. The game showed: no cue, no card.
    - 31 times: tried ledge after ledge, none was good. The game showed: no ring, no cue, no card.
    - 6 times: pulled straight to the flag, and the rope came back. The game showed: no ring, rope at its end, no cue, no card.
-2. **8 The Seventh Climber, leg 4, gaze**: 70 s lost on average, slowest 92 s, 0 of 8 gave up here.
-   - 27 times: no flag to go to, and does not know what to do. The game showed: no cue, no card.
-   - 6 times: pinched for a rope at a ledge and got lift. The game showed: no cue, no card.
-   - 8 times: a rope is in the way and is marked. The game showed: a rope pulses, no card.
-3. **8 The Seventh Climber, leg 4, hands**: 68 s lost on average, slowest 98 s, 0 of 8 gave up here.
-   - 31 times: no flag to go to, and does not know what to do. The game showed: no cue, no card.
-   - 4 times: pulled at the pulsing rope, and it stayed. The game showed: hold, a rope pulses, no card.
-   - 8 times: a rope is in the way and is marked. The game showed: a rope pulses, no card.
+2. **8 The Seventh Climber, leg 4**: gaze 70 s lost on average, slowest 92 s; hands 68 s, slowest 98 s; 0 of 16 gave up.
+   - 58 times: no flag to go to, and does not know what to do. The game showed: no cue, no card.
+   - 6 times: pinched for a rope at a ledge and got lift (a climber). The game showed: no cue, no card.
+3. **6 The Icefall, leg 3**: hands 39 s lost on average, slowest 81 s; gaze 26 s, slowest 60 s; 0 of 16 gave up.
+   - 39 times: a rope pulses, to be taken back (on ice that is part of the way).
+
+<!-- causes: kept by the next run -->
+## Why, read from single climbs (2026-12-24, game-65d993699ae5)
+
+1. **Level 3, gaze (also leg 2, 31 s lost): the carved hand is called by accident, and then the game falls silent.** The player pulls a rope, sees that it is no good, looks back at where it began and opens the hand. That counts as the short pinch that calls the carved hand. The whole party climbs aboard. As long as somebody is on it, `carry.busy` is true, so there is no ghost hand; and `Ride` counts as "somebody is on the way", so there is no card either. Nothing says that a short pinch on another ledge sends the hand on, and nothing ends it. Seen in player 1: aboard at crown, camp and crown again, 117 to 181 s, no cue. Ways out: do not call the hand when a rope was pulled away from the ledge first; or show the ghost palm from the hand to the next ledge once it has stood loaded for some seconds.
+2. **Level 8, the way home: the ghost hand leads them the long way.** No flag marks the camp, so newcomers wait 8 s for the ghost hand. It shows summit to ridge, then ridge to hut, hut to rib, rib to nook, nook to camp: five ropes. All 8 climbs that were read begin this way; one was not read to its end. The page's way is one long slide from the summit to the camp, and the coil has the rope for it. Probable reason: the hint takes the way with the least new rope. Ways out: on a leg without a flag, hint the page's way; and mark the camp as the goal.
+3. **Level 6: mostly healthy.** They pull for the summit, find the ledges one by one, some by way of the icicle, and take ropes back when they pulse. No silence and nobody stuck. No change needed on this evidence.
+
+Not in the ranking, but certain by the numbers: **the ghost hand's pull at the basket is too short.** It shows 0.20 m (`STROKE`); one notch needs 1.3 / 6 = 0.217 m. Copied exactly, the basket slips back each time. The simulated player's strokes vary by a fifth, which is why they get through.
+Not evidence: that every player first pinches a pulsing rope without pulling it away. The model assumes it. What it does show is that such a pinch gets no answer from the game.
+<!-- end of causes -->
 
 ## Every leg, worst first
 

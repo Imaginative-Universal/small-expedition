@@ -22,7 +22,7 @@ def average(x):
 def lufs(x):
     y = (k(x) ** 2).sum(axis=1); n = int(.4 * R); b = np.array([y[i:i + n].mean() for i in range(0, len(y) - n, n // 4)]); b = b[b > 10 ** -6.93]; b = b[b > b.mean() * .1]; return 10 * np.log10(b.mean()) - 0.69
 GROUPS = [("The hand", "grab dry clink knock recoil takeback"), ("The climbers' feet and ropes", "creak snap step crunch icestep"), ("Bodies", "puff pat"), ("A rope that is wrong", "groan tick"),
-    ("The haul", "ratchet slipback"), ("Ice", "ice_groan ice_crack ice_fall"), ("Flags and finds", "flutter horn found"), ("Trouble", "yelp call tumble"), ("Weather", "wind gust bell"), ("The end", "warm gentle"),
+    ("The haul", "ratchet slipback"), ("Ice", "ice_groan ice_crack ice_fall"), ("Flags and finds", "flutter horn found"), ("Trouble", "yelp call tumble"), ("Weather", "wind gust bell"), ("The end", "warm gentle"), ("Pastimes", "plop pour snore trip slap needles clack"),
     ("Air (always there)", "bed ridge"), ("Moving loops, at full speed", "payout zipline")] + [(f"Voices: {w}", " ".join(f"{w}_{p}" for p in "ada bram cora dot evan fitz hob".split())) for w in "hello worry joy whoop thanks".split()]
 rows = {r["file"]: float(r["level"]) for r in csv.DictReader(open(f"{D}/sfx.csv"))}
 os.makedirs(OUT, exist_ok=True); o = []; far = []; seen = set()
@@ -36,14 +36,16 @@ for g, names in GROUPS:
         o.append(f"| {n.replace('_', ' ')} | {p:.1f} | {a:.1f} | {a - mid:+.1f} |")
         if abs(a - mid) > 6: far.append(f"{n} {a - mid:+.1f}")
 mixes = []
-for n, w in (("first", "First expedition, 90 s"), ("storm", "Storm, 60 s")):
+TAKES = [("first", "First expedition, 90 s"), ("storm", "Storm, 60 s"), ("dawn", "Expedition 8: the storm stops, dawn comes down"), ("pastimes", "What they do while they wait, one by one")] + \
+    [(f"summit{i}", f"Summit {i}: {w}") for i, w in enumerate(("the mitten", "the cold campfire", "the second mitten", "the cut rope", "the lantern", "half a ski", "the warm fire", "seven for tea, all of them sing"), 1)]
+for n, w in TAKES:
     x = read(f"{D}/listen/{n}.wav"); f = f"{OUT}/{n}.m4a"; mixes.append(f"| {w} | `{n}.m4a` | {20*np.log10(np.abs(x).max()):.1f} | {lufs(x):.1f} |")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{D}/listen/{n}.wav", "-c:a", "aac", "-b:a", "192k", f], check=True)
 left = set(rows) - seen - {"theme"}; assert not left, left
 result = "No sound is more than 6 dB from the middle of its group." if not far else "More than 6 dB from the middle of their group: " + ", ".join(far) + "."
 open(f"{OUT}/loudness.md", "w", encoding="utf-8", newline="\n").write(f"""# Loudness
 
-Made by `bash tools/studio/audio.sh listen`. Both files are the game's own code playing a climb by the test bot, made on the PC;
+Made by `bash tools/studio/audio.sh listen`. The files are the game's own code playing climbs by the test bot, made on the PC;
 the volume is as in the game with both settings at full, so turn the PC up rather than expect a loud file. Nobody has listened to them yet.
 
 | File | | Peak, dBFS | Average, LUFS |

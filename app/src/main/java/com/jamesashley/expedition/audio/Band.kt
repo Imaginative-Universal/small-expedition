@@ -36,14 +36,17 @@ internal class Band {
     private val next = IntArray(parts.size)
     private val starts = Array(parts.size) { p -> Array(parts[p].passes.size) { v -> LongArray(parts[p].passes[v].size) { (parts[p].passes[v][it].beat * Theme.BEAT * RATE).toLong() } } }
 
-    private class Voice { var part = -1; var pcm: FloatArray? = null; var table: FloatArray? = null; var bright: FloatArray? = null
-        var at = 0.0; var step = 0.0; var at2 = 0.0; var step2 = 0.0; var amp = 0f; var age = 0; var hold = 0; var wait = 0; var env = 0f }
+    /** [part]: whose, or [PIECE]; it keeps its place and room from the start of the note. [now]: how loud it was at the end of the last block. */
+    private class Voice { var part = -1; var tool = Tool.Zither; var l = 0f; var r = 0f; var wet = 0f; var now = -1f; var pcm: FloatArray? = null; var table: FloatArray? = null; var bright: FloatArray? = null
+        var at = 0.0; var step = 0.0; var at2 = 0.0; var step2 = 0.0; var amp = 0f; var waver = 0f; var age = 0; var hold = 0; var wait = 0; var env = 0f }
     private val voices = Array(MOST) { Voice() }
     /** How many sound now. */
     var busy = 0; private set
 
     private class Kept(val midi: Int, val pcm: FloatArray)
     private val kept = arrayOfNulls<Array<Kept>>(Tool.values().size)
+    /** What each of the seven sings on, by climber, a wave for each [EVERY] semitones from [LOWEST]. */
+    private lateinit var sung: Array<Array<FloatArray>>
     private lateinit var reed: FloatArray; private lateinit var dull: FloatArray; private lateinit var brass: FloatArray
 
     private var dry = FloatArray(0); private var send = FloatArray(0)
@@ -56,13 +59,36 @@ internal class Band {
         fun keep(t: Tool, low: Int, high: Int, make: (Int) -> FloatArray) { kept[t.ordinal] = Array((high - low) / EVERY + 1) { Kept(low + it * EVERY, make(low + it * EVERY)) } }
         keep(Tool.Zither, 58, 85, ::zither); keep(Tool.Bass, 46, 70, ::bass); keep(Tool.Box, 73, 97, ::box); keep(Tool.Glass, 85, 94, ::glass)
         kept[Tool.Drum.ordinal] = arrayOf(Kept(52, drum()))
+        sung = Array(FOLK.size) { who -> Array(SINGS) { mouth(who, hz(LOWEST + it * EVERY.toFloat())) } }
     }
 
     /** How loud each part should be, by [Part]'s order. */
     fun want(to: FloatArray) { for (i in wanted.indices) wanted[i] = to[i]; stamp++ }
 
-    /** Falls silent now and starts again from the first bar in [wait] seconds. */
-    fun cue(wait: Float) { pass = 0; again = wait }
+    /** Falls silent now, in a few times [hush] seconds, and starts again from the first bar in [wait] seconds, or when it is silent. */
+    fun cue(wait: Float, hush: Float = HUSH) { pass = 0; this.hush = hush; again = wait }
+    @Volatile private var hush = HUSH
+
+    // ---- a piece
+
+    private var piece: Piece? = null; private var pieceAt = 0L; private val turned = IntArray(LINES)
+    /** What [strike] asks for, and when it should begin: read by the other thread after [asked]. */
+    private var want: Piece? = null; private var wantIn = 0f
+    @Volatile private var asked = 0
+    private var done = 0
+
+    /** Plays [p] once, in [wait] seconds; below 0 it should have begun already, and what is past is left out. Whatever piece plays now ends; null: only that. */
+    fun strike(p: Piece?, wait: Float) { want = p; wantIn = wait; asked++ }
+
+    private fun piece(frames: Int) {
+        val a = asked
+        if (a != done) { done = a; piece = want; pieceAt = (-wantIn * RATE).toLong(); turned.fill(0); piece?.lines?.forEachIndexed { k, l -> while (turned[k] < l.notes.size && l.notes[turned[k]].beat * RATE < pieceAt - LATE) turned[k]++ } }
+        val p = piece ?: return
+        for ((k, l) in p.lines.withIndex()) while (turned[k] < l.notes.size && (l.notes[turned[k]].beat * RATE).toLong() < pieceAt + frames) {
+            val n = l.notes[turned[k]++]; sound(PIECE, l.tool, l.gain, l.pan, l.room, n, ((n.beat * RATE).toLong() - pieceAt).toInt().coerceAtLeast(0), (n.len * RATE).toInt())
+        }
+        pieceAt += frames; if (pieceAt > p.seconds * RATE) piece = null
+    }
 
     /** Fills [out] (left, right, left, ...) with the next [frames]. Allocates only when a block is larger than any before. */
     fun render(out: FloatArray, frames: Int) {
@@ -75,20 +101,20 @@ internal class Band {
             waiting = maxOf(0f, waiting - block)
             if (waiting == 0f && fade == 0f) { // this block is bar one
                 waiting = -1f; place = 0; pass = 0; next.fill(0); fade = 1f
-                for (v in voices) v.part = -1
+                for (v in voices) if (v.part != PIECE) v.part = -1
                 for (i in gain.indices) gain[i] = wanted[i]
             }
         }
         for (i in parts.indices) gain[i] += (wanted[i] - gain[i]) * (1f - exp(-block / if (wanted[i] > gain[i]) RISE else FALL))
+        val to = if (waiting >= 0f) 0f else 1f
+        fade += (to - fade) * (1f - exp(-block / (if (to == 0f) hush else HUSH))); if (to == 0f && fade < 0.003f) fade = 0f
         if (waiting < 0f) start(frames)
+        piece(frames)
         busy = 0
         for (v in voices) if (v.part >= 0) { busy++; play(v, frames) }
         hall.add(send, dry, frames)
-        val to = if (waiting >= 0f) 0f else 1f
-        val f0 = fade; fade += (to - fade) * (1f - exp(-block / 0.07f)); if (to == 0f && fade < 0.003f) fade = 0f
         for (i in 0 until frames) {
-            val k = (i + 1f) / frames; val g = MASTER * (f0 + (fade - f0) * k)
-            out[i * 2] = soft(dry[i * 2] * g); out[i * 2 + 1] = soft(dry[i * 2 + 1] * g)
+            out[i * 2] = soft(dry[i * 2] * MASTER); out[i * 2 + 1] = soft(dry[i * 2 + 1] * MASTER)
         }
     }
 
@@ -102,7 +128,7 @@ internal class Band {
                 val at = starts[p][turn]; val notes = parts[p].passes[turn]
                 while (next[p] < at.size && at[next[p]] < from + n) {
                     val k = next[p]++
-                    if (gain[p] > 0.02f || wanted[p] > 0.02f) sound(p, notes[k], done + (at[k] - from).toInt().coerceAtLeast(0))
+                    if (gain[p] > 0.02f || wanted[p] > 0.02f) { val o = parts[p]; sound(p, o.tool, o.gain, o.pan, o.room, notes[k], done + (at[k] - from).toInt().coerceAtLeast(0), (notes[k].len * Theme.BEAT * RATE).toInt()) }
                 }
             }
             from += n; left -= n; done += n
@@ -111,18 +137,20 @@ internal class Band {
         place = from
     }
 
-    private fun sound(p: Int, n: Note, wait: Int) {
+    private fun sound(p: Int, tool: Tool, gain: Float, pan: Float, room: Float, n: Note, wait: Int, hold: Int) {
         // A free voice, or the plucked one nearest its end.
         var v = voices[0]; var most = -1.0
         for (o in voices) { if (o.part < 0) { v = o; break }; val done = o.pcm?.let { o.at / it.size } ?: 0.0; if (done > most) { most = done; v = o } }
-        val part = parts[p]
-        v.part = p; v.age = 0; v.wait = wait; v.env = 0f; v.at = 0.0; v.at2 = 0.33; v.pcm = null; v.table = null; v.bright = null
-        v.hold = (n.len * Theme.BEAT * RATE).toInt(); v.amp = n.vel * part.gain
-        when (part.tool) {
+        val side = if (tool == Tool.Voice) SEATS[n.who] else pan; val pr = (1f + side) / 2f
+        v.part = p; v.tool = tool; v.l = sqrt(1f - pr); v.r = sqrt(pr); v.wet = room; v.now = -1f
+        v.age = 0; v.wait = wait; v.env = 0f; v.at = 0.0; v.at2 = 0.33; v.pcm = null; v.table = null; v.bright = null
+        v.hold = hold; v.amp = n.vel * gain
+        when (tool) {
+            Tool.Voice -> { val hz = hz(n.midi.toFloat()); v.table = sung[n.who][((n.midi - LOWEST + EVERY / 2) / EVERY).coerceIn(0, SINGS - 1)]; v.step = hz * (1.0 + 0.0011 * (n.who - 3)) / RATE; v.waver = FOLK[n.who].waver * 0.8f; v.at2 = n.who * 0.14 }
             Tool.Reed -> { val hz = hz(n.midi.toFloat()); v.table = reed; v.step = hz * 0.9983 / RATE; v.step2 = hz * 1.0021 / RATE }
             Tool.Horn -> { v.table = dull; v.bright = brass; v.step = hz(n.midi.toFloat()).toDouble() / RATE }
             else -> {
-                val set = kept[part.tool.ordinal]!!
+                val set = kept[tool.ordinal]!!
                 var best = set[0]; for (k in set) if (abs(k.midi - n.midi) < abs(best.midi - n.midi)) best = k
                 v.pcm = best.pcm; v.step = 2.0.pow((n.midi - best.midi) / 12.0)
             }
@@ -130,29 +158,33 @@ internal class Band {
     }
 
     private fun play(v: Voice, frames: Int) {
-        val part = parts[v.part]; val g = v.amp * gain[v.part]
-        val pr = (1f + part.pan) / 2f; val l = g * sqrt(1f - pr); val r = g * sqrt(pr); val wet = part.room
-        val from = v.wait; v.wait = 0
+        val mine = v.part == PIECE
+        val to = v.amp * (if (mine) 1f else gain[v.part] * fade); val was = if (v.now < 0f) to else v.now; v.now = to
+        val from = v.wait; v.wait = 0; val pl = v.l; val pr = v.r; val wet = v.wet; var g = was; val turn = (to - was) / frames
         val pcm = v.pcm; val table = v.table
-        if (gain[v.part] < 0.001f && wanted[v.part] == 0f) { v.part = -1; return }
+        if (!mine && gain[v.part] < 0.001f && wanted[v.part] == 0f) { v.part = -1; return }
         if (pcm != null) {
             for (i in from until frames) {
                 val j = v.at.toInt()
                 if (j + 1 >= pcm.size) { v.part = -1; return }
                 val x = pcm[j] + (pcm[j + 1] - pcm[j]) * (v.at - j).toFloat()
                 v.at += v.step
-                put(i, x * l, x * r, wet)
+                g += turn; put(i, x * g * pl, x * g * pr, wet)
             }
         } else if (table != null) {
-            val bright = v.bright
-            val rise = if (bright == null) 1f / (0.42f * RATE) else 1f / (0.07f * RATE)
-            val fall = if (bright == null) 1f / (0.55f * RATE) else 1f / (0.16f * RATE)
+            val bright = v.bright; val sings = v.tool == Tool.Voice
+            val rise = 1f / ((if (sings) 0.10f else if (bright == null) 0.42f else 0.07f) * RATE)
+            val fall = 1f / ((if (sings) 0.20f else if (bright == null) 0.55f else 0.16f) * RATE)
             for (i in from until frames) {
                 val t = v.age + i - from
                 v.env = if (t < v.hold) min(1f, v.env + rise) else v.env - fall
                 if (v.env <= 0f && t >= v.hold) { v.part = -1; return }
                 val e = v.env * v.env * (3f - 2f * v.env)
-                val x = if (bright == null) {
+                val x = if (sings) {
+                    // Slides up to the note a little, and trembles as this one does.
+                    v.at += v.step * (1.0 - 0.02 * exp(-t / (0.05f * RATE)) + v.waver * min(1f, t / (0.4f * RATE)) * sin(TAU * (5.6f * t / RATE + v.at2.toFloat()))); if (v.at >= 1.0) v.at -= 1.0
+                    e * look(table, v.at)
+                } else if (bright == null) {
                     v.at += v.step; if (v.at >= 1.0) v.at -= 1.0
                     v.at2 += v.step2; if (v.at2 >= 1.0) v.at2 -= 1.0
                     e * 0.5f * (look(table, v.at) + look(table, v.at2))
@@ -162,7 +194,7 @@ internal class Band {
                     val b = e * e * (0.75f + 0.25f * late)
                     e * (look(table, v.at) * (1f - b) + look(bright, v.at) * b)
                 }
-                put(i, x * l, x * r, wet)
+                g += turn; put(i, x * g * pl, x * g * pr, wet)
             }
         }
         v.age += frames - from
@@ -171,6 +203,18 @@ internal class Band {
     private fun put(i: Int, l: Float, r: Float, wet: Float) { dry[i * 2] += l; dry[i * 2 + 1] += r; send[i * 2] += l * wet; send[i * 2 + 1] += r * wet }
 
     private fun look(t: FloatArray, at: Double): Float { val x = (at * TABLE).toFloat(); val j = x.toInt(); val f = x - j; val a = t[j and (TABLE - 1)]; return a + (t[(j + 1) and (TABLE - 1)] - a) * f }
+
+    /** One turn of climber [who]'s voice at [hz], on the vowel they sing; as loud whoever it is. */
+    private fun mouth(who: Int, hz: Float): FloatArray {
+        val p = FOLK[who]; val v = SUNG[who]; val size = p.size.toDouble().pow(0.7).toFloat(); val w = FloatArray(TABLE); val n = min(20, (4300f / hz).toInt()).coerceAtLeast(2)
+        for (k in 1..n) {
+            fun peak(at: Float, wide: Float): Float { val d = (hz * k - at * size) / (wide * size); return 1f / (1f + d * d) }
+            val a = (peak(v.f1, 240f) + 0.45f * peak(v.f2, 360f) + 0.02f) / sqrt(k.toFloat()); val c = 2.0 * cos(2 * PI * k / TABLE); var s0 = 0.0; var s1 = sin(2 * PI * k / TABLE)
+            for (i in 1 until TABLE) { w[i] += (a * s1).toFloat(); val s2 = c * s1 - s0; s0 = s1; s1 = s2 }
+        }
+        var sum = 0f; for (x in w) sum += x * x; val g = 0.42f / sqrt(sum / TABLE); for (i in w.indices) w[i] *= g
+        return w
+    }
 
     /** One turn of a wave with these partials, its peak 1. */
     private fun wave(vararg amp: Float): FloatArray {
@@ -265,7 +309,18 @@ internal class Band {
 
     companion object {
         /** Notes that can sound at once. */
-        const val MOST = 40
+        const val MOST = 56
+        /** In place of a part's number: a note of the [Piece]. The most lines one has; samples a note may be late and is still played. */
+        private const val PIECE = 99
+        private const val LINES = 6
+        private const val LATE = 0.12f * RATE
+        /** Seconds in which the theme falls silent before a [cue]. */
+        const val HUSH = 0.07f
+        /** The seven: the lowest note there is a wave for, how many waves; the vowel each sings on, and where they stand. */
+        private const val LOWEST = 48
+        private const val SINGS = 14
+        private val SUNG = arrayOf(Vowel.A, Vowel.O, Vowel.E, Vowel.I, Vowel.U, Vowel.A, Vowel.O)
+        private val SEATS = floatArrayOf(-0.1f, -0.45f, 0.3f, 0.55f, -0.65f, 0.1f, 0f)
         private const val TABLE = 2048
         /** Semitones between the notes that are made; the ones between are played a little faster or slower. */
         private const val EVERY = 3

@@ -544,7 +544,7 @@ class Figure(val rig: Rig) {
             look != null -> { sight(look.x, look.y, look.z, dt, 0.09f); true }
             state == ClimberState.Held || state == ClimberState.Dangle || waveK > 0.3f && wave > 0f -> { sight(ex, ey, ez, dt, 0.12f); true }
             h != null -> { sight(h.x, h.y, h.z, dt, 0.12f); true }
-            calm && watch != null && deed != Deed.Handstand && deed != Deed.Trip -> { val w = watch!!; sight(w.x, w.y, w.z, dt, 0.14f); true }
+            calm && watch != null && deed != Deed.Handstand && deed != Deed.Trip -> { val w = watch!!; sight(w.x, w.y, w.z, dt, 0.14f, deed?.rite == true); true }
             // At the place, and now and then at the giant: do you see it too?
             points && to != null && turnTaken > 0.28f -> { sight(to.x, to.y, to.z, dt, 0.12f); true }
             idle && turnTaken < (if (glad) 0.5f else 0.34f) -> { sight(ex, ey, ez, dt, 0.16f); true }

@@ -125,6 +125,41 @@ internal enum class Snd(
         say(0.27f, 0.50f, 0.6f, 0.04f, 480f, 2100f, 430f, 2600f) { x -> 640f + 40f * sin(TAU * 0.5f * x) }
     }),
 
+    // What they do while they wait ([Idle]): small, and the first to be dropped.
+    /** A snowball lands in the snow behind whoever ducked. */
+    PLOP(0.30f, 0.17f, gapMs = 500, priority = 0, make = {
+        noise(0f, 0.26f, 0.7f, 220f, 1700f) { x -> if (x < 0.05f) x / 0.05f else { val y = (1f - x) / 0.95f; y * y * y * y } }
+        tone(0f, 230f, 0.40f, 0.022f, 0.003f)
+        for (i in 0 until 4) noise(0.07f + 0.035f * i, 0.018f, 0.20f - 0.04f * i, 800f, 2800f) { x -> (1f - x) * (1f - x) }
+    }),
+    /** Tea into a tin cup: the drops ring higher as it fills. */
+    POUR(1.25f, 0.13f, gapMs = 500, priority = 0, make = {
+        noise(0f, 1.15f, 0.10f, 700f, 2400f) { x -> sin(TAU * 0.5f * x) }
+        for (i in 0 until 26) { val x = i / 26f; val t = 0.04f + 1.05f * x + 0.02f * rnd.nextFloat(); val hz = (520f + 620f * x) * (0.92f + 0.16f * rnd.nextFloat()); bend(t, 0.05f, hz, hz * 1.25f, 0.42f - 0.15f * x) { y -> (1f - y) * (1f - y) * minOf(1f, y / 0.08f) } }
+    }),
+    /** One snore, and the breath let go. */
+    SNORE(1.5f, 0.15f, gapMs = 500, priority = 0, wobble = 0.04f, make = {
+        noise(0f, 0.80f, 0.8f, 170f, 780f) { x -> val f = 0.5f + 0.5f * sin(TAU * (24f + 6f * x) * 0.80f * x); sin(TAU * 0.5f * x) * f * f }
+        each(0f, 0.80f) { _, t -> val x = t / 0.80f; 0.16f * sin(TAU * 118f * t) * sin(TAU * 0.5f * x) }
+        whistle(0.92f, 0.52f, 0.22f, 620f, 900f, 0.06f)
+    }),
+    /** Ada over the guy rope: it twangs, "oh!", and flat into the snow. */
+    TRIP(0.62f, 0.20f, gapMs = 500, priority = 1, wobble = 0.03f, make = {
+        utter(FOLK[0], listOf("_ 0 0 .10", "o 7 -2 .26").map { Syllable(it) })
+        for (i in s.indices) s[i] *= 0.7f
+        bend(0f, 0.24f, 176f, 150f, 0.5f) { x -> (1f - x) * (1f - x) }; wood(0f, 340f, 0.25f)
+        tone(0.27f, 140f, 0.6f, 0.04f, 0.005f); noise(0.26f, 0.22f, 0.45f, 180f, 1300f) { x -> (1f - x) * (1f - x) * (1f - x) }
+    }),
+    /** The pancake, back in the pan. */
+    SLAP(0.40f, 0.15f, gapMs = 500, priority = 0, make = {
+        noise(0f, 0.05f, 0.7f, 250f, 1900f) { x -> (1f - x) * (1f - x) }; tone(0f, 260f, 0.45f, 0.030f, 0.002f); brass(0.004f, 720f, 0.10f, 0.07f)
+        noise(0.05f, 0.33f, 0.12f, 1200f, 3000f) { x -> (1f - x) * (0.6f + 0.4f * rnd.nextFloat()) }
+    }),
+    /** Two wooden needles. */
+    NEEDLES(1.0f, 0.11f, gapMs = 500, priority = 0, make = { for (i in 0 until 6) { val t = 0.17f * i + 0.012f * rnd.nextFloat(); wood(t, 980f + 90f * (i % 2), 0.45f); wood(t + 0.045f, 1240f, 0.25f) } }),
+    /** A ski on the ground, twice. */
+    CLACK(0.35f, 0.16f, gapMs = 500, priority = 0, make = { wood(0f, 410f, 0.8f); tone(0f, 205f, 0.35f, 0.030f, 0.002f); wood(0.12f, 455f, 0.4f); wood(0.185f, 480f, 0.2f) }),
+
     // Trouble and weather.
     TUMBLE(1.2f, 0.48f, priority = 4, make = {
         var t = 0f
@@ -141,7 +176,7 @@ internal enum class Snd(
     }),
 
     // The end.
-    /** All six up. */
+    /** All six up, for whoever has turned the music off: else the band plays [Piece.UP]. */
     WARM(3.6f, 0.32f, priority = 4, wobble = 0f, make = {
         val run = intArrayOf(67, 71, 74, 79, 78, 79)
         for (i in run.indices) { box(i * 0.19f, run[i], 0.4f); if (i % 2 == 0) pluck(i * 0.19f, 55, 0.35f) }

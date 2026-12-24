@@ -25,7 +25,7 @@ if [ "$MODE" = check ] || [ "$MODE" = listen ]; then
 fi
 OUT=build/audiotest; mkdir -p $OUT/classes shots/audio; find $OUT/classes -name '*.class' -delete
 P=com/jamesashley/expedition; A=app/src/main/java/$P/audio
-SRC="$(grep -LE '^import (android|com.pico|com.jamesashley.expedition.kit)' $A/*.kt) app/src/main/java/$P/sim/Api.kt app/src/main/java/$P/sim/Level.kt app/src/main/java/$P/sim/Tuning.kt"
+SRC="$(grep -LE '^import (android|com.pico|com.jamesashley.expedition.(kit|figure))' $A/*.kt) app/src/main/java/$P/sim/Api.kt app/src/main/java/$P/sim/Level.kt app/src/main/java/$P/sim/Tuning.kt"
 TESTS=$(find app/src/test/java/$P/audio -name '*.kt' 2>/dev/null)
 "$J" -Xmx768m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
   org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -cp "$K/kotlin-stdlib.jar;$JU;$HA" -d $OUT/classes $SRC $TESTS tools/studio/audio_render.kt || { echo "AUDIO: DOES NOT COMPILE"; exit 1; }

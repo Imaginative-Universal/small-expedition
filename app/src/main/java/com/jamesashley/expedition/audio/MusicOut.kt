@@ -25,7 +25,8 @@ internal class MusicOut(private val hold: (Boolean) -> Unit) : Player {
 
     override val pass get() = band.pass
     /** Earlier by what is still in the buffer. */
-    override fun cue(wait: Float) = band.cue((wait - Fader.AHEAD_S).coerceAtLeast(0f))
+    override fun cue(wait: Float, hush: Float) = band.cue((wait - Fader.AHEAD_S).coerceAtLeast(0f), hush)
+    override fun strike(p: Piece?, wait: Float) = band.strike(p, wait - Fader.AHEAD_S)
     override fun feed(gains: FloatArray, level: Float) { band.want(gains); this.level = level; fed = System.nanoTime() }
 
     /** At any time, again and again. */

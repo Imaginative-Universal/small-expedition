@@ -27,8 +27,12 @@ import com.pico.spatial.tracking.hand.HandTrackingProvider
  * life of the process, found in Sister-pico), retried every 2 s. Headset only: the emulator has no hands.
  */
 class Hands(private val context: Context) {
-    /** [firm]: the pinch is fully closed (above 0.75), not on its way open; a carried thing follows only a firm pinch. */
-    class Pinch(val point: Vector3, val closed: Boolean, val firm: Boolean = closed)
+    /**
+     * [firm]: the pinch is fully closed (above 0.75), not on its way open; a carried thing follows only a firm pinch. [gap]: between
+     * the tips, metres, smoothed. [almost]: open, but the tips came together and stopped just short of closing: how near the headset
+     * ever shows them is not known, so a game may take it for a pinch where one is plainly meant, with the hand at the thing itself.
+     */
+    class Pinch(val point: Vector3, val closed: Boolean, val firm: Boolean = closed, val gap: Float = if (closed) 0f else 1f, val almost: Boolean = false)
 
     /** The index fingertips this frame (left, right) in the frame [read] was given; null: not tracked. */
     val tips: Array<Vector3?> = arrayOf(null, null)
@@ -148,6 +152,7 @@ class PinchReader {
     private var blind = 99f; private var lost = 0f
     /** Seconds the tips have been apart since they were closed. */
     private var opening = 0f
+    private var even = 9f; private var apart = 0f; private var near = 0f
     var closed = false
         private set
     /** Between the tips when they were last seen, metres. */
@@ -164,7 +169,10 @@ class PinchReader {
             // One frame of noise is not letting go: open for a moment, or wide open.
             opening = if (closed && !byTips.closed) opening + dt else 0f
             closed = byTips.closed || closed && opening < OPENING && gap < WIDE
-            return Hands.Pinch((tip + thumb) * 0.5f, closed, firm)
+            // How far apart they were lately, and how long they have been near.
+            even = if (even > 1f) gap else even + (gap - even) * (dt / (dt + EVEN)); apart = maxOf(even, apart - dt * 0.01f)
+            near = if (even < NEAR) near + dt else 0f
+            return Hands.Pinch((tip + thumb) * 0.5f, closed, firm, even, !closed && near >= SETTLED && apart >= CAME)
         }
         blind += dt
         if (blind <= Hands.HOLD || frozen || at == null) {
@@ -181,6 +189,8 @@ class PinchReader {
     companion object {
         /** A closed pinch opens when the tips have been apart for this long, or this far apart at once: seconds, metres. */
         const val OPENING = 0.04f; const val WIDE = 0.05f
+        /** Almost a pinch: the tips within [NEAR] for [SETTLED] s after they were [CAME] apart, so not a fist at rest. [EVEN]: smoothing, s. */
+        const val NEAR = 0.032f; const val SETTLED = 0.15f; const val CAME = 0.040f; const val EVEN = 0.04f
     }
 }
 

@@ -197,6 +197,10 @@ data class Tuning(
     val trekStrand: Float = 6f,
     /** Seconds without a pinch until the ghost hand shows the next rope. Safe: 5-9. */
     val trekIdle: Float = 8f,
+    /** The same on a stretch without a flag, the way home: nothing else says where to. Safe: 1.5-4. */
+    val homeIdle: Float = 2.5f,
+    /** Seconds somebody stands on a hand that does nothing until the ghost palm shows where to. Safe: 3-6. */
+    val palmHint: Float = 4f,
     /** Zip lines: pull along the slope and what the air takes of the speed, the slowest and fastest ride, metres between riders. Safe: 0.8-2, 1-2.5, 0.1-0.2, 0.4-0.8, 0.10-0.25. */
     val zipPull: Float = 1.7f,
     val zipDrag: Float = 1.4f,
