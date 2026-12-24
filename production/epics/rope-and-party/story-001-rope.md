@@ -70,7 +70,7 @@
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/RopeTest.kt`, `app/src/test/java/com/jamesashley/expedition/sim/GrabTest.kt`: must exist and pass
 - Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-001-rope/`
 
-**Status**: [x] In `production/qa/evidence/story-001-rope/`, app code 79dc523
+**Status**: [x] In `production/qa/evidence/story-001-rope/`, app code 81132bc
 
 ## Dependencies
 

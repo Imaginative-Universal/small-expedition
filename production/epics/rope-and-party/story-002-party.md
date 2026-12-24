@@ -57,7 +57,7 @@
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/PartyTest.kt`: must exist and pass
 - Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-002-party/`
 
-**Status**: [x] In `production/qa/evidence/story-002-party/`, app code 79dc523
+**Status**: [x] In `production/qa/evidence/story-002-party/`, app code 81132bc
 
 ## Dependencies
 

@@ -56,7 +56,7 @@
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/LookTest.kt`: must exist and pass
 - Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-005-look/`
 
-**Status**: [x] In `production/qa/evidence/story-005-look/`, app code 79dc523
+**Status**: [x] In `production/qa/evidence/story-005-look/`, app code 81132bc
 
 ## Dependencies
 

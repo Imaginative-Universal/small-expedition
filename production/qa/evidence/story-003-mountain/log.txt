@@ -1,72 +1,76 @@
-# emulator run r8-full, app code at commit 79dc523; lines matching: surfaces|room|floor|FlagShown
-06:56:28.011 room scan: mesh tracking RUNNING
-06:56:28.133 room: first from virtual room (52 triangles)
-06:56:28.133 surfaces: from virtual room (nothing real to tie to)
-06:56:29.913 room scan: the first mesh piece has arrived (ADDED)
-06:56:29.990 floor: 0.40
-06:56:30.391 room: now from scan mesh (96358 triangles, floor 0.39, ceiling 3.69)
-06:56:30.391 surfaces: from scan mesh
-06:56:32.603 surfaces: the climb starts on scan mesh, 4.4 s after the scan began
-06:56:33.343 climb: from Camp, eye 0.00 1.65 0.00, surfaces from scan mesh
-06:56:37.358 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
-06:56:49.181 event 15.6 FlagShown flag 2: 0 of 2 anchors on real surfaces (scan mesh), coil 0.790
-06:57:17.806 event 44.2 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
-06:57:17.927 autoplay: step 5 (both hops by the stone tied, flag 3 shown: coil 1.248, 0 frames after the tie, ropes fixed, 0 anchors on real surfaces)
-06:58:39.424 surfaces: the climb starts on scan mesh, 130.9 s after the scan began
-06:58:40.112 climb: from Camp, eye 0.00 1.65 0.00, surfaces from scan mesh
-06:58:45.605 room scan: mesh tracking RUNNING
-06:58:45.625 room: first from virtual room (52 triangles)
-06:58:45.625 surfaces: from virtual room (nothing real to tie to)
-06:58:47.914 room scan: the first mesh piece has arrived (ADDED)
-06:58:47.965 floor: 0.40
-06:58:48.312 room: now from scan mesh (96358 triangles, floor 0.39, ceiling 3.69)
-06:58:48.312 surfaces: from scan mesh
-06:58:48.355 surfaces: the climb starts on scan mesh, 2.7 s after the scan began
-06:58:49.064 climb: from Camp, eye 0.00 1.65 0.00, surfaces from scan mesh
-# emulator run r8-wind, app code at commit 79dc523; lines matching: surfaces|room|floor|FlagShown
-06:59:31.093 room scan: mesh tracking RUNNING
-06:59:31.235 room: first from virtual room (52 triangles)
-06:59:31.235 surfaces: from virtual room (nothing real to tie to)
-06:59:36.016 room scan: the first mesh piece has arrived (ADDED)
-06:59:36.095 floor: 0.40
-06:59:36.340 surfaces: the climb starts on virtual room, 5.0 s after the scan began
-06:59:36.765 room: now from scan mesh (96358 triangles, floor 0.39, ceiling 3.69)
-06:59:36.765 surfaces: from scan mesh
-06:59:37.219 climb: from Third, eye 0.00 1.65 0.00, surfaces from scan mesh
-06:59:37.221 event 0.1 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
-# emulator run r8-wide, app code at commit 79dc523; lines matching: surfaces|room|floor|FlagShown
-07:04:45.914 room scan: mesh tracking PAUSED
-07:04:46.056 room: first from virtual room (52 triangles)
-07:04:46.056 surfaces: from virtual room (nothing real to tie to)
-07:04:47.022 room scan: the first mesh piece has arrived (ADDED)
-07:04:47.095 floor: 0.40
-07:04:47.379 room: now from scan mesh (96358 triangles, floor 0.39, ceiling 3.69)
-07:04:47.379 surfaces: from scan mesh
-07:04:50.558 surfaces: the climb starts on scan mesh, 4.4 s after the scan began
-07:04:51.390 climb: from Camp, eye 0.00 1.65 0.00, surfaces from scan mesh
-07:04:55.318 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
-07:05:07.467 event 15.8 FlagShown flag 2: 0 of 2 anchors on real surfaces (scan mesh), coil 0.790
-07:05:34.054 event 42.4 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
-07:05:34.182 autoplay: step 5 (both hops by the stone tied, flag 3 shown: coil 1.248, 0 frames after the tie, ropes fixed, 0 anchors on real surfaces)
-07:06:57.457 surfaces: the climb starts on scan mesh, 130.8 s after the scan began
-07:06:58.053 climb: from Camp, eye 0.00 1.75 0.50, surfaces from scan mesh
-07:07:03.849 room scan: mesh tracking RUNNING
-07:07:03.869 room: first from virtual room (52 triangles)
-07:07:03.869 surfaces: from virtual room (nothing real to tie to)
-07:07:05.065 room scan: the first mesh piece has arrived (ADDED)
-07:07:05.100 floor: 0.40
-07:07:05.515 room: now from scan mesh (96358 triangles, floor 0.39, ceiling 3.69)
-07:07:05.515 surfaces: from scan mesh
-07:07:05.557 surfaces: the climb starts on scan mesh, 1.7 s after the scan began
-07:07:06.302 climb: from Camp, eye 0.00 1.75 0.00, surfaces from scan mesh
-# emulator run r8-dusk, app code at commit 79dc523; lines matching: surfaces|room|floor|FlagShown
-07:07:49.834 room scan: mesh tracking RUNNING
-07:07:49.995 room: first from virtual room (52 triangles)
-07:07:49.995 surfaces: from virtual room (nothing real to tie to)
-07:07:53.120 room scan: the first mesh piece has arrived (ADDED)
-07:07:53.167 floor: 0.40
-07:07:53.759 room: now from scan mesh (96358 triangles, floor 0.39, ceiling 3.69)
-07:07:53.759 surfaces: from scan mesh
-07:07:54.359 surfaces: the climb starts on scan mesh, 4.4 s after the scan began
-07:07:55.053 climb: from Third, eye 0.00 1.65 0.00, surfaces from scan mesh
-07:07:55.055 event 0.1 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
+# emulator run r11-full, app code at commit 81132bc; lines matching: surfaces|room|floor|FlagShown
+08:25:55.137 room scan: mesh tracking PAUSED
+08:25:55.266 room: first from virtual room (52 triangles)
+08:25:55.266 surfaces: from virtual room (nothing real to tie to)
+08:25:56.453 floor: 0.40
+08:25:56.978 room: now from wall planes (30 triangles, floor 0.40, ceiling 3.60)
+08:25:56.978 surfaces: from wall planes
+08:25:57.394 room scan: the first mesh piece has arrived (ADDED)
+08:25:57.608 room: now from scan mesh (96358 triangles, floor 0.39, ceiling 3.69)
+08:25:57.608 surfaces: from scan mesh
+08:26:00.770 surfaces: the climb starts on scan mesh, 5.4 s after the scan began
+08:26:01.536 climb: from Camp, eye 0.00 1.65 0.00, surfaces from scan mesh
+08:26:05.490 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
+08:26:17.712 event 15.7 FlagShown flag 2: 0 of 2 anchors on real surfaces (scan mesh), coil 0.790
+08:26:46.349 event 44.3 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
+08:26:46.467 autoplay: step 5 (both hops by the stone tied, flag 3 shown: coil 1.248, 0 frames after the tie, ropes fixed, 0 anchors on real surfaces)
+08:28:07.929 surfaces: the climb starts on scan mesh, 131.9 s after the scan began
+08:28:08.549 climb: from Camp, eye 0.00 1.65 0.00, surfaces from scan mesh
+08:28:14.087 room scan: mesh tracking RUNNING
+08:28:14.109 room: first from virtual room (52 triangles)
+08:28:14.109 surfaces: from virtual room (nothing real to tie to)
+08:28:14.519 floor: 0.40
+08:28:14.644 room: now from wall planes (30 triangles, floor 0.40, ceiling 3.60)
+08:28:14.644 surfaces: from wall planes
+08:28:15.522 room scan: the first mesh piece has arrived (ADDED)
+08:28:15.751 room: now from scan mesh (96358 triangles, floor 0.39, ceiling 3.69)
+08:28:15.751 surfaces: from scan mesh
+08:28:15.785 surfaces: the climb starts on scan mesh, 1.7 s after the scan began
+08:28:16.447 climb: from Camp, eye 0.00 1.65 0.00, surfaces from scan mesh
+# emulator run r11-wind, app code at commit 81132bc; lines matching: surfaces|room|floor|FlagShown
+08:28:56.777 room scan: mesh tracking RUNNING
+08:28:56.912 room: first from virtual room (52 triangles)
+08:28:56.912 surfaces: from virtual room (nothing real to tie to)
+08:28:57.485 room scan: the first mesh piece has arrived (ADDED)
+08:28:58.121 room: now from scan mesh (96358 triangles, floor 0.39, ceiling 3.69)
+08:28:58.121 surfaces: from scan mesh
+08:29:02.287 surfaces: the climb starts on scan mesh, 5.4 s after the scan began
+08:29:02.611 floor: 0.40
+08:29:02.962 climb: from Third, eye 0.00 1.65 0.00, surfaces from scan mesh
+08:29:02.963 event 0.1 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
+# emulator run r11-wide, app code at commit 81132bc; lines matching: surfaces|room|floor|FlagShown
+08:34:12.269 room scan: mesh tracking PAUSED
+08:34:12.390 room: first from virtual room (52 triangles)
+08:34:12.390 surfaces: from virtual room (nothing real to tie to)
+08:34:14.701 room scan: the first mesh piece has arrived (ADDED)
+08:34:14.749 floor: 0.40
+08:34:15.173 room: now from scan mesh (96358 triangles, floor 0.39, ceiling 3.69)
+08:34:15.173 surfaces: from scan mesh
+08:34:17.850 surfaces: the climb starts on scan mesh, 5.4 s after the scan began
+08:34:18.593 climb: from Camp, eye 0.00 1.65 0.00, surfaces from scan mesh
+08:34:22.532 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
+08:34:34.606 event 15.8 FlagShown flag 2: 0 of 2 anchors on real surfaces (scan mesh), coil 0.790
+08:35:01.192 event 42.4 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
+08:35:01.298 autoplay: step 5 (both hops by the stone tied, flag 3 shown: coil 1.248, 0 frames after the tie, ropes fixed, 0 anchors on real surfaces)
+08:36:24.632 surfaces: the climb starts on scan mesh, 131.9 s after the scan began
+08:36:25.291 climb: from Camp, eye 0.00 1.75 0.50, surfaces from scan mesh
+08:36:31.070 room scan: mesh tracking RUNNING
+08:36:31.095 room: first from virtual room (52 triangles)
+08:36:31.095 surfaces: from virtual room (nothing real to tie to)
+08:36:32.692 room scan: the first mesh piece has arrived (ADDED)
+08:36:32.723 floor: 0.40
+08:36:33.286 room: now from scan mesh (96358 triangles, floor 0.39, ceiling 3.69)
+08:36:33.286 surfaces: from scan mesh
+08:36:33.334 surfaces: the climb starts on scan mesh, 2.2 s after the scan began
+08:36:34.025 climb: from Camp, eye 0.00 1.75 0.00, surfaces from scan mesh
+# emulator run r11-dusk, app code at commit 81132bc; lines matching: surfaces|room|floor|FlagShown
+08:37:16.009 room scan: mesh tracking RUNNING
+08:37:16.153 room: first from virtual room (52 triangles)
+08:37:16.153 surfaces: from virtual room (nothing real to tie to)
+08:37:20.803 room scan: the first mesh piece has arrived (ADDED)
+08:37:20.870 floor: 0.40
+08:37:21.469 room: now from scan mesh (96358 triangles, floor 0.39, ceiling 3.69)
+08:37:21.469 surfaces: from scan mesh
+08:37:21.511 surfaces: the climb starts on scan mesh, 5.3 s after the scan began
+08:37:22.273 climb: from Third, eye 0.00 1.65 0.00, surfaces from scan mesh
+08:37:22.274 event 0.1 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248

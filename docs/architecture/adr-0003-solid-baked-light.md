@@ -39,7 +39,7 @@ Additive light draws nothing over a lit room. The kit's dynamic meshes carry no 
 ## Decision
 Material: the kit's `flat()` (`kit/scene/Fx.kt:71`) for everything of ours in 3D. Colour per vertex, in linear light, multiplied by a fixed light: `k = 0.08 + 0.85 * max(0, 0.7 * dot(normal, LIGHT) + 0.3)`, `LIGHT` = (0.45, 0.75, 0.5) normalised.
 
-- **Moving things** use one new `Dyn` subclass, `Solids` (tube, box, ball, band), in three meshes: climbers with ring, puffs and streaks; live ropes; settled ropes, sent only on change.
+- **Moving things** use one new `Dyn` subclass, `Solids` (tube, box, ball, band), in two meshes of 1136 quads: one for all that moves (climbers, ring, puffs, streaks, live ropes), sent each frame, and one for settled ropes, sent only on change. *Amended 2026-12-24 while building: the decision named three. The upload call's time is open on the headset (TD-011, TD-012).*
 - **Props** (tent, stones, pegs, coil, flags, sun) are `BakeMesh.quadC` with the same light, one mesh per kind, placed with `Entity.move`.
 - Things appear and leave by growing and shrinking, never by fading.
 

@@ -208,3 +208,16 @@ Total: 3 dynamic draws plus one per prop; about 110-190 KB a frame while playing
 | 7 | an earlier project' `Press.kt` | new, `K/Press.kt` | lets autoplay press the result panel's real Restart (AC 8) |
 
 Record 1, 2, 3 and 5 in `FUI-LAB-FINDINGS.md`.
+
+## 10. Found while running: a panel can be poked as it appears (08:20)
+
+Seen: in 10 of 37 starts and Restarts on the emulator (runs r1 to r10) the system sent a touch with two fingers, 30 to
+40 ms long, to the exact middle of one of the app's panels, 0.08 to 0.9 s after the build. The log names the source:
+`interaction_event: multi_touch, interactor_device: hand_direct_poke,hand_direct_poke`. Eight met "Keep playing" on the
+hidden question panel, which did nothing; two met Restart on the bar and left the game paused behind "START AGAIN?".
+
+Inferred, not measured: a new panel's surface stands at the scene's zero point until its entity's place reaches it, and
+hands that are not tracked are fingertips at that point. Whether a headset does the same is not known.
+
+Rule: a button that matters takes no press in the first 2 s after its panel is made (`BAR_WAKES`, `kit/Host.kt`), and a
+parked panel's answer does not count. Autoplay step 33 presses the bar early in each run that starts at the title.

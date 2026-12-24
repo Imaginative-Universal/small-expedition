@@ -1,56 +1,88 @@
-# emulator run r8-full, app code at commit 79dc523; lines matching: step (0|12|13|14|24|27|29|30|31|32) |^\S+ quit|press:|title:|Done
-06:56:28.699 title: ready
-06:56:32.063 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
-06:56:33.343 autoplay: step 0 (begin pressed)
-06:58:05.303 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
-06:58:12.426 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
-06:58:12.517 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.1 s, daylight 0.4921 then 0.4921, climbers moved 0.00000 m, the presses took 0 things in the scene)
-06:58:34.772 event 114.1 Done flag 3, 6 there, rope left 0.16, dusk=false
-06:58:35.036 autoplay: step 13 (result shown: flag 3, 6 there, rope left 0.16, 114 s, dusk=false)
-06:58:38.891 press: 'again' at Rect.fromLTRB(180.0, 498.0, 1060.0, 658.0)
-06:58:40.112 autoplay: step 14 (Restart pressed, new run in Camp without the title; 6 in the tent)
-06:58:41.670 press: 'restart' at Rect.fromLTRB(460.0, 12.0, 820.0, 148.0)
-06:58:45.346 press: 'menu/restart/Restart' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
-06:58:49.064 autoplay: step 31 (the bar's Restart, answered with Restart: a new run at the camp without the title)
-06:58:52.792 press: 'quit' at Rect.fromLTRB(36.0, 12.0, 396.0, 148.0)
-06:58:56.584 press: 'menu/quit/Quit' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
-06:58:56.585 autoplay: step 32 (the bar's Quit, answered with Quit)
-06:58:56.646 quit
-# emulator run r8-wind, app code at commit 79dc523; lines matching: step (0|12|13|14|24|27|29|30|31|32) |^\S+ quit|press:|title:|Done
-06:59:31.778 title: ready
-06:59:35.152 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
-06:59:37.220 autoplay: step 0 (begin pressed)
-07:00:39.447 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
-07:00:43.592 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
-07:01:47.245 event 125.7 Done flag 3, 6 there, rope left 0.03, dusk=false
-07:01:47.332 autoplay: step 24 (result shown: flag 3, 6 there, rope left 0.03, 126 s, dusk=false)
-# emulator run r8-wide, app code at commit 79dc523; lines matching: step (0|12|13|14|24|27|29|30|31|32) |^\S+ quit|press:|title:|Done
-07:04:46.669 title: ready
-07:04:50.009 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
-07:04:51.390 autoplay: step 0 (begin pressed)
-07:06:22.998 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
-07:06:30.454 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
-07:06:30.559 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.5 s, daylight 0.4961 then 0.4961, climbers moved 0.00000 m, the presses took 0 things in the scene)
-07:06:52.256 event 113.1 Done flag 3, 6 there, rope left 0.16, dusk=false
-07:06:52.504 autoplay: step 13 (result shown: flag 3, 6 there, rope left 0.16, 113 s, dusk=false)
-07:06:56.934 press: 'again' at Rect.fromLTRB(180.0, 498.0, 1060.0, 658.0)
-07:06:58.053 autoplay: step 14 (Restart pressed, new run in Camp without the title; 6 in the tent)
-07:06:59.634 press: 'restart' at Rect.fromLTRB(460.0, 12.0, 820.0, 148.0)
-07:07:03.595 press: 'menu/restart/Restart' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
-07:07:06.302 autoplay: step 31 (the bar's Restart, answered with Restart: a new run at the camp without the title)
-07:07:10.052 press: 'quit' at Rect.fromLTRB(36.0, 12.0, 396.0, 148.0)
-07:07:13.851 press: 'menu/quit/Quit' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
-07:07:13.853 autoplay: step 32 (the bar's Quit, answered with Quit)
-07:07:13.913 quit
-# emulator run r8-dusk, app code at commit 79dc523; lines matching: step (0|12|13|14|24|27|29|30|31|32) |^\S+ quit|press:|title:|Done
-07:07:50.503 title: ready
-07:07:53.838 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
-07:07:55.053 autoplay: step 0 (begin pressed)
-07:07:58.546 press: 'restart' at Rect.fromLTRB(460.0, 12.0, 820.0, 148.0)
-07:08:03.033 press: 'menu/restart/Keep playing' at Rect.fromLTRB(80.0, 397.0, 1040.0, 533.0)
-07:08:03.100 autoplay: step 29 (restart asked first, then kept playing; same: open 4.5 s, daylight 0.9757 then 0.9757, climbers moved 0.00000 m, the presses took 0 things in the scene)
-07:08:05.602 press: 'quit' at Rect.fromLTRB(36.0, 12.0, 396.0, 148.0)
-07:08:10.163 press: 'menu/quit/Keep playing' at Rect.fromLTRB(80.0, 397.0, 1040.0, 533.0)
-07:08:10.234 autoplay: step 30 (quit asked first, then kept playing; same: open 4.6 s, daylight 0.9586 then 0.9586, climbers moved 0.00000 m, the presses took 0 things in the scene)
-07:10:34.417 event 150.0 Done flag 2, 6 there, rope left 1.25, dusk=true
-07:10:34.516 autoplay: step 27 (result shown: flag 2, 6 there, rope left 1.25, 150 s, dusk=true)
+# emulator run r11-full, app code at commit 81132bc; lines matching: step (0|12|13|14|24|27|29|30|31|32|33) |bar:|menu:|^\S+ quit|press:|title:|Done
+08:25:55.895 title: ready
+08:25:55.895 press: 'restart' at Rect.fromLTRB(460.0, 12.0, 820.0, 148.0)
+08:25:55.975 bar: 'restart' pressed 0.58 s after the build, ignored
+08:25:56.896 autoplay: step 33 (Restart pressed right after the launch opened nothing: 0.52 s after the build)
+08:26:00.168 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
+08:26:01.536 autoplay: step 0 (begin pressed)
+08:27:33.808 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
+08:27:33.883 menu: open, all sounds paused
+08:27:40.950 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
+08:27:41.018 menu: closed, sounds go on
+08:27:41.019 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.1 s, daylight 0.4922 then 0.4922, climbers moved 0.00000 m, the presses took 0 things in the scene)
+08:28:03.293 event 114.1 Done flag 3, 6 there, rope left 0.16, dusk=false
+08:28:03.562 autoplay: step 13 (result shown: flag 3, 6 there, rope left 0.16, 114 s, dusk=false)
+08:28:07.409 press: 'again' at Rect.fromLTRB(180.0, 498.0, 1060.0, 658.0)
+08:28:08.549 autoplay: step 14 (Restart pressed, new run in Camp without the title; 6 in the tent)
+08:28:10.113 press: 'restart' at Rect.fromLTRB(460.0, 12.0, 820.0, 148.0)
+08:28:10.189 menu: open, all sounds paused
+08:28:13.793 press: 'menu/restart/Restart' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
+08:28:13.855 menu: restart
+08:28:14.164 menu: closed, sounds go on
+08:28:16.447 autoplay: step 31 (the bar's Restart, answered with Restart: a new run at the camp without the title)
+08:28:20.164 press: 'quit' at Rect.fromLTRB(36.0, 12.0, 396.0, 148.0)
+08:28:20.231 menu: open, all sounds paused
+08:28:23.958 press: 'menu/quit/Quit' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
+08:28:23.960 autoplay: step 32 (the bar's Quit, answered with Quit)
+08:28:24.020 menu: quit
+08:28:24.020 quit
+# emulator run r11-wind, app code at commit 81132bc; lines matching: step (0|12|13|14|24|27|29|30|31|32|33) |bar:|menu:|^\S+ quit|press:|title:|Done
+08:28:57.430 title: ready
+08:28:57.431 press: 'restart' at Rect.fromLTRB(460.0, 12.0, 820.0, 148.0)
+08:28:57.519 bar: 'restart' pressed 0.60 s after the build, ignored
+08:28:58.434 autoplay: step 33 (Restart pressed right after the launch opened nothing: 0.52 s after the build)
+08:29:01.762 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
+08:29:02.962 autoplay: step 0 (begin pressed)
+08:30:05.000 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
+08:30:05.064 menu: open, all sounds paused
+08:30:09.152 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
+08:30:09.236 menu: closed, sounds go on
+08:31:12.829 event 125.5 Done flag 3, 6 there, rope left 0.03, dusk=false
+08:31:12.919 autoplay: step 24 (result shown: flag 3, 6 there, rope left 0.03, 126 s, dusk=false)
+# emulator run r11-wide, app code at commit 81132bc; lines matching: step (0|12|13|14|24|27|29|30|31|32|33) |bar:|menu:|^\S+ quit|press:|title:|Done
+08:34:12.926 title: ready
+08:34:12.927 press: 'restart' at Rect.fromLTRB(460.0, 12.0, 820.0, 148.0)
+08:34:12.989 bar: 'restart' pressed 0.58 s after the build, ignored
+08:34:13.930 autoplay: step 33 (Restart pressed right after the launch opened nothing: 0.52 s after the build)
+08:34:17.251 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
+08:34:18.593 autoplay: step 0 (begin pressed)
+08:35:50.208 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
+08:35:50.289 menu: open, all sounds paused
+08:35:57.683 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
+08:35:57.755 menu: closed, sounds go on
+08:35:57.755 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.5 s, daylight 0.4955 then 0.4955, climbers moved 0.00000 m, the presses took 0 things in the scene)
+08:36:19.422 event 113.2 Done flag 3, 6 there, rope left 0.16, dusk=false
+08:36:19.690 autoplay: step 13 (result shown: flag 3, 6 there, rope left 0.16, 113 s, dusk=false)
+08:36:24.107 press: 'again' at Rect.fromLTRB(180.0, 498.0, 1060.0, 658.0)
+08:36:25.291 autoplay: step 14 (Restart pressed, new run in Camp without the title; 6 in the tent)
+08:36:26.843 press: 'restart' at Rect.fromLTRB(460.0, 12.0, 820.0, 148.0)
+08:36:26.915 menu: open, all sounds paused
+08:36:30.810 press: 'menu/restart/Restart' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
+08:36:30.873 menu: restart
+08:36:31.163 menu: closed, sounds go on
+08:36:34.025 autoplay: step 31 (the bar's Restart, answered with Restart: a new run at the camp without the title)
+08:36:37.734 press: 'quit' at Rect.fromLTRB(36.0, 12.0, 396.0, 148.0)
+08:36:37.807 menu: open, all sounds paused
+08:36:41.535 press: 'menu/quit/Quit' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
+08:36:41.536 autoplay: step 32 (the bar's Quit, answered with Quit)
+08:36:41.598 menu: quit
+08:36:41.598 quit
+# emulator run r11-dusk, app code at commit 81132bc; lines matching: step (0|12|13|14|24|27|29|30|31|32|33) |bar:|menu:|^\S+ quit|press:|title:|Done
+08:37:16.660 title: ready
+08:37:16.661 press: 'restart' at Rect.fromLTRB(460.0, 12.0, 820.0, 148.0)
+08:37:16.724 bar: 'restart' pressed 0.56 s after the build, ignored
+08:37:17.664 autoplay: step 33 (Restart pressed right after the launch opened nothing: 0.51 s after the build)
+08:37:20.976 press: 'begin' at Rect.fromLTRB(200.0, 500.0, 920.0, 636.0)
+08:37:22.273 autoplay: step 0 (begin pressed)
+08:37:25.732 press: 'restart' at Rect.fromLTRB(460.0, 12.0, 820.0, 148.0)
+08:37:25.803 menu: open, all sounds paused
+08:37:30.232 press: 'menu/restart/Keep playing' at Rect.fromLTRB(80.0, 397.0, 1040.0, 533.0)
+08:37:30.318 menu: closed, sounds go on
+08:37:30.318 autoplay: step 29 (restart asked first, then kept playing; same: open 4.5 s, daylight 0.9760 then 0.9760, climbers moved 0.00000 m, the presses took 0 things in the scene)
+08:37:32.789 press: 'quit' at Rect.fromLTRB(36.0, 12.0, 396.0, 148.0)
+08:37:32.857 menu: open, all sounds paused
+08:37:37.357 press: 'menu/quit/Keep playing' at Rect.fromLTRB(80.0, 397.0, 1040.0, 533.0)
+08:37:37.426 menu: closed, sounds go on
+08:37:37.427 autoplay: step 30 (quit asked first, then kept playing; same: open 4.6 s, daylight 0.9590 then 0.9590, climbers moved 0.00000 m, the presses took 0 things in the scene)
+08:40:01.681 event 150.0 Done flag 2, 6 there, rope left 1.25, dusk=true
+08:40:01.776 autoplay: step 27 (result shown: flag 2, 6 there, rope left 1.25, 150 s, dusk=true)

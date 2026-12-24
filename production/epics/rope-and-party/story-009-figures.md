@@ -57,7 +57,7 @@
 **Required evidence**:
 - Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-009-figures/`
 
-**Status**: [x] In `production/qa/evidence/story-009-figures/`, app code 79dc523
+**Status**: [x] In `production/qa/evidence/story-009-figures/`, app code 81132bc
 
 ## Dependencies
 
@@ -67,7 +67,7 @@
 ## Completion Notes
 **Completed**: 2026-12-24
 **Criteria**: 2/2 passing (scale, colour and frame rate on a headset: pending owner headset review)
-**Deviations**: ADVISORY: open polish from the art-director, the six at flag 3 being too small first (TD-010). ADVISORY: the SDK's upload call takes 10 to 19 ms a frame on the emulator, which AC-S9b has no limit for, and there are single frame gaps (TD-011)
+**Deviations**: ADVISORY: open polish from the art-director, the six at flag 3 being too small first (TD-010). ADVISORY: the SDK's upload call takes 10 to 19 ms a frame on the emulator, which AC-S9b has no limit for (TD-012), and blocks for over 100 ms once or more in every run (TD-011)
 **Test Evidence**: `production/qa/evidence/story-009-figures-evidence.md`; `production/qa/evidence/story-009-figures/log.txt`; pictures 01 to 04, opened; AC-S9a PASS by the art-director agent
 **Reviewed by**: /code-review (lead-programmer agent, 05:09: CHANGES REQUIRED; its blocking findings fixed before the first run); criteria checked three times by the qa-lead agent
 

@@ -1,219 +1,220 @@
-# emulator run r8-full, app code at commit 79dc523; lines matching: sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26|27|28) 
-06:56:28.700 sound: bed
-06:56:30.552 sound: tune
-06:56:35.383 sounds: 26 ready, 0 failed (39.1 s of audio, made in 7145 ms)
-06:56:36.025 sound: hm
-06:56:37.373 sound: flutter
-06:56:38.722 sound: grab
-06:56:39.026 sound: payout
-06:56:40.343 sound: clink
-06:56:40.343 sound: snap
-06:56:40.625 sound: step
-06:56:49.195 sound: horn
-06:56:49.705 sound: cheer
-06:56:52.296 sound: creak
-06:57:00.844 sound: groan
-06:57:13.240 sound: takeback
-06:57:43.288 event 69.7 GustWarn
-06:57:43.295 wind: rises from the left, pan -0.80
-06:57:43.295 sound: wind
-06:57:43.296 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
-06:57:45.794 event 72.2 GustBlow
-06:57:45.810 sound: gust
-06:57:45.810 wind: Warn ends, Blow begins: near 0.280, body 0.003, pan -0.80
-06:57:48.035 sound: yelp
-06:57:48.727 sound: call
-06:57:49.321 wind: Blow ends, None begins: near 0.351, body 0.175, pan -0.80
-06:57:50.623 sound: sigh
-06:57:57.308 event 83.7 GustWarn
-06:57:57.323 wind: rises from the right, pan 0.80
-06:57:57.323 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
-06:57:59.814 event 86.3 GustBlow
-06:57:59.826 wind: Warn ends, Blow begins: near 0.281, body 0.003, pan 0.80
-06:58:03.330 wind: Blow ends, None begins: near 0.354, body 0.177, pan 0.80
-06:58:05.303 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
-06:58:05.367 menu: open, all sounds paused
-06:58:12.426 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
-06:58:12.517 menu: closed, sounds go on
-06:58:12.517 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.1 s, daylight 0.4921 then 0.4921, climbers moved 0.00000 m, the presses took 0 things in the scene)
-06:58:18.440 event 97.7 GustWarn
-06:58:18.457 wind: rises from the left, pan -0.80
-06:58:18.457 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
-06:58:20.941 event 100.2 GustBlow
-06:58:20.958 wind: Warn ends, Blow begins: near 0.280, body 0.003, pan -0.80
-06:58:24.467 wind: Blow ends, None begins: near 0.348, body 0.173, pan -0.80
-06:58:32.446 event 111.8 GustWarn
-06:58:32.462 wind: rises from the right, pan 0.80
-06:58:32.462 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
-06:58:34.789 wind: Warn ends, None begins: near 0.237, body 0.000, pan 0.80
-06:58:35.992 sound: warm
-06:58:41.743 menu: open, all sounds paused
-06:58:45.346 press: 'menu/restart/Restart' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
-06:58:45.409 menu: restart
-06:58:45.685 menu: closed, sounds go on
-06:58:49.065 sound: bed
-06:58:52.154 sounds: 26 ready, 0 failed (39.1 s of audio, made in 6470 ms)
-06:58:52.857 menu: open, all sounds paused
-06:58:56.584 press: 'menu/quit/Quit' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
-06:58:56.646 menu: quit
-# emulator run r8-wind, app code at commit 79dc523; lines matching: sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26|27|28) 
-06:59:31.782 sound: bed
-06:59:33.847 sound: tune
-06:59:37.225 sound: flutter
-06:59:37.229 sounds: 26 ready, 0 failed (39.1 s of audio, made in 5885 ms)
-06:59:39.049 sound: grab
-06:59:39.239 sound: payout
-06:59:39.870 sound: clink
-06:59:41.088 sound: hm
-06:59:41.659 event 4.5 GustWarn
-06:59:41.672 sound: snap
-06:59:41.672 wind: rises from the left, pan -0.80
-06:59:41.672 sound: wind
-06:59:41.672 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
-06:59:42.056 sound: step
-06:59:44.162 event 7.0 GustBlow
-06:59:44.179 sound: gust
-06:59:44.179 wind: Warn ends, Blow begins: near 0.285, body 0.003, pan -0.80
-06:59:44.572 sound: creak
-06:59:47.685 wind: Blow ends, None begins: near 0.352, body 0.176, pan -0.80
-06:59:55.658 event 18.5 GustWarn
-06:59:55.682 wind: rises from the right, pan 0.80
-06:59:55.682 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
-06:59:58.174 event 21.0 GustBlow
-06:59:58.178 wind: Warn ends, Blow begins: near 0.287, body 0.003, pan 0.80
-07:00:00.448 sound: yelp
-07:00:01.123 sound: call
-07:00:01.708 wind: Blow ends, None begins: near 0.344, body 0.172, pan 0.80
-07:00:08.440 sound: tumble
-07:00:09.658 event 32.5 GustWarn
-07:00:09.671 wind: rises from the left, pan -0.80
-07:00:09.671 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
-07:00:12.163 event 35.0 GustBlow
-07:00:12.180 wind: Warn ends, Blow begins: near 0.281, body 0.003, pan -0.80
-07:00:15.407 sound: sigh
-07:00:15.690 wind: Blow ends, None begins: near 0.350, body 0.174, pan -0.80
-07:00:16.156 sound: cheer
-07:00:18.932 sound: takeback
-07:00:21.628 sound: horn
-07:00:22.759 sound: knock
-07:00:23.664 event 46.5 GustWarn
-07:00:23.688 wind: rises from the right, pan 0.80
-07:00:23.688 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
-07:00:26.173 event 49.0 GustBlow
-07:00:26.195 wind: Warn ends, Blow begins: near 0.283, body 0.003, pan 0.80
-07:00:29.711 wind: Blow ends, None begins: near 0.350, body 0.174, pan 0.80
-07:00:31.575 sound: recoil
-07:00:31.709 autoplay: step 25 (a rope let go of at its start sprang back: meter 0.026, was 0.026)
-07:00:37.674 event 60.5 GustWarn
-07:00:37.694 wind: rises from the left, pan -0.80
-07:00:37.695 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
-07:00:39.447 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
-07:00:39.522 menu: open, all sounds paused
-07:00:43.592 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
-07:00:43.672 menu: closed, sounds go on
-07:00:43.673 autoplay: step 26 (menu opened in the wind, the gust waited: Warn, 1.83 s in; same: open 4.1 s, daylight 0.5842 then 0.5842, climbers moved 0.00000 m, the presses took 0 things in the scene)
-07:00:44.330 event 63.1 GustBlow
-07:00:44.346 wind: Warn ends, Blow begins: near 0.284, body 0.003, pan -0.80
-07:00:47.867 wind: Blow ends, None begins: near 0.350, body 0.176, pan -0.80
-07:00:55.841 event 74.6 GustWarn
-07:00:55.855 wind: rises from the right, pan 0.80
-07:00:55.855 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
-07:00:58.334 event 77.1 GustBlow
-07:00:58.348 wind: Warn ends, Blow begins: near 0.283, body 0.003, pan 0.80
-07:01:01.852 wind: Blow ends, None begins: near 0.353, body 0.176, pan 0.80
-07:01:10.109 event 88.6 GustWarn
-07:01:10.126 wind: rises from the left, pan -0.80
-07:01:10.126 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
-07:01:12.622 event 91.1 GustBlow
-07:01:12.633 wind: Warn ends, Blow begins: near 0.284, body 0.003, pan -0.80
-07:01:16.156 wind: Blow ends, None begins: near 0.350, body 0.176, pan -0.80
-07:01:24.119 event 102.6 GustWarn
-07:01:24.130 wind: rises from the right, pan 0.80
-07:01:24.130 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
-07:01:26.627 event 105.1 GustBlow
-07:01:26.635 wind: Warn ends, Blow begins: near 0.284, body 0.003, pan 0.80
-07:01:30.162 wind: Blow ends, None begins: near 0.347, body 0.173, pan 0.80
-07:01:38.135 event 116.6 GustWarn
-07:01:38.155 wind: rises from the left, pan -0.80
-07:01:38.155 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
-07:01:40.645 event 119.1 GustBlow
-07:01:40.662 wind: Warn ends, Blow begins: near 0.282, body 0.003, pan -0.80
-07:01:41.589 sound: bell
-07:01:44.181 wind: Blow ends, None begins: near 0.349, body 0.175, pan -0.80
-07:01:48.460 sound: warm
-# emulator run r8-wide, app code at commit 79dc523; lines matching: sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26|27|28) 
-07:04:46.926 sound: bed
-07:04:48.769 sound: tune
-07:04:53.191 sounds: 26 ready, 0 failed (39.1 s of audio, made in 7083 ms)
-07:04:53.966 sound: hm
-07:04:55.324 sound: flutter
-07:04:57.632 sound: grab
-07:04:57.782 sound: payout
-07:04:58.489 sound: clink
-07:04:58.489 sound: snap
-07:04:58.749 sound: step
-07:05:07.470 sound: horn
-07:05:07.981 sound: cheer
-07:05:09.776 sound: creak
-07:05:18.295 sound: groan
-07:05:30.278 sound: takeback
-07:06:00.406 event 68.7 GustWarn
-07:06:00.420 wind: rises from the left, pan -0.80
-07:06:00.420 sound: wind
-07:06:00.420 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
-07:06:02.916 event 71.2 GustBlow
-07:06:02.933 sound: gust
-07:06:02.933 wind: Warn ends, Blow begins: near 0.281, body 0.003, pan -0.80
-07:06:05.161 sound: yelp
-07:06:05.866 sound: call
-07:06:06.448 wind: Blow ends, None begins: near 0.351, body 0.175, pan -0.80
-07:06:07.748 sound: sigh
-07:06:14.415 event 82.7 GustWarn
-07:06:14.430 wind: rises from the right, pan 0.80
-07:06:14.430 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
-07:06:16.923 event 85.3 GustBlow
-07:06:16.935 wind: Warn ends, Blow begins: near 0.281, body 0.003, pan 0.80
-07:06:20.436 wind: Blow ends, None begins: near 0.356, body 0.178, pan 0.80
-07:06:22.998 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
-07:06:23.062 menu: open, all sounds paused
-07:06:30.454 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
-07:06:30.559 menu: closed, sounds go on
-07:06:30.559 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.5 s, daylight 0.4961 then 0.4961, climbers moved 0.00000 m, the presses took 0 things in the scene)
-07:06:35.901 event 96.8 GustWarn
-07:06:35.908 wind: rises from the left, pan -0.80
-07:06:35.908 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
-07:06:38.403 event 99.3 GustBlow
-07:06:38.415 wind: Warn ends, Blow begins: near 0.280, body 0.003, pan -0.80
-07:06:41.913 wind: Blow ends, None begins: near 0.355, body 0.178, pan -0.80
-07:06:49.917 event 110.8 GustWarn
-07:06:49.930 wind: rises from the right, pan 0.80
-07:06:49.930 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
-07:06:52.268 wind: Warn ends, None begins: near 0.240, body 0.000, pan 0.80
-07:06:53.471 sound: warm
-07:06:58.068 sound: dry
-07:06:59.703 menu: open, all sounds paused
-07:07:03.595 press: 'menu/restart/Restart' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
-07:07:03.657 menu: restart
-07:07:03.924 menu: closed, sounds go on
-07:07:06.302 sound: bed
-07:07:10.115 sounds: 26 ready, 0 failed (39.1 s of audio, made in 6196 ms)
-07:07:10.120 menu: open, all sounds paused
-07:07:13.851 press: 'menu/quit/Quit' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
-07:07:13.913 menu: quit
-# emulator run r8-dusk, app code at commit 79dc523; lines matching: sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26|27|28) 
-07:07:50.504 sound: bed
-07:07:51.527 sound: tune
-07:07:55.058 sound: flutter
-07:07:55.887 sounds: 26 ready, 0 failed (39.1 s of audio, made in 5788 ms)
-07:07:56.477 sound: dry
-07:07:56.854 autoplay: step 28 (a pinch in the empty air clicked dry)
-07:07:58.616 menu: open, all sounds paused
-07:08:03.033 press: 'menu/restart/Keep playing' at Rect.fromLTRB(80.0, 397.0, 1040.0, 533.0)
-07:08:03.099 menu: closed, sounds go on
-07:08:05.673 menu: open, all sounds paused
-07:08:10.163 press: 'menu/quit/Keep playing' at Rect.fromLTRB(80.0, 397.0, 1040.0, 533.0)
-07:08:10.234 menu: closed, sounds go on
-07:08:11.315 sound: hm
-07:10:04.433 sound: bell
-07:10:34.516 autoplay: step 27 (result shown: flag 2, 6 there, rope left 1.25, 150 s, dusk=true)
-07:10:35.230 sound: gentle
+# emulator run r11-full, app code at commit 81132bc; lines matching: sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26|27|28) 
+08:25:55.901 sound: bed
+08:25:57.712 sound: tune
+08:26:01.549 sound: dry
+08:26:02.397 sounds: 26 ready, 0 failed (39.1 s of audio, made in 7078 ms)
+08:26:04.141 sound: hm
+08:26:05.499 sound: flutter
+08:26:06.839 sound: grab
+08:26:07.194 sound: payout
+08:26:08.511 sound: clink
+08:26:08.511 sound: snap
+08:26:08.789 sound: step
+08:26:17.727 sound: horn
+08:26:18.218 sound: cheer
+08:26:20.826 sound: creak
+08:26:29.358 sound: groan
+08:26:41.777 sound: takeback
+08:27:11.799 event 69.8 GustWarn
+08:27:11.809 wind: rises from the left, pan -0.80
+08:27:11.809 sound: wind
+08:27:11.809 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
+08:27:14.305 event 72.3 GustBlow
+08:27:14.315 sound: gust
+08:27:14.315 wind: Warn ends, Blow begins: near 0.281, body 0.003, pan -0.80
+08:27:16.560 sound: yelp
+08:27:17.249 sound: call
+08:27:17.835 wind: Blow ends, None begins: near 0.350, body 0.174, pan -0.80
+08:27:19.126 sound: sigh
+08:27:25.801 event 83.8 GustWarn
+08:27:25.813 wind: rises from the right, pan 0.80
+08:27:25.814 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
+08:27:28.309 event 86.3 GustBlow
+08:27:28.323 wind: Warn ends, Blow begins: near 0.281, body 0.003, pan 0.80
+08:27:31.828 wind: Blow ends, None begins: near 0.353, body 0.176, pan 0.80
+08:27:33.808 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
+08:27:33.883 menu: open, all sounds paused
+08:27:40.950 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
+08:27:41.018 menu: closed, sounds go on
+08:27:41.019 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.1 s, daylight 0.4922 then 0.4922, climbers moved 0.00000 m, the presses took 0 things in the scene)
+08:27:46.947 event 97.8 GustWarn
+08:27:46.962 wind: rises from the left, pan -0.80
+08:27:46.962 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
+08:27:49.452 event 100.3 GustBlow
+08:27:49.464 wind: Warn ends, Blow begins: near 0.280, body 0.003, pan -0.80
+08:27:52.964 wind: Blow ends, None begins: near 0.349, body 0.178, pan -0.80
+08:28:00.953 event 111.8 GustWarn
+08:28:00.965 wind: rises from the right, pan 0.80
+08:28:00.965 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
+08:28:03.308 wind: Warn ends, None begins: near 0.239, body 0.000, pan 0.80
+08:28:04.508 sound: warm
+08:28:10.189 menu: open, all sounds paused
+08:28:13.793 press: 'menu/restart/Restart' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
+08:28:13.855 menu: restart
+08:28:14.164 menu: closed, sounds go on
+08:28:16.448 sound: bed
+08:28:20.231 menu: open, all sounds paused
+08:28:20.415 sounds: 26 ready, 0 failed (39.1 s of audio, made in 6254 ms)
+08:28:23.958 press: 'menu/quit/Quit' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
+08:28:24.020 menu: quit
+# emulator run r11-wind, app code at commit 81132bc; lines matching: sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26|27|28) 
+08:28:57.436 sound: bed
+08:28:58.723 sound: tune
+08:29:02.461 sounds: 26 ready, 0 failed (39.1 s of audio, made in 5445 ms)
+08:29:02.965 sound: flutter
+08:29:04.676 sound: grab
+08:29:04.854 sound: payout
+08:29:05.520 sound: clink
+08:29:06.675 sound: hm
+08:29:07.236 event 4.3 GustWarn
+08:29:07.247 sound: snap
+08:29:07.247 wind: rises from the left, pan -0.80
+08:29:07.247 sound: wind
+08:29:07.247 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
+08:29:07.636 sound: step
+08:29:09.749 event 6.9 GustBlow
+08:29:09.766 sound: gust
+08:29:09.766 wind: Warn ends, Blow begins: near 0.282, body 0.003, pan -0.80
+08:29:10.146 sound: creak
+08:29:13.256 wind: Blow ends, None begins: near 0.350, body 0.179, pan -0.80
+08:29:21.244 event 18.4 GustWarn
+08:29:21.246 wind: rises from the right, pan 0.80
+08:29:21.246 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
+08:29:23.761 event 20.9 GustBlow
+08:29:23.768 wind: Warn ends, Blow begins: near 0.284, body 0.003, pan 0.80
+08:29:26.009 sound: yelp
+08:29:26.700 sound: call
+08:29:27.278 wind: Blow ends, None begins: near 0.354, body 0.179, pan 0.80
+08:29:34.010 sound: tumble
+08:29:35.253 event 32.4 GustWarn
+08:29:35.265 wind: rises from the left, pan -0.80
+08:29:35.265 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
+08:29:37.780 event 34.9 GustBlow
+08:29:37.786 wind: Warn ends, Blow begins: near 0.288, body 0.003, pan -0.80
+08:29:40.948 sound: sigh
+08:29:41.276 wind: Blow ends, None begins: near 0.355, body 0.179, pan -0.80
+08:29:41.709 sound: cheer
+08:29:44.364 sound: takeback
+08:29:47.182 sound: horn
+08:29:48.088 sound: knock
+08:29:49.261 event 46.4 GustWarn
+08:29:49.271 wind: rises from the right, pan 0.80
+08:29:49.271 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
+08:29:51.777 event 48.9 GustBlow
+08:29:51.779 wind: Warn ends, Blow begins: near 0.285, body 0.003, pan 0.80
+08:29:55.291 wind: Blow ends, None begins: near 0.348, body 0.175, pan 0.80
+08:29:57.129 sound: recoil
+08:29:57.228 autoplay: step 25 (a rope let go of at its start sprang back: meter 0.026, was 0.026)
+08:30:03.277 event 60.4 GustWarn
+08:30:03.291 wind: rises from the left, pan -0.80
+08:30:03.292 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
+08:30:05.000 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
+08:30:05.064 menu: open, all sounds paused
+08:30:09.152 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
+08:30:09.236 menu: closed, sounds go on
+08:30:09.236 autoplay: step 26 (menu opened in the wind, the gust waited: Warn, 1.77 s in; same: open 4.2 s, daylight 0.5856 then 0.5856, climbers moved 0.00000 m, the presses took 0 things in the scene)
+08:30:09.945 event 62.9 GustBlow
+08:30:09.962 wind: Warn ends, Blow begins: near 0.281, body 0.003, pan -0.80
+08:30:13.471 wind: Blow ends, None begins: near 0.350, body 0.175, pan -0.80
+08:30:21.452 event 74.4 GustWarn
+08:30:21.460 wind: rises from the right, pan 0.80
+08:30:21.460 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
+08:30:23.961 event 76.9 GustBlow
+08:30:23.976 wind: Warn ends, Blow begins: near 0.282, body 0.003, pan 0.80
+08:30:27.491 wind: Blow ends, None begins: near 0.353, body 0.176, pan 0.80
+08:30:35.706 event 88.4 GustWarn
+08:30:35.707 wind: rises from the left, pan -0.80
+08:30:35.708 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
+08:30:38.218 event 90.9 GustBlow
+08:30:38.232 wind: Warn ends, Blow begins: near 0.283, body 0.003, pan -0.80
+08:30:41.741 wind: Blow ends, None begins: near 0.353, body 0.176, pan -0.80
+08:30:49.712 event 102.4 GustWarn
+08:30:49.721 wind: rises from the right, pan 0.80
+08:30:49.721 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
+08:30:52.216 event 104.9 GustBlow
+08:30:52.231 wind: Warn ends, Blow begins: near 0.280, body 0.003, pan 0.80
+08:30:55.753 wind: Blow ends, None begins: near 0.345, body 0.173, pan 0.80
+08:31:03.716 event 116.4 GustWarn
+08:31:03.722 wind: rises from the left, pan -0.80
+08:31:03.722 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
+08:31:06.218 event 118.9 GustBlow
+08:31:06.229 wind: Warn ends, Blow begins: near 0.281, body 0.003, pan -0.80
+08:31:07.314 sound: bell
+08:31:09.736 wind: Blow ends, None begins: near 0.350, body 0.176, pan -0.80
+08:31:14.042 sound: warm
+# emulator run r11-wide, app code at commit 81132bc; lines matching: sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26|27|28) 
+08:34:13.179 sound: bed
+08:34:14.999 sound: tune
+08:34:18.606 sound: dry
+08:34:19.198 sounds: 26 ready, 0 failed (39.1 s of audio, made in 6705 ms)
+08:34:21.194 sound: hm
+08:34:22.543 sound: flutter
+08:34:24.838 sound: grab
+08:34:24.994 sound: payout
+08:34:25.721 sound: clink
+08:34:25.721 sound: snap
+08:34:25.989 sound: step
+08:34:34.621 sound: horn
+08:34:35.112 sound: cheer
+08:34:36.953 sound: creak
+08:34:45.491 sound: groan
+08:34:57.423 sound: takeback
+08:35:27.586 event 68.8 GustWarn
+08:35:27.603 wind: rises from the left, pan -0.80
+08:35:27.603 sound: wind
+08:35:27.603 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
+08:35:30.091 event 71.3 GustBlow
+08:35:30.107 sound: gust
+08:35:30.107 wind: Warn ends, Blow begins: near 0.280, body 0.003, pan -0.80
+08:35:32.327 sound: yelp
+08:35:33.025 sound: call
+08:35:33.620 wind: Blow ends, None begins: near 0.350, body 0.174, pan -0.80
+08:35:34.923 sound: sigh
+08:35:41.596 event 82.8 GustWarn
+08:35:41.608 wind: rises from the right, pan 0.80
+08:35:41.609 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
+08:35:44.097 event 85.3 GustBlow
+08:35:44.104 wind: Warn ends, Blow begins: near 0.280, body 0.003, pan 0.80
+08:35:47.631 wind: Blow ends, None begins: near 0.348, body 0.173, pan 0.80
+08:35:50.208 press: 'menu' at Rect.fromLTRB(884.0, 12.0, 1244.0, 148.0)
+08:35:50.289 menu: open, all sounds paused
+08:35:57.683 press: 'menu/Resume' at Rect.fromLTRB(80.0, 221.0, 1040.0, 357.0)
+08:35:57.755 menu: closed, sounds go on
+08:35:57.755 autoplay: step 12 (menu open 5 s, daylight and climbers unchanged; same: open 7.5 s, daylight 0.4955 then 0.4955, climbers moved 0.00000 m, the presses took 0 things in the scene)
+08:36:03.078 event 96.8 GustWarn
+08:36:03.096 wind: rises from the left, pan -0.80
+08:36:03.096 wind: None ends, Warn begins: near 0.003, body 0.000, pan -0.80
+08:36:05.588 event 99.3 GustBlow
+08:36:05.601 wind: Warn ends, Blow begins: near 0.282, body 0.003, pan -0.80
+08:36:09.118 wind: Blow ends, None begins: near 0.351, body 0.175, pan -0.80
+08:36:17.089 event 110.8 GustWarn
+08:36:17.104 wind: rises from the right, pan 0.80
+08:36:17.104 wind: None ends, Warn begins: near 0.003, body 0.000, pan 0.80
+08:36:19.427 wind: Warn ends, None begins: near 0.238, body 0.000, pan 0.80
+08:36:20.638 sound: warm
+08:36:26.915 menu: open, all sounds paused
+08:36:30.810 press: 'menu/restart/Restart' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
+08:36:30.873 menu: restart
+08:36:31.163 menu: closed, sounds go on
+08:36:34.025 sound: bed
+08:36:37.140 sounds: 26 ready, 0 failed (39.1 s of audio, made in 5994 ms)
+08:36:37.807 menu: open, all sounds paused
+08:36:41.535 press: 'menu/quit/Quit' at Rect.fromLTRB(80.0, 577.0, 1040.0, 713.0)
+08:36:41.598 menu: quit
+# emulator run r11-dusk, app code at commit 81132bc; lines matching: sounds?:|wind:|GustWarn|GustBlow|menu:|'menu|step (12|25|26|27|28) 
+08:37:16.664 sound: bed
+08:37:17.934 sound: tune
+08:37:22.071 sounds: 26 ready, 0 failed (39.1 s of audio, made in 5814 ms)
+08:37:22.277 sound: flutter
+08:37:23.701 sound: dry
+08:37:24.054 autoplay: step 28 (a pinch in the empty air clicked dry)
+08:37:25.803 menu: open, all sounds paused
+08:37:30.232 press: 'menu/restart/Keep playing' at Rect.fromLTRB(80.0, 397.0, 1040.0, 533.0)
+08:37:30.318 menu: closed, sounds go on
+08:37:32.857 menu: open, all sounds paused
+08:37:37.357 press: 'menu/quit/Keep playing' at Rect.fromLTRB(80.0, 397.0, 1040.0, 533.0)
+08:37:37.426 menu: closed, sounds go on
+08:37:38.495 sound: hm
+08:39:31.685 sound: bell
+08:40:01.776 autoplay: step 27 (result shown: flag 2, 6 there, rope left 1.25, 150 s, dusk=true)
+08:40:02.504 sound: gentle

@@ -1,29 +1,29 @@
-# emulator run r8-full, app code at commit 79dc523; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
-06:56:37.358 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
-06:56:49.181 event 15.6 FlagShown flag 2: 0 of 2 anchors on real surfaces (scan mesh), coil 0.790
-06:57:00.835 event 27.3 TooSteep
-06:57:00.848 autoplay: step 3 (steep rope from flag 1 to flag 2 tied and tugged, nobody crossed: red while pulled=true, tugged by 0)
-06:57:10.628 autoplay: climber 0 walked back to flag 1, the steep rope still tied
-06:57:13.232 event 39.7 TakenBack meter=0.790
-06:57:13.346 autoplay: rope 1 off 0.0 s after the hand opened
-06:57:13.346 autoplay: step 4 (steep rope taken back, meter restored: meter 0.7899, was 0.7899, climber 0 0.05 m from flag 1)
-06:57:17.806 event 44.2 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
-06:57:17.927 autoplay: step 5 (both hops by the stone tied, flag 3 shown: coil 1.248, 0 frames after the tie, ropes fixed, 0 anchors on real surfaces)
-06:57:40.224 autoplay: step 6 (flag 2 planted: 22.4 s after the way was tied (AC4: 35))
-# emulator run r8-wind, app code at commit 79dc523; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
-06:59:37.221 event 0.1 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
-07:00:18.916 event 41.8 TakenBack meter=0.705
-# emulator run r8-wide, app code at commit 79dc523; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
-07:04:55.318 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
-07:05:07.467 event 15.8 FlagShown flag 2: 0 of 2 anchors on real surfaces (scan mesh), coil 0.790
-07:05:18.279 event 26.6 TooSteep
-07:05:18.296 autoplay: step 3 (steep rope from flag 1 to flag 2 tied and tugged, nobody crossed: red while pulled=true, tugged by 0)
-07:05:28.083 autoplay: climber 0 walked back to flag 1, the steep rope still tied
-07:05:30.266 event 38.6 TakenBack meter=0.790
-07:05:30.377 autoplay: rope 1 off 0.0 s after the hand opened
-07:05:30.377 autoplay: step 4 (steep rope taken back, meter restored: meter 0.7899, was 0.7899, climber 0 0.05 m from flag 1)
-07:05:34.054 event 42.4 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
-07:05:34.182 autoplay: step 5 (both hops by the stone tied, flag 3 shown: coil 1.248, 0 frames after the tie, ropes fixed, 0 anchors on real surfaces)
-07:05:56.884 autoplay: step 6 (flag 2 planted: 22.8 s after the way was tied (AC4: 35))
-# emulator run r8-dusk, app code at commit 79dc523; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
-07:07:55.055 event 0.1 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
+# emulator run r11-full, app code at commit 81132bc; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
+08:26:05.490 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
+08:26:17.712 event 15.7 FlagShown flag 2: 0 of 2 anchors on real surfaces (scan mesh), coil 0.790
+08:26:29.349 event 27.3 TooSteep
+08:26:29.360 autoplay: step 3 (steep rope from flag 1 to flag 2 tied and tugged, nobody crossed: red while pulled=true, tugged by 0)
+08:26:39.180 autoplay: climber 0 walked back to flag 1, the steep rope still tied
+08:26:41.763 event 39.7 TakenBack meter=0.790
+08:26:41.887 autoplay: rope 1 off 0.0 s after the hand opened
+08:26:41.887 autoplay: step 4 (steep rope taken back, meter restored: meter 0.7899, was 0.7899, climber 0 0.05 m from flag 1)
+08:26:46.349 event 44.3 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
+08:26:46.467 autoplay: step 5 (both hops by the stone tied, flag 3 shown: coil 1.248, 0 frames after the tie, ropes fixed, 0 anchors on real surfaces)
+08:27:08.759 autoplay: step 6 (flag 2 planted: 22.4 s after the way was tied (AC4: 35))
+# emulator run r11-wind, app code at commit 81132bc; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
+08:29:02.963 event 0.1 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
+08:29:44.354 event 41.5 TakenBack meter=0.705
+# emulator run r11-wide, app code at commit 81132bc; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
+08:34:22.532 event 4.0 FlagShown flag 1: 0 of 2 anchors on real surfaces (scan mesh), coil 0.750
+08:34:34.606 event 15.8 FlagShown flag 2: 0 of 2 anchors on real surfaces (scan mesh), coil 0.790
+08:34:45.473 event 26.7 TooSteep
+08:34:45.492 autoplay: step 3 (steep rope from flag 1 to flag 2 tied and tugged, nobody crossed: red while pulled=true, tugged by 0)
+08:34:55.273 autoplay: climber 0 walked back to flag 1, the steep rope still tied
+08:34:57.417 event 38.6 TakenBack meter=0.790
+08:34:57.545 autoplay: rope 1 off 0.0 s after the hand opened
+08:34:57.545 autoplay: step 4 (steep rope taken back, meter restored: meter 0.7899, was 0.7899, climber 0 0.05 m from flag 1)
+08:35:01.192 event 42.4 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248
+08:35:01.298 autoplay: step 5 (both hops by the stone tied, flag 3 shown: coil 1.248, 0 frames after the tie, ropes fixed, 0 anchors on real surfaces)
+08:35:24.059 autoplay: step 6 (flag 2 planted: 22.9 s after the way was tied (AC4: 35))
+# emulator run r11-dusk, app code at commit 81132bc; lines matching: step (3|4|5|6) |walked back|did NOT|TooSteep|TakenBack|rope 1 off|FlagShown
+08:37:22.274 event 0.1 FlagShown flag 3: 0 of 2 anchors on real surfaces (scan mesh), coil 1.248

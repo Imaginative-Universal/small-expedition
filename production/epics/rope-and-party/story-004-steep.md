@@ -57,7 +57,7 @@
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/SteepTest.kt`: must exist and pass
 - Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-004-steep/`
 
-**Status**: [x] In `production/qa/evidence/story-004-steep/`, app code 79dc523
+**Status**: [x] In `production/qa/evidence/story-004-steep/`, app code 81132bc
 
 ## Dependencies
 
