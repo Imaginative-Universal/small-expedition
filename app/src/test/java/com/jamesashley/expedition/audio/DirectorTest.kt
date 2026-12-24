@@ -170,7 +170,7 @@ class DirectorTest {
     @Test fun two_pastimes_are_never_heard_within_four_seconds() { assertEquals(1, waits(1 to Idle.Tea, 2 to Idle.Nap, 3 to Idle.Balance)); assertEquals(1, waits(1 to Idle.Tea)) }
 
     @Test fun a_pastime_is_silent_when_something_matters() {
-        run.cue = Cue(CueKind.GhostHand, P3.ZERO, P3.ZERO); assertEquals("a hint", 0, waits(1 to Idle.Tea)); run.cue = Cue(CueKind.Coil, P3.ZERO); assertEquals("the coil only glows", 1, waits(1 to Idle.Tea)); run.cue = null
+        run.cue = Cue(CueKind.GhostHand, P3.ZERO, P3.ZERO); assertEquals("a hint", 0, waits(1 to Idle.Tea)); run.cue = Cue(CueKind.Coil, P3.ZERO); assertEquals("the coil only glows", 1, waits(1 to Idle.Balance)); run.cue = null
         run.soul(4).state = ClimberState.Dangle; assertEquals("a call for help", 0, waits(1 to Idle.Tea)); run.soul(4).state = ClimberState.Wait
         run.gust = Gust(GustStage.Warn, 1f, 1, 0f); assertEquals("wind", 0, waits(1 to Idle.Tea)); run.gust = Gust(GustStage.None, 0f, 1, 0f)
         run.result = won; assertEquals("the summit", 0, waits(1 to Idle.Tea))

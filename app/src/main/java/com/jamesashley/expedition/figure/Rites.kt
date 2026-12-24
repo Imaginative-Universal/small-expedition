@@ -190,7 +190,7 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         Deed.Round -> if (t > 1.55f + 0.22f * n && t < 2.85f + 0.22f * n) Face.Effort else if (t < 1.2f) Face.Open else Face.Worry
         Deed.Pair -> if (n == 1 && t < 0.7f) Face.Effort else if (t < 1.2f) Face.Open else Face.Joy
         Deed.Clap -> if (t < 1.4f) Face.Open else Face.Joy
-        Deed.Pass, Deed.Bow -> if (d == Deed.Bow && t % 2.7f > 1.4f || id == Figure.ADA && d == Deed.Pass && t > 3.7f) (if (id == Figure.ADA && t > 3.0f) Face.Open else Face.Blink) else Face.Worry
+        Deed.Pass, Deed.Bow -> if (d == Deed.Bow && t % 2.7f > 1.4f || id == Figure.ADA && d == Deed.Pass && t > 3.4f) (if (id == Figure.ADA && t > 3.0f) Face.Open else Face.Blink) else Face.Worry
         Deed.Heave -> if (t in 1.95f..3.5f) Face.Joy else Face.Effort
         Deed.Lookout -> if (id == Figure.EVAN) Face.Worry else if (id == Figure.DOT && t > 1.9f) Face.Joy else Face.Open
         Deed.Cover -> if (t > 3.55f) Face.Joy else Face.Fright

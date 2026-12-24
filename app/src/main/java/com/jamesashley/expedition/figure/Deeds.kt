@@ -45,7 +45,7 @@ enum class Deed(val who: Int, val long: Float) {
     /** 3: the two mittens put together; applause. */
     Pair(-1, 4.3f), Clap(-1, 4.1f),
     /** 4: the cut rope from hand to hand. 5: the lantern lifted; the others look for him. 6: heads down. */
-    Pass(-1, 4.3f), Heave(-1, 4.3f), Lookout(-1, 4.2f), Bow(-1, 4.3f),
+    Pass(-1, 4.0f), Heave(-1, 4.3f), Lookout(-1, 4.2f), Bow(-1, 4.3f),
     /** 7: round the warm fire, and Bram with the kettle. */
     Warm(-1, 4.3f), Kettle(-1, 4.3f),
     /** 8: he is held, and they sit down to tea, for as long as the player looks. */

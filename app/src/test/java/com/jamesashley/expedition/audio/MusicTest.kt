@@ -80,7 +80,8 @@ class MusicTest {
 
     /** The buffer is [Fader.AHEAD_S] deep: what should be heard now is asked for too late, and its first moment is left out, not played late. */
     @Test fun a_piece_that_is_late_keeps_its_time() {
-        val a = band().run { want(FloatArray(all.size)); cue(99f); strike(Piece.MITTEN, 0f); play(4f) }; val b = band().run { want(FloatArray(all.size)); cue(99f); play(1f); strike(Piece.MITTEN, -1f); play(3f) }
+        val s = (BLOCK + 0.1f) / RATE // a block, and a hair, so that no block is lost to rounding
+        val a = band().run { want(FloatArray(all.size)); cue(99f); strike(Piece.MITTEN, 0f); play(344 * s) }; val b = band().run { want(FloatArray(all.size)); cue(99f); play(86 * s); strike(Piece.MITTEN, -86f * BLOCK / RATE); play(258 * s) }
         val n = (0.8f * RATE).toInt() * 2; val x = a.copyOfRange(a.size - n, a.size); val y = b.copyOfRange(b.size - n, b.size); var xy = 0.0; var xx = 0.0; var yy = 0.0; for (i in x.indices) { xy += x[i] * y[i]; xx += x[i] * x[i]; yy += y[i] * y[i] }
         assertTrue("alike ${xy / Math.sqrt(xx * yy)}", xy / Math.sqrt(xx * yy) > 0.9)
     }

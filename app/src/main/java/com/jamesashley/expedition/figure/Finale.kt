@@ -190,7 +190,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
         /** Where view/PeakView.kt lays the find on its ledge, mm. */
         const val FIND_U = 40f; const val FIND_V = -16f
         /** Scene 4: how many the rope goes through, when it is first handed on, and how much later each time, s. */
-        const val ROW = 4; const val HAND0 = 1.2f; const val HANDS = 0.7f
+        const val ROW = 4; const val HAND0 = 1.1f; const val HANDS = 0.65f
         /** mm/s: they are in a hurry to see it. */
         private const val PACE = 105f
         /** No two nearer than this, mm: shoulders are some 17 wide. */
