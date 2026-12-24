@@ -56,7 +56,7 @@ class Climb(private val the: TheGame) : Chapter() {
         run.result?.let { if (the.result.value !== it) the.showResult(it) }
         simNs += t1 - t0; drawNs += t2 - t1; frames++; worstNs = maxOf(worstNs, t2 - t0); clock += dt
         if (clock >= 10f) {
-            Log.i(Kit.TAG, "climb cost: sim %.2f ms, view %.2f ms (mean, uploads included), worst together %.1f".format(simNs / 1e6 / frames, drawNs / 1e6 / frames, worstNs / 1e6))
+            Log.i(Kit.TAG, "climb cost: sim %.2f ms, writing %.2f ms, uploads %.2f ms (means), worst together %.1f".format(simNs / 1e6 / frames, (drawNs - view.uploadNs) / 1e6 / frames, view.uploadNs / 1e6 / frames, worstNs / 1e6)); view.uploadNs = 0L
             clock = 0f; simNs = 0; drawNs = 0; worstNs = 0; frames = 0
         }
     }

@@ -138,12 +138,16 @@ class ClimbView(private val ctx: SceneContext, private val root: Entity) {
         hands?.let { h ->
             h.begin()
             if (ctx.faking) { h.pen.eye(ctx.eye); for (i in 0..1) if (ctx.fake[i] != null) Mitts.hand(h.pen, ctx.jointPos, i) }
-            h.send()
+            timed { h.send() }
         }
         tell(dt)
     }
 
     // ---- uploads
+
+    /** Time spent inside the SDK's mesh uploads since [Climb][com.jamesashley.expedition.play.Climb] last set it to 0, ns: the rest of [draw] is our own writing. */
+    var uploadNs = 0L
+    private inline fun timed(send: () -> Boolean): Boolean { val t = System.nanoTime(); val ok = send(); uploadNs += System.nanoTime() - t; return ok }
 
     private var drawn = 0; private var toSend = 0; private var turn = false
     private var worst = 0; private var worstHands = 0; private var tellClock = 0f
@@ -155,9 +159,9 @@ class ClimbView(private val ctx: SceneContext, private val root: Entity) {
     private fun send() {
         if (live.changes != drawn) { drawn = live.changes; still.begin(); live.settled(still.pen); toSend = SENDS; turn = true }
         if (toSend > 0 && turn) {
-            if (still.send()) { toSend--; turn = false; if (toSend == 0) live.shown() }
+            if (timed { still.send() }) { toSend--; turn = false; if (toSend == 0) live.shown() }
             worst = max(worst, still.sent)
-        } else { if (moving.send()) turn = true; worst = max(worst, moving.sent) }
+        } else { if (timed { moving.send() }) turn = true; worst = max(worst, moving.sent) }
         worstHands = max(worstHands, hands?.sent ?: 0)
     }
 
