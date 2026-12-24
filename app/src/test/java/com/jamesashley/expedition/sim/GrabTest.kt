@@ -90,6 +90,11 @@ class GrabTest {
         assertEquals(Grab.Greet, p.pinch(c.at)); p.frame(); assertTrue(c.wave > 0f); assertEquals(1, p.all<Event.Waved>().size); assertEquals(0, p.all<Event.DryClick>().size)
     }
 
+    @Test fun climberInTheFingers_whenTheLedgeIsGrabbed_wavesToo() {
+        val p = begun(Phase.Second); p.wait(.5f); val c = p.run.climbers[4]
+        assertEquals(Grab.Pull, p.pinch(c.at)); assertTrue(c.wave > 0f || p.run.climbers.any { it.wave > 0f }); p.frame(); assertEquals(1, p.all<Event.Waved>().size)
+    }
+
     // ---- criterion 16 ----
 
     private fun lostInAPull(s: Float): Player {

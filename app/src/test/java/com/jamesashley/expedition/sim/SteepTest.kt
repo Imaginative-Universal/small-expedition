@@ -42,6 +42,7 @@ class SteepTest {
         val p = begun(Phase.Third); val s = p.stone(3); val f = p.flag(3); assertTrue(p.string(3)); val long = p.run.ropes.last(); assertEquals(GustStage.None, p.run.gust.stage); assertTrue(p.run.climbers.none { it.rope == long.id })
         p.takeOff(long); p.frame(); assertTrue(long !in p.run.ropes); val mid = (s + f) * .5f
         val a = p.tie(s, mid)!!; val b = p.tie(mid, f)!!; assertEquals(AnchorKind.Peg, a.b.kind); assertTrue(a.b === b.a); assertEquals(1.25f - 1.22f, p.run.meter, .011f); assertTrue(a.exposure < .05f && b.exposure < .05f)
-        val old = p.run.ropes.first { it.b.flag == 2 }; p.takeOff(old, .2f); p.wait(1.5f); assertTrue(old in p.run.ropes)
+        // The lower of flag 2's ropes: by rule 8 the leader may be on the upper one, walking back to the stone.
+        val old = p.run.ropes.first { it.a.flag == 1 }; assertTrue(p.run.climbers.none { it.rope == old.id }); p.each = { assertFalse("a fixed rope never hangs loose", old.loose) }; assertEquals(Grab.Hold, p.takeOff(old, .2f)); p.wait(1.5f); assertTrue(old in p.run.ropes)
     }
 }

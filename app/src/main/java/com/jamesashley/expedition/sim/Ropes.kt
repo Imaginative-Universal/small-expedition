@@ -242,13 +242,18 @@ internal class World(val tu: Tuning, val right: P3) {
     /** Distance left from a ledge: along the route if there is one. */
     fun ledgeLeft(p: Ledge): Float { val g = goal ?: return 0f; val r = reach(g).dist[p.ix]; return if (r < FAR) r else chainLeft(p, g) }
 
-    /** Without a route from [p]: the ledge the party gathers at (the newest rope's, within a centimetre). */
+    /**
+     * Without a route from [p]: the ledge the party gathers at (the newest rope's, within a centimetre). Never one that
+     * lies before the last planted flag: nobody climbs back down from a summit to wait (rule 8).
+     */
     fun waitAt(p: Ledge): Ledge {
         if (p.waitAge == age) return p.waitAt!!
         val g = goal ?: return p; val q = reach(p); var least = Float.MAX_VALUE
-        for (l in anchors) if (q.dist[l.ix] < FAR) least = min(least, chainLeft(l, g))
+        val top = flags.lastOrNull { it != null && it.planted } ?: camp; val c = reach(camp)
+        val floor = if (q.dist[top.ix] < FAR && c.dist[top.ix] < FAR) c.dist[top.ix] - SAME else -1f
+        for (l in anchors) if (q.dist[l.ix] < FAR && c.dist[l.ix] >= floor) least = min(least, chainLeft(l, g))
         var best = p; var newest = -2
-        for (l in anchors) if (q.dist[l.ix] < FAR && chainLeft(l, g) <= least + SAME) {
+        for (l in anchors) if (q.dist[l.ix] < FAR && c.dist[l.ix] >= floor && chainLeft(l, g) <= least + SAME) {
             var n = -1; for (r in ropes) if (r.open && (r.a === l || r.b === l)) n = max(n, r.id)
             if (n > newest) { newest = n; best = l }
         }

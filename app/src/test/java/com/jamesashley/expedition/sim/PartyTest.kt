@@ -70,6 +70,11 @@ class PartyTest {
         p.lookAt(p.run.climbers[2].at); p.wait(.9f); assertEquals(0, p.all<Event.Waved>().size); p.wait(1.5f); assertEquals(listOf(2), p.all<Event.Waved>().map { it.climber })
     }
 
+    @Test fun noRopeOnwardFromFlag2_nobodyClimbsBackDown() {
+        val p = begun(Phase.Third); val top = p.run.way(2).last(); p.wait(6f)
+        assertTrue(p.run.climbers.all { it.rope == -1 && it.at.to(top.at) < 0.12f })
+    }
+
     /** Criterion 18: a thousand players who do anything at all. */
     @Test fun thousandWildRuns_nobodyIsLost_andTheMeterNeverGoesBelowZero() {
         var ropes = 0; var taken = 0; var slips = 0; var strays = 0; var ends = 0

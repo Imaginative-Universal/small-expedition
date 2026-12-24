@@ -31,6 +31,12 @@ class WindTest {
         val c = Conveyor(.4805f); assertTrue(c.rope.exposure in 0.6f..0.62f); c.steady = true; while (c.ended == 0) c.run(.02f); assertEquals(0, c.slips); c.steady = false
         while (c.ended < 2) c.run(.02f); assertTrue(c.slips >= 1); assertTrue(c.most <= 2)
     }
+    @Test fun gripsThatEndTogether_theRearmostSlipFirst() {
+        val c = Conveyor(.56f); c.steady = true; while (c.ended == 0) c.run(.02f); c.steady = false; while (c.slips == 0) c.run(.02f)
+        // Those whose grip ended in this slice: two hang, the others were put back to exactly the floor.
+        val out = c.party.all.filter { it.on != null && (it.state == ClimberState.Dangle || it.grip == tu.gripFloor) }.sortedBy { it.gone }
+        assertTrue("${out.size} together", out.size > 2); assertEquals(out.take(2).map { it.id }, out.filter { it.state == ClimberState.Dangle }.map { it.id })
+    }
     @Test fun afterTheFirstGust_atE05_nobodySlips() {
         val c = Conveyor(.45f); assertEquals(.5f, c.rope.exposure, .005f); c.steady = true; while (c.ended == 0) c.run(.02f); c.steady = false; while (c.ended < 4) c.run(.02f); assertEquals(0, c.slips)
     }

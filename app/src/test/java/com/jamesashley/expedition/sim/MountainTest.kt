@@ -78,6 +78,19 @@ class MountainTest {
         val r = Expedition(Spots(Spot(spot, P3.UP)), EYE, 0f, 1); assertTrue(r.anchors[0].real); near(r.anchors[0].at, spot, 1e-4f)
     }
 
+    /** Two wall spots, found by a search over every allowed move, for flag 2 and its stone; both pass on their own. */
+    private fun way2With(flag: Spot, stone: Spot): Expedition {
+        val r = Expedition(Spots(Spot(EYE + flag.at, flag.normal), Spot(EYE + stone.at, stone.normal)), EYE, 0f, 1, Tuning(turnMax = 0f), Phase.Third); assertTrue(r.way(2).last().real); return r
+    }
+    @Test fun stoneThatWouldSpoilFlag3sTablePlace_isRefused() {
+        val r = way2With(Spot(P3(-.0389f, -.0746f, -.6031f), P3(-.225f, -.0547f, .9728f)), Spot(P3(.1867f, -.098f, -.7545f), P3(-.9202f, .3899f, .0353f)))
+        assertFalse(r.way(2).first().real); assertTrue(Hang.steepest(r.way(2).first().at, r.way(3).last().at, tu) >= tu.directMin)
+    }
+    @Test fun stoneThatWouldCrowdTheFlag_isRefused() {
+        val r = way2With(Spot(P3(-.0688f, -.0487f, -.5878f), P3(.5979f, .7517f, .2783f)), Spot(P3(.0501f, -.1413f, -.6643f), P3(-.8293f, .5165f, .2132f)))
+        assertFalse(r.way(2).first().real); assertTrue(r.way(2).first().at.to(r.way(2).last().at) >= .2f)
+    }
+
     @Test fun lateSurfaces_neverMovePlacedAnchors() {
         val room = Late(); val p = begun(Phase.First, room); val was = p.run.anchors.map { it.at }; room.room = randomRoom(4, 4000); assertTrue(p.string(1))
         assertTrue(p.until(20f) { p.run.phase == Phase.Second }); assertEquals(was, p.run.anchors.take(2).map { it.at })
@@ -101,7 +114,7 @@ class MountainTest {
                 if (n == 2) { val f = all.last().at; assertTrue("seed $s chain", (way.last().at.y - f.y) / Hang.run(f, way.last().at, tu) >= tu.chainMin - 1e-4f); if (way.last().real) moved++ }
                 all.addAll(way)
             }
-            for (a in all) for (b in all) if (a !== b) assertTrue("seed $s: two in one place", a.at.to(b.at) > .1f)
+            for (a in all) for (b in all) if (a !== b) assertTrue("seed $s: two in one place", a.at.to(b.at) >= .19f)
         }
         assertTrue("flag 2 moved only $moved times", moved > 50)
     }

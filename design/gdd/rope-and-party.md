@@ -59,7 +59,7 @@ There is always somewhere to tie. Tying clinks and spends the rope's length, plu
 **8. The party.** Six climbers leave camp in single file, the leader first, `spacing` apart. The *front climber* is the one with the least distance left (ties: lowest number); up to flag 1 that is always the leader.
 - *Goal*: the lowest flag not yet planted; when all are planted, flag 3. The first climber to stand at a flag plants it. When a flag is planted every climber cheers: on a ledge for `cheer`, on a rope with arms up while walking.
 - *With a route*: the shortest climbable one, walked at `v` (Formulas). They pass each other freely and cross a ledge in no time.
-- *Without*: they go, by climbable ropes, to the ledge with the least *distance left* and wait there, never on a rope. Distance left from ledge p = the smallest, over the points of the solver's chain (last flag, stones, next flag), of the straight distance from p to that point plus the chain's length from there to the flag. Within 0.01 m, the newest rope wins.
+- *Without*: they go, by climbable ropes, to the ledge with the least *distance left* and wait there, never on a rope. Distance left from ledge p = the smallest, over the points of the solver's chain (last flag, stones, next flag), of the straight distance from p to that point plus the chain's length from there to the flag. Within 0.01 m, the newest rope wins. Never a ledge before the last planted flag: nobody climbs back down to wait.
 - *Steep rope*: if there is no route and a too-steep rope leaves the front climber's ledge, they walk to where the red starts, tug it for `tugTime` and come back. Once per rope. A front climber waiting with no route points: at the next stone after a tug, otherwise at the goal flag (in `First`, the leader at flag 1 from the moment the party stops).
 - *Roped up*: consecutive climbers on one rope within 2 x `spacing` are joined by a 1.5 mm rope-orange line; stepping on clicks. View only.
 - They re-plan only on a ledge, whenever a rope is tied or removed.
@@ -117,7 +117,7 @@ Flag 1 is the wordless lesson: one rope by hand, inside 30 s for a newcomer. It 
 | 5 | Evan | pine green | crouches from the gust warning on; head tilts down at each rope's start |
 | 6 | Fitz | rose | brass lantern on the pack; sits (squash to 0.7) while waiting; looks back every 4 s |
 
-- All: two ink dots for eyes. On a ledge, a hand within `noticeR` turns the head up to it. A pinch that closes within `grabClimber` of a climber who is not dangling, and grabs nothing by rule 2, makes them wave and changes nothing else (no dry click).
+- All: two ink dots for eyes. On a ledge, a hand within `noticeR` turns the head up to it. A pinch that closes within `grabClimber` of a climber who stands or walks makes them wave, whatever else it grabs; if it grabs nothing by rule 2 there is no dry click.
 - One synthesised voice for cheer, call and yelp, pitched per climber from Bram (low) to Dot (high).
 - Names appear only on the result panel, as a roll-call of six parka-coloured dots, filled for those at the highest flag.
 

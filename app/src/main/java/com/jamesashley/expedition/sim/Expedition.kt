@@ -8,7 +8,7 @@ import kotlin.math.sqrt
 
 /**
  * One run of the game: the only owner of run state (ADR-0001). Takes the hands' commands, steps the party, the wind and
- * the daylight by dt, keeps the meter, and shows itself through [Run]. Rules: design/gdd/rope-and-party.md. The
+ * the daylight by dt, keeps the meter, and shows itself through [Run]. No rule needs chance, so [seed] changes nothing yet. Rules: design/gdd/rope-and-party.md. The
  * constructor and the call order are described at the end of Api.kt.
  */
 class Expedition(private val surfaces: Surfaces, eye: P3, yaw: Float, seed: Int, tuning: Tuning = Tuning(),
@@ -179,9 +179,11 @@ class Expedition(private val surfaces: Surfaces, eye: P3, yaw: Float, seed: Int,
         h.at = at; h.from = at; h.tracked = true; h.closed = true; h.lost = 0f; h.back = false; idle = 0f; ghostHand = false
         if (w.phase == Phase.Done) return Grab.Nothing
         val kind = pick(at, eye, look)
+        // A climber in the fingers waves, whatever else the pinch takes: a coil or a ledge is nearly always near (rule 16).
+        val greeted = if (kind == Target.Climber) false else greet(at)
         if (kind == Target.Rope) {
             val r = pickCord!!; h.mode = Mode.Hold; h.cord = r; h.cordT = pickT; h.spent = false
-            h.mayTake = !r.fixed && weather.stage == GustStage.None && !party.occupied(r); r.held = true
+            h.mayTake = weather.stage == GustStage.None && !party.occupied(r); r.held = true
             w.events.add(Event.Grabbed(r.at(pickT), Target.Rope)); return Grab.Hold
         }
         if (kind == Target.Climber) {
@@ -192,12 +194,15 @@ class Expedition(private val surfaces: Surfaces, eye: P3, yaw: Float, seed: Int,
             val a = pickLedge!!; h.mode = Mode.Pull; val p = Tow(hand, pickFar, a, tu); pulling = p
             p.goal = if (pickFar) a.at else at; p.to(p.goal); w.events.add(Event.Grabbed(a.at, Target.Anchor)); aim(p, 0f); return Grab.Pull
         }
-        // Nothing by rule 2, or an anchor while the other hand pulls: a climber in the fingers waves (rule 16).
-        var who: Walker? = null; var near = tu.grabClimber
-        for (c in party.all) if (c.state != ClimberState.Tent && c.state != ClimberState.Dangle && c.state != ClimberState.Held) { val d = c.at.to(at); if (d <= near) { near = d; who = c } }
-        who?.let { wave(it); return Grab.Greet }
+        if (greeted) return Grab.Greet
         w.events.add(Event.DryClick(at)); if (!tied && ++dry >= DRY) ghostHand = true
         return Grab.Nothing
+    }
+
+    private fun greet(at: P3): Boolean {
+        var who: Walker? = null; var near = tu.grabClimber
+        for (c in party.all) if (c.onLedge || c.state == ClimberState.Walk) { val d = c.at.to(at); if (d <= near) { near = d; who = c } }
+        who?.let { wave(it) }; return who != null
     }
 
     override fun move(hand: Int, at: P3?, eye: P3, look: P3) {
