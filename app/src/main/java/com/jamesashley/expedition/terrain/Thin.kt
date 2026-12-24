@@ -1,36 +1,31 @@
 package com.jamesashley.expedition.terrain
 
-import kotlin.math.abs
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.sqrt
 
 /**
  * Takes points out of a closed skin until [want] triangles are left, always where the shape changes least (quadric error, a
  * heap of edges). What was flat becomes few large facets; edges stay. The skin stays closed: an edge goes only if its two
- * ends share exactly two neighbours, and no facet may turn over.
+ * ends share exactly two neighbours, and no facet may turn over. A big skin is thinned in [STRIPS] strips side by side first,
+ * each on its own thread down to [FIRST] of its facets, then as a whole. The strips are always the same: so is what comes out.
  */
-internal class Thin(s: Skin, private val heavy: (Float, Float, Float) -> Boolean) {
+internal class Thin(s: Skin, private val threads: Int = Skinner.THREADS, private val heavy: (Float, Float, Float) -> Boolean) {
     private val nv = s.points; private val x = DoubleArray(nv * 3) { s.v[it].toDouble() }; private val t = s.t.copyOf()
     private val q = DoubleArray(nv * 10); private val of = arrayOfNulls<IntArray>(nv); private val deg = IntArray(nv)
-    private val alive = BooleanArray(t.size / 3) { true }; private var left = t.size / 3
-    private val stamp = IntArray(nv); private val mark = IntArray(nv); private var tick = 0
-    private var hc = DoubleArray(1 shl 17); private var ha = IntArray(1 shl 17); private var hb = IntArray(1 shl 17); private var hs = IntArray(1 shl 17); private var hn = 0
-    private val n = DoubleArray(3); private val at = DoubleArray(3)
+    private val alive = BooleanArray(t.size / 3) { true }; 
+    private val stamp = IntArray(nv); private val mark = IntArray(nv)
 
-    private fun normal(a: Int, b: Int, c: Int): Double {
-        val ux = x[b * 3] - x[a * 3]; val uy = x[b * 3 + 1] - x[a * 3 + 1]; val uz = x[b * 3 + 2] - x[a * 3 + 2]
-        val vx = x[c * 3] - x[a * 3]; val vy = x[c * 3 + 1] - x[a * 3 + 1]; val vz = x[c * 3 + 2] - x[a * 3 + 2]
-        n[0] = uy * vz - uz * vy; n[1] = uz * vx - ux * vz; n[2] = ux * vy - uy * vx
-        val l = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); if (l > 1e-14) { n[0] /= l; n[1] /= l; n[2] /= l }; return l
-    }
     private fun add(p: Int, a: Double, b: Double, c: Double, d: Double, w: Double) {
         val o = p * 10; q[o] += w * a * a; q[o + 1] += w * a * b; q[o + 2] += w * a * c; q[o + 3] += w * a * d; q[o + 4] += w * b * b; q[o + 5] += w * b * c; q[o + 6] += w * b * d; q[o + 7] += w * c * c; q[o + 8] += w * c * d; q[o + 9] += w * d * d
     }
     private fun link(p: Int, f: Int) { val a = of[p]; if (a == null) of[p] = IntArray(8).also { it[0] = f } else { if (deg[p] == a.size) of[p] = a.copyOf(a.size * 2); of[p]!![deg[p]] = f }; deg[p]++ }
 
     init {
+        val w0 = Lane(0, 0, 0); val n = w0.n
         for (f in 0 until t.size / 3) {
             val a = t[f * 3]; val b = t[f * 3 + 1]; val c = t[f * 3 + 2]; link(a, f); link(b, f); link(c, f)
-            val l = normal(a, b, c); if (l < 1e-12) continue
+            val l = w0.normal(a, b, c); if (l < 1e-12) continue
             val d = -(n[0] * x[a * 3] + n[1] * x[a * 3 + 1] + n[2] * x[a * 3 + 2])
             val mx = (x[a * 3] + x[b * 3] + x[c * 3]) / 3; val my = (x[a * 3 + 1] + x[b * 3 + 1] + x[c * 3 + 1]) / 3; val mz = (x[a * 3 + 2] + x[b * 3 + 2] + x[c * 3 + 2]) / 3
             val w = l * if (heavy(mx.toFloat(), my.toFloat(), mz.toFloat())) 25.0 else 1.0
@@ -40,88 +35,126 @@ internal class Thin(s: Skin, private val heavy: (Float, Float, Float) -> Boolean
                 add(p, 1.0, 0.0, 0.0, -mx, l * PULL); add(p, 0.0, 1.0, 0.0, -my, l * PULL); add(p, 0.0, 0.0, 1.0, -mz, l * PULL)
             }
         }
-        for (f in 0 until t.size / 3) for (k in 0..2) { val a = t[f * 3 + k]; val b = t[f * 3 + (k + 1) % 3]; if (a < b) push(a, b) }
     }
 
-    private fun err(a: Int, b: Int): Double {
-        val i = a * 10; val j = b * 10; val (u, v, w) = at
-        return u * u * (q[i] + q[j]) + 2 * u * v * (q[i + 1] + q[j + 1]) + 2 * u * w * (q[i + 2] + q[j + 2]) + 2 * u * (q[i + 3] + q[j + 3]) + v * v * (q[i + 4] + q[j + 4]) + 2 * v * w * (q[i + 5] + q[j + 5]) +
-            2 * v * (q[i + 6] + q[j + 6]) + w * w * (q[i + 7] + q[j + 7]) + 2 * w * (q[i + 8] + q[j + 8]) + q[i + 9] + q[j + 9]
-    }
-    /** Leaves the best place for a and b together in [at]. */
-    private fun best(a: Int, b: Int): Double {
-        val i = a * 10; val j = b * 10
-        val m0 = q[i] + q[j]; val m1 = q[i + 1] + q[j + 1]; val m2 = q[i + 2] + q[j + 2]; val m4 = q[i + 4] + q[j + 4]; val m5 = q[i + 5] + q[j + 5]; val m7 = q[i + 7] + q[j + 7]
-        val r0 = -(q[i + 3] + q[j + 3]); val r1 = -(q[i + 6] + q[j + 6]); val r2 = -(q[i + 8] + q[j + 8])
-        val c0 = m4 * m7 - m5 * m5; val c1 = m2 * m5 - m1 * m7; val c2 = m1 * m5 - m2 * m4; val det = m0 * c0 + m1 * c1 + m2 * c2
-        val tr = m0 + m4 + m7
-        if (det > 1e-9 * tr * tr * tr) {
-            at[0] = (c0 * r0 + c1 * r1 + c2 * r2) / det; at[1] = (c1 * r0 + (m0 * m7 - m2 * m2) * r1 + (m1 * m2 - m0 * m5) * r2) / det; at[2] = (c2 * r0 + (m1 * m2 - m0 * m5) * r1 + (m0 * m4 - m1 * m1) * r2) / det
-            var d = 0.0; var l = 0.0; for (k in 0..2) { val m = (x[a * 3 + k] + x[b * 3 + k]) / 2; d += (at[k] - m) * (at[k] - m); val e = x[a * 3 + k] - x[b * 3 + k]; l += e * e }
-            if (d < 2.5 * l) return err(a, b)
+    /** One pair of hands: a heap of edges, cheapest first, and [left] facets of its own to take from. */
+    private inner class Lane(edges: Int, var left: Int, private var tick: Int) {
+        private var hc = DoubleArray(edges + 64); private var ha = IntArray(edges + 64); private var hb = IntArray(edges + 64); private var hs = IntArray(edges + 64); private var hn = 0
+        val n = DoubleArray(3); private val at = DoubleArray(3)
+
+        fun normal(a: Int, b: Int, c: Int): Double {
+            val ux = x[b * 3] - x[a * 3]; val uy = x[b * 3 + 1] - x[a * 3 + 1]; val uz = x[b * 3 + 2] - x[a * 3 + 2]
+            val vx = x[c * 3] - x[a * 3]; val vy = x[c * 3 + 1] - x[a * 3 + 1]; val vz = x[c * 3 + 2] - x[a * 3 + 2]
+            n[0] = uy * vz - uz * vy; n[1] = uz * vx - ux * vz; n[2] = ux * vy - uy * vx
+            val l = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); if (l > 1e-14) { n[0] /= l; n[1] /= l; n[2] /= l }; return l
         }
-        for (k in 0..2) at[k] = (x[a * 3 + k] + x[b * 3 + k]) / 2
-        return err(a, b)
-    }
-
-    private fun push(a: Int, b: Int) {
-        val c = best(a, b)
-        if (hn + 1 >= hc.size) { hc = hc.copyOf(hn * 2); ha = ha.copyOf(hn * 2); hb = hb.copyOf(hn * 2); hs = hs.copyOf(hn * 2) }
-        var i = ++hn; val s = stamp[a] + stamp[b]
-        while (i > 1 && hc[i / 2] > c) { hc[i] = hc[i / 2]; ha[i] = ha[i / 2]; hb[i] = hb[i / 2]; hs[i] = hs[i / 2]; i /= 2 }
-        hc[i] = c; ha[i] = a; hb[i] = b; hs[i] = s
-    }
-    private fun pop() {
-        val c = hc[hn]; val a = ha[hn]; val b = hb[hn]; val s = hs[hn]; hn--; var i = 1
-        while (true) { var j = i * 2; if (j > hn) break; if (j < hn && hc[j + 1] < hc[j]) j++; if (hc[j] >= c) break; hc[i] = hc[j]; ha[i] = ha[j]; hb[i] = hb[j]; hs[i] = hs[j]; i = j }
-        hc[i] = c; ha[i] = a; hb[i] = b; hs[i] = s
-    }
-
-    /** Would every facet of [p] that does not hold [o] keep its face, and not be a needle, with p at [at]? */
-    private fun fair(p: Int, o: Int): Boolean {
-        val l = of[p]!!; val sx = x[p * 3]; val sy = x[p * 3 + 1]; val sz = x[p * 3 + 2]
-        for (i in 0 until deg[p]) {
-            val f = l[i]; if (!alive[f]) continue; val a = t[f * 3]; val b = t[f * 3 + 1]; val c = t[f * 3 + 2]
-            if (a == o || b == o || c == o) continue
-            normal(a, b, c); val nx = n[0]; val ny = n[1]; val nz = n[2]
-            x[p * 3] = at[0]; x[p * 3 + 1] = at[1]; x[p * 3 + 2] = at[2]; val k = normal(a, b, c); val e = longest(a, b, c)
-            x[p * 3] = sx; x[p * 3 + 1] = sy; x[p * 3 + 2] = sz
-            if (k < 0.07 * e || nx * n[0] + ny * n[1] + nz * n[2] < 0.35) return false
+        private fun err(a: Int, b: Int): Double {
+            val i = a * 10; val j = b * 10; val (u, v, w) = at
+            return u * u * (q[i] + q[j]) + 2 * u * v * (q[i + 1] + q[j + 1]) + 2 * u * w * (q[i + 2] + q[j + 2]) + 2 * u * (q[i + 3] + q[j + 3]) + v * v * (q[i + 4] + q[j + 4]) + 2 * v * w * (q[i + 5] + q[j + 5]) +
+                2 * v * (q[i + 6] + q[j + 6]) + w * w * (q[i + 7] + q[j + 7]) + 2 * w * (q[i + 8] + q[j + 8]) + q[i + 9] + q[j + 9]
         }
-        return true
+        /** Leaves the best place for a and b together in [at]. */
+        private fun best(a: Int, b: Int): Double {
+            val i = a * 10; val j = b * 10
+            val m0 = q[i] + q[j]; val m1 = q[i + 1] + q[j + 1]; val m2 = q[i + 2] + q[j + 2]; val m4 = q[i + 4] + q[j + 4]; val m5 = q[i + 5] + q[j + 5]; val m7 = q[i + 7] + q[j + 7]
+            val r0 = -(q[i + 3] + q[j + 3]); val r1 = -(q[i + 6] + q[j + 6]); val r2 = -(q[i + 8] + q[j + 8])
+            val c0 = m4 * m7 - m5 * m5; val c1 = m2 * m5 - m1 * m7; val c2 = m1 * m5 - m2 * m4; val det = m0 * c0 + m1 * c1 + m2 * c2
+            val tr = m0 + m4 + m7
+            if (det > 1e-9 * tr * tr * tr) {
+                at[0] = (c0 * r0 + c1 * r1 + c2 * r2) / det; at[1] = (c1 * r0 + (m0 * m7 - m2 * m2) * r1 + (m1 * m2 - m0 * m5) * r2) / det; at[2] = (c2 * r0 + (m1 * m2 - m0 * m5) * r1 + (m0 * m4 - m1 * m1) * r2) / det
+                var d = 0.0; var l = 0.0; for (k in 0..2) { val m = (x[a * 3 + k] + x[b * 3 + k]) / 2; d += (at[k] - m) * (at[k] - m); val e = x[a * 3 + k] - x[b * 3 + k]; l += e * e }
+                if (d < 2.5 * l) return err(a, b)
+            }
+            for (k in 0..2) at[k] = (x[a * 3 + k] + x[b * 3 + k]) / 2
+            return err(a, b)
+        }
+
+        fun push(a: Int, b: Int) {
+            val c = best(a, b)
+            if (hn + 1 >= hc.size) { hc = hc.copyOf(hn * 2); ha = ha.copyOf(hn * 2); hb = hb.copyOf(hn * 2); hs = hs.copyOf(hn * 2) }
+            var i = ++hn; val s = stamp[a] + stamp[b]
+            while (i > 1 && hc[i / 2] > c) { hc[i] = hc[i / 2]; ha[i] = ha[i / 2]; hb[i] = hb[i / 2]; hs[i] = hs[i / 2]; i /= 2 }
+            hc[i] = c; ha[i] = a; hb[i] = b; hs[i] = s
+        }
+        private fun pop() {
+            val c = hc[hn]; val a = ha[hn]; val b = hb[hn]; val s = hs[hn]; hn--; var i = 1
+            while (true) { var j = i * 2; if (j > hn) break; if (j < hn && hc[j + 1] < hc[j]) j++; if (hc[j] >= c) break; hc[i] = hc[j]; ha[i] = ha[j]; hb[i] = hb[j]; hs[i] = hs[j]; i = j }
+            hc[i] = c; ha[i] = a; hb[i] = b; hs[i] = s
+        }
+
+        /** Would every facet of [p] that does not hold [o] keep its face, and not be a needle, with p at [at]? */
+        private fun fair(p: Int, o: Int): Boolean {
+            val l = of[p]!!; val sx = x[p * 3]; val sy = x[p * 3 + 1]; val sz = x[p * 3 + 2]
+            for (i in 0 until deg[p]) {
+                val f = l[i]; if (!alive[f]) continue; val a = t[f * 3]; val b = t[f * 3 + 1]; val c = t[f * 3 + 2]
+                if (a == o || b == o || c == o) continue
+                normal(a, b, c); val nx = n[0]; val ny = n[1]; val nz = n[2]
+                x[p * 3] = at[0]; x[p * 3 + 1] = at[1]; x[p * 3 + 2] = at[2]; val k = normal(a, b, c); val e = longest(a, b, c)
+                x[p * 3] = sx; x[p * 3 + 1] = sy; x[p * 3 + 2] = sz
+                if (k < 0.07 * e || nx * n[0] + ny * n[1] + nz * n[2] < 0.35) return false
+            }
+            return true
+        }
+        private fun d2(a: Int, b: Int): Double { val u = x[a * 3] - x[b * 3]; val v = x[a * 3 + 1] - x[b * 3 + 1]; val w = x[a * 3 + 2] - x[b * 3 + 2]; return u * u + v * v + w * w }
+        private fun longest(a: Int, b: Int, c: Int) = maxOf(d2(a, b), d2(b, c), d2(a, c))
+        private fun shared(a: Int, b: Int): Int {
+            tick++; var n = 0
+            for (i in 0 until deg[a]) { val f = of[a]!![i]; if (alive[f]) for (k in 0..2) mark[t[f * 3 + k]] = tick }
+            mark[a] = 0; mark[b] = 0
+            for (i in 0 until deg[b]) { val f = of[b]!![i]; if (alive[f]) for (k in 0..2) { val p = t[f * 3 + k]; if (mark[p] == tick) { n++; mark[p] = 0 } } }
+            return n
+        }
+
+        fun to(want: Int) {
+            while (left > want && hn > 0) {
+                val a = ha[1]; val b = hb[1]; val s = hs[1]; pop()
+                if (deg[a] == 0 || deg[b] == 0 || stamp[a] + stamp[b] != s) continue
+                best(a, b)
+                if (shared(a, b) != 2 || !fair(a, b) || !fair(b, a)) continue
+                for (k in 0..2) x[a * 3 + k] = at[k]
+                for (k in 0 until 10) q[a * 10 + k] += q[b * 10 + k]
+                for (i in 0 until deg[b]) {
+                    val f = of[b]!![i]; if (!alive[f]) continue
+                    if (t[f * 3] == a || t[f * 3 + 1] == a || t[f * 3 + 2] == a) { alive[f] = false; left-- } else { for (k in 0..2) if (t[f * 3 + k] == b) t[f * 3 + k] = a; link(a, f) }
+                }
+                deg[b] = 0; stamp[b] += 1000000
+                val l = of[a]!!; var m = 0; for (i in 0 until deg[a]) if (alive[l[i]]) l[m++] = l[i]; deg[a] = m
+                stamp[a]++
+                tick++; val me = tick
+                for (i in 0 until m) for (k in 0..2) { val p = t[l[i] * 3 + k]; if (p != a && mark[p] != me) { mark[p] = me; push(a, p) } }
+            }
+        }
     }
-    private fun d2(a: Int, b: Int): Double { val u = x[a * 3] - x[b * 3]; val v = x[a * 3 + 1] - x[b * 3 + 1]; val w = x[a * 3 + 2] - x[b * 3 + 2]; return u * u + v * v + w * w }
-    private fun longest(a: Int, b: Int, c: Int) = maxOf(d2(a, b), d2(b, c), d2(a, c))
-    private fun shared(a: Int, b: Int): Int {
-        tick++; var n = 0
-        for (i in 0 until deg[a]) { val f = of[a]!![i]; if (alive[f]) for (k in 0..2) mark[t[f * 3 + k]] = tick }
-        mark[a] = 0; mark[b] = 0
-        for (i in 0 until deg[b]) { val f = of[b]!![i]; if (alive[f]) for (k in 0..2) { val p = t[f * 3 + k]; if (mark[p] == tick) { n++; mark[p] = 0 } } }
-        return n
+
+    /** Strips of as many points each along x. A point with a neighbour in another strip stays (-1): so no two threads ever touch the same facet. */
+    private fun strips(): IntArray {
+        val xs = DoubleArray(nv) { x[it * 3] }; xs.sort(); val cut = DoubleArray(STRIPS - 1) { xs[nv / STRIPS * (it + 1)] }
+        val of = IntArray(nv) { p -> var r = 0; while (r < STRIPS - 1 && x[p * 3] >= cut[r]) r++; r }; val out = of.copyOf()
+        for (f in 0 until t.size / 3) { val a = t[f * 3]; val b = t[f * 3 + 1]; val c = t[f * 3 + 2]; if (of[a] != of[b] || of[b] != of[c]) { out[a] = -1; out[b] = -1; out[c] = -1 } }
+        return out
+    }
+    private fun strip(r: Int, own: IntArray) {
+        var mine = 0; for (f in 0 until t.size / 3) if (own[t[f * 3]] == r || own[t[f * 3 + 1]] == r || own[t[f * 3 + 2]] == r) mine++
+        val w = Lane(mine * 5, mine, 0)
+        for (f in 0 until t.size / 3) for (k in 0..2) { val a = t[f * 3 + k]; val b = t[f * 3 + (k + 1) % 3]; if (a < b && own[a] == r && own[b] == r) w.push(a, b) }
+        w.to((mine * FIRST).toInt())
     }
 
     fun to(want: Int): Skin {
-        while (left > want && hn > 0) {
-            val a = ha[1]; val b = hb[1]; val s = hs[1]; pop()
-            if (deg[a] == 0 || deg[b] == 0 || stamp[a] + stamp[b] != s) continue
-            best(a, b)
-            if (shared(a, b) != 2 || !fair(a, b) || !fair(b, a)) continue
-            for (k in 0..2) x[a * 3 + k] = at[k]
-            for (k in 0 until 10) q[a * 10 + k] += q[b * 10 + k]
-            for (i in 0 until deg[b]) {
-                val f = of[b]!![i]; if (!alive[f]) continue
-                if (t[f * 3] == a || t[f * 3 + 1] == a || t[f * 3 + 2] == a) { alive[f] = false; left-- } else { for (k in 0..2) if (t[f * 3 + k] == b) t[f * 3 + k] = a; link(a, f) }
-            }
-            deg[b] = 0; stamp[b] += 1000000
-            val l = of[a]!!; var m = 0; for (i in 0 until deg[a]) if (alive[l[i]]) l[m++] = l[i]; deg[a] = m
-            stamp[a]++
-            tick++; val me = tick
-            for (i in 0 until m) for (k in 0..2) { val p = t[l[i] * 3 + k]; if (p != a && mark[p] != me) { mark[p] = me; push(a, p) } }
+        if (t.size / 3 > 6 * want.coerceAtLeast(4000)) {
+            val own = strips(); val next = AtomicInteger(); val bad = AtomicReference<Throwable>()
+            fun work() { try { while (true) { val r = next.getAndIncrement(); if (r >= STRIPS) break; strip(r, own) } } catch (e: Throwable) { bad.set(e) } }
+            val all = List(threads.coerceIn(1, STRIPS) - 1) { i -> Thread({ work() }, "thin $i").apply { priority = Thread.currentThread().priority; start() } }
+            work(); for (h in all) h.join(); bad.get()?.let { throw it }
         }
+        var left = alive.count { it }
+        val w = Lane(left * 5, left, 1 shl 28)
+        for (f in alive.indices) if (alive[f]) for (k in 0..2) { val a = t[f * 3 + k]; val b = t[f * 3 + (k + 1) % 3]; if (a < b) w.push(a, b) }
+        w.to(want); left = w.left
         val id = IntArray(nv) { -1 }; var c = 0; val out = IntArray(left * 3); var o = 0
         for (f in alive.indices) if (alive[f]) for (k in 0..2) { val p = t[f * 3 + k]; if (id[p] < 0) id[p] = c++; out[o++] = id[p] }
         val v = FloatArray(c * 3); for (p in 0 until nv) if (id[p] >= 0) for (k in 0..2) v[id[p] * 3 + k] = x[p * 3 + k].toFloat()
         return Skin(v, out)
     }
-    private companion object { const val PULL = 0.0012 }
+    private companion object { const val PULL = 0.0012; const val STRIPS = 4; /** Enough left for the whole to choose from. */ const val FIRST = 0.25 }
 }

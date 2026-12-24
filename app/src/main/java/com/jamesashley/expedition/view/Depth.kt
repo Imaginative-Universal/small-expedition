@@ -14,14 +14,17 @@ import kotlin.math.max
  */
 internal object Depth {
     private const val STONE = 0.33f
+    /** Expedition 7 is one sheer wall, nearly all of it far: there the light has to draw it, so it keeps three of its tones. */
+    private const val WALL = 7
+    private fun sheer(b: Int) = if (b == Tones.DEEP) Tones.SHADE else b
     /** How far under a ledge's top its dark line reaches, and which ledges are near, metres. */
     private const val LINE = 0.016f; private const val NEAR = 0.13f
 
     /** [band], the bands of [m] under [sky], with depth in them; [band] itself stays. */
     fun bands(m: RockMesh, band: ByteArray, sky: Sky, pieces: List<Piece>, level: Level, far: Float = far(m)): ByteArray {
-        val to = band.copyOf(); val warm = sky == Sky.Dawn || sky == Sky.Dusk
+        val to = band.copyOf(); val warm = sky == Sky.Dawn || sky == Sky.Dusk; val wall = level.id == WALL
         for (p in pieces) when (p.part) {
-            Part.Left, Part.Right, Part.Main -> for (f in p.facets) if (m.paint[f].toInt() == Paint.STONE.ordinal && z(m, f) < far) to[f] = back(band[f].toInt(), warm).toByte()
+            Part.Left, Part.Right, Part.Main -> for (f in p.facets) if (m.paint[f].toInt() == Paint.STONE.ordinal && z(m, f) < far) to[f] = (if (wall) sheer(band[f].toInt()) else back(band[f].toInt(), warm)).toByte()
             Part.Ledge -> {
                 val at = level.ledge(p.key).at
                 if (at.z >= NEAR) { for (f in p.facets) if (m.paint[f].toInt() == Paint.STONE.ordinal && at.y - top(m, f) < LINE) to[f] = Tones.DEEP.toByte() }

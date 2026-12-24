@@ -38,6 +38,8 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     internal open fun blocked(a: Ledge, b: Ledge) = false
     /** A hand lost in the pull of the first rope and found open at a ledge has let go there. */
     internal open val forgives get() = false
+    /** Nobody can use [r]: it can be taken back in a gust too, where a rope is otherwise only held. */
+    internal open fun useless(r: Cord) = false
     /** Whether a rope may be tied to [a] at all. */
     internal open fun holds(a: Ledge) = true
     /** The player could tie something now and does not: time for the ghost hand. */
@@ -208,7 +210,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
             val r = h.cord
             if (r != null) {
                 val away = h.at.to(h.from) >= tu.takeBack; val alone = hands.none { it !== h && it.cord === r }
-                if (h.mode == Mode.Hold && away && h.mayTake && alone && !r.fixed && !party.crossed(r)) { h.mode = Mode.Loose; r.loose = true; w.age++ }
+                if (h.mode == Mode.Hold && away && (h.mayTake || useless(r)) && alone && !r.fixed && !party.crossed(r)) { h.mode = Mode.Loose; r.loose = true; w.age++ }
                 else if (h.mode == Mode.Loose && (!away || !alone || r.fixed)) { h.mode = Mode.Hold; r.loose = false; w.age++ }
             }
             val c = h.climber

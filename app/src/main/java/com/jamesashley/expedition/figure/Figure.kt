@@ -47,6 +47,18 @@ class Figure(val rig: Rig) {
     var help: P3? = null
     /** The player's fingertip, close enough to be touched ([Notice]). */
     var touch: P3? = null
+    /** That arm is a thumb up, for as far as the hand may be ([Tales]). */
+    var thumb = false
+    /** Afraid of the zip line: mittens over the eyes on the way to it, eyes shut on it. */
+    var dread = false
+    /** It is over and they live: cheers as nobody has seen them cheer. */
+    var wild = false
+    /** On ice that has groaned: every step on tiptoe. */
+    var softly = false
+    /** Ride, boxed: the basket goes down again. */
+    var slips = false
+    /** A cap: 0 none, 1 on the head, 2 in the air at ([capX], [capY], [capZ]), metres, turned by [capSpin]. */
+    var cap = 0; var capX = 0f; var capY = 0f; var capZ = 0f; var capSpin = 0f
     /** Swells while a pinch would grab them. */
     var hover = false
     /** A gust has been announced or blows; [windX], [windZ] its way and strength, m/s. */
@@ -112,7 +124,7 @@ class Figure(val rig: Rig) {
     private val scarf = if (id == CORA) arrayOf(Swing(0.80f, 16f, 5f, 0.25f), Swing(0.72f, 13f, 6f, 0.25f), Swing(0.62f, 11f, 7f, 0.25f)) else arrayOf(Swing(0.45f, 17f, 6f, 0.8f), Swing(0.25f, 13f, 7f, 0.8f), Swing(0.12f, 10f, 8f, 0.8f))
     private val tip = if (rig.hasTip) if (id == CORA) Swing(0.9f, 26f, 2.0f, 0.05f) else Swing(0.8f, 15f, 3.0f, 0.12f) else null
     private val lamp = if (rig.hasLamp) Swing(0.95f, 20f, 1.4f, 0.0f) else null
-    private val mat = Mat(); private val beam = FloatArray(12)
+    private val mat = Mat(); private val beam = FloatArray(12); private val hatAt = FloatArray(12)
     private val box = Toybox(rig); private val deeds = Deeds(rig, base, box); private val mits = FloatArray(6)
     /** Things in hand or lent out now. */
     val toys get() = box.count + (if (box.lentName != null) 1 else 0)
@@ -131,6 +143,8 @@ class Figure(val rig: Rig) {
 
     /** Where it should be, metres: the feet, or for those who hang the point of the rope. */
     fun place(ax: Float, ay: Float, az: Float) { tx = ax; ty = ay; tz = az }
+    /** So far from there. */
+    fun shift(dx: Float, dy: Float, dz: Float) { tx += dx; ty += dy; tz += dz }
 
     /** Moves it on by [dt] and works out pose and bones; the player's eye is at (eyeX, eyeY, eyeZ). */
     fun step(dt: Float, eyeX: Float, eyeY: Float, eyeZ: Float) {
@@ -161,6 +175,7 @@ class Figure(val rig: Rig) {
         if (toys > 0) { mitten(false, mits, 0); mitten(true, mits, 3); box.solve(bones, mits, x, y + up, z, yaw + turn, scale) }
         lag(dt, scale / MM)
         // The lantern, stick and all, in the mitten instead of on the pack.
+        if (cap > 0) crowned(scale)
         if (rig.hasLamp && deeds.lamp > 0f) { mitten(true, mits, 3); val o = Bone.Lamp.ordinal * 12; for (q in 0..2) bones[o + 3 + q * 4] += (mits[3 + q] - bones[o + 3 + q * 4]) * deeds.lamp }
     }
 
@@ -173,8 +188,18 @@ class Figure(val rig: Rig) {
         val own = ((NIGHT - tintR) / 0.2f).coerceIn(0f, 1f); val hr = tintR + (LAMP_R - tintR) * own; val hg = tintG + (LAMP_G - tintG) * own; val hb = tintB + (LAMP_B - tintB) * own; val k = 1f + 0.7f * own
         for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) if (f.bone == Bone.Head.ordinal || f.bone == Bone.Tip.ordinal) b.add(f, m, f.bone * 12, hr, hg, hb) else b.add(f, m, f.bone * 12, tintR * k, tintG * k, tintB * k) }
         if (toys > 0) box.write(b, tintR, tintG, tintB)
+        if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)
         b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, hr, hg, hb)
         if (own > 0.02f) { m.copyInto(beam, 0, Bone.Head.ordinal * 12, Bone.Head.ordinal * 12 + 12); mat.shift(beam, 0, 0f, rig.crown + 0.8f, 2.4f * rig.size); val r = LAMP_BIG * own; mat.scale(beam, 0, r, r, r); b.add(rig.toys.lamp, beam, 0, 1f, 1f, 1f) }
+    }
+
+    /** Where a cap sits, metres. */
+    fun crown(to: FloatArray) { mat.at(bones, Bone.Head.ordinal * 12, 0f, rig.crown - CAP_LOW * rig.size, -0.6f * rig.size, to, 0) }
+    /** The cap on its head, a little askew, or in the air. */
+    private fun crowned(scale: Float) {
+        val s = rig.headHalf / 8f
+        if (cap == 1) { bones.copyInto(hatAt, 0, Bone.Head.ordinal * 12, Bone.Head.ordinal * 12 + 12); mat.shift(hatAt, 0, 0f, rig.crown - CAP_LOW * rig.size, -0.6f * rig.size); mat.turnZ(hatAt, 0, 0.12f); mat.scale(hatAt, 0, s, s, s) }
+        else { mat.one(hatAt, 0); hatAt[3] = capX; hatAt[7] = capY; hatAt[11] = capZ; mat.turnY(hatAt, 0, capSpin); mat.turnX(hatAt, 0, capSpin * 0.8f); mat.scale(hatAt, 0, scale * s * 1.15f, scale * s * 1.15f, scale * s * 1.15f) }
     }
 
     /** The waist, for the line that joins them: three floats, metres. */
@@ -243,7 +268,7 @@ class Figure(val rig: Rig) {
         when (state) {
             ClimberState.Tent -> {}
             ClimberState.Wait -> when (kind) { 1 -> walk(false); 2 -> cheers(); 3 -> brace(); 4 -> haul(); 5 -> teeter(); 0 -> idle(); else -> { local(mateX, y, mateZ); deeds.pose(Deed.all[kind - DEEDS], deedT, v[0], v[2], deedN) } }
-            ClimberState.Walk -> { walk(true); if (cheer > 0f) armsUp() }
+            ClimberState.Walk -> { walk(true); if (cheer > 0f) armsUp(); if (wild) base[Pose.HOP] += 5f * abs(sin(own * 8f)) }
             ClimberState.Tug -> if (moving > 0.5f) walk(true) else tug()
             ClimberState.Crouch -> crouch()
             ClimberState.Dangle, ClimberState.Held -> dangle()
@@ -334,16 +359,17 @@ class Figure(val rig: Rig) {
     /** The ice groans: feet wide, arms out, not a step more than needed, and all eyes on what is under them. */
     private fun teeter() {
         val k = crack.coerceIn(0f, 1f); val rate = 3.2f + 5f * k; val s = sin(own * rate); val c = cos(own * rate * 0.8f); val shake = sin(own * 29f) * k
-        hip(-2.6f - 0.8f * k + 0.2f * shake, -0.3f, 0.9f * s); trunk(0.24f, (0.10f + 0.12f * k) * s, 0.10f * c)
-        base.foot(false, 4.6f, 0f, 0.8f, 0f, 0.3f); base.foot(true, -4.6f, 0f, -0.4f, 0f, 0.3f)
+        // Groaning only: on tiptoe, one boot at a time off it and gently down again. Cracked: down and wide.
+        val soft = 1f - soft((k - 0.2f) / 0.2f); val step = sin(own * 3.4f)
+        hip((-2.6f - 0.8f * k) * (1f - soft) + 0.4f * soft + 0.2f * shake, -0.3f, 0.9f * s); trunk(0.24f - 0.14f * soft, (0.10f + 0.12f * k) * s, 0.10f * c); base[Pose.HOP] = 1.7f * soft
+        base.foot(false, 4.6f - 2.2f * soft, 4.4f * max(0f, step) * soft, 0.8f + 2.0f * max(0f, step) * soft, 0.75f * soft, 0.3f); base.foot(true, -4.6f + 2.2f * soft, 4.4f * max(0f, -step) * soft, -0.4f + 2.0f * max(0f, -step) * soft, 0.75f * soft, 0.3f)
         base.hand(false, 12.2f, 11.6f + (2.0f + 2.6f * k) * s, 1.4f + 2f * c); base.hand(true, -12.2f, 11.6f - (2.0f + 2.6f * k) * s, 1.4f - 2f * c)
         head(-0.42f, 0.55f * sin(own * 1.9f), 0.05f * shake)
     }
 
-    /** Up in the basket: one hand on its bridle, all of him beaming; the bare hand is free to wave. */
+    /** Up in the basket, on the load, and not in the least ill any more. */
     private fun inBasket() {
-        val s = sin(own * 2.1f); hip(-0.6f, 0f, 0.5f * s); trunk(0.06f, 0.12f * s); base.foot(false, 2.6f, 0f, 0.4f, 0f, 0.2f); base.foot(true, -2.6f, 0f, 0f, 0f, 0.2f)
-        base.hand(false, 9.6f, 20.5f, 1.6f); base.hand(true, -8.6f, 8.6f + s, 3.4f); head(0.10f + 0.12f * sin(own * 0.8f), 0.45f * sin(own * 0.9f), 0.06f * s)
+        deeds.plays.king(own, slips)
     }
 
     /** Where a foot is at [u] 0..1 of its two steps: half on the ground going back, half in the air coming forward. */
@@ -381,6 +407,12 @@ class Figure(val rig: Rig) {
             CORA -> { base.hand(false, man.wide, 9.4f + 1.2f * s, -man.swing * cos(a)); base.hand(true, -man.wide, 9.4f - 1.2f * s, man.swing * cos(a)) }
             else -> { val f = cos(a); base.hand(false, man.wide - 0.8f * abs(f), 6.8f + 1.9f * abs(f), 1.4f - man.swing * f); base.hand(true, -man.wide + 0.8f * abs(f), 6.8f + 1.9f * abs(f), 1.4f + man.swing * f) }
         }
+        // They have seen the gust before it is there: small, a mitten on the hat, the shoulder into it.
+        if (windy && !dread) { base[Pose.HIP] -= 1.1f; base[Pose.LEAN] += 0.16f; hat(id != FITZ && id != CORA, 3.4f) }
+        // Over the ice as over a sleeping dog.
+        if (softly) { base[Pose.HOP] += 1.6f; base[Pose.LEAN] += 0.14f; base.hands(9.6f, 15.5f + 1.5f * s, 5.5f); base[Pose.NOD] -= 0.35f }
+        // Whoever cannot look need not see where they go.
+        if (dread) { val q = sin(own * 31f); base[Pose.HIP] -= 1.0f; base[Pose.HIP_X] += 0.3f * q; base.hands(3.0f, 20.0f + base[Pose.HIP], 9.8f); base[Pose.NOD] = -0.10f; return }
         // Evan looks down at where each rope begins.
         if (id == EVAN && thin && ropeT < 0.18f) { base[Pose.NOD] = -0.62f; base[Pose.TURN] = 0f }
     }
@@ -416,12 +448,12 @@ class Figure(val rig: Rig) {
         val along = atan2(faceX, faceZ) - yaw; var hx = sin(along); var hz = cos(along)
         if (hx < 0f || hx < 0.05f && hz < 0f) { hx = -hx; hz = -hz } // from the right mitten to the left
         var px = -hz; var pz = hx; if (pz < 0f) { px = -px; pz = -pz }
-        base[Pose.SWING] = (0.10f + 0.14f * panic) * kick * sin(own * (2.7f + 1.6f * panic))
+        base[Pose.SWING] = (0.16f + 0.16f * panic + (if (windy) 0.10f else 0f)) * kick * sin(own * (2.7f + 1.6f * panic))
         hip(HANG, pz * 6.0f, px * 6.0f); trunk(-0.06f, 0.08f * kick * sin(own * 5f), 0.10f * kick * sin(own * 4f))
         base.hand(false, hx * 9.6f, 0.4f, hz * 9.6f); base.hand(true, -hx * 9.6f, 0.4f, -hz * 9.6f)
-        val a = own * (8.5f + 5f * panic)
+        val a = own * (8.5f + 5f * panic); val far = if (safe) 4.4f else 6.4f // as if there were a floor to be found
         for (l in 0..1) { val b = a + l * PI.toFloat(); val s = if (l == 0) 1f else -1f
-            base.foot(l == 1, px * 6f + s * (2.8f + 0.8f * kick), HANG + 0.7f + 1.2f * kick * (0.5f + 0.5f * sin(b + 1.2f)), pz * 6f + 4.4f * kick * sin(b), 0.5f + 0.4f * cos(b) * kick) }
+            base.foot(l == 1, px * 6f + s * (2.8f + 0.8f * kick), HANG + 0.7f + 1.2f * kick * (0.5f + 0.5f * sin(b + 1.2f)), pz * 6f + far * kick * sin(b), 0.5f + 0.4f * cos(b) * kick) }
         head(0.22f, 0f, 0.10f * sin(own * 3f) * kick)
         // Lets go with one mitten to call for help.
         val call = if (safe) 0f else soft((sin(own * 2.2f) - 0.15f) * 3f)
@@ -454,6 +486,7 @@ class Figure(val rig: Rig) {
             val h = abs(sin(t * rate)); base[Pose.HOP] = high * h; base[Pose.SQUASH] = 0.90f + 0.15f * soft(h * 1.6f); hip(-0.9f + 0.9f * h)
             base.foot(false, 2.6f + spread * h, 0f, -1.2f * h, 0.55f * h, 0.1f); base.foot(true, -2.6f - spread * h, 0f, -1.2f * h, 0.55f * h, 0.1f); return h
         }
+        if (wild) { val h = jump(8f, 11f, 3f); val w = sin(t * 16f); trunk(-0.12f); base.hand(false, 12.4f + w, 20f + 7f * h, 1.5f); base.hand(true, -12.4f + w, 20f + 7f * h, 1.5f); head(0.28f, 0f, 0.14f * w); return }
         when (id) {
             // One fist, straight up, again and again.
             ADA -> { val h = jump(5.2f, 5f, 0.4f); trunk(-0.10f, 0.10f); base.hand(true, -10f, 19f + 9.5f * h, 1.5f); base.hand(false, 8.2f, 7.8f, 1.6f); head(0.30f, 0.1f * sin(t * 2.6f)) }
@@ -484,15 +517,15 @@ class Figure(val rig: Rig) {
     private fun zip() {
         val g = side; val both = id == BRAM || id == EVAN; val near = g < 0f // the arm on the player's side is the free one
         val buzz = sin(own * 31f); val pump = sin(own * 7f); val out = 7.4f
-        base[Pose.SWING] = g * (0.04f + 0.05f * sin(own * 3.3f))
+        base[Pose.SWING] = g * (0.04f + (if (both) 0.05f else 0.11f) * sin(own * 3.3f))
         val y0 = -18.6f + 0.25f * buzz; val z0 = -6.0f
         hip(y0, z0, g * out); trunk(-0.46f, g * -0.10f, 0.10f * pump); head(-0.02f, 0.22f * g)
         base.hand(!near, 0f, 0.6f, 0.6f)
         if (both) base.hand(near, 0f, 0.6f, 4.2f) else when (id) {
-            ADA -> base.hand(near, g * (out + 6.0f), y0 + 13.5f + 0.8f * pump, z0 + 9.5f) // onward!
-            else -> base.hand(near, g * (out + 6.0f), y0 + 20.5f + 2.2f * sin(own * 14f), z0 - 12.5f) // whooo
+            else -> { base[Pose.LONG] = 0.25f; val ahead = if (id == ADA) 1f - soft((clock - 0.35f) / 0.25f) else 0f // onward! and then: whooo
+                base.hand(near, g * (out + 6.5f), y0 + 23.5f + 4.0f * sin(own * 13f), z0 - 7.5f + 3f * cos(own * 13f)); base.hand(near, g * (out + 6.0f), y0 + 13.5f + 0.8f * pump, z0 + 9.5f, ahead) }
         }
-        val a = own * 9f; val run = if (id == DOT || id == CORA) 1f else 0.25f
+        val a = own * 9f; val run = if (both) 0.25f else 1.3f
         for (l in 0..1) { val b = a + l * PI.toFloat(); val s = if (l == 0) 1f else -1f
             base.foot(l == 1, g * out + s * 2.6f, y0 + 3.0f + 1.6f * run * sin(b) + (if (both) 1.2f else 0f), z0 + 6.4f + 2.2f * run * cos(b), -0.8f + 0.3f * run * sin(b)) }
     }
@@ -596,8 +629,9 @@ class Figure(val rig: Rig) {
         val tip = touch; touchK = ease(touchK, tip != null && !bound, dt, 0.07f)
         if (tip != null) { local(tip.x, tip.y, tip.z); for (q in 0..2) finger[q] = v[q]; if (touchK < 0.15f) reach = if (v[0] < 0f) 1f else 0f }
         if (touchK > 0.01f) {
-            val right = reach > 0.5f; val s = if (right) -1f else 1f; val rise = (finger[1] - 22f).coerceIn(0f, 5f) * 0.6f * touchK; if (base[Pose.HOP] < 0.5f) p[Pose.HOP] += rise
+            val right = reach > 0.5f; val s = if (right) -1f else 1f; val rise = (finger[1] - 22f).coerceIn(0f, 5f) * 0.6f * touchK; if (base[Pose.HOP] < 0.5f && state != ClimberState.Walk) p[Pose.HOP] += rise
             val up = 13.6f + p[Pose.HIP]; val x = finger[0] - s * 4.6f; val y = finger[1] - rise - up; val z = finger[2] - 0.6f; val m = min(1f, ARM * 1.35f / sqrt(x * x + y * y + z * z).coerceAtLeast(0.1f))
+            if (thumb && touchK > 0.4f) box.put(rig.toys.thumb, if (right) Toybox.RIGHT else Toybox.LEFT, 0f, 0.6f, 0f)
             p[Pose.LONG] = max(p[Pose.LONG], REACH * touchK); p.hand(right, s * 4.6f + x * m, up + y * m, z * m + 0.6f, touchK)
         }
         if (h != null) { local(h.x, h.y, h.z); aim[0] = v[0]; aim[1] = v[1]; aim[2] = v[2]; if (helpK < 0.2f) reach = if (v[0] < 0f) 1f else 0f }
@@ -636,13 +670,13 @@ class Figure(val rig: Rig) {
             ClimberState.Fall -> if (down) if (clock % 1.6f < 0.8f) Face.Effort else Face.Worry else Face.Fright
             ClimberState.Tug -> if (moving > 0.5f || own % 3f > 2.2f) Face.Worry else Face.Effort
             ClimberState.Crouch -> if (grip < 0.5f) Face.Fright else Face.Worry
-            ClimberState.Zip -> if (id == EVAN) Face.Fright else if (id == BRAM) Face.Effort else Face.Joy
+            ClimberState.Zip -> if (dread) Face.Effort else if (id == EVAN) Face.Fright else if (id == BRAM) Face.Effort else Face.Joy
             ClimberState.Fly -> if (brave) Face.Joy else Face.Fright
-            ClimberState.Ride -> if (act % ACTS == 1) Face.Worry else if (brave || boxed || clock > 2f) Face.Joy else Face.Open
+            ClimberState.Ride -> if (boxed && slips) Face.Fright else if (act % ACTS == 1) Face.Worry else if (brave || boxed || clock > 2f) Face.Joy else Face.Open
             ClimberState.Freeze -> if (own % 3.2f < 1.1f) Face.Fright else Face.Worry
             ClimberState.Cheer -> Face.Joy
-            ClimberState.Walk -> if (cheer > 0f || wave > 0f) Face.Joy else if (help != null || slope > 0.6f) Face.Effort else if (id == EVAN && ropeT < 0.18f) Face.Worry else Face.Open
-            else -> if (deed?.greet == true && act % ACTS >= DEEDS) deeds.face(deed!!, deedT, deedN) else if (cheer > 0f || wave > 0f || gazing != null) Face.Joy else if (deed != null && act % ACTS >= DEEDS) deeds.face(deed!!, deedT, deedN) else if (crack > 0f) if (crack > 0.55f) Face.Fright else Face.Worry else if (hauling && !windy) Face.Effort else if (glad && !windy) Face.Joy else if (windy) Face.Worry else if (help != null) Face.Effort else Face.Open
+            ClimberState.Walk -> if (dread) Face.Effort else if (cheer > 0f || wave > 0f || thumb) Face.Joy else if (windy || softly) Face.Worry else if (help != null || slope > 0.6f) Face.Effort else if (id == EVAN && ropeT < 0.18f) Face.Worry else Face.Open
+            else -> if (deed != null && (deed!!.greet || deed!!.tale) && act % ACTS >= DEEDS) deeds.face(deed!!, deedT, deedN) else if (crack > 0f && cheer <= 0f) (if (crack > 0.55f) Face.Fright else Face.Worry) else if (cheer > 0f || wave > 0f || gazing != null) Face.Joy else if (deed != null && act % ACTS >= DEEDS) deeds.face(deed!!, deedT, deedN) else if (crack > 0f) if (crack > 0.55f) Face.Fright else Face.Worry else if (hauling && !windy) Face.Effort else if (glad && !windy) Face.Joy else if (windy) Face.Worry else if (help != null) Face.Effort else Face.Open
         }
         faceFor += dt
         val every = 3.1f + (id * 0.77f) % 1.8f; val shut = own % every < 0.12f
@@ -692,6 +726,6 @@ class Figure(val rig: Rig) {
         /** Under this much red in the tint it is night and nobody shines on them; the light of their own lamp on the head; its radius, mm. */
         private const val NIGHT = 0.78f; private const val LAMP_R = 1.45f; private const val LAMP_G = 1.28f; private const val LAMP_B = 0.90f; private const val LAMP_BIG = 3.3f
         /** A gap over this is leapt, m; in this time; this high. */
-        private const val JUMP = 0.12f; private const val LEAP_TIME = 0.45f; private const val LEAP_HIGH = 0.05f
+        private const val JUMP = 0.12f; /** How far under the top of the hood a cap's rim is, mm. */ private const val CAP_LOW = 4.2f; private const val LEAP_TIME = 0.45f; private const val LEAP_HIGH = 0.05f
     }
 }

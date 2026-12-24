@@ -230,7 +230,7 @@ internal open class Bot(val run: Run, protected val hands: Hands, private val st
             val path = path; val s = start; val far = run.climbers.minOf { reached(it, path) }
             val hop = (s until path.size - 1).firstOrNull { i -> i >= far && !joined(path[i], path[i + 1]) }?.let { path[it] to path[it + 1] }
             val steep = run.ropes.any { !it.fixed && (!it.climbable && !it.zip || it.wasted > 0f && !ice) }
-            if (steep || run.gust.stage != GustStage.None || run.climbers.any { it.state == ClimberState.Dangle || it.state == ClimberState.Fly }) { watch(); continue }
+            if (steep || run.gust.stage != GustStage.None && run.climbers.any { it.rope >= 0 && it.state != ClimberState.Zip } || run.climbers.any { it.state == ClimberState.Dangle || it.state == ClimberState.Fly }) { watch(); continue }
             // Two tries did not help, and somebody stands in the dark: light comes first.
             if (failed >= 2 && run.climbers.any { it.state == ClimberState.Freeze }) { watch(); continue }
             if (hop == null) {

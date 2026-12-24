@@ -301,7 +301,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         sky(run, dt); rock(run, dt, before); camp(run, dt); anchors(run, dt); coil(run, dt); things(run, dt); weather(run, dt)
         val night = night(run, dt); shades(night)
         moving.begin(); live.storm = skyNow == Sky.Storm; live.night = night
-        Gale.tones(skyNow, level.id, live.snow); live.leaving = going
+        Gale.tones(skyNow, level.id, live.snow); live.leaving = going; live.drop = drop
         meet()
         live.draw(moving.pen, run, events, dt, Vector3(ctx.eye.x, ctx.eye.y - drop, ctx.eye.z), this.fade, rise)
         send(night)
@@ -312,7 +312,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     /** The mountain itself: rising, its ledges swelling under a hand, its ice tipping and falling. */
     private fun rock(run: Run, dt: Float, before: Float) {
         for (i in rocks.indices) {
-            val r = rocks[i]; val p = r.piece; Rise.sit(p, drop, if (stand.on == Base.Wall) 1f else Rise.ground(rise) * smooth(away * 4f), spot); val x = spot[0]; var y = spot[1]; val z = spot[2]; var turn: Quat? = null; var k = spot[4]
+            val r = rocks[i]; val p = r.piece; Rise.sit(p, drop, if (stand.on == Base.Wall) 1f else Rise.ground(rise) * smooth(away * 4f), spot, Rise.hang(rise, away)); val x = spot[0]; var y = spot[1]; val z = spot[2]; var turn: Quat? = null; var k = spot[4]
             if (p.part == Part.Ledge) {
                 val a = anchor(run, p.key)
                 if (a != null) {
@@ -429,9 +429,9 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         (if (night) lamp else lampLit).hide(); on(if (night) lampLit else lamp, a, LAMP_U, LAMP_V, 1f, up = up); stay = false
         // The leg's flags, each behind its ledge's middle.
         for (i in run.anchors.indices) {
-            val f = run.anchors[i]; if (f.flag <= 0) continue; val n = (f.flag - 1).coerceIn(0, poles.size - 1)
+            val f = run.anchors[i]; val g = live.flagOf(f); if (g <= 0) continue; val n = (g - 1).coerceIn(0, poles.size - 1)
             poleSize[n] = (poleSize[n] + if (rise > 2.6f) dt / 0.35f else 0f).coerceAtMost(1f)
-            on(poles[n], f, 0f, PeakLive.POLE_Z * 0.001f, Rise.pop(poleSize[n]) * if (f.flag == live.goal) PeakLive.GOAL else 1f)
+            on(poles[n], f, 0f, PeakLive.POLE_Z * 0.001f, Rise.pop(poleSize[n]) * if (g == live.goal) PeakLive.GOAL else 1f)
         }
     }
 

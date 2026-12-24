@@ -212,6 +212,30 @@ class DirectorTest {
         r.still = 0f; b.turn(); repeat(30) { d.climb(r, emptyList(), DT) }; d.climb(r, listOf(Event.Zipped(P3.ZERO, 2, true)), DT); repeat(30) { d.climb(r, emptyList(), DT) }; assertNotNull("and all is heard again", b[Word.WHOOP.by(2)])
     }
 
+    /** Someone on a palm, as figure/Aloft.kt has them. */
+    private class Hand : Show {
+        override val scene = 0; override val sceneT = 0f; override fun idle(who: Int): Idle? = null; override fun idleT(who: Int) = 0f
+        override var onHand: OnHand? = null; override var onHandT = 0f; var who = -1; var does: Trick? = null; var t = 0f; override fun trick(who: Int) = if (who == this.who) does else null; override fun trickT(who: Int) = t
+        override var touches = 0; override var touched = -1; override var answers = 0; override var answering = -1
+        fun mode(m: OnHand?) { onHand = m; onHandT = 0f }; fun trick(who: Int, d: Trick?) { this.who = who; does = d; t = 0f }
+    }
+
+    @Test fun life_on_the_open_palm() {
+        val h = Hand(); run.palm = Palm(1, P3(0f, 0f, -0.3f), P3.UP, 1f, 6, false); fun wait(seconds: Float, vararg e: Event) { repeat((seconds * 60).toInt()) { i -> director.climb(run, if (i == 0) e.toList() else emptyList(), DT, h); h.onHandT += DT; h.t += DT } }
+        wait(1f); book.turn(); val voices = { book.all.map { it.sound } }; val at = P3(0f, 0f, -0.3f)
+        // The first foot, soft; the hop; a word.
+        h.mode(OnHand.Land); wait(0.15f, Event.SteppedOnPalm(at, 2)); assertEquals(null, book[Snd.PAT]); h.trick(2, Trick.Toe); wait(0.3f); val toe = book[Snd.PAT]!!; h.trick(-1, null); wait(1f, Event.SteppedOnPalm(at, 3)); assertTrue(book[Snd.PAT]!!.volume > toe.volume * 1.5f); assertEquals(3, book.all.count { it.sound === Snd.PAT }); assertNotNull(book[Word.HELLO.by(2)])
+        wait(1f, Event.SteppedOnPalm(at, 4)); assertEquals("one word for all of them", listOf(true, false, false), listOf(2, 3, 4).map { book[Word.HELLO.by(it)] != null })
+        // Too fast: one small cry, and not again at once.
+        h.mode(OnHand.Ride); wait(3f); h.mode(OnHand.Hold); wait(1f); assertNotNull(book[Snd.OH]); h.mode(OnHand.Ride); wait(3f); h.mode(OnHand.Hold); wait(1f); assertEquals("none twice in a row", 1, voices().count { it === Snd.OH })
+        // The kiss, the handstand, the sleepers.
+        h.mode(OnHand.Greet); wait(3f); h.trick(3, Trick.Kiss); wait(0.75f); assertEquals(null, book[Snd.KISS]); wait(0.3f); assertNotNull(book[Snd.KISS]); wait(3f); h.mode(OnHand.Show); h.trick(3, Trick.Handstand); wait(1.2f); assertNotNull(book[Snd.APPLAUSE])
+        h.trick(-1, null); wait(3f); h.mode(OnHand.Doze); wait(16f); assertEquals("snoring and dreaming in turn", listOf(Snd.SNORE, Snd.DREAM, Snd.SNORE), voices().filter { it === Snd.SNORE || it === Snd.DREAM }.takeLast(3))
+        // The player's fingertip: always a clap; a look: a word.
+        h.touches = 1; h.touched = 4; wait(0.1f); h.touches = 2; wait(0.1f); assertEquals(2, voices().count { it === Snd.FIVE }); wait(4f); h.answers = 1; h.answering = 5; wait(0.1f); assertNotNull(book[Word.HELLO.by(5)])
+        book.turn(); wait(4f); run.gust = Gust(GustStage.Warn, 0f, 1, 0f); h.mode(OnHand.Hold); wait(1f); assertEquals("the wind comes first", null, book[Snd.OH])
+    }
+
     private class Tent : Camp { override var lift = -1f; override var held = false; override var down = -1f; var seen = true; override fun at(who: Int) = if (seen) P3(0.1f * who - 0.3f, 0f, -0.5f) else null }
 
     /** The first voices of the game: they greet, Bram strains and it flops; carried they whoop; put down, all six cheer and go in. */

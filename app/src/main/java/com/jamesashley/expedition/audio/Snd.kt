@@ -195,6 +195,26 @@ internal enum class Snd(
     /** Hob, close by, quicker; he breaks off on the third note: somebody is there. */
     WHISTLED(0.64f, 0.16f, peak = 0.5f, priority = 5, wobble = 0f, make = { whistled(intArrayOf(86, 91, 95), floatArrayOf(0.01f, 0.20f, 0.39f), 0.62f, 0.6f) }),
 
+    // On the player's hand: tiny, and near.
+    /** Three of them at once, when the hand is too fast. */
+    OH(0.42f, 0.15f, gapMs = 1000, make = { for ((p, y) in listOf(2 to "u-o 3 8 .16|o 8 5 .16", 5 to "o 0 5 .14|o 5 3 .16", 1 to "u-o 1 5 .15|o 5 3 .22")) utter(FOLK[p], y.split("|").map { Syllable(it) }) }),
+    /** A smack into the mitten, and off it goes. */
+    KISS(0.30f, 0.17f, gapMs = 1000, make = {
+        noise(0f, 0.10f, 0.22f, 2200f, 4200f) { x -> x * x }
+        bend(0.095f, 0.075f, 620f, 1750f, 0.7f) { x -> (1f - x) * (1f - x) }
+        noise(0.095f, 0.03f, 0.5f, 900f, 4200f) { x -> (1f - x) * (1f - x) }
+    }),
+    /** A mitten on a fingertip. */
+    FIVE(0.20f, 0.22f, gapMs = 150, make = { noise(0f, 0.07f, 0.9f, 300f, 2400f) { x -> (1f - x) * (1f - x) * (1f - x) }; tone(0f, 250f, 0.45f, 0.022f, 0.003f) }),
+    /** Five pairs of mittens. */
+    APPLAUSE(1.7f, 0.20f, gapMs = 1000, make = {
+        for (k in 0 until 5) { var t = 0.05f * k; val every = 0.17f + 0.018f * k; while (t < 1.55f) {
+            val loud = 0.55f * min(1f, t / 0.25f + 0.4f) * min(1f, (1.65f - t) / 0.5f)
+            noise(t, 0.045f, loud, 260f + 50f * k, 1700f + 250f * k) { x -> (1f - x) * (1f - x) }; t += every * (0.92f + 0.16f * rnd.nextFloat()) } }
+    }),
+    /** Somebody hums in their sleep. */
+    DREAM(1.05f, 0.12f, gapMs = 1000, make = { utter(FOLK[2], "m 0 2 .34|m-u 2 -2 .30|m -2 -5 .38".split("|").map { Syllable(it) }) }),
+
     // From one mountain to the next.
     /** The old one goes down into the snow. */
     SINK(1.8f, 0.34f, priority = 4, wobble = 0.03f, make = {

@@ -107,7 +107,7 @@ are of luminance between neighbours, computed from the paints at full light; che
 
 | Thing | Its own pair | Against rock | Against snow |
 |---|---|---|---|
-| Rope | ROPE beside ROPE x 0.35: set `Props.DARK` from 0.5 to **0.35** (2.3:1) | bright strand 3:1 on `mid`, about 2.2 on `light` | dark strand 5:1 |
+| Rope | ROPE beside ROPE x **0.01** in every second piece, unshaded (`Cords.DARK`; x 0.35 measured only 1.5:1 on sunlit rock) | the better strand 3:1 on every band | dark strand 3:1 or more |
 | Pennant | RED with a 3 mm SNOW band along the pole edge, INK pole | the band 5:1 | RED 4.5:1 |
 | Climber | parka, SNOW fur, INK pack, mittens and boots | fur 5:1 | INK 10:1; yellow alone is only 1.5:1 |
 | Place to tie | YELLOW with an INK edge | YELLOW 5:1 | INK 10:1 |

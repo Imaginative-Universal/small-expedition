@@ -98,6 +98,8 @@ For `D:/Source/Repos/FUI-LAB-FINDINGS.md`. Not copied there yet: the other arm o
 | 14:52 | First ropes of 1000 simulated people through the real pinch code: 99.6 % of those using their fingers tie one within two tries |
 | 15:01 | Whole game by hand on the build with the review's fixes; a mountain made to fail gives the tent back instead of freezing |
 | 15:04 | First improvement cycle: a new player, a critic and an art director, all fresh, look at the pictures only |
+| 15:11-16:33 | Their seven faults go to the lanes as orders. Eight mountains get outlines and colours of their own, the six stand at the tent from the first second, the summit scene comes before the card |
+| 16:33, 16:46 | Whole game by hand and by gaze on that build, launch to Quit |
 
 What this part taught, so far:
 
@@ -119,3 +121,10 @@ What this part taught, so far:
   happen by itself, and before the review it froze the game.
 - **A PC that builds, tests and films at once starves the emulator.** All PC tools now run on two cores at low priority;
   before that the game ran at 13 to 17 loops a second and the pictures were no use for judging movement.
+- **Let strangers say what is wrong, not what to do.** All three named the same tiny reward and the same four mountains
+  in one shape, neither of which any test, bot or lane had mentioned in four hours. Orders went out as faults and a wish.
+- **Judge a landscape in black.** A sheet of eight plain silhouettes settled in one look what coloured pictures had hidden.
+- **A figure measured once sinks unseen.** The first-rope model gave 97.3 % for a pinch in the lap at 14:52 and 88.8 %
+  at 16:05, after changes in between that all passed their tests. It was found only because a lane ran it again.
+- **Place the camera where the player sits.** The first review film stood two metres from the bed; half its faults were
+  the camera's.

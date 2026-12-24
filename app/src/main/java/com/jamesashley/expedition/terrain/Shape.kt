@@ -22,6 +22,12 @@ internal class Block(val p: FloatArray, /** How deep the chisel goes: 1 as elsew
         while (i < p.size) { val v = p[i] * x + p[i + 1] * y + p[i + 2] * z - p[i + 3]; if (v > m) m = v; i += STEP }
         return m
     }
+    /** The same while it is not more than [over]; else only something more than [over]: most blocks are out of the question after a plane or two. */
+    fun at(x: Float, y: Float, z: Float, over: Float): Float {
+        var m = -1e9f; var i = 0; val p = p; val e = p.size
+        while (i < e) { val v = p[i] * x + p[i + 1] * y + p[i + 2] * z - p[i + 3]; if (v > m) { m = v; if (v > over) return v }; i += STEP }
+        return m
+    }
     companion object { const val STEP = 5 }
 }
 
@@ -418,16 +424,16 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     /** Returns a bound: the surface is at least this far from the point (0 when it may be within [rad]); sign as [at]. */
     override fun focus(x: Float, y: Float, z: Float, rad: Float): Float {
         var m = 1e9f
-        for (i in body.indices) { val v = body[i].at(x, y, z); scratch[i] = v; if (v < m) m = v }
+        for (i in body.indices) { val v = body[i].at(x, y, z, m + 2 * rad + 0.002f); scratch[i] = v; if (v < m) m = v }
         nb = 0; for (i in body.indices) if (scratch[i] <= m + 2 * rad + 0.001f) lb[nb++] = body[i]
         var s = 1e9f; ns = 0; nr = 0
-        for (b in arms) { val v = b.at(x, y, z); if (v < s) s = v; if (v <= rad + (if (y - rad < 0.08f) 0.16f else 0.001f)) lr[nr++] = b }
+        for (b in arms) { val v = b.at(x, y, z, max(s, rad + 0.17f)); if (v < s) s = v; if (v <= rad + (if (y - rad < 0.08f) 0.16f else 0.001f)) lr[nr++] = b }
         for (i in ribs.indices) {
-            val v = ribs[i].at(x, y, z); if (v < s) s = v; if (v <= rad + DEEP) ls[ns++] = ribs[i]
+            val v = ribs[i].at(x, y, z, max(s, rad + DEEP)); if (v < s) s = v; if (v <= rad + DEEP) ls[ns++] = ribs[i]
         }
-        var a = 1e9f; no = 0; for (b in open) { val v = b.at(x, y, z); if (v < a) a = v; if (v <= rad) lo[no++] = b }
-        na = 0; for (b in air) { val v = b.at(x, y, z); if (v < a) a = v; if (v <= rad) la[na++] = b }
-        nt = 0; for (b in tight) { val v = b.at(x, y, z); if (v < a) a = v; if (v <= rad) lt[nt++] = b }
+        var a = 1e9f; no = 0; for (b in open) { val v = b.at(x, y, z, max(a, rad)); if (v < a) a = v; if (v <= rad) lo[no++] = b }
+        na = 0; for (b in air) { val v = b.at(x, y, z, max(a, rad)); if (v < a) a = v; if (v <= rad) la[na++] = b }
+        nt = 0; for (b in tight) { val v = b.at(x, y, z, max(a, rad)); if (v < a) a = v; if (v <= rad) lt[nt++] = b }
         // The skirt adds up to 12 cm of width low down, the chisel takes at most DEEP.
         val low = if (!hung && y - rad < 0.075f) 0.14f else 0.01f
         if (m > rad + low && s > rad + low - 0.01f) return min(m - low, s - low + 0.01f)
@@ -447,7 +453,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
 
     override fun at(x: Float, y: Float, z: Float): Float {
         var f = 1e9f; var b: Block? = null
-        for (i in 0 until nb) { val v = lb[i]!!.at(x, y, z); if (v < f) { f = v; b = lb[i] } }
+        for (i in 0 until nb) { val v = lb[i]!!.at(x, y, z, f); if (v < f) { f = v; b = lb[i] } }
         stuff = ROCK; cellA = 0; cellB = 0; gx = 0f; gy = 1f; gz = 0f
         if (b != null) {
             grad(b, x, y, z, 1f)
@@ -469,9 +475,9 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
                 if (s < f) { f = s; gx = bx * 0.4f; gy = 1f + by * 0.4f; gz = bz * 0.4f; stuff = SNOW }
             }
         }
-        for (i in 0 until no) { val v = lo[i]!!.at(x, y, z); if (-v > f) { f = -v; grad(lo[i]!!, x, y, z, -1f); stuff = ROCK } }
+        for (i in 0 until no) { val v = lo[i]!!.at(x, y, z, -f); if (-v > f) { f = -v; grad(lo[i]!!, x, y, z, -1f); stuff = ROCK } }
         for (i in 0 until nr) {
-            val v = lr[i]!!.at(x, y, z)
+            val v = lr[i]!!.at(x, y, z, if (!hung && y < 0.08f) max(f, 0.16f) else f)
             if (!hung && y < 0.08f && v < 0.16f) {
                 val s = (y + 0.40f * v - 0.004f - 0.030f * rag(x, z, 0.075f) - 0.008f * rag(x + 5f, z, 0.03f)) / 1.08f
                 if (s < f) { f = s; grad(lr[i]!!, x, y, z, 0.4f); gy += 1f; stuff = SNOW }
@@ -481,9 +487,9 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             if (cellA == 0) { big.at(x, y, z); small.at(x, y, z); cellA = big.id; cellB = small.id }
             val w = 0.7f * lr[i]!!.rough; val c = v + (big.v + small.v) * w; if (c < f) { f = c; grad(lr[i]!!, x, y, z, 1f); gx += w * (big.gx + small.gx); gy += w * (big.gy + small.gy); gz += w * (big.gz + small.gz); stuff = lr[i]!!.kind }
         }
-        for (i in 0 until na) { val v = la[i]!!.at(x, y, z); if (-v > f) { f = -v; grad(la[i]!!, x, y, z, -1f); stuff = ROCK } }
-        for (i in 0 until ns) { val v = ls[i]!!.at(x, y, z); if (v < f) { f = v; grad(ls[i]!!, x, y, z, 1f); stuff = ls[i]!!.kind } }
-        for (i in 0 until nt) { val v = lt[i]!!.at(x, y, z); if (-v > f) { f = -v; grad(lt[i]!!, x, y, z, -1f) } }
+        for (i in 0 until na) { val v = la[i]!!.at(x, y, z, -f); if (-v > f) { f = -v; grad(la[i]!!, x, y, z, -1f); stuff = ROCK } }
+        for (i in 0 until ns) { val v = ls[i]!!.at(x, y, z, f); if (v < f) { f = v; grad(ls[i]!!, x, y, z, 1f); stuff = ls[i]!!.kind } }
+        for (i in 0 until nt) { val v = lt[i]!!.at(x, y, z, -f); if (-v > f) { f = -v; grad(lt[i]!!, x, y, z, -1f) } }
         if (hung) {
             var u = below(x, y, z); val i = low
             if (u > f - 0.03f) {
@@ -535,7 +541,12 @@ internal class Cells(private val seed: Int, private val cx: Float, private val c
     fun at(x: Float, y: Float, z: Float) {
         val i = ((x - ox) / cx).toInt().coerceIn(1, nx - 2); val j = ((y - oy) / cy).toInt().coerceIn(1, ny - 2); val k = ((z - oz) / cz).toInt().coerceIn(1, nz - 2)
         var best = 1e9f; var at = 0
-        for (c in k - 1..k + 1) for (b in j - 1..j + 1) {
+        // The own row of cells first. A site keeps 0.08 of a cell away from the cell's sides, so the other rows are mostly too far off to be looked at.
+        val v0 = (y - oy) / cy - j; val w0 = (z - oz) / cz - k
+        for (cc in 0..2) for (bb in 0..2) {
+            val b = if (bb == 0) j else if (bb == 1) j - 1 else j + 1; val c = if (cc == 0) k else if (cc == 1) k - 1 else k + 1
+            val dv = if (bb == 0) 0f else max(0f, if (bb == 1) v0 + 0.079f else 1.079f - v0); val dw = if (cc == 0) 0f else max(0f, if (cc == 1) w0 + 0.079f else 1.079f - w0)
+            if (dv * dv + dw * dw > best) continue
             var o = ((c * ny + b) * nx + i - 1) * 7
             for (a in 0..2) {
                 val dx = (x - s[o]) / cx; val dy = (y - s[o + 1]) / cy; val dz = (z - s[o + 2]) / cz; val d = dx * dx + dy * dy + dz * dz

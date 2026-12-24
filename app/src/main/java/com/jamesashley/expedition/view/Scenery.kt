@@ -61,10 +61,10 @@ internal object Scenery {
         fun edge(i: Int): Float { var s = 0f; for (d in -3..3) s += r[(i + d).coerceIn(0, n - 1)]; return (s / 7 + 0.075f + 0.022f * abs(sin(PI.toFloat() * 11 * i / (n - 1)))) * 1000f }
         fun x(i: Int, k: Float = 1f) = cos(LOW + span * i / (n - 1)) * edge(i) * k
         fun y(i: Int, k: Float = 1f) = (cy * 1000f + sin(LOW + span * i / (n - 1)) * edge(i) * k).coerceAtLeast(0f)
-        // Four sheets, each paler and a little wider than the one before it: the night runs out into the room's light instead of ending in a black edge.
+        // Four sheets, each a little wider and one step lighter than the one before it, all of them dark: the sky ends thinly, and never looks like a wall of snow round a cave.
         for (q in 3 downTo 0) {
             val out = STEP * q; val z = -1.5f * q
-            if (q == 0) pen.paint(Paint.INK, 0.45f) else { val b = 3 - q; pen.color(Paint.SNOW.r * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 0), Paint.SNOW.g * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 1), Paint.SNOW.b * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 2)) }
+            if (q == 0) pen.paint(Paint.INK, 0.45f) else if (q == 1) pen.paint(Paint.INK, 0.80f) else { val b = if (q == 2) Tones.DEEP else Tones.SHADE; pen.color(Paint.SNOW.r * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 0), Paint.SNOW.g * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 1), Paint.SNOW.b * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 2)) }
             fun px(i: Int): Float { val a = LOW + span * i / (n - 1); return x(i) + cos(a) * out * (1f + 0.35f * sin(i * 0.9f + q * 2f)) }
             fun py(i: Int): Float { val a = LOW + span * i / (n - 1); return (y(i) + sin(a) * out * (1f + 0.35f * sin(i * 0.9f + q * 2f))).coerceAtLeast(0f) }
             for (i in 0 until n - 1) pen.quad(0f, cy * 1000f, z, px(i), py(i), z, px(i + 1), py(i + 1), z, 0f, cy * 1000f, z, 0f, 0f, 1f)
@@ -85,7 +85,7 @@ internal object Scenery {
             pen.quad(a[0], a[1], 1.5f, b[0], b[1], 1.5f, c[0], c[1], 1.5f, d[0], d[1], 1.5f, 0f, 0f, 1f)
         }
     }
-    private const val MOON = 46; /** How much wider each sheet is, mm. */ private const val STEP = 13f
+    private const val MOON = 46; /** How much wider each sheet is, mm. */ private const val STEP = 3.5f
 
     /** A storm cloud of flat card, [w] mm wide: stone, with a paler lower edge. */
     fun cloud(pen: Pen, w: Float, turn: Int) {

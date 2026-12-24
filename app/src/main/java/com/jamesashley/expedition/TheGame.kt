@@ -170,13 +170,14 @@ class Title(private val the: TheGame) : Chapter() {
     override val name get() = "title"
     private lateinit var view: TitleView
     override suspend fun build() {
-        view = TitleView(ctx, root).also { it.build() }
+        // Under the game's root: the party stands on until the camp is there, so that nobody looks at nothing after Begin.
+        view = TitleView(ctx, com.pico.spatial.core.ecs.Entity().also { ctx.root.addChild(it) }).also { it.outlives = true; it.build() }
         ctx.show(TheGame.TITLE, ctx.ahead(0.75f, ctx.eyeHeight - 0.12f))
         Log.i(Kit.TAG, "title: ready")
     }
     override fun update(dt: Float) { view.draw(dt, game.fade); the.sounds.title(dt) }
     override fun autoplay(t: Float, dt: Float) = the.auto.title(age, dt)
-    override fun dispose() { if (::view.isInitialized) view.dispose(); ctx.show(TheGame.TITLE, null); ctx.show(TheGame.JOURNAL, null); ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
+    override fun dispose() { if (::view.isInitialized) the.between.take(view); ctx.show(TheGame.TITLE, null); ctx.show(TheGame.JOURNAL, null); ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
 }
 
 /** Debug only, with the flag file `cards`: every card in every state, [EACH] seconds each, for pictures. Logs "cards: N name". */

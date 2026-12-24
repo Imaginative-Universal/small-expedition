@@ -69,6 +69,8 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     internal var through = false; private set
     /** How they go once it is ([Tuning.trekSoon]). */
     internal var hurry = tu.trekPace; private set
+    /** The same while the player can tie nothing until they are over ([held]). */
+    internal var across = tu.trekBehind; private set
 
     init {
         for (p in party.all) { p.out = (p.id + 0.5f) * tu.campTime / party.all.size; p.at = w.camp.at }
@@ -187,6 +189,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
             if (steep && todo?.first !== gather) { todo = null; byHand = false }
             else if (todo != null && todo!!.first !== gather) { val near = onward.from(gather, (if (frost.on) w.coil else coming) + Outlook.SLACK); if (near != null) { todo = near; byHand = false } else if (onward.need[gather.ix] <= (if (frost.on) w.coil else coming) + Outlook.SLACK) gather = todo!!.first }
             if (byHand) hurry = HAND }
+        if (held) { for (c in party.all) across = max(across, soon(c, gather)); across = across.coerceAtMost(tu.trekHurry) } else across = tu.trekBehind
         if (frost.on) behind()
     }
 
@@ -372,6 +375,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
 
     override fun palm(hand: Int, at: P3?, normal: P3, flat: Float) { carry.feel(hand, at, normal, flat) }
     override fun before(dt: Float) { lamp.step(dt); hoist?.step(dt); if (w.phase == Phase.Climb || farewell) carry.step(dt) }
+    override fun useless(r: Cord) = r.waste || !r.climbable && !r.zip
     /** By gaze: a ledge pinched and let go again without looking away, or a look from the carved hand's ledge to another. */
     override fun called(p: Tow): Boolean {
         val l = look; if (l == null || !p.far || !helped && !farewell || p.tie != Tie.Recoil) return false

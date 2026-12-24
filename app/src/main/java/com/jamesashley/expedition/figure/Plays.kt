@@ -1,0 +1,86 @@
+package com.jamesashley.expedition.figure
+
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.sin
+
+/**
+ * The poses for the small stories of single expeditions ([Tales]): the zip line's first and last, the ice, the basket. Every one is a shape of the whole
+ * body, for a climber is some thirty pixels high. ([mx], [mz]) is what it is about, in the climber's own frame: a pole, a hole, the player. No allocation. Main thread only.
+ */
+internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
+    fun pose(d: Deed, t: Float, n: Int, mx: Float, mz: Float) {
+        when (d) {
+            // Hands on her knees, all the way over; then she cannot wait.
+            Deed.Down -> { val low = span(t, 0f, 1.7f, 0.22f); val h = abs(sin((t - 1.7f) * 7f)) * ramp(t, 1.7f, 1.9f); val w = sin(t * 14f)
+                hip(-1.4f * low, -2.2f * low); trunk(0.95f * low - 0.05f); feet(3f); p.hands(9f, 10f + 6f * h, 3f); p.hands(4.2f, 5.6f, 6.4f, low)
+                p.hand(true, -5f + w, 4.5f, 12.5f, ramp(t, 1.7f, 2f)); p[Pose.HOP] = 6f * h; head(-0.55f * low - 0.1f, 0.3f * sin(t * 5f) * low) }
+            // Shoulder to his back, boots digging in.
+            Deed.Push -> { val a = t * 8f; val s = sin(a); hip(-1.8f, 0.8f); trunk(0.68f, 0.05f * s); p.foot(false, 2.8f, max(0f, cos(a)) * 1.4f, 3.6f * s - 1.4f, 0.3f, 0.1f); p.foot(true, -2.8f, max(0f, -cos(a)) * 1.4f, -3.6f * s - 1.4f, 0.3f, 0.1f)
+                p.hands(3.4f, 11.6f, 13.6f); head(0.05f) }
+            // Leans back on it with both heels in the snow.
+            Deed.Pushed -> { val s = sin(t * 17f); hip(-2.6f, -3.2f); trunk(-0.52f, 0.06f * s); p.foot(false, 3.2f, 0.4f, 5.4f, -0.6f, 0.1f); p.foot(true, -3.2f, 0.4f, 5.4f, -0.6f, 0.1f)
+                p.hand(false, 11.8f, 15f + 5f * s, 3f); p.hand(true, -11.8f, 15f - 5f * s, 3f); head(-0.1f, 0.35f * sin(t * 6f)) }
+            // At the very edge: both arms going round.
+            Deed.Brink -> { val a = t * 19f; val s = sin(t * 8f); hip(-0.6f, -1f); trunk(0.34f + 0.24f * s); p.foot(false, 2.6f, 0f, 0.6f, 0.35f); p.foot(true, -2.6f, 0f, 0.6f, 0.35f)
+                p.hand(false, 11.5f, 17f + 8f * sin(a), 7f * cos(a)); p.hand(true, -11.5f, 17f + 8f * sin(a + 0.6f), 7f * cos(a + 0.6f)); p[Pose.LONG] = 0.2f; head(-0.45f) }
+            // Both arms and a leg round the pole, and the eyes shut; now and then one look.
+            Deed.Post -> { val s = sin(t * 27f); val peek = span(t % 3.4f, 2.4f, 3.1f, 0.12f); val to = atan2(mx, mz).coerceIn(-1.15f, 1.15f)
+                hip(-1.2f + 0.10f * s, 1.6f); trunk(0.12f, 0.03f * s); p.foot(false, 1.6f, 0f, 3.2f, 0f, 0.2f); p.foot(true, -1.5f, 3.2f, 6.6f, 0.2f, -0.5f)
+                p.hand(false, -1.8f, 15.6f, 9.0f); p.hand(true, 1.8f, 11.4f, 9.0f); head(-0.12f + 0.10f * peek, to, 0.22f * (1f - peek)) }
+            // Both mittens out to the side: what can one do.
+            Deed.Shrug -> { val k = span(t, 0f, 1.3f, 0.18f); hip(0.4f * k); trunk(-0.05f, 0f); feet(3.2f, 0f, 0.35f); p.hands(12.4f, 14.6f, 4.4f, k); head(0.12f * k, 0.35f * sin(t * 7f) * k, 0.24f * k) }
+            // One boot up, and down on the ice with all she has.
+            Deed.Stamp -> { val up = ramp(t, 0f, 0.28f) * (1f - ramp(t, 0.34f, 0.42f)); val hit = hump(t - 0.46f, 0f, 0.13f); hip(-0.2f + 0.7f * up - 2f * hit, 0f, 0.9f * up); trunk(-0.16f * up + 0.30f * hit, 0.12f * up); p.foot(false, 2.8f, 0f, 0f, 0f, 0.2f); p.foot(true, -2.8f, 8.5f * up, 3.6f * up + 1f, 0.1f)
+                p.hands(9.5f, 11f + 4f * up, 1.5f); head(-0.25f) }
+            // Down on all fours, an ear on the ice and everything else in the air.
+            Deed.Ear -> { val s = sin(t * 2.4f); hip(-2.2f, -5.2f); trunk(1.42f, 0f); p.foot(false, 3.4f, 0f, -4.6f, 0.75f); p.foot(true, -3.4f, 0f, -4.6f, 0.75f); p.hand(false, 8.4f, 1.4f, 5.4f); p.hand(true, -7.6f, 6.2f + 0.3f * s, 11.0f)
+                head(-0.75f, atan2(mx, mz).coerceIn(-0.9f, 0.9f), 0.95f) }
+            // Up again as if stung, and there it is: the whole arm at the crack.
+            Deed.Alarm -> { val h = hump(t - 0.16f, 0f, 0.2f); val a = atan2(mx, mz).coerceIn(-1.3f, 1.3f); val r = a < 0f; val jab = 1.4f * abs(sin(t * 9f)); p[Pose.HOP] = 7f * h; p[Pose.LONG] = 0.3f; hip(-0.8f); trunk(0.20f, 0f, 0.5f * a); feet(3.2f)
+                p.hand(r, sin(a) * (14f + jab) + (if (r) -4f else 4f), 6.4f, cos(a) * (14f + jab)); p.hand(!r, if (r) 11f else -11f, 21f + 2f * sin(t * 15f), 1f); head(-0.15f, 0.3f * a) }
+            // Over the rim after it, mittens to the cheeks.
+            Deed.Gape -> { val k = ramp(t, 0f, 0.25f); val y = rig.headHalf / rig.size + 0.4f; hip(-1.2f * k); trunk(0.36f * k); feet(3f); p.hands(y, 17.4f, 6.8f, k); head(-0.30f * k) }
+            // Across the brow, and all the air out.
+            Deed.Phew -> { val w = sin(t * 7f); val k = ramp(t, 0.1f, 0.35f); hip(-1.5f * k); trunk(-0.10f, 0.10f * k); feet(3.4f, 0f, 0.3f); p.hand(true, 4.2f * w, 27.4f, 8.6f, k * (1f - ramp(t, 1.0f, 1.25f))); p.hand(false, 8f, 5f, 1f); head(0.14f * k, atan2(mx, mz).coerceIn(-0.8f, 0.8f) * ramp(t, 0.9f, 1.2f)) }
+            Deed.King -> king(t)
+            // Under it with both hands: once, twice; it does not even wobble.
+            Deed.Heft -> { val on = span(t, 0.15f, 2.1f, 0.2f); val pull = (hump(t - 0.75f, 0.12f, 0.3f) + hump(t - 1.55f, 0.12f, 0.3f)) * on; val s = sin(t * 38f) * pull; val brow = ramp(t, 2.15f, 2.4f)
+                hip(-3.4f * on + 1.5f * pull, -2f * on); trunk(0.82f * on - 0.42f * pull - 0.12f * brow, 0.05f * s); feet(3.8f, 0f, 0.35f); p.hands(6.4f, 4.6f + 2.2f * pull + 0.3f * s, 11f, on); p.hand(true, 4f * sin(t * 7f), 27.6f, 9f, brow); head(-0.05f + 0.3f * pull) }
+            // On the knees at the rim, and after it with both arms, hand over hand.
+            Deed.Reach -> { val a = t * 6.5f + n * 1.4f; val s = sin(a); hip(-4.0f, -1f); trunk(1.02f, 0.08f * s); p.foot(false, 3f, 0f, -4.8f, 0.7f); p.foot(true, -3f, 0f, -4.8f, 0.7f); p[Pose.LONG] = 0.3f
+                p.hand(false, 3.6f, -1.4f + 3.6f * s, 14f); p.hand(true, -3.6f, -1.4f - 3.6f * s, 14f); head(-0.25f) }
+            // It goes down again: nobody can look.
+            Deed.Eek -> { val s = sin(t * 29f + n); val peek = span((t + 0.4f * n) % 1.7f, 1.1f, 1.6f, 0.1f); hip(-2.6f + 0.2f * s); trunk(0.26f, 0.03f * s); feet(2.6f); p.hand(false, 3.0f, 19.8f, 9.8f); p.hand(true, -3.0f, 19.8f, 9.8f); p.hand(true, -6.8f, 14.4f, 8.6f, peek); head(-0.05f) }
+            // From below: on their toes, both mittens under it.
+            Deed.Shove -> { val s = sin(t * 11f + n); hip(0.3f, 0.6f); trunk(0.10f, 0.05f * s); p.foot(false, 3.2f, 0f, 1.8f, 0.5f); p.foot(true, -3.2f, 0f, -2.4f, 0.6f); p[Pose.LONG] = 0.3f; p.hands(5.4f, 25.4f + 1.2f * s, 5.4f); head(0.45f) }
+            // A mitten over the eyes: how far is it?
+            Deed.Shade -> { val s = sin(t * 1.4f + n); hip(-0.3f, -0.6f); trunk(-0.20f, 0.05f * s); feet(3.2f); p.hand(true, -4.6f, 24.0f, 8.4f); p.hand(false, 8.2f, 7.6f, 1.6f); head(0.62f, 0.1f * s) }
+            else -> {}
+        }
+    }
+
+    /** On the load, boots up on the rim: a sip, and a wave to his people; [slip]: it goes down under him, and there go the arms. Also for whoever really rides ([Figure.boxed]). */
+    fun king(t: Float, slip: Boolean = false) {
+        if (slip) { val s = sin(t * 23f); hip(2.4f, -2f); trunk(-0.30f, 0.10f * s); p.foot(false, 4.2f, 13f + s, 10.5f, -0.9f, 0.3f); p.foot(true, -4.2f, 13f - s, 10.5f, -0.9f, 0.3f); p[Pose.LONG] = 0.3f; p.hands(11.6f, 25.5f + 1.2f * s, 1f); head(0.10f); return }
+        val c = t % 4.8f; val sip = span(c, 3.0f, 4.3f, 0.25f); val w = sin(t * 4.2f); val s = sin(t * 1.1f)
+        hip(2.4f, -2f); trunk(-0.24f - 0.10f * sip, 0.06f * s); p.foot(false, 2.2f, 11.4f, 10.2f, -0.9f, 0.25f); p.foot(true, -1.6f, 13.2f, 10.8f, -0.9f, -0.15f)
+        p.hand(false, 6.8f, 13.8f, 7.8f); p.hand(false, 1.8f, 18.4f, 10.2f, sip); p.hand(true, -10.8f + 0.8f * w, 23.6f, 2.6f); p[Pose.LONG] = 0.12f
+        box.put(toys.cup, Toybox.LEFT, 0f, 1.6f, 1.2f, -0.7f * sip, 0f, 0f, 1.25f)
+        head(0.16f + 0.10f * sip, 0.5f * s * (1f - sip), 0.10f * w * (1f - sip))
+    }
+
+    fun face(d: Deed, t: Float): Face = when (d) {
+        Deed.Down -> if (t < 1.5f) Face.Open else Face.Joy
+        Deed.Push, Deed.Reach, Deed.Shove -> Face.Effort
+        Deed.Pushed, Deed.Brink, Deed.Alarm, Deed.Gape, Deed.Eek -> Face.Fright
+        Deed.Post -> if (t % 3.4f in 2.4f..3.1f) Face.Fright else Face.Effort
+        Deed.Ear -> Face.Blink
+        Deed.Stamp, Deed.Shade -> Face.Open
+        Deed.Phew -> if (t < 1.1f) Face.Worry else Face.Joy
+        Deed.Heft -> if (t < 2.1f) Face.Effort else Face.Worry
+        else -> Face.Joy
+    }
+}

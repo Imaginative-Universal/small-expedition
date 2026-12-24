@@ -17,8 +17,21 @@ class RawMeshDescriptorBuilder : AutoCloseable { private var s = 0; private var 
 class RawMesh(val d: Desc) : AutoCloseable { val vb: ByteBuffer = ByteBuffer.allocate(d.stride * d.v).order(ByteOrder.nativeOrder())
     fun populateVertexBuffer(i: Int, f: (ByteBuffer) -> Boolean) = f(vb.duplicate().order(ByteOrder.nativeOrder())); fun populateIndicesBuffer(f: (ByteBuffer) -> Boolean) = f(ByteBuffer.allocate(d.v * 6 + 64)); override fun close() {}
     companion object { fun create(d: Desc) = RawMesh(d) } }
-class MeshResource(val raw: RawMesh, val name: String) { fun close() {}; fun updateRawMeshVertexBuffer(i: Int, f: (ByteBuffer) -> Boolean) = sent(raw.vb.capacity()) && f(raw.vb.duplicate().order(ByteOrder.nativeOrder())); companion object { fun createWithRawMesh(r: RawMesh, n: String) = MeshResource(r, n) } }
+class MeshResource(val raw: RawMesh, val name: String) { fun close() {}; fun updateRawMeshVertexBuffer(i: Int, f: (ByteBuffer) -> Boolean) = raw.vb.duplicate().order(ByteOrder.nativeOrder()).let { b -> val used = Used(b); f(b) && sent(used.bytes(raw.vb), name) }; companion object { fun createWithRawMesh(r: RawMesh, n: String) = MeshResource(r, n) } }
 
 /** Bytes given to updates since somebody set it to 0: whole buffers, as the SDK takes them. */
 var sentBytes = 0
-private fun sent(n: Int): Boolean { sentBytes += n; return true }
+val sentBy = HashMap<String, Int>()
+private fun sent(n: Int, name: String): Boolean { sentBytes += n; sentBy[name] = (sentBy[name] ?: 0) + n; return true }
+
+/** How much of a buffer an update wrote: the views handed out share its bytes, so a changed mark at the end of what was put is found by looking at the last byte that is not the filler. */
+class Used(b: ByteBuffer) {
+    private val old = ByteArray(b.capacity()).also { b.duplicate().get(it) }
+    init { val d = b.duplicate(); while (d.hasRemaining()) d.put(FILL) }
+    /** Bytes up to the last one written; the rest gets back what it held. */
+    fun bytes(b: ByteBuffer): Int {
+        var n = b.capacity(); while (n >= 4 && b.get(n - 1) == FILL && b.get(n - 2) == FILL && b.get(n - 3) == FILL && b.get(n - 4) == FILL) n -= 4
+        for (i in n until b.capacity()) b.put(i, old[i]); return n
+    }
+    private companion object { const val FILL: Byte = 0x7B }
+}

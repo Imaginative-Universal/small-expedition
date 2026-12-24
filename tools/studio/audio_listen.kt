@@ -117,6 +117,28 @@ private fun stay(st: Stage, t: Take, seconds: Float) { val fresh = ArrayList<Eve
     if (t.clock >= won + CARD && t.carded != won) { t.carded = won; t.director.card() } // play/Climb.kt
     st.run.step(DT); fresh.clear(); st.run.drain(fresh); t.climb(st.run, fresh); t.frame() } }
 
+private class Rider(override val id: Int) : Climber {
+    override var at = P3.ZERO; override var state = ClimberState.Wait; override var clock = 5f; override val facing = P3(0f, 0f, 1f); override val slope = 0f; override val walked = 0f; override val rope = -1; override val ropeT = 0f; override val grip = 1f; override val left = 1f
+    override val cheer = 0f; override val wave = 0f; override val pointing: P3? = null; override val gazing: P3? = null; override val front = false
+}
+private class Ground(override val at: P3) : Anchor { override val id = 0; override val key = "camp"; override val kind = AnchorKind.Stone; override val normal = P3.UP; override val real = false; override val flag = 0; override val planted = false }
+/** A mountain without rules: six, a ledge and a hand. */
+private class Bare : Run {
+    val men = List(6) { Rider(it) }; override val climbers: List<Climber> get() = men; override val anchors: List<Anchor> = listOf(Ground(P3(-0.12f, 0f, 0.1f))); override val coilOn get() = anchors[0]
+    override val level: Level? = null; override val leg = 0; override val phase = Phase.Climb; override var time = 1f; override val daylight = 1f; override val meter = 1f; override val coil = 1f; override val ropes = emptyList<Rope>(); override var palm: Palm? = null
+    override val basket: Basket? = null; override val gust = Gust(GustStage.None, 0f, 1, 0f); override val result: Result? = null; override val pull: Pull? = null; override val hover: Hover? = null; override val cue: Cue? = null
+    override fun way(flag: Int) = emptyList<Anchor>(); override fun drain(to: MutableList<Event>) {}
+}
+/** On an open right hand, with the real figures: they step on (3 s), are carried, too fast at 9 s, before the face at 12 s, away again at 20 s and still until they sleep. */
+private fun aloft(t: Take) {
+    val r = Bare(); var hand = P3(0f, 0f, 0.1f); for (i in 0 until 60 * 48) { val s = i * DT; val e = ArrayList<Event>(); var steady = 1f
+        when { s < 6f -> {}; s < 9f -> hand += P3(0.10f * DT, 0f, 0f); s < 9.8f -> { hand += P3(-0.45f * DT, 0f, 0f); steady = 0.2f }; s < 12f -> hand += P3(0.03f * DT, 0f, 0f) }
+        t.head.at = if (s in 12f..20f) hand + P3(0f, 0.17f, 0.24f) else P3(0f, 0.45f, 0.75f); r.time += DT; r.palm = if (s < 2f) null else Palm(1, hand, P3.UP, steady, r.men.count { it.state == ClimberState.Ride }, false)
+        for ((k, m) in r.men.withIndex()) { m.clock += DT; if (m.state == ClimberState.Wait && s >= 3f + 0.35f * k) { m.state = ClimberState.Ride; e += Event.SteppedOnPalm(hand, k) }
+            m.at = if (m.state == ClimberState.Ride) hand + P3((k % 3 - 1) * 0.026f, 0f, if (k < 3) 0.0143f else -0.0143f) else P3(-0.10f - 0.016f * k, 0f, 0.1f) }
+        t.climb(r, e); t.frame() }
+}
+
 private fun check(ids: List<Int>) {
     val rocks = HashMap<Int, Massif>(); val events = LinkedHashMap<String, Int>(); val states = LinkedHashMap<String, Int>(); val sounds = LinkedHashMap<Sound, Int>(); var most = 0; val silent = LinkedHashMap<String, Int>()
     var pastimes = 0; val near = ArrayList<String>(); val scenes = ArrayList<String>()
@@ -136,6 +158,7 @@ private fun check(ids: List<Int>) {
         for ((s, n) in take.desk.count) sounds.merge(s, n, Int::plus); most = maxOf(most, take.desk.most)
         println("expedition $id ${if (gaze) "by looks" else "by hand"}, $skill: %.0f s, ${take.desk.count.size} different sounds, ${take.desk.count.values.sum()} in all, at most ${take.desk.most} at once, ${take.desk.stolen} dropped; music ${take.log.filter { it.second.startsWith("music") }.joinToString { "%s %.0f".format(it.second.drop(7), it.first) }}".format(st.run.time))
     }
+    val hand = Take(quiet = true); aloft(hand); val on = listOf(Snd.OH, Snd.KISS, Snd.APPLAUSE, Snd.SNORE, Snd.DREAM); val mute = on.filter { it !in hand.desk.count }; println("on the hand: " + hand.log.filter { it.second.startsWith("sound") }.joinToString { "%.1f %s".format(it.first, it.second.substring(7)) } + "; not heard: ${mute.map { it.label }}"); check(mute.isEmpty())
     println("events: " + events.entries.joinToString { "${it.key} ${it.value}" })
     val all = Event::class.java.declaredClasses.map { it.simpleName }.filter { it.isNotEmpty() && it != "Companion" }; println("events that never came: " + (all - events.keys).joinToString())
     println("states: ${states.keys.joinToString()}; never: ${(ClimberState.values().map { it.name } - states.keys).joinToString()}")
@@ -178,6 +201,7 @@ private fun mix(dir: File) {
     val c = Take(); c.head.at = P3(0f, 0.45f, 0.75f); val page = Pages.all.first(); val run = Stage(page, rocks.getOrPut(1) { Massif(page.level) }).run; var next = 0
     while (c.clock < 3.5f * (Idle.values().size + 1)) { run.step(DT); c.director.climb(run, emptyList(), DT); if (next < Idle.values().size && c.clock >= 3f + 3.5f * next) { val x = Idle.values()[next++].snd; c.desk.play(x, x.level, 0f, 1f, 0, false, 9) }; c.frame() }
     println("pastimes: " + Idle.values().withIndex().joinToString { (i, x) -> "%.1f ${x.snd.label}".format(3f + 3.5f * i) }); wav(File(dir, "pastimes.wav"), c.strip(0f, c.clock))
+    val q = Take(); aloft(q); println("palm: " + said(q, 0f, q.clock)); wav(File(dir, "palm.wav"), q.strip(0f, q.clock))
     // From the start: the title, the camp being put down, the first mountain rising, and the climb, to the end of the first minute.
     val d = Take(); d.head.at = P3(0f, 0.45f, 0.75f); repeat(60 * 4) { d.director.title(DT); d.director.whirl(DT); d.frame() }
     // The six at the folded tent (figure/Crew.kt): eight seconds they wait, two and a half it is carried, two and a half it stands.

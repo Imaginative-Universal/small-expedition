@@ -11,6 +11,12 @@ import kotlin.math.sqrt
 
 /** [MassifChecks] on all eight expeditions, the random ones, the threads and the times: SIM_OUT=long bash tools/studio/simtest.sh terrain.MassifLong */
 class MassifLong : MassifChecks(all, long = true) {
+    /** Every tooth of the ridge is whole to its tip, wherever the ledges and the skin's grid lie: they have been bitten off before. */
+    @Test fun test_teeth_whole() {
+        assertTrue("the ridge has teeth", all.sumOf { it.teeth.size } >= 5)
+        each { m -> for (t in m.teeth) for (h in 3..12) { val p = t + P3(-0.0055f * h, -0.01f * h, 0f); assertTrue(m.name("tooth at ${t.x}, $h cm down: ${m.depth(p)}"), m.depth(p) < -0.002f) } }
+    }
+
     /** At a wall the mountain grows out of it: closed, flush, nothing behind the wall, and each ledge and rope as free as elsewhere. */
     @Test fun test_wall_flush_closed_and_free() = each { m ->
         val q = m.wall; val back = (0 until q.count * 3).minOf { q.pos[it * 3 + 2] }; assertEquals(m.name("back"), -Shape.BACK, back, 0f); assertTrue(m.name("${q.count}"), q.count <= 12000)
@@ -55,7 +61,7 @@ class MassifLong : MassifChecks(all, long = true) {
 
     /**
      * Nanoseconds the processor has spent on this thread: what the clock would show on a PC with nothing else to do, however busy it is.
-     * The skin's helper threads are not counted; when they are kept waiting this one does more of the work, so it is never too low.
+     * The skin's helper threads are not counted: it is this thread's work, not the whole wait, and not a time for the headset.
      */
     private fun own() = java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime
 

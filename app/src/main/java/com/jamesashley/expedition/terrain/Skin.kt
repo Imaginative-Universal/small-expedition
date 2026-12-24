@@ -114,7 +114,8 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
         // Nor a tooth of the ridge: as thin as it is, its core comes in patches.
         val teeth = (shape as? Shape)?.beaks.orEmpty()
         fun tooth(o: Int): Boolean { val x = xs[o % nx]; val y = ys[o / nx % ny]; return teeth.any { (tip, _) -> y > tip.y - 0.30f && x > tip.x - 0.12f && x < tip.x + 0.04f } }
-        for (c in list) if (c.none { carries(it) || tooth(it) }) for (o in c) if (ys[o / nx % ny] > 0.05f) for (k in -2..2) for (j in -2..2) for (i in -2..2) if (i * i + j * j + k * k <= 6) { val q = o + i + j * nx + k * big; if (f[q] < 0) f[q] = 1e-4f }
+        val hook = (shape as? Shape)?.mark == Mark.Hook
+        for (c in list) if (c.none { carries(it) || tooth(it) || hook && shape.fine(xs[it % nx], ys[it / nx % ny]) }) for (o in c) if (ys[o / nx % ny] > 0.05f) for (k in -2..2) for (j in -2..2) for (i in -2..2) if (i * i + j * j + k * k <= 6) { val q = o + i + j * nx + k * big; if (f[q] < 0) f[q] = 1e-4f }
     }
 
     /** Small holes that one can look through from the front are closed with a thin wall of rock, unless a rope or a ledge needs them open. */

@@ -23,11 +23,13 @@ internal enum class Mark {
     /** Two towers, and nothing between them: only a hand spans it. */
     Towers,
     /** A tall sheer wall whose top stands far out to the left, over the camp. */
-    Roof;
+    Roof,
+    /** One huge horn that bends over to the left like a claw or a new moon, open sky in its bend. */
+    Hook;
 
     companion object {
         /** The mark of each expedition that has one so far; the others are as they were. */
-        fun of(level: Level): Mark? = when (level.id) { 2 -> Gorge; 3 -> Towers; 4 -> Saw; 6 -> Fall; 7 -> Roof; else -> null }
+        fun of(level: Level): Mark? = when (level.id) { 2 -> Gorge; 3 -> Towers; 4 -> Saw; 6 -> Fall; 5 -> Hook; 7 -> Roof; else -> null }
     }
 }
 
@@ -43,12 +45,12 @@ internal class Marks(private val level: Level, private val mark: Mark, private v
     /** The teeth that carry blown snow: the tip, and the way down along the back. Too fine for the skin, [Trim] draws them. */
     val beaks = ArrayList<Pair<P3, P3>>()
     /** Whether the horn of peak [i] gives way to the mark. */
-    fun replaces(tip: P3) = when (mark) { Mark.Saw -> tip.y > 0.40f; Mark.Fall -> abs(tip.x) < 0.10f; Mark.Gorge -> true; Mark.Towers, Mark.Roof -> tip.y > 0.40f }
+    fun replaces(tip: P3) = when (mark) { Mark.Saw -> tip.y > 0.40f; Mark.Fall -> abs(tip.x) < 0.10f; Mark.Gorge -> true; Mark.Towers, Mark.Roof, Mark.Hook -> tip.y > 0.40f }
 
     /** Every rope a player could think of here, on the way or not: between any two ledges less than 45 cm apart. */
     private val ropes: List<List<P3>> by lazy { val l = level.ledges; l.indices.flatMap { i -> (i + 1 until l.size).filter { l[it].at.to(l[i].at) < 0.45f }.map { j -> val c = level.rope(l[i].key, l[j].key); List(41) { c.at(it / 40f) } } } }
 
-    init { when (mark) { Mark.Saw -> saw(); Mark.Fall -> fall(); Mark.Gorge -> gorge(); Mark.Towers -> towers(); Mark.Roof -> roof() } }
+    init { when (mark) { Mark.Saw -> saw(); Mark.Fall -> fall(); Mark.Gorge -> gorge(); Mark.Towers -> towers(); Mark.Roof -> roof(); Mark.Hook -> hook() } }
 
     private fun saw() {
         val high = floatArrayOf(0.665f, 0.725f, 0.765f, 0.80f, 0.765f, 0.72f, 0.675f); val n = high.size; val w = 0.122f; val x0 = -0.425f
@@ -132,6 +134,31 @@ internal class Marks(private val level: Level, private val mark: Mark, private v
         cliff(-0.30f, 0.24f, 0.200f, -0.16f, 0.05f, 0.35f, 0.10f)
         // The gap, as wide as an open hand, down to the saddle: what hangs in it hangs from a tower.
         val c = Cut(); c.through(P3(1f, -0.02f, 0f), P3(0.072f, 0.40f, 0f)); c.through(P3(-1f, -0.02f, 0f), P3(-0.212f, 0.40f, 0f)); c.plane(0f, -1f, 0f, -0.225f); voids += c.block()
+    }
+
+    /** A block that is the convex [ring] of places (x, y), seen from the front, between [front] and [back] at its middle; snow on what looks up. */
+    private fun slab(ring: List<P3>, front: Float, back: Float, rough: Float, lean: Float = 0.10f) {
+        val c = Cut(); val m = ring.fold(P3.ZERO) { a, b -> a + b } * (1f / ring.size)
+        for (i in ring.indices) { val a = ring[i]; val b = ring[(i + 1) % ring.size]; val d = b - a; if (d.len() < 1e-4f) continue; var q = P3(d.y, -d.x, 0f).unit(); if (((m - a) dot q) > 0) q = q * -1f; c.through(q, a, if (q.y > 0.15f) 0.9f else 0f) }
+        c.through(P3(r(-lean, lean), r(0.02f, 0.16f), 1f), P3(m.x, m.y, front)); c.through(P3(r(-lean, lean), r(0f, 0.12f), -1f), P3(m.x, m.y, back)); c.plane(0f, 0f, -1f, Shape.BACK); blocks += c.block(rough)
+    }
+
+    private fun hook() {
+        // A new moon: the round of the back about [o], the bend about [i], both running out into the tip.
+        val o = P3(-0.020f, 0.545f, 0f); val ro = 0.275f; val i = P3(-0.190f, 0.520f, 0f); val ri = 0.161f; val n = 7
+        fun on(c: P3, rad: Float, deg: Float) = c + P3(cos(deg * PI.toFloat() / 180), sin(deg * PI.toFloat() / 180), 0f) * rad
+        val outer = List(n + 1) { on(o, ro, -12f + 167f * it / n) }; val inner = List(n + 1) { on(i, ri, -12f + 132f * it / n) }
+        for (k in 0 until n) {
+            val t = k / (n - 1f); val z = -0.085f; val half = 0.075f - 0.048f * t
+            // Each piece reaches a little into the one before it.
+            val a = if (k == 0) outer[0] else outer[k] + (outer[k - 1] - outer[k]) * 0.12f; val b = if (k == 0) inner[0] else inner[k] + (inner[k - 1] - inner[k]) * 0.12f
+            slab(listOf(a, outer[k + 1], inner[k + 1], b), z + half, z - half, if (k < 3) 0.7f else 0.15f, 0.05f); tips += outer[k + 1]
+        }
+        // What it grows out of.
+        slab(listOf(outer[0] + P3(0f, 0.03f, 0f), P3(0.335f, 0.20f, 0f), P3(0.37f, 0f, 0f), P3(-0.20f, 0f, 0f), P3(-0.13f, 0.30f, 0f), inner[0] + P3(0f, 0.03f, 0f)), 0.005f, -0.19f, 1f)
+        slab(listOf(P3(-0.02f, 0.335f, 0f), P3(0f, 0f, 0f), P3(-0.42f, 0f, 0f), P3(-0.39f, 0.24f, 0f), P3(-0.30f, 0.31f, 0f)), 0.045f, -0.17f, 1f)
+        // The sky in the bend, down to that shoulder.
+        val v = Cut(); for (k in 0 until 12) { val d = on(P3.ZERO, 1f, 30f * k + 10f); v.through(d, i + d * (ri * 0.97f)) }; v.plane(0f, 0f, 1f, 0.02f); voids += v.block()
     }
 
     private fun roof() {

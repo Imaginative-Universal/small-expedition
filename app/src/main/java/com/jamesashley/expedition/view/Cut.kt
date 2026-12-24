@@ -94,7 +94,8 @@ internal object Cutter {
         return topped(kept + beds(m, (0 until m.count).filter { of[it] < 0 && !ground[it] }) { f -> layer(y(f)) })
     }
     /** Which layer a height is in; what is under the ground belongs to the lowest. */
-    fun layer(y: Float) = kotlin.math.floor(y / THICK).toInt().coerceAtLeast(0)
+    /** By the very heights the saw cuts at: a flat facet on such a height must not be rounded out of its layer. */
+    fun layer(y: Float): Int { var l = kotlin.math.floor(y / THICK).toInt(); if (y < l * THICK) l-- else if (y >= (l + 1) * THICK) l++; return l.coerceAtLeast(0) }
     /** The [rock] facets as pieces, a layer or part of one each, by [bed]: the layer a facet is in. */
     fun beds(m: RockMesh, rock: List<Int>, bed: (Int) -> Int): List<Piece> {
         val out = ArrayList<Piece>(); val by = rock.groupBy(bed)
@@ -180,11 +181,16 @@ internal object Rise {
     fun out(line: Float, lo: Float): Float { val q = smooth((line - lo.coerceAtLeast(0f)) / EDGE); return if (q < 0.15f) 0f else q }
     const val EDGE = 0.10f
     /** Where [p] stands at [t] and how big it is: x, y and z in the mountain's frame, its width and its height. */
-    fun at(p: Piece, t: Float, to: FloatArray) = sit(p, drop(t, p.top), ground(t), to)
+    fun at(p: Piece, t: Float, to: FloatArray) = sit(p, drop(t, p.top), ground(t), to, hang(t, 1f))
+    /**
+     * How far the snow over a table's edge has come down. The foot's snow spreads up to the edge first, then this runs down over
+     * it; when all goes ([away] 1 there .. 0 gone) it is drawn up again before the foot's snow leaves the edge, so that no strip of it is ever left hanging alone.
+     */
+    fun hang(t: Float, away: Float): Float = smooth((t - 0.45f) / 0.45f) * smooth((away - 0.30f) / 0.65f)
     /** The same when the mountain is [drop] from its place and its ground [wide] wide. What would be under the ground is pressed flat onto it, never drawn below. */
-    fun sit(p: Piece, drop: Float, wide: Float, to: FloatArray) {
+    fun sit(p: Piece, drop: Float, wide: Float, to: FloatArray, hang: Float = wide) {
         to[0] = p.pivot.x; to[1] = p.pivot.y; to[2] = p.pivot.z; to[3] = 1f; to[4] = 1f
-        if (p.ground) { to[3] = if (p.hang) (if (wide > 0f) 1f else 0f) else wide; to[4] = wide; return }
+        if (p.ground) { to[3] = if (p.hang) (if (hang > 0f) 1f else 0f) else wide; to[4] = if (p.hang) hang else wide; return }
         if (drop >= 0f) return
         val floor = kotlin.math.min(p.lo, 0f); val high = p.hi + drop; if (high <= floor + 1e-4f) { to[3] = 0f; to[4] = 0f; return }
         val low = max(p.lo + drop, floor); val k = if (p.hi - p.lo < 1e-5f) 1f else (high - low) / (p.hi - p.lo); to[4] = k; to[1] = low - (p.lo - p.pivot.y) * k

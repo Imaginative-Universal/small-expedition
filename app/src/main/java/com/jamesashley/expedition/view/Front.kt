@@ -27,7 +27,7 @@ internal class Front(private val m: RockMesh, private val bands: List<ByteArray>
 
     /** Puts the line [part] 0..1 of its way toward sky number [to]. */
     fun set(to: Int, sky: Sky, part: Float) {
-        on = part < 1f; if (to != this.to) lost = 0; this.to = to; up = rises(sky); half = if (sky == Sky.Dawn) 0.8f * HALF else HALF; glow = if (sky == Sky.Dawn || sky == Sky.Noon) 1f else 0f
+        on = part < 1f; if (to != this.to) lost = 0; this.to = to; up = rises(sky); half = if (sky == Sky.Dawn) 0.64f * HALF else HALF; glow = if (sky == Sky.Dawn || sky == Sky.Noon) 1f else 0f
         val long = high - low + 2 * half; line = if (up) low - half + long * part else high + half - long * part
     }
     fun stop() { on = false }

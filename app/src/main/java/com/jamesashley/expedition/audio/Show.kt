@@ -9,6 +9,17 @@ internal interface Show {
     /** What climber [who] passes the time with, if it can be heard, else null; [idleT]: seconds into it. */
     fun idle(who: Int): Idle?
     fun idleT(who: Int): Float
+    /** What those on the player's hand are at, null while nobody is on it or nothing in particular; for how long, seconds. */
+    val onHand: OnHand? get() = null
+    val onHandT: Float get() = 0f
+    /** What climber [who] does there that can be heard, else null; [trickT]: seconds into it. */
+    fun trick(who: Int): Trick? = null
+    fun trickT(who: Int): Float = 0f
+    /** How often a mitten has met the player's fingertip, and whose it was, -1 nobody's; how often a long look was answered, and by whom. */
+    val touches: Int get() = 0
+    val touched: Int get() = -1
+    val answers: Int get() = 0
+    val answering: Int get() = -1
 }
 
 /** The pastimes that have a sound (figure/Deeds.kt draws them): [snd] begins [at] seconds into it, when it is seen to happen. */

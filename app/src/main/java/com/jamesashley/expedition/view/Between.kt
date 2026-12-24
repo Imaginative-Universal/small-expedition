@@ -33,6 +33,9 @@ class Between(private val ctx: SceneContext) {
         root.addChild(ModelEntity(s.mesh, meshes.keep(flat())).place(Vector3(0f, 0f, 0f))); solids = s
     }
 
+    private var title: TitleView? = null; private var camping = false; private var waited = 0f
+    /** The title chapter goes: its [view] stands on until the camp is there ([end]) and is closed here. Its root must be the game's, not the chapter's. */
+    fun take(view: TitleView) { title?.dispose(); title = view; camping = false; waited = 0f }
     private var camp: CampView? = null; private var rising = false
     /** The camp chapter goes: from now on its [view] is drawn here, and closed here. Its root must be the game's, not the chapter's. */
     fun take(view: CampView) { camp?.dispose(); camp = view; rising = false }
@@ -40,10 +43,11 @@ class Between(private val ctx: SceneContext) {
     /** The mountain on [stand] begins to sink; the drift is in the snow of expedition [level] under [sky]. */
     fun begin(stand: Stand, sky: Sky, level: Int = 0) { this.stand = stand; this.sky = sky; this.level = level; t = 0f; size = 0f; going = false; sent = 0; Log.i(Kit.TAG, "between: the snow whirls") }
     /** Once, right after the next mountain was drawn for the first time: its foot takes the drift's place, and its tent the camp's. */
-    fun end() { rising = true; if (stand != null && !going) { going = true; Log.i(Kit.TAG, "between: gone after %.1f s".format(t)) } }
+    fun end() { rising = true; camping = true; if (stand != null && !going) { going = true; Log.i(Kit.TAG, "between: gone after %.1f s".format(t)) } }
 
     /** Every frame, also while no chapter is alive. */
     fun draw(dt: Float) {
+        title?.let { v -> if (!camping && waited < LONGEST) { waited += dt; v.stay(dt) } else if (v.leave(dt)) { v.dispose(); title = null } }
         camp?.let { v -> if (!rising) v.stay(dt) else if (v.leave(dt)) { v.dispose(); camp = null } }
         val s = solids ?: return; if (meshes.gone) return
         val at = stand
@@ -70,7 +74,7 @@ class Between(private val ctx: SceneContext) {
         }
     }
 
-    fun dispose() { camp?.dispose(); camp = null; solids = null; meshes.close(root) }
+    fun dispose() { title?.dispose(); title = null; camp?.dispose(); camp = null; solids = null; meshes.close(root) }
 
     private companion object {
         const val CAP = 520; const val FLAKES = 96; const val SENDS = 4; const val IN = 0.40f; const val OUT = 0.55f

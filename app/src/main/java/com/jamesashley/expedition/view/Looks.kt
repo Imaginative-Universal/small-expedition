@@ -18,7 +18,7 @@ internal object Looks {
         3 -> if (sky == Sky.Dusk) Look(Paint.WOOD, 0.52f, Paint.CANVAS, 0.35f, 0.62f, 0.35f) else null
         4 -> if (sky == Sky.Noon) Look(Paint.BLUE, 0.42f, Paint.BLUE, 0f, 0.15f, 0.35f) else null
         6 -> if (sky == Sky.Dawn) Look(Paint.ICE, 0.75f, Paint.ICE, 0.25f, 0.80f, 0.70f) else null
-        7 -> if (sky == Sky.Dusk) Look(Paint.PLUM, 0.52f, Paint.ROSE, 0.10f, 0.35f, 0.30f) else null
+        7 -> if (sky == Sky.Dusk) Look(Paint.PLUM, 0.52f, Paint.SNOW, 0.10f, 0.24f, 0.15f) else null
         8 -> when (sky) { Sky.Storm -> Look(Paint.FELT, 0.90f, Paint.FELT, 0.50f, 0.70f, 0.70f); Sky.Dawn -> Look(Paint.STONE, 0.85f, Paint.YELLOW, 0.22f, 0.50f, 0f); else -> null }
         else -> null
     }

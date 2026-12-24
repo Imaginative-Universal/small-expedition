@@ -357,7 +357,7 @@ internal object Boards {
         return Vector3(ctx.eye.x - sin(a) * 0.72f, m.y + 0.42f, ctx.eye.z - cos(a) * 0.72f)
     }
     /** How far to the side of a mountain [d] metres away the menu must turn so that no rock is in or before it (MenuSpotTest: all the levels). */
-    internal fun aside(d: Float) = (1.27f - (d - 0.60f) * 2f).coerceIn(0.8f, 1.25f)
+    internal fun aside(d: Float) = (1.33f - (d - 0.60f) * 2f).coerceIn(0.8f, 1.33f)
     /** Where the menu opens now, for autoplay's hand: [menuSpot], else ahead of the face as the kit does it. */
     fun menu(ctx: SceneContext) = menuSpot(ctx) ?: Vector3(ctx.eye.x - sin(ctx.yaw) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(ctx.yaw) * MENU_AHEAD)
 

@@ -59,12 +59,17 @@ enum class Deed(val who: Int, val long: Float) {
     /** On the player's hand ([Aloft], [Greets]): a foot tries it; legs over the edge; a look down and back; holding on; a look into the face; a kiss, a salute, the lantern up, a shy one; asleep. */
     Toe(-1, 3600f), Dangle(-1, 3600f), Over(-1, 3600f), Cling(-1, 3600f), Peer(-1, 3600f), Kiss(-1, 3600f), Salute(-1, 3600f), Lamp(-1, 3600f), Shy(-1, 3600f), Doze(-1, 3600f),
     /** A mitten on the player's fingertip ([Notice]). */
-    Five(-1, 3600f);
+    Five(-1, 3600f),
+    /** The small stories of single expeditions ([Tales], [Plays]): down the zip line; pushed to the edge, and round the pole; the ice stamped on, listened to, pointed at, looked back at; the basket's king, and all who help it up. */
+    Down(-1, 3600f), Push(-1, 3600f), Pushed(-1, 3600f), Brink(-1, 3600f), Post(-1, 3600f), Shrug(-1, 3600f), Stamp(-1, 3600f), Ear(-1, 3600f), Alarm(-1, 3600f), Gape(-1, 3600f), Phew(-1, 3600f),
+    King(-1, 3600f), Heft(-1, 3600f), Reach(-1, 3600f), Eek(-1, 3600f), Shove(-1, 3600f), Shade(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch
     /** For the player: see [Greets]. */
-    val greet get() = this >= Toe
+    val greet get() = this in Toe..Five
+    /** Of a [Tales]: see [Plays]. */
+    val tale get() = this >= Down
     companion object { val all = entries.toTypedArray() }
 }
 
@@ -77,7 +82,7 @@ internal class Deeds(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
     var whirl = 0f; private set
     /** Broken off in the middle of a turn: how far round they are, once. */
     fun unwind(): Float { val w = whirl; whirl = 0f; return w }
-    private val rites = Rites(rig, p, box); private val greets = Greets(rig, p, box)
+    private val rites = Rites(rig, p, box); private val greets = Greets(rig, p, box); val plays = Plays(rig, p, box)
     /** How far the lantern is up in the right mitten, 0..1. */
     val lamp get() = greets.lamp
     fun begin() = greets.begin()
@@ -85,7 +90,7 @@ internal class Deeds(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
 
     /** At [t] seconds into [d]. The other one's feet, in this one's own frame, are at ([mx], [mz]); [n]: which of several in the same part of a scene. */
     fun pose(d: Deed, t: Float, mx: Float, mz: Float, n: Int = 0) {
-        whirl = 0f; if (d.greet) { greets.pose(d, t, n); return }; if (d.rite) { rites.pose(d, t, n, mx, mz); return }; val k = span(t, 0f, d.long, 0.22f)
+        whirl = 0f; if (d.tale) { plays.pose(d, t, n, mx, mz); return }; if (d.greet) { greets.pose(d, t, n); return }; if (d.rite) { rites.pose(d, t, n, mx, mz); return }; val k = span(t, 0f, d.long, 0.22f)
         when (d) {
             Deed.Axe -> {
                 // Two blows, then she leans on it.
@@ -236,7 +241,7 @@ internal class Deeds(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         }
     }
 
-    fun face(d: Deed, t: Float, n: Int = 0): Face = if (d.greet) greets.face(d, t) else if (d.rite) rites.face(d, t, n) else when (d) {
+    fun face(d: Deed, t: Float, n: Int = 0): Face = if (d.tale) plays.face(d, t) else if (d.greet) greets.face(d, t) else if (d.rite) rites.face(d, t, n) else when (d) {
         Deed.Axe -> if (t < 2.2f) Face.Effort else Face.Open
         Deed.Sit -> if (t < 1.8f) Face.Effort else Face.Open
         Deed.Pancake, Deed.Twirl, Deed.Snowball, Deed.Handstand, Deed.Stretch -> if (d == Deed.Stretch && t < 1.6f) Face.Effort else Face.Joy

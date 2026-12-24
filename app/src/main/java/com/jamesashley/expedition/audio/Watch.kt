@@ -1,5 +1,6 @@
 package com.jamesashley.expedition.audio
 
+import com.jamesashley.expedition.figure.Aboard
 import com.jamesashley.expedition.figure.Cast
 import com.jamesashley.expedition.figure.Crew
 import com.jamesashley.expedition.figure.Deed
@@ -21,6 +22,22 @@ internal class Watch : Show {
         Deed.Balance -> Idle.Balance
         else -> null
     }
+    override val onHand: OnHand? get() = when (cast?.aboard) {
+        Aboard.Land -> OnHand.Land
+        Aboard.Hold -> OnHand.Hold
+        Aboard.Ride -> OnHand.Ride
+        Aboard.Greet -> OnHand.Greet
+        Aboard.Show -> OnHand.Show
+        Aboard.Doze -> OnHand.Doze
+        else -> null
+    }
+    override val onHandT get() = cast?.aboardT ?: 0f
+    override fun trick(who: Int): Trick? = if (onHand == null) null else when (cast?.figures?.getOrNull(who)?.deed) { Deed.Toe -> Trick.Toe; Deed.Kiss -> Trick.Kiss; Deed.Handstand -> Trick.Handstand; else -> null }
+    override fun trickT(who: Int) = idleT(who)
+    override val touches get() = cast?.touches ?: 0
+    override val touched get() = cast?.touched ?: -1
+    override val answers get() = cast?.answers ?: 0
+    override val answering get() = cast?.answering ?: -1
     override fun idleT(who: Int) = cast?.figures?.getOrNull(who)?.deedT ?: 0f
 }
 

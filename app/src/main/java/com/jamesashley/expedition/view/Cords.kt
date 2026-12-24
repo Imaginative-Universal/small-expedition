@@ -63,7 +63,7 @@ internal class Cords(private val budget: Int) {
     /** A rope was tied this frame, so the pulled one does not recoil. */
     var tied = false
     /** Ropes on their way out: they run back to their start and are gone. */
-    private class Gone { val pts = FloatArray((GONE_PIECES + 1) * 3); var age = 9f }
+    private class Gone { val pts = FloatArray((GONE_PIECES + 1) * 3); var age = 9f; /** Where the coil stands that it flies back to, if [far]. */ var far = false; var x = 0f; var y = 0f; var z = 0f }
     private val gone = Array(3) { Gone() }
 
     init {
@@ -71,8 +71,15 @@ internal class Cords(private val budget: Int) {
             for (k in 0..1) { val d = if (k == 0) 1f else dark; val o = i * 6 + k * 3
                 tones[o] = (c.r + (Paint.SNOW.r - c.r) * snow) * d; tones[o + 1] = (c.g + (Paint.SNOW.g - c.g) * snow) * d; tones[o + 2] = (c.b + (Paint.SNOW.b - c.b) * snow) * d }
         }
-        tones(LAID, Paint.ROPE, DARK, 0f); tones(STEEP, Paint.RED, 0.75f, 0f); tones(BAR, Paint.SNOW, 0.9f, 0f)
+        tones(LAID, Paint.ROPE, DARK, 0f); tones(PALE, Paint.ROPE, 0.6f, 0f); tones(STEEP, Paint.RED, 0.75f, 0f); tones(BAR, Paint.SNOW, 0.9f, 0f)
         tones(GHOST, Paint.ROPE, 0.85f, 0.5f); tones(GHOST_STEEP, Paint.RED, 0.85f, 0.5f)
+    }
+
+    /** Never shaded: a rope keeps its paints' own light under every sky (art bible, section 3), its strands make it round. */
+    private fun cord(pen: Pen, xyz: FloatArray, count: Int, rad: Float, sides: Int, twist: Float, tone: ByteArray, tones: FloatArray) {
+        // Every second piece keeps the light strand, so that from the chair a rope is orange with dark marks and not half black.
+        for (i in 1 until count - 1 step 2) if (tone[i] == LAID.toByte()) tone[i] = PALE.toByte()
+        val was = pen.shade; pen.shade = false; pen.cord(xyz, count, rad, sides, twist, tone, tones); pen.shade = was
     }
 
     /** Forgets every rope at once, for a run that starts over: its ropes may carry the old ones' numbers. */
@@ -121,7 +128,7 @@ internal class Cords(private val budget: Int) {
         for (i in strands.indices) {
             val s = strands[i]; if (!s.settled) continue
             val c = sample(s.rope, piece, false, rides(s.rope), s.rope.a.at, s.rope.b.at)
-            pen.cord(pts, c, ROPE_R, SIDES, LAY, tone, tones); knot(pen, 0, KNOT); knot(pen, (c - 1) * 3, KNOT)
+            cord(pen, pts, c, ROPE_R, SIDES, LAY, tone, tones); knot(pen, 0, KNOT); knot(pen, (c - 1) * 3, KNOT)
         }
     }
 
@@ -145,15 +152,17 @@ internal class Cords(private val budget: Int) {
             if (s.seen) { i++; continue }
             if (s.settled) changes++
             for (k in 0..GONE_PIECES) s.rope.point(k.toFloat() / GONE_PIECES, pts, k * 3)
-            leave(pts); strands.removeAt(i)
+            // What the ice let go goes back on the coil, wherever that stands: it is seen to fly there.
+            leave(pts, if (ice(s.rope) > 0.99f) run.coilOn.at else null); strands.removeAt(i)
         }
     }
     /** How far the ice at either end has cracked. */
     private fun ice(r: Rope) = max(r.a.crack, r.b.crack)
 
-    private fun leave(from: FloatArray) {
+    private fun leave(from: FloatArray, coil: P3? = null) {
         var g = gone[0]; for (h in gone) if (h.age > g.age) g = h
         from.copyInto(g.pts, 0, 0, g.pts.size); g.age = 0f
+        g.far = coil != null; if (coil != null) { g.x = coil.x; g.y = coil.y + 0.01f; g.z = coil.z }
     }
 
     private fun isLive(s: Strand) = !s.settled || s.fresh
@@ -183,7 +192,7 @@ internal class Cords(private val budget: Int) {
             // Take this one back: it swells and shrinks 1.5 times a second, its knots yellow.
             val waste = r.wasted > 0f && !r.held
             val fat = if (waste) 1.3f + 0.3f * sin(t * 1.5f * TAU) else if (h != null && h.target == Target.Rope && h.id == r.id) 1.6f else if (r.held) 1.35f else 1f
-            pen.cord(pts, c, ROPE_R * fat * fade, SIDES, LAY, tone, tones)
+            cord(pen, pts, c, ROPE_R * fat * fade, SIDES, LAY, tone, tones)
             val big = KNOT * fade * if (waste) 0.6f + 0.5f * fat else 1f
             knot(pen, 0, big, if (waste) Paint.YELLOW else if (r.a.crack > 0f) Paint.ICE else Paint.ROPE); knot(pen, (c - 1) * 3, big, if (waste) Paint.YELLOW else if (r.b.crack > 0f) Paint.ICE else Paint.ROPE)
         }
@@ -192,23 +201,24 @@ internal class Cords(private val budget: Int) {
             val c = sample(pull, piece, false, zips && pull.zip, pull.from.at, if (ghost == null) pull.target?.at else null)
             if (pull.taut) for (k in lo + 1 until hi) pts[k * 3 + 1] += 0.0012f * sin(t * 90f + k * 2f)
             if (lively && pull.tie == Tie.Recoil && ghost == null) limp(c)
-            pen.cord(pts, c, ROPE_R * fade, SIDES, LAY, tone, tones); knot(pen, 0, KNOT * fade); knot(pen, (c - 1) * 3, KNOT * (if (pull.taut || !lively) 1.25f else 1f) * fade)
-            if (ghost != null) { val g = sample(ghost, max(piece, 0.012f), true); pen.cord(pts, g, GHOST_R * fade, 4, 0f, tone, tones) }
+            cord(pen, pts, c, ROPE_R * fade, SIDES, LAY, tone, tones); knot(pen, 0, KNOT * fade); knot(pen, (c - 1) * 3, KNOT * (if (pull.taut || !lively) 1.25f else 1f) * fade)
+            if (ghost != null) { val g = sample(ghost, max(piece, 0.012f), true); cord(pen, pts, g, GHOST_R * fade, 4, 0f, tone, tones) }
         }
         if (pull == null && pulling && !tied) leave(pulled)
         pulling = pull != null
         for (g in gone) {
-            if (g.age >= GONE_TIME) continue
+            val long = if (g.far) BACK_TIME else GONE_TIME; if (g.age >= long) continue
             g.age += dt
-            val k = 1f - smooth(g.age / GONE_TIME); val c = GONE_PIECES + 1
+            val way = smooth(g.age / long); val k = 1f - way * if (g.far) 0.9f else 1f; val c = GONE_PIECES + 1
             // Runs home to its start, whipping.
             for (i in 0 until c) {
                 val u = i.toFloat() / GONE_PIECES * k * GONE_PIECES; val a = min(u.toInt(), GONE_PIECES - 1); val f = u - a
                 for (q in 0..2) pts[i * 3 + q] = g.pts[a * 3 + q] + (g.pts[a * 3 + 3 + q] - g.pts[a * 3 + q]) * f
+                if (g.far) { pts[i * 3] += (g.x - pts[i * 3]) * way; pts[i * 3 + 1] += (g.y - pts[i * 3 + 1]) * way + 0.07f * sin(PI * way); pts[i * 3 + 2] += (g.z - pts[i * 3 + 2]) * way }
                 pts[i * 3 + 1] += 0.02f * (1f - k) * sin(i * 0.9f + t * 30f) * i / GONE_PIECES
             }
             tone.fill(LAID.toByte(), 0, GONE_PIECES)
-            pen.cord(pts, c, ROPE_R * (0.4f + 0.6f * k) * fade, 4, LAY, tone, tones)
+            cord(pen, pts, c, ROPE_R * (0.4f + 0.6f * k) * fade, 4, LAY, tone, tones)
         }
     }
 
@@ -233,13 +243,13 @@ internal class Cords(private val budget: Int) {
     fun plain(pen: Pen, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, sag: Float = 0f, rad: Float = ROPE_R) {
         val n = 12
         for (i in 0..n) { val u = i.toFloat() / n; pts[i * 3] = ax + (bx - ax) * u; pts[i * 3 + 1] = ay + (by - ay) * u - 4f * sag * u * (1f - u); pts[i * 3 + 2] = az + (bz - az) * u }
-        tone.fill(LAID.toByte(), 0, n); pen.cord(pts, n + 1, rad * fade, SIDES, LAY, tone, tones)
+        tone.fill(LAID.toByte(), 0, n); cord(pen, pts, n + 1, rad * fade, SIDES, LAY, tone, tones)
     }
 
     /** The first [n] pieces of what stands in [pts], thin and dashed: a rope that is only shown. */
     fun dashed(pen: Pen, n: Int, k: Float) {
         for (i in 0 until n) tone[i] = if (i % 3 == 2) -1 else GHOST.toByte()
-        pen.cord(pts, n + 1, GHOST_R * k * fade, 4, 0f, tone, tones)
+        cord(pen, pts, n + 1, GHOST_R * k * fade, 4, 0f, tone, tones)
     }
 
     /** Rule 8: those close together on one rope are joined, waist to waist; [waist] writes where a climber's is. */
@@ -258,24 +268,25 @@ internal class Cords(private val budget: Int) {
             waist(a.id, pts, 0); waist(b.id, pts, 12)
             for (k in 1..3) { val u = k / 4f; for (q in 0..2) pts[k * 3 + q] = pts[q] + (pts[12 + q] - pts[q]) * u; pts[k * 3 + 1] -= 0.016f * u * (1f - u) }
             tone.fill(LAID.toByte(), 0, 4)
-            pen.cord(pts, 5, LINE_R * fade, 4, 0f, tone, tones)
+            cord(pen, pts, 5, LINE_R * fade, 4, 0f, tone, tones)
         }
     }
     private fun roped(c: Climber) = c.rope >= 0 && (c.state == ClimberState.Walk || c.state == ClimberState.Crouch)
 
     private companion object {
         /** The second strand of a rope is this much darker than the first (art bible, section 2). */
-        const val DARK = 0.35f
+        /** So dark that a rope has 3 to 1 on any rock and snow: the bright strand on dark rock, this one on sunlit rock and on snow. */
+        const val DARK = 0.01f
         const val ROPE_R = 0.002f; const val GHOST_R = 0.0013f; const val LINE_R = 0.00075f; const val KNOT = 0.0042f
         /** The knot at a tie ring, over the snow. */
         const val RING = 0.0042f
         /** Pieces of rope over the snow at each end while there are no more than [FEW] ropes: one a rope when there are more. */
         const val ON_SNOW = 3; const val FEW = 6
         /** Shortest piece of rope, its sides, how many of those face the eye, and its turn a piece: half a side, so the two colours cross. */
-        const val PIECE = 0.010f; const val SIDES = 5; const val SEEN_SIDES = 3.4f; const val LAY = TAU / 10
-        const val MAX_PIECES = 96; const val GONE_PIECES = 16; const val GONE_TIME = 0.32f
+        const val PIECE = 0.010f; const val SIDES = 4; const val SEEN_SIDES = 2.8f; /** A quarter turn a piece with four sides: the two strands run round the rope as in a laid one. */ const val LAY = -TAU / 4
+        const val MAX_PIECES = 96; const val GONE_PIECES = 16; const val GONE_TIME = 0.32f; /** The same for one that flies back to a coil elsewhere. */ const val BACK_TIME = 1.1f; private const val PI = 3.1415927f
         /** From this much wind on the ropes bow. */
         const val BOW = 0.5f
-        const val LAID = 0; const val STEEP = 1; const val BAR = 2; const val GHOST = 3; const val GHOST_STEEP = 4; const val TONES = 5
+        const val LAID = 0; const val STEEP = 1; const val BAR = 2; const val GHOST = 3; const val GHOST_STEEP = 4; const val PALE = 5; const val TONES = 6
     }
 }

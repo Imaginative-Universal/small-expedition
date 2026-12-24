@@ -1,0 +1,63 @@
+Success
+== round 0
+  Native Heap     7697     5556     2044    33448    11392    55492    49693     1490
+  Dalvik Heap    38544    29260     9052    18428    46184    71707    47131    24576
+      Unknown     8446     8008      424    56560     9608                           
+        TOTAL   287533    49636    24736   134264   555900   127199    96824    26066
+         Native Heap:     5556                          11392
+            Graphics:        0                              0
+           TOTAL PSS:   287533            TOTAL RSS:   555900       TOTAL SWAP PSS:   134264
+   RSS NAME                       
+817028 com.pico.spatial.runtime
+545352 com.jamesashley.expedition
+538760 com.bytedance.pico.matrix
+529320 com.picoxr.systemui
+450696 system_server
+443272 com.picoxr.systemui:decor
+351608 com.picoxr.worldspace
+297776 com.pico.spatial.resourceupdater
+runtime process:  TOTAL PSS: 909494 TOTAL RSS: 818120 TOTAL SWAP PSS: 380296
+== round 20
+  Native Heap     8477     7356     1024    32736    12172    55748    49116     2362
+  Dalvik Heap    44876    34780     9864    16824    52516    71719    47143    24576
+      Unknown     8554     8112      428    56508     9708                           
+        TOTAL   296191    57508    28040   130004   570852   127467    96259    26938
+         Native Heap:     7356                          12172
+            Graphics:        0                              0
+           TOTAL PSS:   296191            TOTAL RSS:   570852       TOTAL SWAP PSS:   130004
+   RSS NAME                       
+888740 com.pico.spatial.runtime
+586276 com.bytedance.pico.matrix
+554932 com.jamesashley.expedition
+531496 com.picoxr.systemui
+449796 system_server
+443656 com.picoxr.systemui:decor
+358684 com.picoxr.worldspace
+297776 com.pico.spatial.resourceupdater
+runtime process:  TOTAL PSS: 948652 TOTAL RSS: 889984 TOTAL SWAP PSS: 355364
+== round 40
+  Native Heap     8457     7344     1016    32724    12152    55748    49124     2354
+  Dalvik Heap    41984    31904     9848    16676    49624    71723    47211    24512
+      Unknown     8590     8148      428    56300     9744                           
+        TOTAL   294133    54780    28416   129620   570016   127471    96335    26866
+         Native Heap:     7344                          12152
+            Graphics:        0                              0
+           TOTAL PSS:   294133            TOTAL RSS:   570016       TOTAL SWAP PSS:   129620
+   RSS NAME                       
+919208 com.pico.spatial.runtime
+586248 com.bytedance.pico.matrix
+556576 com.jamesashley.expedition
+535268 com.picoxr.systemui
+452456 system_server
+451208 com.picoxr.systemui:decor
+358140 com.picoxr.worldspace
+297776 com.pico.spatial.resourceupdater
+runtime process:  TOTAL PSS: 978091 TOTAL RSS: 927096 TOTAL SWAP PSS: 348524
+== log
+      1 12-24 16:59:28.509  3505  3505 I SmallExpedition: soak: round 40
+      1 12-24 16:58:50.870  3505  3505 I SmallExpedition: soak: round 20
+      1 12-24 16:58:14.613  3505  3505 I SmallExpedition: view: 7 meshes closed, 1 materials
+      1 12-24 16:58:13.157  3505  3505 I SmallExpedition: soak: round 0
+      1 12-24 16:58:02.535   515   515 I Zygote  : Process 3973 exited due to signal 9 (Killed)
+      1 12-24 16:57:56.417  3505  3505 I SmallExpedition: view: 6 meshes closed, 1 materials
+      1 12-24 16:57:51.567  3505  3584 I SmallExpedition: sounds: 86 ready, 0 failed; 0 made and 86 from the cache; the first 29 after 62 ms, all after 185 ms, decoded after 1885

@@ -29,9 +29,9 @@ fun main(a: Array<String>) {
         javax.imageio.ImageIO.write(im, "png", File(a[0])); return
     }
     if (a[1] == "load") {
-        for (id in 1..8) { var most = 0; var at = 0f; var sum = 0L; var n = 0; com.pico.spatial.core.ecs.resource.sentBytes = 0
-            playThrough(id, 2f) { st, _, _, _, _ -> val b = com.pico.spatial.core.ecs.resource.sentBytes; com.pico.spatial.core.ecs.resource.sentBytes = 0; if (n++ > 0) { sum += b; if (b > most) { most = b; at = st.run.time } } }
-            println("$id: at most ${most / 1024} KB a frame (at %.1f s), ${sum / n / 1024} KB on average".format(at)) }
+        for (id in 1..8) { var most = 0; var at = 0f; var sum = 0L; var n = 0; com.pico.spatial.core.ecs.resource.sentBytes = 0; val by = com.pico.spatial.core.ecs.resource.sentBy; by.clear(); val mean = HashMap<String, Long>(); var top = ""
+            playThrough(id, 2f) { st, _, _, _, _ -> val b = com.pico.spatial.core.ecs.resource.sentBytes; com.pico.spatial.core.ecs.resource.sentBytes = 0; if (n++ > 0) { sum += b; if (b > most) { most = b; at = st.run.time; top = by.entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value / 1024}" } }; for ((k, x) in by) mean[k] = (mean[k] ?: 0L) + x }; by.clear() }
+            println("$id: at most ${most / 1024} KB a frame (at %.1f s), ${sum / n / 1024} KB on average".format(at) + "; worst: $top; average: " + mean.entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value / n / 1024}" }) }
         return
     }
     if (a[1] == "pull") {

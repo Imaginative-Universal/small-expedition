@@ -82,6 +82,30 @@ class StrangerTest {
         val r = p.run.ropes.single() as Cord; p.trek.drop(r); p.frame(); val was = f.iced; p.wait(tu.iceFall + 5f); assertEquals(was, f.iced, .1f); assertTrue(f.crack < 1f)
     }
 
+    private val wide = ledges("camp -34 9 18", "floe 12 17 20 Ice", "rock 40 24 20")
+    /** What pulses "take me back", or is too steep for anybody, comes back at once, also while the wind blows; a rope they need is only held then. */
+    @Test fun inAGust_theRopeTheGameOffers_comesBack_butNotOneTheyNeed() {
+        var seen = 0
+        val far = ledges("camp -38 11 19", "gap 38 19 17", "floe 4 24 19 Ice", "rock -30 28 18")
+        for (gaze in listOf(false, true)) for (k in 0..24) {
+            val p = trek(level(far, listOf(Leg("gap", 1f, listOf("gap")), Leg("rock", .44f, listOf("floe", "rock"))), setOf(Idea.Ice, Idea.Wind))); p.hand("camp", "gap"); if (!p.until(60f) { p.trek.leg == 1 && p.allAt("gap") }) continue
+            p.wait(k * .7f); val r = p.hand("gap", "floe") ?: continue
+            if (!p.until(14f) { p.run.cue?.kind == CueKind.Rope && r.wasted > 0f && p.run.gust.stage != GustStage.None } || p.run.gust.stage == GustStage.None) continue
+            if (gaze) p.lookAt(r.at(.5f)) else p.at[1] = r.at(.5f); p.frame(); if (p.grab(1) != Grab.Hold) continue; p.slide(1, p.at[1] + P3(0f, .09f, .14f)); val blows = p.run.gust.stage != GustStage.None; p.release(1); p.wait(.3f)
+            if (blows) { seen++; assertTrue("gaze $gaze, after ${k * .5f} s", p.run.ropes.isEmpty()) }
+        }
+        println("offers in a gust: $seen"); assertTrue("$seen", seen >= 2)
+        val p = trek(level(ledges("camp -38 11 19", "gap 38 19 17"), listOf(Leg("gap", 1.6f, listOf("gap"))), setOf(Idea.Wind))); val r = p.hand("camp", "gap")!!; assertTrue(p.until(8f) { p.run.gust.stage != GustStage.None })
+        p.at[1] = r.at(.5f); p.frame(); assertEquals(Grab.Hold, p.grab(1)); p.slide(1, p.at[1] + P3(0f, .09f, .14f)); p.release(1); p.wait(.3f); assertTrue(r in p.run.ropes)
+    }
+    /** While the next rope must wait until all are over, nobody waits long, however far it is; and they keep apart. */
+    @Test fun whileThePlayerCanDoNothing_theyHurryAcross() {
+        val p = trek(level(wide, listOf(Leg("rock", .56f, listOf("floe", "rock"))), setOf(Idea.Ice)))
+        p.hand("camp", "floe"); val t = p.run.time; var near = 9f
+        assertTrue(p.until(20f) { val on = p.trek.party.all.filter { it.on != null && it.occupies && it.state == ClimberState.Walk }; for (a in on) for (b in on) if (a !== b) near = minOf(near, a.at.to(b.at)); p.all<Event.Wasted>().isNotEmpty() })
+        println("held for ${p.run.time - t} s, nearest ${near * 1000} mm"); assertTrue("${p.run.time - t} s", p.run.time - t < 8f); assertTrue("$near", near > tu.spacing * .8f)
+    }
+
     // ---- the light ----
 
     private val dark = ledges("camp -32 9 18", "porch 0 14 20", "well 30 22 20")

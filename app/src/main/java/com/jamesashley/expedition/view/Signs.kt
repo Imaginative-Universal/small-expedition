@@ -46,11 +46,26 @@ internal class Signs(private val cords: Cords) {
         clock += dt
         val to = c.to
         if (c.kind == CueKind.GhostHand && to != null) { ghostHand(pen, c.at, to, fade, beside); return }
+        if (c.kind == CueKind.Look) { look(pen, eye, c.at, fade); return }
         // "Hand here": a snow ring with an ink edge closes on the place, twice in 1.3 s, and a small one waits there.
         val up = if (c.kind == CueKind.Coil) 0.015f else 0f
         pen.face(eye, c.at.x, c.at.y + up, c.at.z); pen.shift(0f, 0f, 0.03f)
         val k = (clock / 0.65f) % 1f; val r = 0.072f - 0.046f * smooth(k); val w = 0.0045f * sin(PI.toFloat() * min(1f, k * 1.15f + 0.1f)).coerceAtLeast(0f) * fade
         pen.paint(Paint.SNOW); pen.band(0f, 0f, 0f, r - w, r, 18); pen.paint(Paint.INK); pen.band(0f, 0f, 0f, r, r + w * 0.45f, 18)
+    }
+
+    /** "Look here": an open eye over the place, with rays of light over it; it blinks now and then. No hand is wanted, so nothing of the hand's ring. */
+    private fun look(pen: Pen, eye: Vector3, at: P3, fade: Float) {
+        val c = clock % 2.8f; val lid = if (c > 2.55f) kotlin.math.abs(c - 2.675f) / 0.125f else 1f; val k = smooth(clock / 0.3f) * fade * (1f + 0.05f * sin(clock * 4f)); val was = pen.shade
+        pen.face(eye, at.x, at.y + 0.056f, at.z); pen.shift(0f, 0f, 0.03f); pen.shade = false
+        fun almond(w: Float, h: Float, z: Float) { val n = 8; for (i in 0 until n) { val a = i * 2f / n - 1f; val b = (i + 1) * 2f / n - 1f; val ha = h * (1f - a * a); val hb = h * (1f - b * b); pen.quad(a * w, -ha, z, b * w, -hb, z, b * w, hb, z, a * w, ha, z, 0f, 0f, 1f) } }
+        val open = 0.013f * lid.coerceAtLeast(0.08f) * k
+        pen.paint(Paint.INK); almond(0.0275f * k, open + 0.0032f * k, 0f); pen.paint(Paint.SNOW); almond(0.0235f * k, open, 0.0006f)
+        if (lid > 0.5f) { pen.paint(Paint.YELLOW); pen.disc(0f, 0f, 0.0012f, 0.0082f * k, 0.0082f * k * lid, 10); pen.paint(Paint.INK); pen.disc(0f, 0f, 0.0018f, 0.0040f * k, 0.0040f * k * lid, 8) }
+        for (i in -2..2) { val a = i * 0.42f; val x = sin(a); val y = cos(a); val r0 = 0.0215f * k; val r1 = r0 + (0.0085f + 0.002f * sin(clock * 5f + i)) * k
+            for (q in 0..1) { val w = (if (q == 0) 0.0026f else 0.0014f) * k; val e = if (q == 0) 0.0011f * k else 0f; pen.paint(if (q == 0) Paint.INK else Paint.YELLOW); val z = 0.0006f * q
+                pen.quad(x * (r0 - e) - y * w, y * (r0 - e) + x * w, z, x * (r0 - e) + y * w, y * (r0 - e) - x * w, z, x * (r1 + e) + y * w, y * (r1 + e) - x * w, z, x * (r1 + e) - y * w, y * (r1 + e) + x * w, z, 0f, 0f, 1f) } }
+        pen.shade = was; pen.reset()
     }
 
     /** Shows how: reach, pinch, draw the rope across, let go. Then it goes, and comes again. */

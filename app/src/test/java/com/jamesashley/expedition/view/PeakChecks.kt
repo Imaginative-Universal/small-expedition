@@ -37,6 +37,19 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
     }
 
     /** The colours of the eight are their own, but as light as the terrain says: all contrast stays. */
+    @Test fun glove_whileTheyPlayOnTheHand_waitsUntilHelpIsDue() {
+        val a = com.jamesashley.expedition.figure.Aboard.values()
+        for (m in a) assertEquals("$m", m.name !in setOf("Greet", "Show", "Doze"), Signs.free(m, 0f))
+        for (m in a) { org.junit.Assert.assertTrue("$m", Signs.free(m, Signs.HELP)); assertEquals("$m", Signs.free(m, 0f), Signs.free(m, Signs.HELP - 0.1f)) }
+    }
+
+    /** The snow over a table's edge is up before the foot's snow leaves the edge, and comes down only when that is there. */
+    @Test fun hang_overAnEdge_neverHangsAlone() {
+        for (i in 0..300) { val t = i / 100f; if (Rise.hang(t, 1f) > 0f) org.junit.Assert.assertTrue(Rise.ground(t) >= 0.999f) }
+        for (i in 0..100) { val away = i / 100f; if (Rise.hang(Rise.LONG, away) > 0f) assertEquals(1f, com.jamesashley.expedition.kit.scene.smooth(away * 4f), 1e-6f) }
+        assertEquals(1f, Rise.hang(Rise.LONG, 1f), 0f)
+    }
+
     @Test fun looks_everyLevel_keepTheLightOfTheirSky_andDiffer() {
         fun light(c: FloatArray, o: Int) = 0.2126f * c[o] + 0.7152f * c[o + 1] + 0.0722f * c[o + 2]
         val all = Pages.all.map { it.level }; val seen = ArrayList<FloatArray>()

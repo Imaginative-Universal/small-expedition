@@ -10,7 +10,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         val p = pace; if (p >= tu.trekBehind || trek.through || c.on == null || c.state == ClimberState.Tug) return p
         // Never into the back of whoever goes before them.
         for (o in all) if (o !== c && o.on === c.on && o.last === c.last && o.occupies && o.gone >= c.gone && (o.gone > c.gone || o.id < c.id) && way(o) - way(c) < tu.spacing * ROOM) return p
-        if (trek.held) return tu.trekBehind
+        if (trek.held) return trek.across
         val l = trek.gather; if (c.on!!.other(c.last!!) === l && c.on!!.span - c.gone < tu.spacing) return p
         for (o in all) if (o !== c && o.ledge === l && o.onLedge) return tu.trekBehind; return p
     }
@@ -24,7 +24,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     // ---- over the ledge to the rope, and queues ----
 
     override val hop get() = HOP
-    override val stroll get() = tu.speed * maxOf(pace, if (trek.through) tu.trekBehind else tu.trekPace)
+    override val stroll get() = tu.speed * maxOf(pace, if (trek.through || trek.held) tu.trekBehind else tu.trekPace)
     /** To the rim where [c]'s rope begins. */
     private fun stepOut(c: Walker) { c.on!!.still(c.ropeT, f); c.stood = c.at; val x = f[0] - c.at.x; val z = f[2] - c.at.z; c.step = kotlin.math.sqrt(x * x + z * z); c.steps = maxOf(c.step, 1e-4f) }
     /** Metres along [r] from the rim at [p]; less than 0 while still on the ledge. */

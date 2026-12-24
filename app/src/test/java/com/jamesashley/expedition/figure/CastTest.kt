@@ -10,7 +10,7 @@ class CastTest {
         override var cheer = 0f; override var wave = 0f; override var pointing: P3? = null; override var gazing: P3? = null; override var front = false
     }
     class Fake(override var climbers: List<Climber>) : Run {
-        override var phase = Phase.Climb; override var still = 0f; override val time = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f; override val coilOn: Anchor get() = error("not asked for"); override val ropes = emptyList<Rope>()
+        override var phase = Phase.Climb; override var still = 0f; override val time = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f; override val coilOn: Anchor get() = error("not asked for"); var wires = emptyList<Rope>(); override val ropes get() = wires
         override var level: Level? = null; override var palm: Palm? = null; override var pull: Pull? = null; override var hover: Hover? = null; override var cue: Cue? = null; override var gust = Gust(GustStage.None, 0f, 1, 0f); override var result: Result? = null; override var anchors: List<Anchor> = emptyList(); override var basket: Basket? = null
         override fun way(flag: Int) = emptyList<Anchor>(); override fun drain(to: MutableList<Event>) {}
     }
@@ -44,11 +44,13 @@ class CastTest {
 
     @Test fun step_iceHaulAndBasket_haveTheirOwnPose() {
         val r = Fake(listOf(Man(0, at = P3(0.03f, 0f, 0f)), Man(1, at = P3(0.4f, 0f, 0f)), Man(6, ClimberState.Ride, P3(0.4f, -0.1f, 0.1f)))); val c = Cast(Kit.rigs)
-        r.anchors = listOf(Ice(P3(0f, 0f, 0f), 0.4f)); r.basket = Basket(0.5f, P3(0.4f, -0.112f, 0.1f), P3(0.4f, 0.13f, 0.085f), P3.ZERO, 0.5f, true); c.run(r, 1f)
+        r.anchors = listOf(Ice(P3(0f, 0f, 0f), 0.4f)); r.basket = Basket(0.5f, P3(0.4f, -0.112f, 0.1f), P3(0.4f, 0.13f, 0.085f), P3.ZERO, 0.5f, true); c.run(r, 1.5f)
+        // The first on it listens to the ice: see TalesTest. Only then does she tiptoe.
+        assertEquals(Deed.Ear, c.figures[0].deed); assertTrue(c.figures[1].hauling); c.run(r, 4f)
         assertEquals(0.4f, c.figures[0].crack, 0f); assertEquals(Face.Worry, c.figures[0].face); assertEquals(0f, c.figures[1].crack, 0f)
         assertTrue(c.figures[1].hauling); assertFalse(c.figures[0].hauling); assertTrue(c.figures[6].boxed); assertEquals(Face.Joy, c.figures[6].face)
-        // Hob holds on over his head; Ada's feet are wide.
-        val m = FloatArray(3); c.figures[6].mitten(false, m, 0); assertTrue(m[1] > -0.1f + 0.017f)
+        // Hob waves over his head like a king.
+        val m = FloatArray(3); c.figures[6].mitten(true, m, 0); assertTrue(m[1] > -0.1f + 0.017f)
     }
 
     /** Only those who just stand may be left out of a frame. */

@@ -53,6 +53,21 @@ The first voices of the game (audio/Tentside.kt, the moments of figure/Crew.kt).
 it flops, Evan laughs; every second try has no voices, only the flop, and later a greeting from another one. Taken: a click, Dot whoops, Evan worries, Cora is
 glad; carried on, one small voice every 5 s. Put down: a flop, two pegs, the cloth, a cheer from each, small steps into the tent.
 
+### On the open palm
+
+Tiny and near (audio/Palmside.kt; what they do there is figure/Aloft.kt and Notice.kt). One at a time, 2 s apart, none twice in a row, none while the wind
+blows, somebody hangs or a scene's bars play. Only the clap is always heard: the player has done it.
+
+| Sound | When | Level |
+|---|---|---|
+| pat | the first foot on the skin, very soft; the hop onto the hand; then the others, and one word | 0.26 |
+| **oh** | the hand is too fast or too steep: three of them, once | 0.15 |
+| **kiss** | Dot's, 0.85 s into it, as it leaves | 0.17 |
+| **applause** | Dot stands on her hands: five pairs of mittens | 0.20 |
+| snore, **dream** | they doze: Bram snores, the next time Cora hums in her sleep, every 5 s in turn | 0.09, 0.12 |
+| **five** | a mitten on the player's fingertip; whoever it was is glad | 0.22 |
+| hello | a long look is answered | 0.14 |
+
 ### From one mountain to the next
 
 `Sounds.sink()` when the old one begins to go: a whoosh of snow, and the theme ends. `Sounds.whirl(dt)` in every frame: snow wind that turns about

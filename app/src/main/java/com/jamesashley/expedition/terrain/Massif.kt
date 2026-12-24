@@ -89,7 +89,7 @@ internal class Body(val skin: Skin, private val lips: List<Shelf>) {
  * thread. After that it never changes, and any thread may ask it anything.
  */
 class Massif(val level: Level) {
-    private val born = System.nanoTime()
+    private val born = clock()
     private val shape: Shape
     /** [shape] once more for a wall, its ledges the same. */
     private val hung: Shape by lazy { Shape(level, spared, true) }
@@ -107,6 +107,8 @@ class Massif(val level: Level) {
     /** What the last [standing] took, for the tests. */
     internal var spilled = ""
     internal val trims: List<Trim.Thing>
+    /** The tips of the teeth of a ridge, for the tests. */
+    internal val teeth: List<P3> get() = shape.beaks.map { it.first }
     /** The same mountain with its foot in a bank of cloud, for Base.Cloud: drawn instead of [mesh]. Made when first asked for (some 0.1 s). */
     val cloud: RockMesh by lazy { synchronized(shape) { Trim(level, body, shape).cloud() } }
     /** The rock that grows out of a wall [Shape.BACK] behind the foot: its outline carried straight back to the wall, flush and closed. */
@@ -121,11 +123,11 @@ class Massif(val level: Level) {
     fun mesh(on: Base): RockMesh = when (on) { Base.Cloud -> cloud; Base.Wall -> wall; else -> mesh }
 
     init {
-        var c = born; fun lap(s: String) { val n = System.nanoTime(); log.append("$s ${(n - c) / 1000000} ms; "); c = n }
+        var c = born; fun lap(s: String) { val n = clock(); log.append("$s ${(n - c) / 1000000} ms; "); c = n }
         // A ledge whose arm was cut through somewhere gets another, then the air that another ledge is seen through, then a column of its own, and if ropes cut that too, what arms are left.
-        val ban = HashSet<String>(); var sh = Shape(level); var sk = Skinner(sh); var loose = sk.hanging(); var n = 0
+        val ban = HashSet<String>(); var sh = Shape(level); lap("blocks"); var sk = Skinner(sh); var loose = sk.hanging(); var n = 0
         while (loose.isNotEmpty() && n++ < 8) { for (k in loose) { ban += sh.picks[k]!!; if (n == 3) ban += "sight $k"; if (n == 4) ban += "$k column" else ban -= "$k column" }; sh = Shape(level, ban); sk = Skinner(sh); loose = sk.hanging() }
-        shape = sh; spared = ban; lap("shape, $n again")
+        shape = sh; spared = ban; lap("inside, $n again")
         val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}")
         val thin = thin(fine); lap("thin ${thin.tris}")
         body = Body(thin, shape.shelves); lap("near")
@@ -178,5 +180,5 @@ class Massif(val level: Level) {
         override fun depth(p: P3): Float { val x = p.x - f.x; val z = p.z - f.z; return m.depth(c * x - s * z, p.y - f.y, s * x + c * z) }
     }
 
-    internal companion object { /** What lies further back than this has no ledge and no rope. */ const val BEHIND = -0.05f; /** Facets of the bare rock; ledges and trimming come on top. */ const val ROCK = 5200 }
+    internal companion object { /** Counts nanoseconds for [log]; a test may count the processor's instead of the clock's. */ var clock: () -> Long = System::nanoTime; /** What lies further back than this has no ledge and no rope. */ const val BEHIND = -0.05f; /** Facets of the bare rock; ledges and trimming come on top. */ const val ROCK = 5200 }
 }

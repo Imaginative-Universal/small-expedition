@@ -60,7 +60,20 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
 
     fun draw(dt: Float, fade: Float) {
         if (meshes.gone) return
-        t += dt; val k = smooth(fade)
+        // Once whole it stays whole while its chapter goes, if somebody takes it on ([Between.take]).
+        if (fade >= 1f) whole = true; paint(dt, if (outlives && whole) 1f else fade)
+    }
+    /** Set by a chapter that hands this view to [Between.take] when it goes, so that the player never looks at nothing. */
+    var outlives = false
+    private var whole = false; private var size = 0f
+    /** The chapter has gone and the camp is not there yet: all stays as it was. */
+    internal fun stay(dt: Float) = paint(dt, size)
+    /** The camp comes in: this goes. True when nothing is left. */
+    internal fun leave(dt: Float): Boolean { if (meshes.gone) return true; paint(dt, (size - dt / OUT).coerceAtLeast(0f)); return size <= 0f }
+
+    private fun paint(dt: Float, fade: Float) {
+        if (meshes.gone) return
+        size = fade; t += dt; val k = smooth(fade)
         peak.put(0f, y, -AHEAD, k); cloud.put(0f, y, -AHEAD, k)
         // The sun comes up behind the mountain while the title comes in.
         val up = smooth(t / 1.6f)
@@ -86,7 +99,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
     }
 
     private companion object {
-        /** The foot under the eye, metres: the six then stand 26 degrees down, free under the card. */ const val DOWN = 0.39f; const val AHEAD = 0.64f; const val FLAG = 0.62f; const val WAVE_EVERY = 2.8f
+        /** The foot under the eye, metres: the six then stand 26 degrees down, free under the card. */ const val DOWN = 0.39f; const val AHEAD = 0.64f; const val FLAG = 0.62f; const val WAVE_EVERY = 2.8f; /** Seconds it takes to go when it outlived its chapter. */ const val OUT = 0.40f
         const val CLOTH = 40; const val FIGURES = 3400; const val PAUSE = 12L
         /** What white becomes: ink, a shade lighter, so that hood, pack and arm still part from each other. */
         val DARK = floatArrayOf(0.026f, 0.041f, 0.085f)

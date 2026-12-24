@@ -13,17 +13,16 @@ internal class Palmside(private val say: (Sound, Int, Float, Float) -> Unit) {
     private var mode: OnHand? = null; private var clock = 0f; private var freeAt = 0f; private var last: Sound? = null
     private val before = FloatArray(MOST) { -1f }; private var touches = 0; private var answers = 0; private var fresh = true
     /** Who has just stepped on, and when it is heard; the hop onto the hand of the one who tried it, and the word after it. */
-    private var who = -1; private var stepAt = 0f; private var hopAt = 0f; private var hopper = -1; private var wordAt = 0f
+    private var who = -1; private var stepAt = 0f; private var hopAt = 0f; private var hopper = -1
     private var dozeAt = 0f
     private val later = IntArray(MOST) { -1 }; private var joyAt = 0f; private var joy = -1
 
-    fun reset() { mode = null; clock = 0f; freeAt = 0f; last = null; before.fill(-1f); fresh = true; who = -1; hopper = -1; joy = -1; later.fill(-1); wordAt = 0f }
+    fun reset() { mode = null; clock = 0f; freeAt = 0f; last = null; before.fill(-1f); fresh = true; who = -1; hopper = -1; joy = -1; later.fill(-1) }
 
     /** [climber] has stepped on, by the rules. True: its boot is heard from here, when it is seen to come down. */
     fun boards(climber: Int, show: Show): Boolean {
         if (show.onHand != OnHand.Land || climber !in 0 until MOST) return false
-        if (hopper >= 0) { later[climber] = 1; return true }
-        if (who >= 0) { later[climber] = 1; return true }
+        if (hopper >= 0 || who >= 0) { later[climber] = 1; return true }
         if (show.onHandT > 0.1f) return false
         who = climber; stepAt = clock + TOE; return true
     }
@@ -33,7 +32,7 @@ internal class Palmside(private val say: (Sound, Int, Float, Float) -> Unit) {
         clock += dt; val now = show.onHand
         // The boots.
         if (who >= 0 && clock >= stepAt) { val w = who; who = -1; if (show.trick(w) == Trick.Toe) { say(Snd.PAT, w, 1.5f, 0.35f); hopper = w; hopAt = clock + HOP } else say(Snd.PAT, w, 1.1f, 1f) }
-        if (hopper >= 0 && clock >= hopAt) { say(Snd.PAT, hopper, 1.1f, 1f); wordAt = clock + 0.12f; joy = -1; val h = hopper; hopper = -1; if (now == OnHand.Land) { joy = h; joyAt = wordAt } }
+        if (hopper >= 0 && clock >= hopAt) { say(Snd.PAT, hopper, 1.1f, 1f); joy = if (now == OnHand.Land) hopper else -1; joyAt = clock + 0.12f; hopper = -1 }
         if (who < 0 && hopper < 0) for (i in 0 until MOST) if (later[i] >= 0) { later[i] = -1; say(Snd.PAT, i, 1.1f + 0.05f * (i % 3), 0.8f); break }
         if (joy >= 0 && clock >= joyAt) { murmur(Word.HELLO.by(joy), joy, 1f, 0.5f, busy); joy = -1 }
 
@@ -46,11 +45,16 @@ internal class Palmside(private val say: (Sound, Int, Float, Float) -> Unit) {
         }
         val n = show.touches; val a = show.answers
         if (fresh) fresh = false else {
-            if (n > touches) { val w = show.touched.coerceAtLeast(0); say(Snd.FIVE, w, 1f, 1f); if (last !== Word.JOY.by(w)) { joy = -1; murmur(Word.JOY.by(w), w, 1f, 0.55f, busy) } }
+            if (n > touches) { val w = show.touched.coerceAtLeast(0); say(Snd.FIVE, w, 1f, 1f); murmur(Word.JOY.by(w), w, 1f, 0.55f, busy) }
             if (a > answers && show.answering >= 0) murmur(Word.HELLO.by(show.answering), show.answering, 1f, 0.6f, busy)
         }
         touches = n; answers = a
     }
+
+    /** One word outside the list, under the same rule. */
+    fun word(snd: Sound, who: Int, gain: Float) = murmur(snd, who, 1f, gain, false)
+    /** Others speak there for so long. */
+    fun rest(seconds: Float) { freeAt = maxOf(freeAt, clock + seconds) }
 
     private fun murmur(snd: Sound, who: Int, rate: Float, gain: Float, busy: Boolean) {
         if (busy || clock < freeAt || snd === last) return

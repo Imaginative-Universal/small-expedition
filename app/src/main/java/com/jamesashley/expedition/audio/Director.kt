@@ -91,6 +91,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     /** Once a frame in a climb. [show]: what the figures do besides. */
     fun climb(run: Run, events: List<Event>, dt: Float, show: Show? = null) {
         if (run !== seen) begin(run)
+        shown = show
         clock += dt
         if (run.still > 0f) stillTill = clock + run.still
         if (run.climbers.size > party) joined(run)
@@ -110,7 +111,8 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         val hanging = run.result == null && calls(run)
         val wasted = ticks(run, dt)
         air(dt, run.daylight, run.gust.stage == GustStage.None)
-        if (show != null) { idle(run, show, dt, hanging || wasted); scene(run, show) }
+        if (show != null) { idle(run, show, dt, hanging || wasted); scene(run, show)
+            palmside.step(dt, show, hanging || wasted || run.gust.stage != GustStage.None || clock < stillTill || clock < barsTill || idleStream != 0) }
         if (upAt > 0f && clock >= upAt) { upAt = 0f; if (found == 0 && run.result != null) music.strike(Piece.UP, UP_AT) }
         val high = if (clock < stillTill) 0f else Mood.height(run); val storm = Mood.sky(run) == Sky.Storm
         ridge.feed(dt, Snd.RIDGE.level * (if (storm) 0.35f + 0.65f * high else high * high) * (if (windStage == GustStage.None) 1f else 0.3f), 0f, 0.82f + 0.36f * high, if (clock < stillTill) 0.15f else 1.2f)
@@ -146,6 +148,13 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
 
     private val tentside = Tentside { snd, p, rate, gain -> play(snd, p, rate, gain) }
 
+    /** The figures of this frame. */
+    private var shown: Show? = null
+    private val palmside = Palmside { snd, who, rate, gain -> seen?.let { r ->
+        val c = r.climbers.getOrNull(who)?.at; val p = (if (snd === Snd.OH) r.palm?.at else null) ?: c ?: return@let
+        if (snd === Snd.PAT) boot(r, p, rate, gain) else { play(snd, p, rate, gain); idleAt = maxOf(idleAt, clock + IDLE_GAP) }
+    } }
+
     /** Once a frame while the six are at the folded tent, also while the mountain rises already; [fresh]: another tent, they greet again. */
     fun camp(dt: Float, camp: Camp, fresh: Boolean) { if (fresh) tentside.reset(); tentside.step(dt, camp) }
 
@@ -164,11 +173,11 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         bed.stop(); ridge.stop(); payout.stop(); near.stop(); body.stop(); zip.stop()
         for (l in later) l.due = -1f
         for (r in rides) { out.stop(r.stream); r.stream = 0; r.wait = 0f }
-        seen = null; stillTill = 0f
+        seen = null; stillTill = 0f; shown = null
     }
 
     private fun begin(run: Run) {
-        seen = run; clock = 0f; baseYaw = 0f; whirling = false; whirled = 0f; stillTill = 0f; barsTill = 0f; upAt = 0f; whistleIn = WHISTLE_FIRST; strained = null; met = true
+        seen = run; clock = 0f; baseYaw = 0f; whirling = false; whirled = 0f; stillTill = 0f; barsTill = 0f; upAt = 0f; whistleIn = WHISTLE_FIRST; strained = null; met = true; palmside.reset()
         rising = emit(Snd.RISE, Snd.RISE.level, 0f, 1f); risen = false
         pulling = false; wasTaut = false; speed = 0f; creakIn = 0f; stepIn = 0f
         trodden.fill(0f); roped.fill(false); callAt.fill(0f); was.fill(null); from.fill(null); greeted.fill(false)
@@ -216,11 +225,11 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             is Event.Zipped -> { play(Snd.SNAP, e.at); ride(e.climber, e.at, e.last) }
             is Event.Caught -> { play(Snd.PAT, e.at, 0.85f); say(Word.THANKS, e.climber, e.at, 0.25f) }
             is Event.SteppedOnPalm -> {
-                boot(run, e.at, step(e.climber), 1f)
-                if (home(run, e.at)) say(if (e.climber == HOB) Word.JOY else Word.THANKS, e.climber, e.at, 0.3f)
-                else if (!greeted[at(e.climber)]) { greeted[at(e.climber)] = true; say(Word.HELLO, e.climber, e.at, 0.3f) }
+                val told = shown?.let { palmside.boards(e.climber, it) } == true; if (!told) boot(run, e.at, step(e.climber), 1f)
+                if (home(run, e.at)) { palmside.rest(2f); say(if (e.climber == HOB) Word.JOY else Word.THANKS, e.climber, e.at, 0.3f) }
+                else if (!told && !greeted[at(e.climber)]) { greeted[at(e.climber)] = true; if (shown?.onHand != null) palmside.word(Word.HELLO.by(e.climber), e.climber, 0.5f) else say(Word.HELLO, e.climber, e.at, 0.3f) }
             }
-            is Event.SteppedOffPalm -> { boot(run, e.at, step(e.climber) * 1.25f, 0.6f); if (rnd.nextInt(3) == 0) say(Word.THANKS, e.climber, e.at, 0.35f) }
+            is Event.SteppedOffPalm -> { boot(run, e.at, step(e.climber) * 1.25f, 0.6f); if (rnd.nextInt(3) == 0) palmside.word(Word.THANKS.by(e.climber), e.climber, 0.8f) }
             is Event.Ice -> when (e.stage) {
                 0 -> { play(Snd.ICE_GROAN, e.at); worry(nearest(run, e.at), 0.7f) }
                 1 -> {
@@ -375,7 +384,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             gliding = fast; wasAt = p.at
         } else { wasAt = null; gliding = false }
         wooden = p.wooden
-        if (p.wooden || p.aboard == 0 || p.steady > UNSTEADY || clock < unsteadyAt) return
+        if (p.wooden || p.aboard == 0 || p.steady > UNSTEADY || clock < unsteadyAt || shown?.onHand != null) return // else they say it themselves: [Palmside]
         val all = run.climbers
         for (i in all.indices) if (all[i].state == ClimberState.Ride && all[i].at.to(p.at) < ON_PALM) { unsteadyAt = clock + UNSTEADY_GAP; worry(i, 0.05f); return }
     }

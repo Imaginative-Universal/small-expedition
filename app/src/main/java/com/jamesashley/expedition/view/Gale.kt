@@ -70,12 +70,12 @@ internal class Gale(private val level: Level, private val stand: Stand, rims: Ma
     }
     private fun atanOut(o: P3) = kotlin.math.atan2(o.x, o.z)
 
-    /** Striped red and snow: it hangs when it is calm and stands straight out in a blow. */
+    /** Lower than the cloth of the goal's flag, which stands on the same ledge. Striped red and snow: it hangs when it is calm and stands straight out in a blow. */
     private fun sock(pen: Pen, at: P3, yaw: Float, t: Float, way: Float, w: Float, fade: Float) {
         val u = -0.070f; val v = -0.044f; val x = at.x + cos(yaw) * u + sin(yaw) * v; val z = at.z - sin(yaw) * u + cos(yaw) * v
         pen.frame(x, at.y, z, s, c, 0.001f * fade); pen.shade = true
-        pen.paint(Paint.INK); pen.tube(0f, 0f, 0f, 0f, 98f, 0f, 1.3f, 1.1f, 5, 2)
-        val a = 1.25f * (1f - min(1f, w * 1.15f)); var px = way * 2f; var py = 94f; var r = 10f
+        pen.paint(Paint.INK); pen.tube(0f, 0f, 0f, 0f, 54f, 0f, 1.3f, 1.1f, 5, 2)
+        val a = 1.25f * (1f - min(1f, w * 1.15f)); var px = way * 2f; var py = 50f; var r = 10f
         for (i in 0 until STRIPES) {
             val b = a * (1f + 0.25f * i) + 0.10f * w * sin(t * 13f - i * 1.1f); val nx = px + way * 13f * cos(b.coerceAtMost(1.5f)); val ny = py - 13f * sin(b.coerceAtMost(1.5f)); val q = max(4f, r - 1.3f)
             pen.paint(if (i % 2 == 0) Paint.RED else Paint.SNOW); pen.tube(px, py, 0f, nx, ny, 0f, r, q, 7, if (i == STRIPES - 1) 2 else 0); px = nx; py = ny; r = q

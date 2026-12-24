@@ -55,6 +55,10 @@ class Toys(private val paints: Paints) {
     val lamp = Shape("lamp").ball(YELLOW).done(true)
     /** Upright round its middle, flat to the front. */
     val heart = Shape("heart").box(RED, -3.4f, 0.4f, -0.9f, -0.5f, 3.0f, 0.9f).box(RED, 0.5f, 0.4f, -0.9f, 3.4f, 3.0f, 0.9f).box(RED, -3.4f, -0.8f, -0.9f, 3.4f, 1.6f, 0.9f).box(RED, -2.2f, -2.0f, -0.9f, 2.2f, -0.8f, 0.9f).box(RED, -1.0f, -3.2f, -0.9f, 1.0f, -2.0f, 0.9f).done()
+    /** A thumb, up from the mitten's middle. */
+    val thumb = Shape("thumb").box(INK, -1.4f, 0f, -1.4f, 1.4f, 7.2f, 1.4f).done()
+    /** A knitted cap for a head 16 mm wide, its rim round the origin: red and white, a ball on top, as loud as a flag. */
+    val cap = Shape("cap").drum(SNOW, -1.6f, 8.8f, 1.6f, 9.0f).drum(RED, 1.6f, 8.6f, 5.0f, 7.4f).drum(SNOW, 5.0f, 7.4f, 7.4f, 5.6f).drum(RED, 7.4f, 5.6f, 9.8f, 2.4f).box(SNOW, -2.7f, 9.0f, -2.7f, 2.7f, 14.0f, 2.7f).done()
     /** The spout goes to +x. */
     val kettle = Shape("kettle").drum(BRASS, -2.6f, 3.9f, 1.6f, 3.1f).drum(INK, 1.6f, 1.4f, 2.8f, 1.0f).box(BRASS, 3.2f, -0.6f, -0.8f, 6.6f, 1.2f, 0.8f).box(INK, -3.2f, 4.2f, -0.7f, 3.2f, 5.6f, 0.7f).box(INK, -3.4f, 1.2f, -0.7f, -2.0f, 5.6f, 0.7f).box(INK, 2.0f, 1.2f, -0.7f, 3.4f, 5.6f, 0.7f).done()
     val cup = Shape("cup").drum(RED, -2.0f, 1.7f, 2.0f, 2.5f, WOOD).done()

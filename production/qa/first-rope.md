@@ -61,3 +61,20 @@ How near the tips come decides everything, and no log has it yet (fingers, Exped
 
 Proposed to the rules lane, not built: before the first rope, a hand that comes back open within `lossGrace` and within `catchFirst` of
 a ledge has let go there, and ties. By fingers on Expedition 1: tied at the first attempt 94.8 -> 98.3 %, in time 99.6 -> 100 %.
+
+## Learned from the player (24 December, later)
+
+`TipLesson` (kit) learns how far apart one hand's tips read when they touch, from pinches that are certain: at the tent or a ring, from the lap with
+the eyes on it, or together with the system's. Same 1000 people on Expedition 1, but tips never nearer than **10 to 45 mm**, the tent
+first, one hand in the lap and the other relaxed in every run. In time:
+
+| Pinch | Nothing learned | Learned | After a player with 44 mm, tips 8-25 mm |
+|---|---|---|---|
+| fingers | 64.2% | **97.5%** | 100.0% |
+| both at once | 71.8% | **96.4%** | 99.6% |
+| look, pinch in the lap | 50.5% | **88.8%** | 97.8% |
+| system's pinch | 94.5% | 94.5% | not run again |
+
+By how near the tips come (fingers): 10-25 mm 100%; 25-30 98.6; 30-35 55.4 -> 94.6; 35-40 3.5 -> 96.5; 40-45 0 -> 93.3. The tent is taken by all
+within a few pinches, 94% within two. **Hands at rest that read closed because of a lesson: none of 1000**, in each way. After another player's 44 mm:
+1 of 1000, for 0.6 s in all. Weak: the lap at 40-45 mm (64.7%) and the lap where the app does not know the eyes (83.0%).

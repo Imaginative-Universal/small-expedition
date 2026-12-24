@@ -31,6 +31,8 @@ internal class Pastime {
     private val entry = FloatArray(N) { -1f }
 
     fun busy(id: Int) = deed[id] != null || entry[id] >= 0f
+    /** Still on the way out of the tent. */
+    fun arriving(id: Int) = entry[id] >= 0f
     fun stood(id: Int) = stood[id]
 
     /** [id] comes out of the tent, whose door is ([dx], [dz]) metres from their place. */

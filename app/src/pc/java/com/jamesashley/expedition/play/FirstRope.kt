@@ -30,7 +30,7 @@ enum class Way { Fingers, System, Both, Lap }
  * One person, by [seed]. From the headset's logs: 82 frames a second, the eye 1.06 m up, and of the owner's 14 pinches that dragged
  * something 3 broke off within 0.17 s ([breaks]). From the lead's brief: noise, losses, tip distance, how far beside. The rest is guessed.
  */
-class Person(seed: Int) {
+class Person(seed: Int, /** The people the first figures were taken with (production/qa/first-rope.md): tips 8-25 mm, hands always open, no tent before the rope. */ val near: Boolean = false) {
     val r = Random(seed * 7919L + 17)
     fun f(a: Float, b: Float) = a + r.nextFloat() * (b - a)
     fun chance(p: Float) = r.nextFloat() < p
@@ -40,9 +40,9 @@ class Person(seed: Int) {
     /** The closest the tips come as the tracker sees them, and open, m. */
     /** Hands seen the last time they played left this lesson (mm), or 0. */
     val before = (System.getenv("LEARNED")?.toFloatOrNull() ?: 0f) / 1000
-    val shut = (System.getenv("SHUT") ?: "10 45").split(' ').let { f(it[0].toFloat() / 1000, it[1].toFloat() / 1000) }; val open = max(f(0.045f, 0.075f), shut + f(0.020f, 0.050f))
+    val shut = (System.getenv("SHUT") ?: if (near) "8 25" else "10 45").split(' ').let { f(it[0].toFloat() / 1000, it[1].toFloat() / 1000) }; val open = if (near) f(0.045f, 0.075f) else max(f(0.045f, 0.075f), shut + f(0.020f, 0.050f))
     /** Apart while the hand hangs relaxed: nearer than when it reaches, never as near as a touch. */
-    val loose = shut + (open - shut) * f(0.4f, 0.9f)
+    val loose = if (near) open else shut + (open - shut) * f(0.4f, 0.9f)
     /** Seconds to close and to open the fingers, and to carry the rope over. */
     val closes = f(0.15f, 0.70f); val opens = f(0.15f, 0.60f); val carries = f(0.6f, 1.8f)
     /** Metres the hand sinks as it lets go; and how much of the way is still to go when the fingers begin to open. */
@@ -107,14 +107,15 @@ private class Kinder(val t: Trek, val tu: Tuning) : Run by t, com.jamesashley.ex
 }
 
 /** How one first rope went. [why]: for each attempt that tied nothing, the cause. */
-class Tried(val who: Person, val took: Boolean, val ties: Int, val seconds: Float, val why: List<String>, val strange: Int, /** Pinches until the tent was taken, 0 never. */ val tent: Int, /** Frames a hand at rest read closed because of a lesson. */ val wrong: Int, /** Metres the main hand was taught, 0 nothing. */ val taught: Float, val story: List<String>)
+class Tried(val who: Person, val took: Boolean, val ties: Int, val seconds: Float, val why: List<String>, val strange: Int, /** Pinches until the tent was taken, 0 never. */ val tent: Int, /** Frames a hand at rest read closed because of a lesson. */ val wrong: Int, /** Metres the main hand was taught, 0 nothing. */ val taught: Float,
+    /** Not wanted by anybody: pulls begun before or between the attempts or by the resting hand; ropes to a ledge not meant; then, with nobody wanting a rope for 20 s, pulls with the hand in the lap, pulls with it at the ledges, ropes tied. */ val unwanted: IntArray, val story: List<String>)
 
 private val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").let { it.isAccessible = true; it.get(null) as sun.misc.Unsafe }
 @Suppress("UNCHECKED_CAST") private fun <T> blank(c: Class<T>): T = unsafe.allocateInstance(c) as T
 
 /** [seed]'s first rope on [home] with its [rock]; [limit] seconds of trying. [story]: tell it line by line. */
-fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f, story: Boolean = false, tu: Tuning = Tuning()): Tried {
-    val p = Person(seed); val told = ArrayList<String>(); val fps = 82f
+fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f, story: Boolean = false, tu: Tuning = Tuning(), near: Boolean = false): Tried {
+    val p = Person(seed, near); val told = ArrayList<String>(); val fps = 82f
     val eye0 = P3(0f, 1.06f + p.f(-0.08f, 0.12f), 0f)
     // Where the placer puts it, and where a hand does: near and far, on a table lower or higher than it would like.
     val far = p.f(Camps.NEAR, 0.85f); val side = p.f(-0.4f, 0.4f); val top = p.chance(0.5f)
@@ -158,6 +159,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     Log.lines.set(if (story) ArrayList() else null)
     fun say(s: String) { if (story) told.add("%6.2f %s".format(clock, s)) }
 
+    val un = IntArray(5); var wants = false; var idle0 = 0; var goal: Anchor? = null
     var things = 0; var least = 9f
     fun frame() {
         val dt = (1f / fps) * p.f(0.8f, 1.25f); clock += dt; ctx.time += dt
@@ -184,11 +186,11 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         for (e in events) when (e) {
             is Event.Grabbed -> { say("took ${e.target}"); took = e.target.name }
             is Event.DryClick -> { say("a dry click"); dryAt = clock }
-            is Event.Tied -> { val r = run.ropes.first { it.id == e.rope }; say("tied ${r.a.key} to ${r.b.key} (${e.tie}${if (e.steep) ", steep" else ""})"); tied = true; tiedTo = r.b }
+            is Event.Tied -> { val r = run.ropes.first { it.id == e.rope }; say("tied ${r.a.key} to ${r.b.key} (${e.tie}${if (e.steep) ", steep" else ""})"); tied = true; tiedTo = r.b; if (idle0 > 0) un[4]++ else if (goal == null || r.b !== goal && r.a !== goal) un[1]++ }
             is Event.Recoiled -> say("sprang back")
             else -> {}
         }
-        run.pull?.let { if (lastPull !== it) { lastPull = it; if (it.hand == other && !sys) { strange++; say("the resting hand pulls from ${it.from.key}") } } }
+        run.pull?.let { if (lastPull !== it) { lastPull = it; if (idle0 > 0) un[1 + idle0]++ else if (!wants || it.hand == other && !sys) un[0]++; if (it.hand == other && !sys) { strange++; say("the resting hand pulls from ${it.from.key}") } } }
         if (last[main]?.closed == true || sys && ctx.pinch.down) { if (!closedSeen) say("reads closed, tips %.0f mm".format(trackers[main].reader.gap * 1000)); closedSeen = true; openedAt = -1f } else if (closedSeen && last[main] != null && openedAt < 0f) { openedAt = clock; say("reads open again") }
     }
     fun soft(k: Float) = k.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
@@ -208,9 +210,9 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     // ---- what the person does
     put(hand, gap)
     // The tent first, the first pinch of the game: taken, carried a little, let go. The hand hangs relaxed until then.
-    val look1 = clock + p.f(1f, 3f); while (clock < look1) frame()
+    if (!near) { val look1 = clock + p.f(1f, 3f); while (clock < look1) frame() }
     var tents = 0; var tries = 0
-    while (tents == 0 && tries < 12) {
+    while (!near && tents == 0 && tries < 12) {
         tries++; things = 0; least = 9f; rests = false; busy = true; val shut = (p.shut + p.f(-0.002f, 0.002f)).coerceAtLeast(0.006f); val g0 = gap; gaze = placer.tent
         val at = if (way == Way.Lap) lap else p.beside(placer.tent, eye0, 0.9f.pow(tries)); val start = hand; val reach = p.f(0.6f, 1.2f); var s = clock; var pressed = false
         say("tent, attempt $tries: tips will be %.0f mm apart, open %.0f, relaxed %.0f".format(shut * 1000, p.open * 1000, p.loose * 1000))
@@ -232,11 +234,12 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     while (clock - t0 < limit && ties == 0 && why.size < 8) {
         // Nothing to tie just now (they walk): watches until there is.
         val idle = clock; while (run.todo == null && clock < idle + 12f) frame()
-        val (from: Anchor, to: Anchor) = (if (third) run.anchors.firstOrNull { it.key == "turret" }?.let { a -> run.anchors.firstOrNull { it.key == "knob" }?.let { a to it } } else run.todo) ?: return Tried(p, first, 0, clock - t0, why + "nothing to tie", strange, tents, trackers.sumOf { it.wrong }, trackers[main].reader.lesson.touch, told)
+        val (from: Anchor, to: Anchor) = (if (third) run.anchors.firstOrNull { it.key == "turret" }?.let { a -> run.anchors.firstOrNull { it.key == "knob" }?.let { a to it } } else run.todo) ?: return Tried(p, first, 0, clock - t0, why + "nothing to tie", strange, tents, trackers.sumOf { it.wrong }, trackers[main].reader.lesson.touch, un, told)
         // The ring is 12 mm wide and stands on the anchor (tie_ring.sxm); the coil is three times that and lies beside it (PeakView, COIL_U
         // and COIL_V): some take hold of the rope they see, at least at first.
         val o0 = level.ledges.firstOrNull { it.key == from.key }?.out ?: P3(0f, 0f, 1f); val up = P3(0f, 0.007f, 0f)
         val ring = from.at + (if (p.coil && why.size < 2 && run.coilOn === from) P3(o0.z * 0.062f - o0.x * 0.036f, 0.008f, -o0.x * 0.062f - o0.z * 0.036f) else up); val there = to.at + up
+        wants = true; goal = to
         took = null; tied = false; tiedTo = null; closedSeen = false; openedAt = -1f; met = true; broke = false; val sg = strange; val a0 = clock
         say("attempt ${why.size + 1}: ${from.key} to ${to.key}, tips will be %.0f mm apart, noise %.1f mm".format(p.shut * 1000, p.noise * 1000))
         // Reach: the eyes go first; the fingers may begin to close before the hand is there.
@@ -274,9 +277,14 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
             say("-> $cause"); why.add(cause)
             // Sees it, opens, and tries again with more care.
             lift(); s = clock; val g0 = gap; while (clock < s + p.f(0.5f, 1.1f)) { frame(); gap = g0 + (p.open - g0) * soft((clock - s) / p.opens); put(hand, gap) }
-            busy = false; k *= 0.8f
+            busy = false; wants = false; k *= 0.8f
         }
     }
+    // Nobody wants a rope now: ten seconds with the hand relaxed in the lap and the eyes going over the ledges, ten with it hanging about at them.
+    val took0 = clock - t0; wants = false; busy = false; lift(); val easy = p.shut + (p.open - p.shut) * 0.65f
+    for (part in 1..2) { val end = clock + 10f
+        while (clock < end) { val a = run.anchors[p.r.nextInt(run.anchors.size)].at; gaze = a; val from0 = hand; val g0 = gap; val to0 = if (part == 1) lap else p.beside(a, eye0, 1f); val s = clock; val stay = p.f(1f, 2.5f)
+            while (clock < s + stay) { if (run.pull == null) idle0 = part; frame(); val q = soft((clock - s) / 0.8f); hand = from0 + (to0 - from0) * q; gap = g0 + (easy - g0) * q; put(hand, gap) } } }
     trackers.forEach { if (it.first != "") told.add(it.first) }
-    return Tried(p, first, ties, clock - t0, why, strange, tents, trackers.sumOf { it.wrong }, trackers[main].reader.lesson.touch, told)
+    return Tried(p, first, ties, took0, why, strange, tents, trackers.sumOf { it.wrong }, trackers[main].reader.lesson.touch, un, told)
 }

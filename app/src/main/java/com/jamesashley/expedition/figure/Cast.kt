@@ -32,6 +32,12 @@ class Cast(rigs: List<Rig>) {
     val answering: Int get() = notice.waver
     /** Seconds since Hob was found, while all stands still for him; else -1. For logs, pictures and sound. */
     val meetT: Float get() = meeting.t
+    private val tales = Tales(); private val arriving: (Int) -> Boolean = { pastime.arriving(it) }; private var side = 0f
+    /** The part [id] plays in a small story of this expedition, or null, and for how long, s; who wears the cap, -1 nobody, and whether it is in the air. For logs, pictures and sound. */
+    fun tale(id: Int): Deed? = if (id < Tales.N && tales.on[id]) tales.deed[id] else null
+    fun taleT(id: Int): Float = if (id < Tales.N && tales.on[id]) tales.since[id] else 0f
+    val capOn: Int get() = tales.wearer
+    val capFlies: Boolean get() = tales.air >= 0f
     private var wind = 0f; private var clock = 0f; private var helper = -1; private var helped = -1; private var meet: P3? = null
     private val lean = Lean()
     /** Seconds since the summit was won. */
@@ -55,18 +61,19 @@ class Cast(rigs: List<Rig>) {
     fun step(run: Run, dt: Float, eyeX: Float, eyeY: Float, eyeZ: Float, fade: Float = 1f) {
         clock += dt; eyeH = eyeY
         val gust = run.gust; val hover = run.hover; val steady = run.palm?.steady ?: 1f; val all = run.climbers
-        val force = when (gust.stage) { GustStage.Blow -> 0.35f + 0.35f * gust.strength; GustStage.Warn -> 0.14f; else -> 0f }
+        val force = when (gust.stage) { GustStage.Blow -> 0.35f + 0.35f * gust.strength; GustStage.Warn -> 0.12f + 0.26f * soft(gust.clock / 0.7f); else -> 0f }
         // Side -1 blows from the left, so toward the right as the player looks.
         wind += (-gust.side * force - wind) * (dt / 0.35f).coerceAtMost(1f)
+        ledges = run.anchors; if (rowOf !== run.level) middle(run)
         hand(all)
         lean.begin(P3(eyeX, eyeY, eyeZ)); for (i in all.indices) if (all[i].state != ClimberState.Tent) lean.near(all[i].at); lean.end(dt)
         val won = run.result?.takeIf { !it.dusk }; party = if (won != null) party + dt else 0f; val load = run.basket
-        idle(run, dt, eyeX, eyeZ); if (!spotted) spot(run, eyeX, eyeZ); meeting.step(run, dt, eyeX, eyeZ, figures); if (won != null) end(run, won, dt, eyeX, eyeZ) else finale = null
+        tales.step(run, dt, eyeX, eyeZ, figures, player, meeting.away, arriving); idle(run, dt, eyeX, eyeZ); if (!spotted) spot(run, eyeX, eyeZ); meeting.step(run, dt, eyeX, eyeZ, figures); if (won != null) end(run, won, dt, eyeX, eyeZ) else finale = null
         ride(run, dt, eyeX, eyeY, eyeZ); greet(run, dt, eyeX, eyeY, eyeZ)
         for (i in all.indices) {
             val c = all[i]; val f = figures.getOrNull(c.id) ?: continue
             f.follow(c); spend(f, c.id); meet(f, c, eyeX, eyeZ); val aboard = won != null && run.palm != null && c.state == ClimberState.Ride
-            if (aboard && (steady > 0.6f || f.state == ClimberState.Wait && steady > 0.4f)) sits(f, c); f.fade = fade; f.steady = steady; f.windy = gust.stage != GustStage.None
+            if (aboard && (steady > 0.6f || f.state == ClimberState.Wait && steady > 0.4f)) sits(f, c); f.fade = fade; f.steady = steady; f.windy = gust.stage == GustStage.Blow || gust.stage == GustStage.Warn && gust.clock > feels(c, gust.side, eyeX, eyeZ)
             // Across the player's view, whichever way they stand to the mountain.
             val dx = c.at.x - eyeX; val dz = c.at.z - eyeZ; val l = kotlin.math.sqrt(dx * dx + dz * dz).coerceAtLeast(0.05f)
             f.windX = -dz / l * wind; f.windZ = dx / l * wind
@@ -75,9 +82,12 @@ class Cast(rigs: List<Rig>) {
             f.hauling = load != null && pulls(load, c); if (load != null) f.hauled = load.up
             f.glad = won != null && won.there.getOrElse(c.id) { false }
             val fin = finale; if (fin != null) { if (fin.sad) f.glad = false; play(fin, f, c) }
-            if (f.windy || f.crack > 0f || f.hauling || f.glad) stop(f, c)
+            // At the first sign of a gust, not only once they feel it.
+            if (f.windy || gust.stage != GustStage.None && finale == null || f.crack > 0f || f.hauling || f.glad) stop(f, c)
             if (f.glad && (fin == null || !fin.quiet && fin.over > 0f) && turn(all, c, dx / l, dz / l, eyeX, eyeZ)) f.cheer = 1f
-            carried(f, c); f.touch = null; if (c.id < Notice.N) answer(f, c.id)
+            tell(f, c, won != null); carried(f, c); f.touch = null; if (c.id < Notice.N) answer(f, c.id); if (f.thumb) { f.touch = tales.thanks; f.gazing = tales.thanks }
+            // After the cap: who had it, and who will.
+            val fly = tales.flies; if (fly != null && (c.id == tales.wearer || c.id == tales.catcher)) { f.gazing = fly; if (c.id == tales.catcher && tales.near) f.touch = fly }
             f.hover = hover != null && hover.target == Target.Climber && hover.id == c.id
             f.friend = friend(all, c)
             f.help = if (c.id == helper || c.id == helped) meet else null
@@ -89,6 +99,28 @@ class Cast(rigs: List<Rig>) {
         for (f in figures) { var there = false; for (i in all.indices) if (all[i].id == f.id) there = true; if (!there) { f.state = ClimberState.Tent; f.step(dt, eyeX, eyeY, eyeZ) } }
     }
 
+    /** Seconds into the warning at which the wind is seen on [c]: it comes across the mountain, one after the other, and the scarves are out before anybody ducks. */
+    private fun feels(c: Climber, from: Int, ex: Float, ez: Float): Float {
+        val x = midRow(c, ex, ez); return 0.75f + (0.25f - x * from).coerceIn(0f, 0.5f) * 1.8f
+    }
+    /** How far to the player's right of the mountain's middle, metres. */
+    private fun midRow(c: Climber, ex: Float, ez: Float): Float { val a = rowX; val b = rowZ; val vx = a - ex; val vz = b - ez; val l = kotlin.math.sqrt(vx * vx + vz * vz).coerceAtLeast(0.05f); return -(vz / l) * (c.at.x - a) + (vx / l) * (c.at.z - b) }
+    private var rowX = 0f; private var rowZ = 0f; private var rowOf: com.jamesashley.expedition.sim.Level? = null
+    private fun middle(run: Run) { val l = run.level ?: return; rowOf = l; rowX = 0f; rowZ = 0f; for (i in l.ledges.indices) { rowX += l.ledges[i].at.x / l.ledges.size; rowZ += l.ledges[i].at.z / l.ledges.size } }
+    /** Hands [f] its part in a story of [Tales], and what stays on it whatever it does: the cap, the fear, the thumb. */
+    private fun tell(f: Figure, c: Climber, won: Boolean) {
+        val n = c.id; f.thumb = false; f.dread = false; f.wild = false; f.slips = tales.slips; f.softly = false; f.cap = 0; if (n >= Tales.N) return; val t = tales
+        if (t.wearer == n) if (t.air < 0f) f.cap = 1 else { f.cap = 2; f.capX = t.cap[0]; f.capY = t.cap[1]; f.capZ = t.cap[2]; f.capSpin = t.spin }
+        if (t.offX[n] != 0f || t.offZ[n] != 0f || t.offY[n] != 0f) { f.shift(t.offX[n], t.offY[n], t.offZ[n]); f.walked += t.walked[n] }
+        if (won) return
+        f.dread = t.dread[n]; f.thumb = t.thumb[n]; f.softly = c.state == ClimberState.Walk && under(c) in 0.01f..0.99f
+        if (t.relief[n] > 0f && !f.windy && f.crack <= 0f && (c.state == ClimberState.Wait || c.state == ClimberState.Walk || c.state == ClimberState.Cheer)) { f.cheer = 1f; f.wild = true }
+        if (t.turned[n]) { f.faceX = t.faceX[n]; f.faceZ = t.faceZ[n] }
+        if (t.wearer == n && t.caught < 0.9f && (c.state == ClimberState.Wait || c.state == ClimberState.Walk)) f.cheer = 1f
+        if (!t.on[n]) return
+        f.state = ClimberState.Wait; f.cheer = 0f; f.wave = 0f; f.pointing = null; f.gazing = null; f.watch = null; f.windy = false; f.crack = 0f; f.hauling = t.hauls[n]
+        f.deed = t.deed[n]; f.deedT = t.since[n]; f.deedN = t.role[n]; f.mateX = t.aimX[n]; f.mateZ = t.aimZ[n]
+    }
     /** Those on the player's hand: from where the rules, or the summit's scene, have them. */
     private fun ride(run: Run, dt: Float, ex: Float, ey: Float, ez: Float) {
         val fin = finale; val scene = fin != null && onPalm; val all = run.climbers
@@ -112,7 +144,7 @@ class Cast(rigs: List<Rig>) {
         if (!calm) { notice.drop(); return }
         idle.fill(false); val rides = aloft.mode == Aboard.None || aloft.mode == Aboard.Ride || aloft.mode == Aboard.Greet
         for (i in all.indices) { val c = all[i]; val n = c.id; if (n >= Notice.N) continue
-            idle[n] = c.rope < 0 && n != helper && n != helped && c.cheer <= 0f && c.wave <= 0f && (c.state == ClimberState.Wait && hint.who != n || c.state == ClimberState.Ride && rides && aloft.on[n] && aloft.deed[n] != Deed.Over) }
+            idle[n] = !(n < Tales.N && (tales.on[n] || tales.relief[n] > 0f)) && c.rope < 0 && n != helper && n != helped && c.cheer <= 0f && c.wave <= 0f && (c.state == ClimberState.Wait && hint.who != n || c.state == ClimberState.Ride && rides && aloft.on[n] && aloft.deed[n] != Deed.Over) }
         notice.step(dt, player, idle, figures, if (palm != null && !palm.wooden && palm.aboard > 0) palm.hand else -1, ex, ey, ez)
     }
     /** Hands [f] its part in that. */
@@ -133,7 +165,7 @@ class Cast(rigs: List<Rig>) {
             val c = all[i]; val n = c.id; if (n >= Pastime.N) continue
             p.x[n] = c.at.x; p.y[n] = c.at.y; p.z[n] = c.at.z
             val f = figures.getOrNull(n) ?: continue
-            p.free[n] = c.state == ClimberState.Wait && c.rope < 0 && c.walked == strides[n] && c.cheer <= 0f && c.wave <= 0f && c.gazing == null && n != helper && n != helped &&
+            p.free[n] = !(n < Tales.N && tales.on[n]) && c.state == ClimberState.Wait && c.rope < 0 && c.walked == strides[n] && c.cheer <= 0f && c.wave <= 0f && c.gazing == null && n != helper && n != helped &&
                 !f.windy && !f.hauling && f.crack <= 0f && !(hover != null && hover.target == Target.Climber && hover.id == n)
             strides[n] = c.walked; if (to == null) to = c.pointing
             // The camp's first seconds: out of the tent's door, one after the other.
@@ -244,9 +276,10 @@ class Cast(rigs: List<Rig>) {
     }
 
     /** How far the ice under them has gone, 0 on anything else. */
-    private fun crack(run: Run, c: Climber): Float {
-        if (c.state != ClimberState.Wait) return 0f
-        val l = run.anchors; for (i in l.indices) { val a = l[i]; if (a.crack <= 0f || kotlin.math.abs(a.at.y - c.at.y) > 0.02f) continue
+    private fun crack(run: Run, c: Climber): Float = if (c.state != ClimberState.Wait) 0f else under(c)
+    private var ledges: List<com.jamesashley.expedition.sim.Anchor> = emptyList()
+    private fun under(c: Climber): Float {
+        val l = ledges; for (i in l.indices) { val a = l[i]; if (a.crack <= 0f || kotlin.math.abs(a.at.y - c.at.y) > 0.02f) continue
             val x = a.at.x - c.at.x; val z = a.at.z - c.at.z; if (x * x + z * z < ON_IT * ON_IT) return a.crack }
         return 0f
     }

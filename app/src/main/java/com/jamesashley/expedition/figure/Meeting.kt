@@ -30,6 +30,8 @@ internal class Meeting {
     var z = 0f; private set
     /** How big those in it are. */
     var size = 1f; private set
+    /** Somebody is in it, or still on the way back from it. */
+    val away: Boolean get() { if (t >= 0f) return true; for (i in 0 until N) if (offX[i] != 0f || offZ[i] != 0f) return true; return false }
     private var wait = 0f; private var whole = 0f; private var topX = 0f; private var topY = 0f; private var topZ = 0f; private var rightX = 1f; private var rightZ = 0f; private var nearX = 0f; private var nearZ = 1f; private var homeX = 0f; private var homeZ = 0f
     private var hugger = -1; private val spot = IntArray(N) { -1 }; private var came = 0; private val seenX = FloatArray(N); private val seenZ = FloatArray(N)
 
