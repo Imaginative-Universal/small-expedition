@@ -1,7 +1,7 @@
 # Story 001: A rope between your fingers
 
 > **Epic**: rope-and-party
-> **Status**: Ready
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Integration
 > **Estimate**: M
@@ -25,10 +25,10 @@
 
 *Word for word from the GDD where numbered; AC-S are the story's own.*
 
-- [ ] AC-11 **[U]** Every row of the worked table: m, L and e within 0.01 (d and h from the table positions), red within 1 point. Coils 0.79 and 1.25.
-- [ ] AC-15 **[U]** Grab order: one case for each step and column of rule 2, plus one with an object at 0.14 m from the hand (hand decides) and at 0.16 m (gaze decides).
-- [ ] AC-16 **[U]** Hand lost for 0.4 s and back closed: the pull goes on. Back open, or lost for 0.6 s: it recoils and the meter is unchanged.
-- [ ] AC-S1a **[A]** The fake hand pinches the coil and pulls: the rope hangs drooping from the camp to the fingers on every frame, loops leave the coil, and letting go in the air makes a peg.
+- [x] AC-11 **[U]** Every row of the worked table: m, L and e within 0.01 (d and h from the table positions), red within 1 point. Coils 0.79 and 1.25.
+- [x] AC-15 **[U]** Grab order: one case for each step and column of rule 2, plus one with an object at 0.14 m from the hand (hand decides) and at 0.16 m (gaze decides).
+- [x] AC-16 **[U]** Hand lost for 0.4 s and back closed: the pull goes on. Back open, or lost for 0.6 s: it recoils and the meter is unchanged.
+- [x] AC-S1a **[A]** The fake hand pinches the coil and pulls: the rope hangs drooping from the camp to the fingers on every frame, loops leave the coil, and letting go in the air makes a peg.
 
 ## Implementation Notes
 
@@ -70,9 +70,20 @@
 - Unit: `app/src/test/java/com/jamesashley/expedition/sim/RopeTest.kt`, `app/src/test/java/com/jamesashley/expedition/sim/GrabTest.kt`: must exist and pass
 - Emulator run with the autoplay steps named in the log, screenshots looked at and kept in `production/qa/evidence/story-001-rope/`
 
-**Status**: [ ] Not yet created
+**Status**: [x] In `production/qa/evidence/story-001-rope/`, app code 79dc523
 
 ## Dependencies
 
 - Depends on: None
 - Unlocks: `production/epics/rope-and-party/story-002-party.md`, `production/epics/rope-and-party/story-003-mountain.md`, `production/epics/rope-and-party/story-008-sound.md`
+
+## Completion Notes
+**Completed**: 2026-12-24
+**Criteria**: 4/4 passing (0 deferred criteria; real hands: pending owner headset review)
+**Deviations**: None
+**Test Evidence**: RopeTest (12) and GrabTest (24), all passing; autoplay steps 1 and 23 in `production/qa/evidence/story-001-rope/log.txt`; pictures 01 to 03, opened
+**Reviewed by**: /code-review (lead-programmer agent, 05:09: CHANGES REQUIRED; its blocking findings fixed before the first run); criteria checked three times by the qa-lead agent
+
+## Calls beyond the design
+- Opening the fingers needs a wider gap than closing them, so that a pinch does not flicker (`kit/platform/Hands.kt`) · kept by the lead, pending owner headset review, 2026-12-24
+- A hand still closed from pressing a panel button grabs nothing on the mountain (`play/Grabber.kt`) · kept by the lead, pending owner headset review, 2026-12-24
