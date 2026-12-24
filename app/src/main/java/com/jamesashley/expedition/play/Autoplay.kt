@@ -69,7 +69,7 @@ class Autoplay(private val game: TheGame) {
 
     /** Each frame of a climb, before its update. */
     fun climb(run: Run, dt: Float) {
-        if (run !== now) { now = run; seen.clear(); yaw0 = ctx.yaw }
+        if (run !== now) { now = run; seen.clear(); yaw0 = 0f }
         if (done) return
         tick(dt); show(dt)
     }

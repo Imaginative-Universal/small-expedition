@@ -37,6 +37,15 @@ class SteepTest {
         p.takeOff(r, .3f); p.wait(1.5f); assertTrue(r in p.run.ropes)
     }
 
+    /** From the code review: the party climbs on from the stone while the way below it is taken away. */
+    @Test fun flag2PlantedButCutOffBelow_theMissingRopesLedgePulses_andTyingItGoesOn() {
+        val p = begun(Phase.Second); p.wait(2.2f); val low = p.tie(p.flag(1), p.stone(2))!!
+        assertTrue(p.until(40f) { p.run.climbers.all { it.rope == -1 && it.at.to(p.stone(2)) < .12f } }); p.takeOff(low); p.wait(.5f); assertFalse(low in p.run.ropes)
+        p.tie(p.stone(2), p.flag(2)); assertTrue(p.until(20f) { p.run.phase == Phase.Third }); assertTrue(p.run.way(3).isEmpty()); p.wait(1f)
+        assertEquals(CueKind.Anchor, p.run.cue!!.kind); assertTrue(p.run.cue!!.at.to(p.flag(1)) < 1e-4f)
+        p.tie(p.flag(1), p.stone(2)); p.frame(); assertFalse(p.run.way(3).isEmpty())
+    }
+
     /** Criterion 20. */
     @Test fun third_emptyRopeCanBeHalvedByAPeg_withinTheCoil_flag2sRopesCannotGo() {
         val p = begun(Phase.Third); val s = p.stone(3); val f = p.flag(3); assertTrue(p.string(3)); val long = p.run.ropes.last(); assertEquals(GustStage.None, p.run.gust.stage); assertTrue(p.run.climbers.none { it.rope == long.id })

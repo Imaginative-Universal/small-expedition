@@ -66,7 +66,7 @@ internal class Prop(mesh: MeshResource, mat: UnlitMaterial, root: Entity) {
 class ClimbView(private val ctx: SceneContext, private val root: Entity) {
     private val knobs = Tuning()
     private val mat = flat()
-    private val eye0 = ctx.eye; private val yaw0 = ctx.yaw
+    private val eye0 = ctx.eye; private val yaw0 = 0f // the climb's heading (Climb.build)
     private val live = Live(CAP, eye0, yaw0)
     private lateinit var moving: Solids
     private lateinit var still: Solids

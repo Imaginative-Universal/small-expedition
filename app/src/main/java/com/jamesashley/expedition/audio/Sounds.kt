@@ -110,7 +110,7 @@ class Sounds(private val ctx: SceneContext) {
     }
 
     private fun begin(run: Run) {
-        seen = run; clock = 0f; baseYaw = ctx.yaw
+        seen = run; clock = 0f; baseYaw = 0f
         pulling = false; wasTaut = false; speed = 0f; creakIn = 0f; stepIn = 0f
         trodden.fill(0f); callAt.fill(0f)
         for (l in later) l.due = -1f

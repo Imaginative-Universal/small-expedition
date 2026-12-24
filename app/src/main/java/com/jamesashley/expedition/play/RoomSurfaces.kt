@@ -19,12 +19,14 @@ import kotlin.math.sqrt
 class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
     private var room: RoomSource? = null
     private var said = ""
+    private var begun = 0f
     /** Samples within reach of [several]'s question, and their squared distances. */
     private var ids = IntArray(4096)
     private var far = FloatArray(4096)
 
     /** Starts the scan. The kit samples its first room on this thread (about 0.14 s): call it while a scene loads. */
     fun start() {
+        begun = ctx.time
         val r = RoomSource(ctx)
         runCatching { r.start() }.onSuccess { room = r }
             .onFailure { Log.w(Kit.TAG, "surfaces: no room ($it)"); runCatching { r.stop() } }
@@ -32,6 +34,11 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
     }
     /** Takes a better room when one has been sampled (on the kit's worker thread). */
     fun poll(dt: Float) { val r = room ?: return; r.poll(dt); say() }
+    /** Waits for the scan mesh, the only source with tops to stand on, but no later than [WAIT] s after [start]. */
+    suspend fun settle() {
+        while (room != null && source != SCAN && ctx.time - begun < WAIT) kotlinx.coroutines.delay(50)
+        Log.i(Kit.TAG, "surfaces: the climb starts on $source, %.1f s after the scan began".format(ctx.time - begun))
+    }
     fun stop() { room?.stop(); room = null }
 
     override val source: String get() = room?.room?.source ?: "none"
@@ -156,6 +163,7 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
     }
 
     private companion object {
+        const val SCAN = "scan mesh"; const val WAIT = 5f
         const val MADE_UP = "virtual room"; const val WALLS = "wall planes"
         /** 40,000 samples over about 100 m2 lie some 2.5 cm from any point of a surface, rarely over 6. */
         const val ASIDE = 0.06f

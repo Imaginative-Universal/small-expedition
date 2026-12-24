@@ -155,6 +155,8 @@ class Expedition(private val surfaces: Surfaces, eye: P3, yaw: Float, seed: Int,
             val r = w.ropes[i]; if (!r.leaving || party.tugging(r) != null) continue
             for (h in hands) if (h.cord === r) letGo(h)
             val at = r.at(0.5f); w.untie(r); w.events.add(if (r.recoil) Event.Recoiled(at) else Event.TakenBack(at)); tidy()
+            // The lesson starts again with its hints and its wide catch when its only rope has gone (rule 13).
+            if (w.ropes.isEmpty() && w.flags[1]?.planted != true) tied = false
         }
     }
 
@@ -179,6 +181,8 @@ class Expedition(private val surfaces: Surfaces, eye: P3, yaw: Float, seed: Int,
         h.at = at; h.from = at; h.tracked = true; h.closed = true; h.lost = 0f; h.back = false; idle = 0f; ghostHand = false
         if (w.phase == Phase.Done) return Grab.Nothing
         val kind = pick(at, eye, look)
+        // Fingers on an anchor win over a rope the other hand pulls from afar: a resting fist can read as a pinch.
+        pulling?.let { if (kind == Target.Anchor && !pickFar && it.far && it.hand != hand) recoil() }
         // A climber in the fingers waves, whatever else the pinch takes: a coil or a ledge is nearly always near (rule 16).
         val greeted = if (kind == Target.Climber) false else greet(at)
         if (kind == Target.Rope) {
@@ -486,6 +490,8 @@ class Expedition(private val surfaces: Surfaces, eye: P3, yaw: Float, seed: Int,
         val one = w.flags[1]
         if (ghostHand && !tied && pulling == null && one != null) return cue(CueKind.GhostHand, w.coilOn.at, one.at)
         weather.lesson?.let { if (!it.steady) return cue(CueKind.Rope, restAt(it, 0.5f), null) }
+        // Flag 2 stands but the way up to it was taken away below: that is where a rope is missing.
+        if (w.flags[2]?.planted == true && w.flags[3] == null && one != null) return cue(CueKind.Anchor, one.at, null)
         for (c in party.all) if (c.stray >= tu.strayPulse) c.ledge?.let { return cue(CueKind.Anchor, it.at, null) }
         return if (!tied && pulling == null && w.phase == Phase.First) cue(CueKind.Coil, w.coilOn.at, null) else null
     }

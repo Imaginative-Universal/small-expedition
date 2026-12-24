@@ -13,7 +13,8 @@ PKG=com.jamesashley.expedition
 APK=$ROOT/app/build/outputs/apk/debug/app-debug.apk
 L=/d/Source/Repos/.emu-lock
 TAG="expedition-pico: check $(date '+%F %H:%M')"
-until [ -z "$(cat $L)" ]; do echo "lock held: $(cat $L)"; sleep 20; done
+W0=$(date +%s); H=""; until [ -z "$(cat $L)" ]; do [ "$(cat $L)" = "$H" ] || { H=$(cat $L); echo "lock held: $H"; }; sleep 2; done
+echo "lock waited: $(( $(date +%s) - W0 )) s"
 printf '%s\n' "$TAG" > $L; sleep 1
 [ "$(cat $L)" = "$TAG" ] || { echo "lost the lock race"; exit 1; }
 release() { adb -s emulator-5554 shell am force-stop $PKG >/dev/null 2>&1; pico-cli emulator stop >/dev/null 2>&1; [ "$(cat $L)" = "$TAG" ] && : > $L; echo "released"; }

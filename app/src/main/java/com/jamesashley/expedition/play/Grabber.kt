@@ -46,7 +46,7 @@ class Grabber(private val ctx: SceneContext) {
                 // Still closed from pressing Begin, Restart or Resume: not meant for the mountain.
                 if (back && !down[k]) spent[k] = true
                 if (!down[k] && !spent[k]) {
-                    if (onPanel(to, p.point)) { spent[k] = true; Log.i(Kit.TAG, "grab: hand $k pinched on a panel, ignored") }
+                    if (!atSomething(to, k, at) && onPanel(to, p.point)) { spent[k] = true; Log.i(Kit.TAG, "grab: hand $k pinched on a panel, ignored") }
                     else { down[k] = true; to.grab(k, at, eye, look) }
                 }
                 to.move(k, at, eye, look)
@@ -61,6 +61,12 @@ class Grabber(private val ctx: SceneContext) {
             lost[k] = false
         }
         if (ctx.time - said >= 1f || ctx.time < said) { said = ctx.time; note(to, eye, look) }
+    }
+
+    /** The fingers are at something of the mountain: that wins over a panel the eyes happen to cross behind it. */
+    private fun atSomething(to: Hands, k: Int, at: P3): Boolean {
+        val h = (to as? Run)?.hover ?: return false
+        return h.hand == k && h.at.to(at) <= REACH
     }
 
     /**
@@ -86,7 +92,7 @@ class Grabber(private val ctx: SceneContext) {
 
     private fun off(eye: P3, look: P3, at: P3) = Math.toDegrees(acos((look.unit() dot (at - eye).unit()).coerceIn(-1f, 1f)).toDouble())
 
-    private companion object { const val PAUSED = 0.15f }
+    private companion object { const val PAUSED = 0.15f; val REACH = com.jamesashley.expedition.sim.Tuning().handZone }
 }
 
 /**

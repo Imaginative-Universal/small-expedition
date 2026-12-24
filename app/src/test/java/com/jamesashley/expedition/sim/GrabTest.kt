@@ -95,6 +95,12 @@ class GrabTest {
         assertEquals(Grab.Pull, p.pinch(c.at)); assertTrue(c.wave > 0f || p.run.climbers.any { it.wave > 0f }); p.frame(); assertEquals(1, p.all<Event.Waved>().size)
     }
 
+    @Test fun restingFistPullsFromAfar_theWorkingHandTakesOver() {
+        val p = begun(Phase.Second); p.wait(.5f); p.rest(0); p.lookAt(p.flag(1)); assertEquals(Grab.Pull, p.grab(0)); p.wait(.3f); assertTrue(p.run.pull!!.far)
+        p.at[1] = p.camp; assertEquals(Grab.Pull, p.grab(1)); assertEquals(1, p.run.pull!!.hand); assertFalse(p.run.pull!!.far)
+        p.release(0); p.frame(); assertNotNull(p.run.pull); assertEquals(1, p.run.pull!!.hand)
+    }
+
     // ---- criterion 16 ----
 
     private fun lostInAPull(s: Float): Player {
