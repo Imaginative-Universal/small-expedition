@@ -148,6 +148,12 @@ class SceneContext(val context: Context, val root: Entity, val sfx: Sfx, val wal
     /** True while either hand is faked this frame. */
     var faking = false
         internal set
+    /**
+     * Set this to a direction (root frame) to drive the gaze synthetically: the host puts it in [look] on the next frame,
+     * after the head is read, as if the eyes had looked there. Set it every frame in autoplay(): the emulator reports eyes
+     * but its gaze is fixed straight ahead. Null: the real gaze.
+     */
+    var fakeLook: Vector3? = null
     /** Whether [look] is the real eyes this frame (else the head's forward line). */
     var lookFromEyes = false
         internal set
@@ -159,9 +165,19 @@ class SceneContext(val context: Context, val root: Entity, val sfx: Sfx, val wal
 
     /** Shows panel [id] at [at] (root frame) turned to face the player, or hides it when [at] is null. */
     fun show(id: String, at: Vector3?, scale: Float = 1f) {
-        val e = panelOf(id) ?: return
-        if (at == null) e.move(PARKED) else e.move(at, facing(at), scale)
+        if (at == null) placed.remove(id) else placed[id] = at to scale
+        put(id)
     }
+
+    private val placed = HashMap<String, Pair<Vector3, Float>>()
+    private fun put(id: String) {
+        val e = panelOf(id) ?: return
+        val p = placed[id]
+        if (p == null || (away && !id.startsWith("kit."))) e.move(PARKED) else e.move(p.first, facing(p.first), p.second)
+    }
+    /** While the menu is open the scene's own panels stand aside, so none covers it. */
+    internal var away = false
+        set(v) { if (field != v) { field = v; placed.keys.toList().forEach(::put) } }
 
     /** The rotation that turns a panel or display at [at] to face the eye (yaw only). */
     fun facing(at: Vector3): Quat = yawQuat(atan2(eye.x - at.x, eye.z - at.z))
@@ -203,9 +219,11 @@ private fun Host(make: () -> FuiScene) {
     val stageYaw = remember { floatArrayOf(0f) }
     val dragging = remember { booleanArrayOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var ask by remember { mutableStateOf("") } // "restart" or "quit": asked before it is done, a pinch can land on the wrong button
     var ready by remember { mutableStateOf(false) }
     val ctxHolder = remember { arrayOfNulls<SceneContext>(1) }
     val fakeJoints = remember { arrayOfNulls<Vector3>(52) }
+    val fakeClosed = remember { booleanArrayOf(false, false) }
 
     fun quit() {
         Log.i(Kit.TAG, "quit")
@@ -241,11 +259,16 @@ private fun Host(make: () -> FuiScene) {
             },
         attachments = {
             // A scene's panels draw only once its context exists (they may read ctx while composing).
-            for (p in scene.panels) AttachmentPanel(p.id, size = p.hDp?.let { px(p.wDp, it) }) { KitTheme { if (ready) p.content() } }
-            AttachmentPanel(MENU_BTN, size = px(580, 70)) { KitTheme { if (!menuOpen) MenuButton({ menuOpen = true }, { Save.reset(); Kit.generation++ }, ::quit) } }
-            AttachmentPanel(MENU, size = px(560, 420)) {
+            for (p in scene.panels) AttachmentPanel(p.id, size = p.hDp?.let { px(p.wDp, it) }) { Press.Panel(p.id); KitTheme { if (ready) p.content() } }
+            AttachmentPanel(MENU_BTN, size = px(640, 80)) { KitTheme { if (!menuOpen) MenuButton({ menuOpen = true }, { ask = "restart"; menuOpen = true }, { ask = "quit"; menuOpen = true }) } }
+            // Three panels, always composed and parked out of sight: one made or changed as it opened came up a second late.
+            AttachmentPanel(MENU, size = px(560, 420)) { KitTheme { MenuPanel(scene, close = { menuOpen = false }, restart = { ask = "restart" }, quit = { ask = "quit" }) } }
+            for (what in listOf("restart", "quit")) AttachmentPanel("$MENU.$what", size = px(560, 420)) {
                 KitTheme {
-                    if (menuOpen) MenuPanel(scene, close = { menuOpen = false }, restart = { Save.reset(); Kit.generation++ }, quit = ::quit)
+                    AskPanel(what, no = { ask = ""; menuOpen = false }, yes = {
+                        Log.i(Kit.TAG, "menu: $what")
+                        if (what == "quit") quit() else { Save.reset(); Kit.generation++ }
+                    })
                 }
             }
         },
@@ -270,7 +293,7 @@ private fun Host(make: () -> FuiScene) {
                     stageYaw[0] = launchHead.yaw
                 }
                 ctx.eye = Vector3(0f, ctx.eyeHeight, 0f)
-                for (id in scene.panels.map { it.id } + listOf(MENU_BTN, MENU)) {
+                for (id in scene.panels.map { it.id } + listOf(MENU_BTN, MENU, "$MENU.restart", "$MENU.quit")) {
                     attachments.entity(id)?.let { e -> root.addChild(e.place(PARKED)); panels[id] = e }
                 }
                 ctx.autoplay = ctx.flag("autoplay")
@@ -284,6 +307,7 @@ private fun Host(make: () -> FuiScene) {
                 var updSum = 0L; var updMax = 0L; var updN = 0 // what the scene's own update costs, in ns
                 var last = System.nanoTime()
                 var floorFound = false
+                var menuAt = Vector3(0f, 0f, 0f)
                 while (true) {
                     // Aim at the headset's 90 Hz: wait only for what the last update left of its 11 ms. (Bridge's fix: a flat
                     // delay(16) plus the work gave 48 updates a second on the headset.)
@@ -303,6 +327,7 @@ private fun Host(make: () -> FuiScene) {
                         ctx.lookFromEyes = head.fromEyes
                         ctx.yaw = head.yaw
                     }
+                    ctx.fakeLook?.let { ctx.look = it; ctx.lookFromEyes = true } // outside the block: read can return false
                     if (!floorFound) runCatching { walls.floor(root) }.getOrNull()?.let { ctx.floor = it; floorFound = true; Log.i(Kit.TAG, "floor: %.2f".format(it)) }
                     hands.skeleton = ctx.skeleton
                     val real = hands.read(root, dt)
@@ -325,12 +350,18 @@ private fun Host(make: () -> FuiScene) {
                         val ps = ctx.poses[k]
                         val tip = ps.indexTip; val th = ps.thumbTip
                         ctx.tips[k] = tip
+                        // The real hand's hysteresis (Hands.kt), so autoplay tests the rule that ships.
+                        fakeClosed[k] = if (fakeClosed[k]) ps.pinch[0] > Hands.OPENS else ps.pinch[0] > Hands.CLOSES
                         pinches[k] = if (tip == null || th == null) null else
-                            Hands.Pinch(Vector3((tip.x + th.x) / 2, (tip.y + th.y) / 2, (tip.z + th.z) / 2), ps.pinch[0] > 0.8f, ps.pinch[0] > 0.9f)
+                            Hands.Pinch(Vector3((tip.x + th.x) / 2, (tip.y + th.y) / 2, (tip.z + th.z) / 2), fakeClosed[k], fakeClosed[k] && ps.pinch[0] > 0.75f)
                     }
                     // The menu button stands low on the left, in the room (not head-locked), where the player faced at launch.
-                    ctx.show(MENU_BTN, if (menuOpen) null else Vector3(-0.55f, ctx.eyeHeight - 0.62f, -0.75f))
-                    ctx.show(MENU, if (menuOpen) Vector3(ctx.eye.x - sin(ctx.yaw) * 0.9f, ctx.eyeHeight - 0.1f, ctx.eye.z - cos(ctx.yaw) * 0.9f) else null)
+                    ctx.show(MENU_BTN, if (menuOpen) null else Vector3(-0.74f, ctx.eyeHeight - 0.55f, -0.58f))
+                    // The menu opens ahead of the face, nearer than anything a game shows, and stays where it opened.
+                    if (menuOpen && !ctx.away) menuAt = Vector3(ctx.eye.x - sin(ctx.yaw) * 0.62f, ctx.eyeHeight - 0.08f, ctx.eye.z - cos(ctx.yaw) * 0.62f)
+                    for (what in listOf("", "restart", "quit")) ctx.show(if (what == "") MENU else "$MENU.$what", if (menuOpen && ask == what) menuAt else null, 0.8f)
+                    ctx.away = menuOpen
+                    if (Kit.paused != menuOpen) { if (menuOpen) sfx.pauseAll() else sfx.resumeAll() } // loops would play on under the menu
                     Kit.paused = menuOpen
                     if (!menuOpen) {
                         runCatching {
@@ -353,42 +384,56 @@ private fun Host(make: () -> FuiScene) {
     )
 }
 
-/** Always in view, low on the left: the menu, Restart (back to first launch) and Quit (one press each). */
+/** Always in view, low on the left: the menu, Restart (back to first launch) and Quit; the last two ask first. */
 @Composable
 private fun MenuButton(open: () -> Unit, restart: () -> Unit, quit: () -> Unit) {
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = open, modifier = Modifier.width(180.dp).height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Ink.TintLow, contentColor = Ink.Cyan),
-        ) { Text("≡  " + t("Menu", "菜单"), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-        Button(onClick = restart, modifier = Modifier.width(180.dp).height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Ink.TintLow, contentColor = Ink.Text),
-        ) { Text("↺  " + t("Restart", "重新开始"), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-        Button(onClick = quit, modifier = Modifier.width(180.dp).height(56.dp),
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        // Quit is farthest from the middle of the view and Menu nearest: looking ahead, only the bar's right end shows.
+        Button(onClick = quit, modifier = Modifier.pressName("quit").width(180.dp).height(68.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Ink.TintLow, contentColor = Ink.Red),
         ) { Text("✕  " + t("Quit", "退出"), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        Button(onClick = restart, modifier = Modifier.pressName("restart").width(180.dp).height(68.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Ink.TintLow, contentColor = Ink.Text),
+        ) { Text("↺  " + t("Restart", "重新开始"), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+        Button(onClick = open, modifier = Modifier.pressName("menu").width(180.dp).height(68.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Ink.TintLow, contentColor = Ink.Cyan),
+        ) { Text("≡  " + t("Menu", "菜单"), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
 @Composable
 private fun MenuPanel(scene: FuiScene, close: () -> Unit, restart: () -> Unit, quit: () -> Unit) {
-    @Suppress("UNUSED_VARIABLE") val tick = Kit.tick
-    Plate(Modifier.fillMaxSize()) {
+    Plate(Modifier.fillMaxSize(), opens = false) {
         Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(t(scene.title, scene.titleZh).uppercase(), fontSize = 30.sp, fontFamily = Display, fontWeight = FontWeight.Bold, color = Ink.Cyan, letterSpacing = 4.sp)
             Choice(t("Resume", "继续"), true, Modifier.width(480.dp)) { close() }
             // English only: this is a contest entry, judged in English (owner, 2026-12-20). No language choice.
             Row(Modifier.width(480.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Choice(t("Restart", "重新开始"), false, Modifier.weight(1f)) { close(); restart() }
+                Choice(t("Restart", "重新开始"), false, Modifier.weight(1f)) { restart() }
                 Choice(t("Quit", "退出"), false, Modifier.weight(1f), tone = Ink.Red) { quit() }
             }
         }
     }
 }
 
+/** Before Restart or Quit is done. The safe answer is the large one. */
 @Composable
-private fun Choice(label: String, on: Boolean, modifier: Modifier = Modifier, tone: androidx.compose.ui.graphics.Color = Ink.Text, act: () -> Unit) {
+private fun AskPanel(what: String, no: () -> Unit, yes: () -> Unit) {
+    val quit = what == "quit"
+    Plate(Modifier.fillMaxSize(), opens = false) {
+        Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically)) {
+            Text(if (quit) "QUIT THE GAME?" else "START AGAIN?", fontSize = 30.sp, fontFamily = Display, fontWeight = FontWeight.Bold, color = Ink.Cyan, letterSpacing = 4.sp)
+            Text(if (quit) "The party will be here when you come back." else "The party goes back to the camp.", fontSize = 20.sp, color = Ink.Text2)
+            Choice("Keep playing", true, Modifier.width(480.dp), "$what/") { no() }
+            Choice(if (quit) "Quit" else "Restart", false, Modifier.width(480.dp), "$what/", tone = Ink.Red) { yes() }
+        }
+    }
+}
+
+@Composable
+private fun Choice(label: String, on: Boolean, modifier: Modifier = Modifier, press: String = "", tone: androidx.compose.ui.graphics.Color = Ink.Text, act: () -> Unit) {
     Button(
-        onClick = act, modifier = modifier.height(56.dp),
+        onClick = act, modifier = modifier.pressName("menu/$press$label").height(68.dp),
         colors = if (on) ButtonDefaults.buttonColors(containerColor = Ink.Cyan, contentColor = Ink.Ground)
         else ButtonDefaults.buttonColors(containerColor = Ink.Raised, contentColor = tone),
     ) { Text(label, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1) }

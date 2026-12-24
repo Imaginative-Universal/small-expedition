@@ -51,6 +51,9 @@ class Hands(private val context: Context) {
     private var clock = 0f
     private var said = ""
     private val closed = booleanArrayOf(false, false)
+    /** Seconds each hand has been lost: a closed pinch survives a dropout of up to [HOLD]. */
+    private val lost = floatArrayOf(0f, 0f)
+    private var frameDt = 0f
 
     private fun tryStart() {
         if (started || clock < retryAt) return
@@ -71,7 +74,7 @@ class Hands(private val context: Context) {
 
     /** Left and right pinches this frame, in [frame]'s space; null for a hand that is not tracked. */
     fun read(frame: Entity, dt: Float): List<Pinch?> {
-        clock += dt
+        clock += dt; frameDt = dt
         tryStart()
         tips[0] = null; tips[1] = null
         whole.fill(null)
@@ -97,11 +100,28 @@ class Hands(private val context: Context) {
     }
 
     private fun one(frame: Entity, k: Int, p: HandPinch?): Pinch? {
-        if (p == null || !p.isReady) { closed[k] = false; return null }
+        if (p == null || !p.isReady) return gone(k)
         val at = p.pinchPose.position
-        if (at.x == 0f && at.y == 0f && at.z == 0f) { closed[k] = false; return null }
-        closed[k] = if (closed[k]) p.pinchValue > 0.5f else p.pinchValue > 0.85f
+        if (at.x == 0f && at.y == 0f && at.z == 0f) return gone(k)
+        lost[k] = 0f
+        closed[k] = if (closed[k]) p.pinchValue > OPENS else p.pinchValue > CLOSES
         return Pinch(frame.convertPositionFrom(at, null), closed[k], closed[k] && p.pinchValue > 0.75f)
     }
-    companion object { const val WHOLE = 6; const val JOINTS = 26 }
+    /**
+     * The hand is not tracked. Its pinch is remembered for [HOLD] seconds, so a hand that comes back half closed (0.5 to
+     * 0.85) after a short dropout still reads closed: forgetting at once read as letting go, and tied a rope.
+     */
+    private fun gone(k: Int): Pinch? {
+        lost[k] += frameDt
+        if (lost[k] > HOLD) closed[k] = false
+        return null
+    }
+
+    companion object {
+        const val WHOLE = 6; const val JOINTS = 26
+        /** Pinch value above which an open pinch closes, and below which a closed one opens. */
+        const val CLOSES = 0.85f; const val OPENS = 0.5f
+        /** Must be at least the game's own grace for a lost hand. */
+        const val HOLD = 0.6f
+    }
 }

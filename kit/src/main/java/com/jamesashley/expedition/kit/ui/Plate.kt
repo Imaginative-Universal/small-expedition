@@ -41,7 +41,8 @@ private val Settle = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
  * line of light across its middle (again when [key] changes).
  *
  * [accent] colours the marks and the opening line (the Harness's panels pass amber). [frost] off draws the tint
- * alone, for small panels that sit over other glass.
+ * alone, for small panels that sit over other glass. [opens] off shows it whole at once: a panel moved in from out of
+ * sight draws one frame and then none for about a second (emulator), which leaves an opening stuck on its first line.
  */
 @Composable
 fun Plate(
@@ -51,6 +52,7 @@ fun Plate(
     corner: Dp = 26.dp,
     frost: Boolean = true,
     marks: Boolean = true,
+    opens: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     // The opening runs on the clock, not on Compose's frame clock: an Animatable started while its panel was still parked
@@ -59,9 +61,9 @@ fun Plate(
     val start = remember(key) { System.nanoTime() }
     var now by remember(key) { mutableLongStateOf(start) }
     LaunchedEffect(key) { while (now - start < OPEN_MS * 1_000_000L) { delay(16); now = System.nanoTime() } }
-    val openK = Settle.transform(((now - start) / (OPEN_MS * 1_000_000f)).coerceIn(0f, 1f))
-    // Read the tick so the frame redraws with the panel: the noir look changes [Ink]'s colours, which Compose cannot see.
-    @Suppress("UNUSED_VARIABLE") val tick = Kit.tick
+    val openK = if (!opens) 1f else Settle.transform(((now - start) / (OPEN_MS * 1_000_000f)).coerceIn(0f, 1f))
+    // Redraws with the scene while it opens, and only then.
+    if (openK < 1f) { @Suppress("UNUSED_VARIABLE") val tick = Kit.tick }
     val shape = RoundedCornerShape(corner)
     val bevel = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.62f), 0.18f to Ink.Line, 1f to Color.White.copy(alpha = 0.10f))
     Box(

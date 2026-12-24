@@ -1,9 +1,9 @@
 # ADR-0001: Simulation in plain Kotlin with an event list
 
 ## Status
-Proposed
+Accepted
 
-(Set back to Proposed on 2026-12-24: session 1 accepted it without the reviews it names. See docs/architecture/reviews/.)
+(Accepted by the technical-director, 2026-12-24.)
 
 ## Date
 2026-12-24
@@ -37,13 +37,16 @@ The rules (ropes, party, gusts, daylight) are hard to check by eye on an emulato
 One emulator run costs two to five minutes and a shared lock; a JVM test costs seconds. The view, the sound and the autoplay all need the same facts.
 
 ## Decision
-Package `sim` imports only the Kotlin standard library. It has its own `P3` vector, because the SDK's `Vector3` ties tests to the SDK. `Expedition` is the single owner of run state; `step(dt)` advances it; `events` is a list the chapter drains once a frame.
+Package `sim` imports only the Kotlin standard library. It has its own `P3` vector, because the SDK's `Vector3` ties tests to the SDK. `Expedition` is the single owner of run state; `step(dt)` advances it; events are drained once a frame by the chapter. What others may read is the `Run` interface in `sim/Api.kt`, written first and then frozen (architecture.md, The contract).
 
 ### Implementation Guidelines
 - `sim` must never import `com.pico`, `android` or `kit`.
 - Every number a designer may tune must be in `Tuning`.
 - Time must come only from `dt`; randomness only from the seed.
 - Views and sound must never change sim state.
+- `sim` must own every timer in the rules, including the 0.5 s tracking-loss grace: callers pass `at = null`, never a decision.
+- `sim` must not call `android.util.Log`: it throws in JVM tests.
+- Tests use JUnit 4 (`org.junit.Assert`) only; `kotlin.test` is not on the classpath.
 - Unit tests go in `app/src/test/java/com/jamesashley/expedition/sim/`.
 
 ## Alternatives Considered
