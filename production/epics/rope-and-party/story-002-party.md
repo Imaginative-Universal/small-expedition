@@ -25,7 +25,7 @@
 
 *Word for word from the GDD where numbered; AC-S are the story's own.*
 
-- [ ] AC-1 **[A]** Given `First`, when the fake hand pinches the coil, moves 0.42 m and opens at flag 1, then a rope ties, the meter goes from 0.75 to 0.31 (±0.01), the leader plants flag 1 within 12 s of the tie, and no words are on screen.
+- [ ] AC-1 **[A]** Given `First`, when the fake hand pinches the coil, moves 0.42 m and opens at flag 1, then a rope ties, the meter goes from 0.75 to 0.31 (±0.01), the leader plants flag 1 within 12 s of the tie, and no words are on screen but the menu bar's (rule 15).
 - [ ] AC-18 **[U]** Over 1,000 scripted runs with fixed seeds, the meter never goes below 0 and every climber is on a route, waiting with a ledge to start a rope from, or back at the tent within `strandTime`.
 
 ## Implementation Notes

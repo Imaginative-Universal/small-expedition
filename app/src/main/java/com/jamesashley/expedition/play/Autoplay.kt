@@ -46,7 +46,7 @@ import kotlin.math.sin
  *
  * The script ([play]) is one coroutine that runs a frame at a time: each [frame] waits for the next call of [title] or
  * [climb]. It lives through the title, the climb and the climb after Restart. The flag file "start3" plays [outcomes]
- * instead of [slice].
+ * instead of [slice], and "dusk" plays [nightfall].
  */
 class Autoplay(private val game: TheGame) {
     private val ctx get() = game.ctx
@@ -499,7 +499,7 @@ class Autoplay(private val game: TheGame) {
             val day = wasDay; val at = wasAt.copyOf(); val t0 = clock; val time = run.time
             pause(secs)
             for (go in 0..2) {
-                press(left, "menu/Resume", Boards.on(ctx, Boards.menu(ctx), 0f, 94f * MENU_SCALE * dp))
+                press(left, "menu/Resume", Boards.on(ctx, Boards.menu(ctx), 0f, 6f * MENU_SCALE * dp))
                 if (await(3f) { !Kit.paused }) break
                 note("the menu did not close")
             }
@@ -517,9 +517,9 @@ class Autoplay(private val game: TheGame) {
     private suspend fun play() {
         if (now == null) begin()
         while (now == null) frame()
-        note("playing from ${run.phase}, ${if (run.phase == Phase.Third) "the other outcomes" else "the slice"}")
+        note("playing from ${run.phase}, ${if (ctx.flag("dusk")) "nightfall" else if (run.phase == Phase.Third) "the other outcomes" else "the slice"}")
         settle(5)
-        if (run.phase == Phase.Third) outcomes() else slice()
+        if (ctx.flag("dusk")) nightfall() else if (run.phase == Phase.Third) outcomes() else slice()
         left.park(); right.park(); pause(1f)
     }
 
@@ -577,8 +577,12 @@ class Autoplay(private val game: TheGame) {
                     right.park(); watch()
                 }
             }
-            pause(1f) // the tug is worth seeing
             val tugger = (find<Event.TooSteep>(m) { true }?.e as? Event.TooSteep)?.climber
+            // AC2: they come back by themselves, the rope still tied.
+            if (tugger != null) {
+                val home = await(12f) { run.climbers[tugger].let { it.rope == -1 && it.at.to(a.at) < 0.08f } } && joined(a, b) != null
+                note("climber $tugger ${if (home) "walked back to flag 1, the steep rope still tied" else "did NOT come back to flag 1 by themselves"}")
+            }
             val taken = mark()
             step(4, "steep rope taken back, meter restored", 2f,
                 { joined(a, b) == null && find<Event.TakenBack>(taken) { true } != null && abs(run.meter - before) <= 0.001f },
@@ -697,6 +701,14 @@ class Autoplay(private val game: TheGame) {
         recoilStep(ways.first().first)
         windMenuStep()
         endStep(24, carry(170f) { run.result != null })
+    }
+
+    /** 27: nobody ties a rope to flag 3, so the light runs out (rule 14): the gentle end, reached flags kept. */
+    private suspend fun nightfall() {
+        right.park(); watch()
+        val over = await(tun.daylight + 15f) { run.result != null }
+        if (over && run.result?.dusk != true) stuck(27, "the light ran out: the run ended another way")
+        else endStep(27, over)
     }
 
     /** 25: a rope let go of where it began springs back to the coil (rule 3); its sound is heard nowhere else in the script. */

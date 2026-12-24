@@ -38,7 +38,7 @@ import com.jamesashley.expedition.kit.scene.move
 import com.jamesashley.expedition.kit.scene.place
 import com.jamesashley.expedition.kit.scene.readLaunchHead
 import com.jamesashley.expedition.kit.scene.yawQuat
-import com.jamesashley.expedition.kit.ui.Display
+import com.jamesashley.expedition.kit.ui.Heading
 import com.jamesashley.expedition.kit.ui.Ink
 import com.jamesashley.expedition.kit.ui.KitTheme
 import com.jamesashley.expedition.kit.ui.Plate
@@ -272,7 +272,7 @@ private fun Host(make: () -> FuiScene) {
             for (p in scene.panels) AttachmentPanel(p.id, size = p.hDp?.let { px(p.wDp, it) }) { Press.Panel(p.id); KitTheme { if (ready) p.content() } }
             AttachmentPanel(MENU_BTN, size = px(640, 80)) { KitTheme { if (!menuOpen) MenuButton({ menuOpen = true }, { ask = "restart"; menuOpen = true }, { ask = "quit"; menuOpen = true }) } }
             // Three panels, always composed and parked out of sight: one made or changed as it opened came up a second late.
-            AttachmentPanel(MENU, size = px(560, 420)) { KitTheme { MenuPanel(scene, close = { menuOpen = false }, restart = { ask = "restart" }, quit = { ask = "quit" }) } }
+            AttachmentPanel(MENU, size = px(560, 300)) { KitTheme { MenuPanel(scene, close = { menuOpen = false }, restart = { ask = "restart" }, quit = { ask = "quit" }) } }
             for (what in listOf("restart", "quit")) AttachmentPanel("$MENU.$what", size = px(560, 420)) {
                 KitTheme {
                     AskPanel(what, no = { ask = ""; menuOpen = false }, yes = {
@@ -416,8 +416,8 @@ private fun MenuButton(open: () -> Unit, restart: () -> Unit, quit: () -> Unit) 
 @Composable
 private fun MenuPanel(scene: FuiScene, close: () -> Unit, restart: () -> Unit, quit: () -> Unit) {
     Plate(Modifier.fillMaxSize(), opens = false) {
-        Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(t(scene.title, scene.titleZh).uppercase(), fontSize = 30.sp, fontFamily = Display, fontWeight = FontWeight.Bold, color = Ink.Cyan, letterSpacing = 4.sp)
+        Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
+            Heading(t(scene.title, scene.titleZh).uppercase())
             Choice(t("Resume", "继续"), true, Modifier.width(480.dp)) { close() }
             // English only: this is a contest entry, judged in English (owner, 2026-12-20). No language choice.
             Row(Modifier.width(480.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -434,7 +434,7 @@ private fun AskPanel(what: String, no: () -> Unit, yes: () -> Unit) {
     val quit = what == "quit"
     Plate(Modifier.fillMaxSize(), opens = false) {
         Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically)) {
-            Text(if (quit) "QUIT THE GAME?" else "START AGAIN?", fontSize = 30.sp, fontFamily = Display, fontWeight = FontWeight.Bold, color = Ink.Cyan, letterSpacing = 4.sp)
+            Heading(if (quit) "QUIT THE GAME?" else "START AGAIN?")
             Text(if (quit) "The party will be here when you come back." else "The party goes back to the camp.", fontSize = 20.sp, color = Ink.Text2)
             Choice("Keep playing", true, Modifier.width(480.dp), "$what/") { no() }
             Choice(if (quit) "Quit" else "Restart", false, Modifier.width(480.dp), "$what/", tone = Ink.Red) { yes() }

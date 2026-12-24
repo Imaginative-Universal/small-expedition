@@ -27,7 +27,7 @@ class Climb(private val the: TheGame) : Chapter() {
         TheGame.begun = true
         // The scan mesh arrives 1.3-5 s after the room starts (again after the menu's Restart): a camp placed before it hangs in the air.
         the.surfaces.settle()
-        val startAt = when { ctx.flag("start3") -> Phase.Third; ctx.flag("start2") -> Phase.Second; else -> Phase.Camp }
+        val startAt = when { ctx.flag("start3") || ctx.flag("dusk") -> Phase.Third; ctx.flag("start2") -> Phase.Second; else -> Phase.Camp }
         // Heading 0, the launch heading, as the panels use: after the result panel's Restart the head is still turned to it.
         val e = ctx.eye
         run = Expedition(the.surfaces, P3(e.x, e.y, e.z), 0f, SEED, startAt = startAt)

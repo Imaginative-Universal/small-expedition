@@ -44,7 +44,7 @@ class Sounds(private val ctx: SceneContext) {
     private var baseYaw = 0f
     private var tuneAge = 0f; private var bellIn = BELL_FIRST
     private var pulling = false; private var wasTaut = false; private var length = 0f; private var speed = 0f
-    private var windSide = -1; private var creakIn = 0f
+    private var windStage = GustStage.None; private var windSide = -1; private var creakIn = 0f
     private var stepIn = 0f; private var stepNext = 0
     private val trodden = FloatArray(SIX); private val callAt = FloatArray(SIX)
 
@@ -182,6 +182,9 @@ class Sounds(private val ctx: SceneContext) {
         val glide = if (stage == GustStage.None) 0.7f else 0.2f
         near.feed(dt, a * Snd.WIND.level, side, rate, glide)
         body.feed(dt, b * Snd.WIND.level, -side * 0.6f, rate * 0.78f, glide)
+        if (stage != windStage) { // measured, for the log: how loud each wind was as the stage before it ended
+            Log.i(Kit.TAG, "wind: $windStage ends, $stage begins: near %.3f, body %.3f, pan %.2f".format(near.volume, body.volume, side)); windStage = stage
+        }
         if (stage != GustStage.Blow) return
         creakIn -= dt
         if (creakIn > 0f) return
@@ -286,7 +289,8 @@ class Sounds(private val ctx: SceneContext) {
     private inner class Held(private val snd: Snd, private val loops: Boolean = true) {
         var stream = 0
             private set
-        private var volume = 0f; private var retry = 0f
+        var volume = 0f; private set
+        private var retry = 0f
 
         /** [target] 0 lets it go; [glide]: seconds to get most of the way there. */
         fun feed(dt: Float, target: Float, pan: Float = 0f, rate: Float = 1f, glide: Float = 0.1f) {

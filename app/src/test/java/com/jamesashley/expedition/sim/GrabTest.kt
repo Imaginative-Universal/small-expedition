@@ -14,7 +14,7 @@ class GrabTest {
     private fun Player.pulled(a: P3, far: Boolean) { val q = run.pull!!; assertTrue(q.from.at.to(a) < 1e-5f); assertEquals(far, q.far) }
 
     @Test fun hand1_danglingClimber_beatsRopeAndAnchor() {
-        val p = withDangler(); val c = p.run.climbers.first { it.state == ClimberState.Dangle }
+        val p = withDangler(); val c = p.run.climbers.first { it.state == ClimberState.Dangle }; p.wait(.5f) // the skid into sight is over
         assertEquals(Grab.Lift, p.pinch(c.at + P3(0f, 0f, .07f))); assertEquals(ClimberState.Held, c.state)
     }
     @Test fun hand2_anchorWithin5cm_beatsANearerRope() {

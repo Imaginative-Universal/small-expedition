@@ -94,7 +94,7 @@ Flag 1 is the wordless lesson: one rope by hand, inside 30 s for a newcomer. It 
 
 **11. Gusts** (only once flag 2 is planted). The first starts when `gustFirst` has passed since then and a climber is on a rope with `e >= firstE`. If none has started `gustForce` after flag 2 is planted, the longest occupied rope counts as having e = `firstE` for that first gust (a furnished room can make every rope short). Later ones start `gustGap` after the last one started, or as soon after that as anyone is on a rope. A gust is a warning (`gustWarn`), then a blow (`gustBlow`); sides alternate, left first.
 - In a blow, ropes with `e >= swayMin` sway. Climbers on them crouch, creep at `crouch` speed and lose grip. At grip 0 they slip and dangle under the rope.
-- At most `maxDangle` dangle or are held at once; while that many do, everyone else's grip stops at `gripFloor`. If several reach 0 together, the rearmost slips first.
+- At most `maxDangle` dangle or are held at once; while that many do, everyone else's grip stops at `gripFloor`. If several reach 0 together, the rearmost slips first. Whoever would hang out of the player's sight behind a stone skids along the rope to the nearest place in the open.
 - *Holding*: a rope held by a pinch does not sway; climbers on it walk normally and regain grip. The hold lasts until the pinch opens, however far the hand drifts. One pinch steadies one gust: when a blow ends, that pinch is spent, and the next gust needs a new one.
 - *First gust lesson*: the middle of the exposed rope pulses from the warning on. If it is not held, exactly one slips: the rearmost climber on it when the blow starts, who crouches on the spot. Everyone else's grip stops at `gripFloor`. That dangle lasts `dangleFirst`.
 
@@ -292,7 +292,7 @@ All live in one Kotlin object, `Tuning`. Lengths in metres, times in seconds, an
 ## Acceptance Criteria
 **[A]** = autoplay with fake hands and fake gaze through the real input path, read from the log, with a screenshot kept. **[U]** = JVM unit test. All use default knobs and, unless a fixture is named, the empty-room layout.
 
-1. **[A]** Given `First`, when the fake hand pinches the coil, moves 0.42 m and opens at flag 1, then a rope ties, the meter goes from 0.75 to 0.31 (±0.01), the leader plants flag 1 within 12 s of the tie, and no words are on screen.
+1. **[A]** Given `First`, when the fake hand pinches the coil, moves 0.42 m and opens at flag 1, then a rope ties, the meter goes from 0.75 to 0.31 (±0.01), the leader plants flag 1 within 12 s of the tie, and no words are on screen but the menu bar's (rule 15).
 2. **[A]** Given flag 2, when a rope is tied straight from flag 1 to flag 2, then its upper part is red during the pull, the front climber tugs it and returns to flag 1, and nobody reaches flag 2 by it.
 3. **[A]** When that rope is pinched outside a gust, moved 0.15 m and released, then it is off within 1.2 s and the meter is back to its earlier value (±0.001).
 4. **[A]** When both hops by the stone are tied, then flag 3 and its coil (1.25 ±0.01) appear on the next frame, the two ropes cannot be taken back, and flag 2 is planted within 35 s.

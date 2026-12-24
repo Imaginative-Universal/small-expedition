@@ -6,7 +6,8 @@ cd "$(dirname "$0")/../.."
 N=$1; S=$2; WHY=$3; LOG=production/experiment-log.md
 T0=$(date +%s); mkdir -p shots/$N
 export ALSO=${ALSO:-} FLAG=${FLAG:-}
-for d in "$N" ${ALSO%%:*}; do mkdir -p "shots/$d"; : > "shots/$d/logcat.txt"; done  # an old log must not pass for this run's
+for d in "$N" ${ALSO%%:*}; do mkdir -p "shots/$d"; : > "shots/$d/logcat.txt"
+  echo "$(git log -1 --format=%h -- app kit)$(git diff --quiet HEAD -- app kit || echo " with uncommitted changes")" > "shots/$d/commit.txt"; done  # an old log must not pass for this run's
 bash tools/emu/check_app.sh "$N" "$S" > shots/$N/run.log 2>&1; RC=$?
 HELD=$(grep -oE "lock waited: [0-9]+" shots/$N/run.log | grep -oE "[0-9]+$")
 sum() { # <name>: steps, stuck steps, crashes, exceptions caught by the kit

@@ -1,9 +1,7 @@
 package com.jamesashley.expedition.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,11 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jamesashley.expedition.kit.pressName
 import com.jamesashley.expedition.kit.ui.Display
+import com.jamesashley.expedition.kit.ui.Heading
 import com.jamesashley.expedition.kit.ui.Ink
 import com.jamesashley.expedition.kit.ui.Plate
 import com.jamesashley.expedition.sim.Result
@@ -37,14 +35,6 @@ object PanelSize { const val TITLE_W = 560; const val TITLE_H = 340; const val R
 
 /** By climber id (GDD rule 16). */
 private val NAMES = arrayOf("Ada", "Bram", "Cora", "Dot", "Evan", "Fitz")
-
-/** A poster's lettering: bold, wide-spaced capitals in ink, over one signal-red rule. */
-@Composable
-private fun Heading(text: String, size: Int, spacing: Int) {
-    Text(text, fontSize = size.sp, fontFamily = Display, fontWeight = FontWeight.Bold, color = Ink.Text,
-        letterSpacing = spacing.sp, textAlign = TextAlign.Center, maxLines = 2)
-    Box(Modifier.width(360.dp).height(4.dp).background(Color(Paint.RED.argb)))
-}
 
 /** The name, one line, the picture and Begin (pressed by autoplay as "begin"). */
 @Composable

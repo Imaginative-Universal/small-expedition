@@ -58,6 +58,17 @@ class WindTest {
             val p = Player(Expedition(randomRoom(s, 2000), EYE, 0f, s, startAt = Phase.Third), listOf(.014f, .04f, .1f)[s % 3]); assertTrue("seed $s", p.string(3)); assertTrue("seed $s", p.until(60f) { p.all<Event.GustEnd>().isNotEmpty() }); assertEquals("seed $s", 1, p.all<Event.Slipped>().size)
         }
     }
+    @Test fun whoeverSlips_inAnyRoom_hangsInThePlayersSight() {
+        var slips = 0
+        for (s in 0..60) {
+            val p = Player(Expedition(if (s == 0) NoSurfaces else randomRoom(s, 2000), EYE, 0f, s, startAt = Phase.Third)); assertTrue("seed $s", p.string(3))
+            assertTrue("seed $s", p.until(60f) { p.all<Event.Slipped>().isNotEmpty() }); slips++
+            val c = p.run.climbers.first { it.state == ClimberState.Dangle } as Walker
+            assertTrue("seed $s: climber ${c.id} at ${c.ropeT} of the rope", p.run.party.inSight(c.on!!, c.ropeT))
+            p.wait(4f); assertEquals("seed $s", ClimberState.Dangle, c.state); assertTrue("seed $s, the gust over", p.run.party.inSight(c.on!!, c.ropeT))
+        }
+        assertEquals(61, slips)
+    }
     @Test fun firstGust_heldFromWarningToEnd_nobodySlips_andTheRopeHardlySways() {
         val p = third(); assertTrue(p.until(6f) { p.run.gust.stage == GustStage.Warn }); val rope = p.run.ropes[3]; p.at[1] = rope.at(.5f); assertEquals(Grab.Hold, p.grab(1)); p.frame(); assertNull(p.run.cue)
         p.each = { assertTrue(kotlin.math.abs(rope.sway) < .001f); assertTrue(it.run.climbers.none { c -> c.rope == rope.id && c.state == ClimberState.Crouch }) }; p.toBlowEnd(); assertEquals(0, p.all<Event.Slipped>().size)

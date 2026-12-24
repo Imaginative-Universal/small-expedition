@@ -131,6 +131,9 @@ internal class Cord(override val id: Int, override val a: Ledge, override val b:
         out[o] += nx * s + bx * p; out[o + 1] += by * p; out[o + 2] += nz * s + bz * p
     }
 
+    /** The point at [t] as the rope hangs with no wind and no hand on it. */
+    fun still(t: Float, out: FloatArray) = super<Curve>.point(t, out, 0)
+
     /** Eases the shape: toward [hand] where a pinch holds it at [t], back to rest without one; and toward [wind], signed metres. */
     fun ease(dt: Float, hand: P3?, t: Float, most: Float, wind: Float) {
         var x = 0f; var y = 0f; var z = 0f

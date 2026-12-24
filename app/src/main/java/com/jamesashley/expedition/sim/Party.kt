@@ -194,8 +194,39 @@ internal class Party(private val w: World, private val eye: P3, private val plan
             if (hanging() >= tu.maxDangle) { c.grip = tu.gripFloor; continue }
             c.state = ClimberState.Dangle; c.left = 1f; c.hang = if (weather.first) tu.dangleFirst else tu.dangleTime
             if (weather.victim === c) weather.victim = null
+            skid(c)
             c.on!!.point(c.ropeT, f); w.events.add(Event.Slipped(P3(f[0], f[1], f[2]), c.id))
         }
+    }
+
+    /** A slip behind a stone would leave a ring with nobody in it: they skid along the rope to the nearest place in the open. */
+    private fun skid(c: Walker) {
+        val r = c.on!!; val was = c.ropeT; if (inSight(r, was)) return
+        for (i in 1..SKIDS) for (way in intArrayOf(c.dir, -c.dir)) {
+            val t = was + way * i / SKIDS.toFloat(); if (t !in 0f..1f || !inSight(r, t)) continue
+            r.point(t, f); c.ox = c.at.x - f[0]; c.oy = c.at.y - f[1]; c.oz = c.at.z - f[2]
+            c.ropeT = t; c.gone = max(0f, c.gone + (t - was) * c.dir * r.length); return
+        }
+    }
+
+    /** Whether the eye sees all of a body that hangs from [r] at [t], past every stone, as the wind bends it now and when it is still again. */
+    fun inSight(r: Cord, t: Float): Boolean { r.still(t, f); if (!clear()) return false; r.point(t, f); return clear() }
+    private fun clear(): Boolean {
+        val x = f[0]; val y = f[1]; val z = f[2]
+        for (a in w.anchors) if (a.kind != AnchorKind.Peg) { if (hides(a, x, y - CHEST, z) || hides(a, x, y - BOOTS, z)) return false }
+        return true
+    }
+    /** Whether the line from the eye to a point meets the stone of [a], taken as a flat ellipsoid of the size it is drawn. */
+    private fun hides(a: Ledge, x: Float, y: Float, z: Float): Boolean {
+        val k = if (a.kind == AnchorKind.Camp) CAMP_K else 1f; val rx = w.right.x; val rz = w.right.z
+        // In the stone's frame, each axis divided by its half size: the stone is then a ball of radius 1.
+        val ex = eye.x - a.at.x; val ey = (eye.y - a.at.y + ROCK) / ROCK; val ez = eye.z - a.at.z
+        val px = x - a.at.x; val py = (y - a.at.y + ROCK) / ROCK; val pz = z - a.at.z
+        val eu = (ex * rx + ez * rz) / (ROCK_W * k); val ev = (ez * rx - ex * rz) / (ROCK_D * k)
+        val du = (px * rx + pz * rz) / (ROCK_W * k) - eu; val dy = py - ey; val dv = (pz * rx - px * rz) / (ROCK_D * k) - ev
+        val s = (-(eu * du + ey * dy + ev * dv) / max(1e-6f, du * du + dy * dy + dv * dv)).coerceIn(0f, 1f)
+        val u = eu + du * s; val h = ey + dy * s; val v = ev + dv * s
+        return u * u + h * h + v * v < 1f
     }
 
     fun rescue(c: Walker) { c.state = ClimberState.Walk; c.grip = 1f; c.left = 1f; c.wave = tu.waveTime; w.events.add(Event.Rescued(c.at, c.id)) }
@@ -247,5 +278,8 @@ internal class Party(private val w: World, private val eye: P3, private val plan
     private companion object {
         /** Looks only: how fast a step from ledge to rope settles; the fall's shares of `respawn`, depth and curl in metres. */
         const val GLIDE = 9f; const val LANDED = 0.35f; const val DUSTED = 0.65f; const val DROP = 0.30f; const val CURL = 0.04f
+        /** Half sizes of the stones as view/Props.kt draws them, the camp's against the others', and how far below the rope a hanging chest and boots are. */
+        const val ROCK_W = 0.066f; const val ROCK_D = 0.044f; const val ROCK = 0.018f; const val CAMP_K = 1.6f; const val CHEST = 0.015f; const val BOOTS = 0.045f
+        const val SKIDS = 50
     }
 }
