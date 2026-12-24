@@ -41,9 +41,17 @@ turns, and never sits in one ear only. **Varies**: how the same sound is kept fr
 
 ### Hob is found (expedition 8)
 
-He has whistled D, G, B since the first morning. When the first climber reaches him all stands still for 3 s: no wind, no storm, no horn,
-no cheer. At 0.5 s he whistles it close by, and the fourth note with it, over one held chord. At 2.1 s he speaks for the first time, a
-mumble. Ada and Dot are glad. At 3 s the storm comes back, softer: from then on the zither and the waltz play over its pulse.
+He has whistled D, G, B since the first morning, never the fourth note. When the first climber reaches him all stands still:
+no wind, no storm, no horn, no cheer. While the others come up (4 s at most) he whistles the three notes close by, about every 2 s. When they are with him
+(`HobFound`; the seconds count from here) he breaks off as he looks up (0.55 s). The music box says them again,
+and at 1.75 s, as he is held, it finds the fourth, A. At 1.85 s he speaks for the first time, a mumble. At 2.4 s he flies into the basket, a bell, and
+Ada and Dot are glad. At 3 s the storm comes back, softer: from then on the zither and the waltz play over its pulse.
+
+### The six at the folded tent
+
+The first voices of the game (audio/Tentside.kt, the moments of figure/Crew.kt). Cora, Dot and Ada greet. Bram strains, up it goes and Dot whoops,
+it flops, Evan laughs; every second try has no voices, only the flop, and later a greeting from another one. Taken: a click, Dot whoops, Evan worries, Cora is
+glad; carried on, one small voice every 5 s. Put down: a flop, two pegs, the cloth, a cheer from each, small steps into the tent.
 
 ### From one mountain to the next
 

@@ -2,6 +2,7 @@ package com.jamesashley.expedition.audio
 
 import android.util.Log
 import com.jamesashley.expedition.figure.Cast
+import com.jamesashley.expedition.figure.Crew
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.sim.Event
@@ -43,8 +44,18 @@ class Sounds(private val ctx: SceneContext) {
     /** Once a frame, always (`TheGame.always`): the snow that whirls between two mountains; at any other time it does nothing. */
     fun whirl(dt: Float) = director.whirl(dt)
 
-    /** Once a frame at the title. */
+    /** Once a frame at the title and in front of the folded tent: the air and the theme. */
     fun title(dt: Float) = director.title(dt)
+
+    private val round = Round()
+
+    /**
+     * What the six at the folded tent say and do. Once a frame after `Crew.step`, for as long as it is called (also while the mountain rises
+     * already and the last run in), with the [held] and [down] given to it.
+     *
+     * Example, at the end of CampView.six: `heard?.invoke(dt, c, held, down)`, with `view.heard = the.sounds::camp`
+     */
+    fun camp(dt: Float, crew: Crew, held: Boolean, down: Float) { val fresh = crew !== round.crew; round.crew = crew; round.held = held; round.down = down; director.camp(dt, round, fresh) }
 
     /** The climb ends or the scene goes: loops stop. The music goes on into whatever comes next, and stops by itself if nothing does. */
     fun quiet() { director.quiet(); watch.cast = null }

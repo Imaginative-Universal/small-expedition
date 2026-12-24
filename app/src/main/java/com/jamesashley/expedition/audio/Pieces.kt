@@ -58,10 +58,14 @@ internal enum class Piece(val seconds: Float, vararg val lines: Line) {
         Line(Tool.Box, 0.26f, 0.35f, 0.45f, at("2.2:91:.5 2.42:95:.5 2.65:93:.5 2.9:98:.6 3.2:86:.8 3.45:88:.8 3.7:90:.9 3.95:93:1")),
         Line(Tool.Bass, 0.40f, 0.20f, 0.20f, at("0.1:48:1 .8:60:.4 1.2:55:.6 2.1:55:.9 2.6:62:.4 3.2:50:1 3.7:57:.5"))),
 
-    /** Hob is found: all stands still while he whistles his four notes; under them one chord, and a bell on the fourth. From when he is seen. */
+    /**
+     * Hob is found (figure/Meeting.kt): he whistles his three notes and breaks off as he looks up; the music box says them again, and as he is held it
+     * finds the fourth, which he never had; a bell as he flies into the basket. Second 0 is when they reach him.
+     */
     HOB(STILL,
-        Line(Tool.Reed, 0.12f, 0f, 0.50f, at("0.6:55:.7:1.9 .6:62:.7:1.9 1.0:67:.6:1.5")),
-        Line(Tool.Glass, 0.20f, 0.20f, 0.75f, at("1.54:86:.6 1.9:91:.5"))),
+        Line(Tool.Reed, 0.12f, 0f, 0.50f, at("0.6:55:.6:1.1 .6:62:.6:1.1 1.75:50:.8:1.2 1.75:57:.7:1.2 1.75:66:.7:1.2")),
+        Line(Tool.Box, 0.40f, -0.05f, 0.55f, at("0.90:74:.5 1.18:79:.6 1.46:83:.7 1.75:81:1")),
+        Line(Tool.Glass, 0.20f, 0.20f, 0.75f, at("1.75:93:.7 2.4:98:.6"))),
 
     /**
      * The storm is over: the light comes down from the summit in [DAWN] seconds, slowly at first (view/PeakView.kt), and a run of
@@ -79,10 +83,11 @@ internal enum class Piece(val seconds: Float, vararg val lines: Line) {
     }
 }
 
-/** Seconds for which all stands still when Hob is found; his four notes begin at [HOB_WHISTLES], his voice is heard at [HOB_SPEAKS]. */
+/** Seconds for which all stands still when Hob is found; he whistles at [HOB_WHISTLES] until he looks up, speaks at [HOB_SPEAKS], held, and flies at [HOB_FLIES] (HUGS, LIFT in figure/Meeting.kt). */
 internal const val STILL = 3f
-internal const val HOB_WHISTLES = 0.5f
-internal const val HOB_SPEAKS = 2.1f
+internal const val HOB_WHISTLES = 0f
+internal const val HOB_SPEAKS = 1.85f
+internal const val HOB_FLIES = 2.4f
 /** Seconds the light of the last morning takes from the summit to the camp: DAWN in view/PeakView.kt. */
 internal const val DAWN = 4.5f
 /** The first bell of [Piece.LIGHT], seconds: what is asked for now is heard only when the buffer has run out ([Fader.AHEAD_S]). */

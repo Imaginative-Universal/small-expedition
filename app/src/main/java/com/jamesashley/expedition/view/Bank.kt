@@ -14,9 +14,9 @@ internal object Bank {
     private const val WIDE = 0.40f; private const val DEEP = 0.22f; private const val ROUND = 15; private const val DRIFTS = 9; private const val SIDES = 9
 
     /** Draws it in metres: some 1200 quads, for a mesh baked once. */
-    fun draw(pen: Pen, sky: Sky) {
+    fun draw(pen: Pen, sky: Sky, level: Int = 0) {
         val was = pen.shade; pen.shade = false; pen.reset(); pen.frame(0f, 0f, 0f, 0f, 1f, 1f)
-        val tone = FloatArray(12) { Tones.of(sky, Paint.SNOW.ordinal, it / 3, it % 3) }
+        val tone = Looks.snow(level, sky)
         fun lobe(x: Float, z: Float, w: Float, d: Float, up: Float, turn: Float) = lobe(pen, tone, sky, x, z, w, d, up, turn)
         // The middle is many small drifts, not one blank sheet.
         lobe(0f, 0f, WIDE * 0.96f, DEEP * 0.96f, 0.010f, 0.2f)

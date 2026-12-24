@@ -241,6 +241,8 @@ data class Tuning(
     val woodLate: Float = 20f,
     /** Seconds all stands still when Hob is found. Safe: 2-4. */
     val hobStill: Float = 3f,
+    /** Seconds the first with him waits at most for the others before it begins. Safe: 3-5. */
+    val hobWait: Float = 4f,
     /** Seconds a gust is certain, and heard, before it shows (full game). Safe: 0.5-2. */
     val gustAhead: Float = 1f,
     /** The lantern: half its angle, degrees; metres of light round a planted flag; seconds in the dark before they stop. Safe: 5-8, 0.08-0.15, 0.2-0.6. */

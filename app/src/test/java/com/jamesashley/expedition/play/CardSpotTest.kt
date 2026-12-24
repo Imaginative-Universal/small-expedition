@@ -52,7 +52,7 @@ class CardSpotTest {
                     val s = Boards.resultSize(MM)
                     look(result, name, pos, eye, sight, s.first, s.second, top, Boards.guard(listOf(top), top), side, made, if (below < 0.4f) 62f else 56f)
                     look(menu, name, pos, eye, sight, Boards.MENU_W, Boards.MENU_H, P3(0f, below - 0.2f, 0f), emptyList(), side, made, 73f)
-                    look(hint, name, pos, eye, sight, 0.16f, 0.12f, P3(0f, below - 0.2f, 0f), emptyList(), -side, made, 56f)
+                    look(hint, name, pos, eye, sight, 0.16f * Boards.HINT, 0.12f * Boards.HINT, P3(0f, below - 0.2f, 0f), Boards.way(v), -side, made, 56f)
                 }
             }
         }

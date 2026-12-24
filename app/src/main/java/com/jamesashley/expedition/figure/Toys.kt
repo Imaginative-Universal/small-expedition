@@ -53,6 +53,8 @@ class Toys(private val paints: Paints) {
     val ball = Shape("ball").ball(SNOW).done()
     /** The lamp on a hood, of radius 1. */
     val lamp = Shape("lamp").ball(YELLOW).done(true)
+    /** Upright round its middle, flat to the front. */
+    val heart = Shape("heart").box(RED, -3.4f, 0.4f, -0.9f, -0.5f, 3.0f, 0.9f).box(RED, 0.5f, 0.4f, -0.9f, 3.4f, 3.0f, 0.9f).box(RED, -3.4f, -0.8f, -0.9f, 3.4f, 1.6f, 0.9f).box(RED, -2.2f, -2.0f, -0.9f, 2.2f, -0.8f, 0.9f).box(RED, -1.0f, -3.2f, -0.9f, 1.0f, -2.0f, 0.9f).done()
     /** The spout goes to +x. */
     val kettle = Shape("kettle").drum(BRASS, -2.6f, 3.9f, 1.6f, 3.1f).drum(INK, 1.6f, 1.4f, 2.8f, 1.0f).box(BRASS, 3.2f, -0.6f, -0.8f, 6.6f, 1.2f, 0.8f).box(INK, -3.2f, 4.2f, -0.7f, 3.2f, 5.6f, 0.7f).box(INK, -3.4f, 1.2f, -0.7f, -2.0f, 5.6f, 0.7f).box(INK, 2.0f, 1.2f, -0.7f, 3.4f, 5.6f, 0.7f).done()
     val cup = Shape("cup").drum(RED, -2.0f, 1.7f, 2.0f, 2.5f, WOOD).done()

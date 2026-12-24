@@ -35,7 +35,7 @@ private fun over(a: Array<String>) {
     for (on in listOf(Base.Cloud, Base.Top)) {
         val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = Vector3(seat.x, seat.y, seat.z); fun shot() { r.start(e, 0x8A8078); paintAll(root, r); r.into(im, n % 5 * w, n / 5 * h); n++ }
         val between = Between(ctx); between.build(); val own = Entity(); root.addChild(own); val camp = CampView(ctx, own); val s = Stand(FOOT, 0f, on); runBlocking { camp.build(page.level.sky, page.level) }
-        repeat(60) { camp.draw(FOOT + P3(-.1f, .2f, .3f), true, true, s, 1 / 60f, 1f) }; repeat(180) { camp.draw(FOOT + P3(-.1f, .2f, .3f), false, false, s, 1 / 60f, 1f - it / 180f, placed = s, camp = page.level.camp) }; shot()
+        repeat(60) { camp.draw(FOOT + P3(-.1f, .2f, .3f), true, true, s, 1 / 60f, 1f) }; repeat(84) { camp.draw(FOOT + P3(-.1f, .2f, .3f), false, false, s, 1 / 60f, 1f - it / 84f, placed = s, camp = page.level.camp) }; shot()
         between.take(camp); repeat(3) { between.draw(1 / 60f) }; shot()
         val rock = Massif(page.level); val st = Stage(page, rock, on); val view = PeakView(ctx, root); runBlocking { view.build(st.run, rock, s) }; var t = 0f; var met = false; var fade = 0f; var most = 0; var own2 = 0
         for (at in times.drop(2)) { while (t < at) { t += 1 / 60f; fade = (fade + 1 / 27f).coerceAtMost(1f); com.pico.spatial.core.ecs.resource.sentBytes = 0; between.draw(1 / 60f); own2 = maxOf(own2, com.pico.spatial.core.ecs.resource.sentBytes); view.draw(st.run, emptyList(), 1 / 60f, fade); most = maxOf(most, com.pico.spatial.core.ecs.resource.sentBytes); if (!met) { met = true; between.end() } }; shot() }

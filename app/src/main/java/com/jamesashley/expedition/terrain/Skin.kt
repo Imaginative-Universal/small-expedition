@@ -111,7 +111,10 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
         }
         // But not what carries a ledge: over a rope's way it may well hang on by no more.
         fun carries(o: Int): Boolean { val x = xs[o % nx]; val y = ys[o / nx % ny]; val z = zs[o / big]; return shelves.any { val dx = x - it.c.x; val dz = z - it.c.z; y < it.c.y && y > it.c.y - 0.09f && dx * dx + dz * dz < 0.0064f } }
-        for (c in list) if (c.none(::carries)) for (o in c) if (ys[o / nx % ny] > 0.05f) for (k in -2..2) for (j in -2..2) for (i in -2..2) if (i * i + j * j + k * k <= 6) { val q = o + i + j * nx + k * big; if (f[q] < 0) f[q] = 1e-4f }
+        // Nor a tooth of the ridge: as thin as it is, its core comes in patches.
+        val teeth = (shape as? Shape)?.beaks.orEmpty()
+        fun tooth(o: Int): Boolean { val x = xs[o % nx]; val y = ys[o / nx % ny]; return teeth.any { (tip, _) -> y > tip.y - 0.30f && x > tip.x - 0.12f && x < tip.x + 0.04f } }
+        for (c in list) if (c.none { carries(it) || tooth(it) }) for (o in c) if (ys[o / nx % ny] > 0.05f) for (k in -2..2) for (j in -2..2) for (i in -2..2) if (i * i + j * j + k * k <= 6) { val q = o + i + j * nx + k * big; if (f[q] < 0) f[q] = 1e-4f }
     }
 
     /** Small holes that one can look through from the front are closed with a thin wall of rock, unless a rope or a ledge needs them open. */

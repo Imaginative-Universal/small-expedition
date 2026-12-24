@@ -212,7 +212,7 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         val off = P3(down.y, -down.x, 0f); val l = r(0.075f, 0.100f); val out = r(0.026f, 0.036f); val low = at + down * l
         // The section, round against the clock: beak, crown, brow, the thin end on the back, in the rock, the throat.
         val rim = listOf(at + P3(out, -0.020f, 0f), at + P3(0.012f, 0.007f, 0f), at + off * 0.010f, low + off * 0.002f, low - off * 0.012f, at + P3(0.002f, -0.030f, 0f))
-        val wide = floatArrayOf(0.007f, 0.013f, 0.018f, 0.010f, 0.010f, 0.012f); val tone = intArrayOf(Tones.LIGHT, Tones.LIGHT, Tones.LIGHT, Tones.DEEP, Tones.DEEP, Tones.DEEP)
+        val wide = floatArrayOf(0.009f, 0.018f, 0.024f, 0.015f, 0.014f, 0.016f); val tone = intArrayOf(Tones.LIGHT, Tones.LIGHT, Tones.LIGHT, Tones.DEEP, Tones.DEEP, Tones.DEEP)
         // The deeper down the back, the thicker the blade it covers.
         fun p(k: Int, e: Float) = rim[k % 6] + P3(0f, 0f, e * (wide[k % 6] + max(0f, at.y - rim[k % 6].y) * 0.17f))
         for (k in 0..5) quad(p(k, 1f), p(k, -1f), p(k + 1, -1f), p(k + 1, 1f), RockMesh.SNOW, tone[k])

@@ -52,7 +52,7 @@ class TheGame : Game() {
             JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() }, freeMetres = trip.bestMetres)
         },
         Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
-            ResultPanel(result.value, next = { leave { onward() } }, move = { leave { if (result.value?.lost == null) trip.onward(); go(PLACE) } }, again = { leave { ctx.show(RESULT, null); change() } }, quit = { ctx.quit() }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) })
+            ResultPanel(result.value, next = { leave { onward() } }, again = { leave { ctx.show(RESULT, null); change() } }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) })
         },
         Panel(HINT, PanelSize.HINT_W, PanelSize.HINT_H) { hint.value?.let { HintCard(it, !ctx.handsLive) } },
         Panel(CARDS, Gallery.W, Gallery.H) { if (card.intValue >= 0) GalleryPanel(card.intValue) },
@@ -119,14 +119,14 @@ class TheGame : Game() {
     private fun leave(how: () -> Unit) { if (left) return; left = true; how() }
     /** On to the next mountain. The old one and its party stay in sight until the new one is ready. */
     private fun onward() {
-        val sky = trip.level.sky; trip.onward(); ctx.show(RESULT, null)
+        val sky = trip.level.sky; val from = trip.id; trip.onward(); ctx.show(RESULT, null)
         ctx.scope.launch {
             val ready = runCatching { trip.think(); mountains.prepare(trip.id, Camps.fit(trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), trip.level)).await() }
-            ready.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "no next mountain", it); failed(CLIMB) } ?: change(sky)
+            ready.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "no next mountain", it); failed(CLIMB) } ?: change(sky, from)
         }
     }
-    /** The mountain that stands sinks, in the snow of its [sky], and the next one rises. */
-    private fun change(sky: Sky = trip.level.sky) { trip.stand?.let { between.begin(it, sky) }; go(CLIMB) }
+    /** The mountain that stands sinks, in the snow of its [sky] and of expedition [from], and the next one rises. */
+    private fun change(sky: Sky = trip.level.sky, from: Int = trip.id) { trip.stand?.let { between.begin(it, sky, from) }; go(CLIMB) }
     /** From the settings: the tent again, for this mountain, or for the next one if this one is won. */
     private fun moveMountain() {
         if (!climbing.value || Kit.menu != "settings") return
@@ -142,7 +142,7 @@ class TheGame : Game() {
         val m = trip.stand?.foot ?: return; val e = ctx.eye
         val a = kotlin.math.atan2(-(m.x - e.x), -(m.z - e.z)) - 0.72f * Boards.side
         hint.value = h
-        ctx.show(HINT, com.pico.spatial.core.math.Vector3(e.x - kotlin.math.sin(a) * 0.72f, m.y + 0.42f, e.z - kotlin.math.cos(a) * 0.72f), 1f)
+        ctx.show(HINT, com.pico.spatial.core.math.Vector3(e.x - kotlin.math.sin(a) * 0.72f, m.y + 0.42f, e.z - kotlin.math.cos(a) * 0.72f), HINT_SCALE)
         Log.i(Kit.TAG, "hint: $h")
     }
     fun hideHint() { if (hint.value != null) { ctx.show(HINT, null); hint.value = null } }
@@ -159,7 +159,7 @@ class TheGame : Game() {
         mountains.clear(); surfaces.stop(); sounds.release() }
 
     companion object {
-        const val TITLE = "title"; const val RESULT = "result"; const val CARDS = "cards"; const val JOURNAL = "journal"; const val HINT = "hint"; const val PLACE = 1; const val CLIMB = 2
+        const val TITLE = "title"; const val RESULT = "result"; const val CARDS = "cards"; const val JOURNAL = "journal"; const val HINT = "hint"; private const val HINT_SCALE = 1.25f; const val PLACE = 1; const val CLIMB = 2
         /** The title has been passed in this process. */
         var begun = false
     }

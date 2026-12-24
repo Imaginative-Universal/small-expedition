@@ -20,6 +20,16 @@ class Cast(rigs: List<Rig>) {
     val figures = List(rigs.size) { Figure(rigs[it]) }
     /** Who helps whom, and where their hands meet. */
     private val meeting = Meeting()
+    /** What is known of the player's hands and look: fill it in before [step]. */
+    val player = Player()
+    private val aloft = Aloft(); private val notice = Notice(); private val baseX = FloatArray(Aloft.N); private val baseZ = FloatArray(Aloft.N); private val idle = BooleanArray(Notice.N)
+    /** What those on the player's hand are at, and for how long; how often a mitten touched the player's fingertip, and a look was answered with a wave, and who it was last. For logs, pictures and sound. */
+    val aboard: Aboard get() = aloft.mode
+    val aboardT: Float get() = aloft.modeT
+    val touches: Int get() = notice.touches
+    val answers: Int get() = notice.answers
+    val touched: Int get() = if (notice.met >= 0f) notice.who else -1
+    val answering: Int get() = notice.waver
     /** Seconds since Hob was found, while all stands still for him; else -1. For logs, pictures and sound. */
     val meetT: Float get() = meeting.t
     private var wind = 0f; private var clock = 0f; private var helper = -1; private var helped = -1; private var meet: P3? = null
@@ -43,7 +53,7 @@ class Cast(rigs: List<Rig>) {
 
     /** Takes over the run's climbers and moves all of them on; [fade] 0..1 is the chapter coming in. */
     fun step(run: Run, dt: Float, eyeX: Float, eyeY: Float, eyeZ: Float, fade: Float = 1f) {
-        clock += dt
+        clock += dt; eyeH = eyeY
         val gust = run.gust; val hover = run.hover; val steady = run.palm?.steady ?: 1f; val all = run.climbers
         val force = when (gust.stage) { GustStage.Blow -> 0.35f + 0.35f * gust.strength; GustStage.Warn -> 0.14f; else -> 0f }
         // Side -1 blows from the left, so toward the right as the player looks.
@@ -52,6 +62,7 @@ class Cast(rigs: List<Rig>) {
         lean.begin(P3(eyeX, eyeY, eyeZ)); for (i in all.indices) if (all[i].state != ClimberState.Tent) lean.near(all[i].at); lean.end(dt)
         val won = run.result?.takeIf { !it.dusk }; party = if (won != null) party + dt else 0f; val load = run.basket
         idle(run, dt, eyeX, eyeZ); if (!spotted) spot(run, eyeX, eyeZ); meeting.step(run, dt, eyeX, eyeZ, figures); if (won != null) end(run, won, dt, eyeX, eyeZ) else finale = null
+        ride(run, dt, eyeX, eyeY, eyeZ); greet(run, dt, eyeX, eyeY, eyeZ)
         for (i in all.indices) {
             val c = all[i]; val f = figures.getOrNull(c.id) ?: continue
             f.follow(c); spend(f, c.id); meet(f, c, eyeX, eyeZ); val aboard = won != null && run.palm != null && c.state == ClimberState.Ride
@@ -59,13 +70,14 @@ class Cast(rigs: List<Rig>) {
             // Across the player's view, whichever way they stand to the mountain.
             val dx = c.at.x - eyeX; val dz = c.at.z - eyeZ; val l = kotlin.math.sqrt(dx * dx + dz * dz).coerceAtLeast(0.05f)
             f.windX = -dz / l * wind; f.windZ = dx / l * wind
-            val b = lean.on(c.at); if (b > 0.2f) { f.windy = true; f.windX += dx / l * 0.45f * b; f.windZ += dz / l * 0.45f * b }
+            val b = if (c.state == ClimberState.Ride) 0f else lean.on(c.at); if (b > 0.2f) { f.windy = true; f.windX += dx / l * 0.45f * b; f.windZ += dz / l * 0.45f * b }
             f.crack = crack(run, c); f.boxed = load != null && f.state == ClimberState.Ride && c.at.to(load.at) < 0.05f
             f.hauling = load != null && pulls(load, c); if (load != null) f.hauled = load.up
             f.glad = won != null && won.there.getOrElse(c.id) { false }
             val fin = finale; if (fin != null) { if (fin.sad) f.glad = false; play(fin, f, c) }
             if (f.windy || f.crack > 0f || f.hauling || f.glad) stop(f, c)
             if (f.glad && (fin == null || !fin.quiet && fin.over > 0f) && turn(all, c, dx / l, dz / l, eyeX, eyeZ)) f.cheer = 1f
+            carried(f, c); f.touch = null; if (c.id < Notice.N) answer(f, c.id)
             f.hover = hover != null && hover.target == Target.Climber && hover.id == c.id
             f.friend = friend(all, c)
             f.help = if (c.id == helper || c.id == helped) meet else null
@@ -77,6 +89,43 @@ class Cast(rigs: List<Rig>) {
         for (f in figures) { var there = false; for (i in all.indices) if (all[i].id == f.id) there = true; if (!there) { f.state = ClimberState.Tent; f.step(dt, eyeX, eyeY, eyeZ) } }
     }
 
+    /** Those on the player's hand: from where the rules, or the summit's scene, have them. */
+    private fun ride(run: Run, dt: Float, ex: Float, ey: Float, ez: Float) {
+        val fin = finale; val scene = fin != null && onPalm; val all = run.climbers
+        for (i in all.indices) { val c = all[i]; val n = c.id; if (n >= Aloft.N) continue; val s = scene && !fin!!.broken; baseX[n] = if (s) fin!!.x[n] else c.at.x; baseZ[n] = if (s) fin!!.z[n] else c.at.z }
+        // The scene of the last expedition stays for as long as the player likes: after its first seconds a face near by is greeted, then they go on with their tea.
+        aloft.step(run, dt, ex, ey, ez, player, baseX, baseZ, run.result != null, scene && (fin!!.over > 0f || fin.scene == 8 && fin.t > 4f), if (scene) Finale.ON_PALM else 1f)
+    }
+    private fun carried(f: Figure, c: Climber) {
+        val n = c.id; if (n >= Aloft.N) return; f.tight = false; if (!aloft.on[n]) return
+        // Exactly on the hand, however fast it goes: a glide of their own would have them trail behind it.
+        f.tight = c.clock > 0.45f || aloft.busy[n]; f.walked += aloft.walked[n]; if (!aloft.busy[n]) return
+        f.state = ClimberState.Wait; f.cheer = 0f; f.wave = if (aloft.wave[n]) 1f else 0f; f.place(baseX[n] + aloft.offX[n], c.at.y + aloft.offY[n], baseZ[n] + aloft.offZ[n]); f.faceX = aloft.faceX[n]; f.faceZ = aloft.faceZ[n]
+        f.deed = aloft.deed[n]; f.deedT = aloft.since[n]; f.deedN = aloft.role[n]; f.pointing = null; f.watch = null; f.windy = false; if (aloft.look[n]) f.gazing = aloft.eye
+    }
+    /** A fingertip near one of them, a look that rests on one: only while nobody is in need and nothing goes on. */
+    private fun greet(run: Run, dt: Float, ex: Float, ey: Float, ez: Float) {
+        val all = run.climbers; val fin = finale; val b = run.basket; val palm = run.palm
+        var calm = run.phase != Phase.Camp && run.gust.stage == GustStage.None && run.gustIn > 1f && run.still <= 0f && run.pull == null && !(b != null && b.held) && lean.force < 0.1f && (run.result == null || fin != null && (fin.over > 0f || fin.scene == 8 && fin.t > 4f))
+        for (i in all.indices) when (all[i].state) { ClimberState.Crouch, ClimberState.Dangle, ClimberState.Held, ClimberState.Fall, ClimberState.Fly, ClimberState.Freeze -> calm = false; else -> {} }
+        for (i in run.anchors.indices) if (run.anchors[i].crack > 0f) calm = false
+        if (!calm) { notice.drop(); return }
+        idle.fill(false); val rides = aloft.mode == Aboard.None || aloft.mode == Aboard.Ride || aloft.mode == Aboard.Greet
+        for (i in all.indices) { val c = all[i]; val n = c.id; if (n >= Notice.N) continue
+            idle[n] = c.rope < 0 && n != helper && n != helped && c.cheer <= 0f && c.wave <= 0f && (c.state == ClimberState.Wait && hint.who != n || c.state == ClimberState.Ride && rides && aloft.on[n] && aloft.deed[n] != Deed.Over) }
+        notice.step(dt, player, idle, figures, if (palm != null && !palm.wooden && palm.aboard > 0) palm.hand else -1, ex, ey, ez)
+    }
+    /** Hands [f] its part in that. */
+    private fun answer(f: Figure, n: Int) {
+        val m = notice; val t = m.tip
+        if (m.who == n && t != null) {
+            f.gazing = t; f.pointing = null; f.wave = 0f; f.faceX = t.x - f.x; f.faceZ = t.z - f.z; if (m.reach) f.touch = t
+            if (f.state == ClimberState.Ride) f.state = ClimberState.Wait
+            f.deed = if (m.met >= 0f) Deed.Five else null; f.deedT = m.met
+        } else if (m.waver == n) { f.deed = null; f.pointing = null; f.wave = 1f; f.gazing = aloftEye(); f.faceX = eyeX - f.x; f.faceZ = eyeZ - f.z }
+    }
+    private fun aloftEye(): P3 { val e = seen; return if (e == null || abs(e.x - eyeX) + abs(e.z - eyeZ) + abs(e.y - eyeH) > 0.005f) P3(eyeX, eyeH, eyeZ).also { seen = it } else e }
+    private var seen: P3? = null; private var eyeH = 0f
     /** Who has nothing to do, what they do about it, and whether somebody points. */
     private fun idle(run: Run, dt: Float, eyeX: Float, eyeZ: Float) {
         this.eyeX = eyeX; this.eyeZ = eyeZ; val p = pastime; val all = run.climbers; val hover = run.hover; p.free.fill(false); var to: P3? = null

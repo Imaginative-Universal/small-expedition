@@ -18,8 +18,8 @@ internal class Layers private constructor(val mesh: RockMesh, val pieces: List<P
     fun of(band: ByteArray) = ByteArray(from.size) { band[from[it]] }
 
     companion object {
-        fun saw(m: RockMesh, level: Level): Layers {
-            val own = Cutter.cut(m, level); val whole = BooleanArray(m.count); for (p in own) if (!p.layer) for (f in p.facets) whole[f] = true
+        fun saw(m: RockMesh, level: Level, over: IntRange = IntRange.EMPTY): Layers {
+            val own = Cutter.cut(m, level, over); val whole = BooleanArray(m.count); for (p in own) if (!p.layer) for (f in p.facets) whole[f] = true
             var pos = FloatArray(m.count * 18); var n = 0; var from = IntArray(m.count * 2)
             fun add(f: Int, a: FloatArray, i: Int, j: Int, k: Int) {
                 if (n == from.size) { pos = pos.copyOf(n * 18); from = from.copyOf(n * 2) }

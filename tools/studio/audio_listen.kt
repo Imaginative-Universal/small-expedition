@@ -1,6 +1,7 @@
 package com.jamesashley.expedition.audio
 
 import com.jamesashley.expedition.figure.Cast
+import com.jamesashley.expedition.figure.Crew
 import com.jamesashley.expedition.film.Bot
 import com.jamesashley.expedition.film.Models
 import com.jamesashley.expedition.film.Skill
@@ -125,7 +126,7 @@ private fun check(ids: List<Int>) {
         val st = play(id, gaze, skill, take, 1, rocks) { st, b, t ->
             for (c in st.run.climbers) states.merge(c.state.name, 1, Int::plus)
             // Every event's own sound must begin within a second and a half, or have begun just before (two at once are one).
-            for (e in b.fresh) { val n = e::class.java.simpleName; events.merge(n, 1, Int::plus); if (st.run.result == null || e is Event.Done) (if (e is Event.FlagPlanted && (Mood.sky(st.run) == Sky.Dawn && id == 8 || st.run.still > 0f)) Snd.FLUTTER else if (e is Event.Found && st.run.still > 0f) null else sound(e))?.let { waiting += Triple(t.clock, n, it) } }
+            for (e in b.fresh) { val n = e::class.java.simpleName; events.merge(n, 1, Int::plus); if (st.run.result == null || e is Event.Done) (if (e is Event.FlagPlanted && (Mood.sky(st.run) == Sky.Dawn && id == 8 || st.run.still > 0f)) Snd.FLUTTER else if ((e is Event.Found || e is Event.Zipped || e is Event.Waved) && st.run.still > 0f) null else sound(e))?.let { waiting += Triple(t.clock, n, it) } }
             waiting.removeAll { (at, n, s) -> val h = t.desk.last[s]; (h != null && h > at - (if (s === Snd.RUSH) 1.4f else 0.6f)) || (t.clock - at > 1.5f).also { if (it) silent.merge("$n (${s.label})", 1, Int::plus) } }
         }
         stay(st, take, 14f)
@@ -165,7 +166,7 @@ private fun mix(dir: File) {
     val b = Take(); val gusts = ArrayList<Float>(); val from = ArrayList<Float>()
     play(8, false, Skill.average, b, 1, rocks) { s, bot, t -> if (Mood.sky(s.run) == Sky.Storm) from += t.clock; for (e in bot.fresh) if (e is Event.GustWarn || e is Event.GustBlow || e is Event.Slipped || e is Event.Rescued || e is Event.Hauled) gusts += t.clock }
     val best = from.filter { it + 60f <= b.clock }.maxByOrNull { f -> gusts.count { it in f..f + 58f } } ?: from.first()
-    println("storm: from %.0f s of expedition 8 (storm from %.0f to %.0f s); %s".format(best, from.first(), from.last(), said(b, best, best + 60f))); wav(File(dir, "storm.wav"), b.strip(best, 60f))
+    println("storm: from %.0f s of expedition 8 (storm from %.0f to %.0f s); %s".format(best, from.first(), from.last(), said(b, best, best + 60f))); b.save(dir, "storm", best, 60f)
     // The morning after it: from 6 s before the flag on the summit to 14 s after the light has reached the camp.
     val dawn = b.log.first { it.second == "music: dawn" }.first; wav(File(dir, "dawn.wav"), b.strip(dawn - 6f, 6f + DAWN + 14f)); println("dawn: the flag at 6.0 s, the light at the camp at %.1f s".format(6f + DAWN))
     // Every summit: the last flag, the fanfare, the scene's own bars and the theme after them; 8 as long as they sing.
@@ -178,9 +179,16 @@ private fun mix(dir: File) {
     while (c.clock < 3.5f * (Idle.values().size + 1)) { run.step(DT); c.director.climb(run, emptyList(), DT); if (next < Idle.values().size && c.clock >= 3f + 3.5f * next) { val x = Idle.values()[next++].snd; c.desk.play(x, x.level, 0f, 1f, 0, false, 9) }; c.frame() }
     println("pastimes: " + Idle.values().withIndex().joinToString { (i, x) -> "%.1f ${x.snd.label}".format(3f + 3.5f * i) }); wav(File(dir, "pastimes.wav"), c.strip(0f, c.clock))
     // From the start: the title, the camp being put down, the first mountain rising, and the climb, to the end of the first minute.
-    val d = Take(); d.head.at = P3(0f, 0.45f, 0.75f); repeat(60 * 14) { d.director.title(DT); d.director.whirl(DT); d.frame() }; d.director.quiet()
+    val d = Take(); d.head.at = P3(0f, 0.45f, 0.75f); repeat(60 * 4) { d.director.title(DT); d.director.whirl(DT); d.frame() }
+    // The six at the folded tent (figure/Crew.kt): eight seconds they wait, two and a half it is carried, two and a half it stands.
+    val crew = Crew(Models.rigs); val round = Round().also { it.crew = crew }; val spot = P3(0f, 0f, 0f); val rest = P3(0f, 0.25f, 0.25f)
+    repeat(60 * 13) { i -> val t = i * DT; val k = ((t - 8f) / 2.5f).coerceIn(0f, 1f); round.held = t >= 8f && t < 10.5f; round.down = if (t < 10.5f) -1f else t - 10.5f
+        crew.step(DT, P3(0.1f * kotlin.math.sin(6f * k), rest.y * (1f - k), rest.z * (1f - k)), round.held, false, spot, 0f, round.down, 0f, 0.45f, 0.75f); d.director.title(DT); d.director.camp(DT, round, i == 0); d.frame() }
+    d.director.quiet()
     val first = play(1, false, Skill.average, d, 1, rocks, rise = true) { _, _, _ -> }; if (d.clock < 60f) stay(first, d, 60f - d.clock)
-    println("launch: title and camp 0 to 14 s, the mountain rises to 17 s; " + said(d, 0f, 60f)); d.save(dir, "launch", 0f, 60f)
+    println("launch: title 0 to 4 s, the six at the tent, carried at 12, put down at 14.5, the mountain rises 17 to 20 s; " + said(d, 0f, 60f)); d.save(dir, "launch", 0f, 60f)
+    // Not to be listened to, only measured: the clumsy one lets them fall, and they call.
+    val w = Take(); play(4, true, Skill.clumsy, w, 1, rocks) { _, _, _ -> }; w.save(dir, "trouble", 0f, w.clock)
     // The eighth, whole.
     val e = Take(); val s = play(8, false, Skill.careful, e, 1, rocks, rise = true) { _, _, _ -> }; stay(s, e, 24f); println("expedition8: " + said(e, 0f, e.clock)); e.save(dir, "expedition8", 0f, e.clock)
     // Next: from the summit of the first to the camp of the second, nine tenths of a second of snow between them (view/Between.kt).

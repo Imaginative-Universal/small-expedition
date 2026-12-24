@@ -19,6 +19,16 @@ class PastimeCostTest {
         val was = mx.getThreadAllocatedBytes(me); for (i in 0 until 2000) c.tick(r); println("${(mx.getThreadAllocatedBytes(me) - was) / 2000} bytes a frame")
     }
 
+    /** The same with seven on the player's hand, which moves, comes to the face and rests there, a fingertip and a look near them. */
+    @Test fun cost_onTheHand() {
+        val men = List(7) { CastTest.Man(it, com.jamesashley.expedition.sim.ClimberState.Ride) }; val r = Fake(men); val c = Cast(Kit.rigs); val b = Batch(6000); var most = 0; var sum = 0L; var n = 0; var bytes = 0L; val P = com.jamesashley.expedition.sim.P3.ZERO
+        val mx = java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean; val me = Thread.currentThread().id; for (m in men) m.clock = 5f
+        for (i in 0 until 180 * 72) { val s = i / 72f % 30f; val at = P + com.jamesashley.expedition.sim.P3(if (s < 8f) 0.08f * kotlin.math.sin(s) else 0.08f * kotlin.math.sin(8f), 0f, 0.3f); for ((k, m) in men.withIndex()) m.at = at + com.jamesashley.expedition.sim.P3(if (k == 6) 0f else (k % 3 - 1) * 0.026f, 0f, if (k == 6) -0.042f else if (k < 3) 0.0143f else -0.0143f)
+            r.palm = com.jamesashley.expedition.sim.Palm(1, at, com.jamesashley.expedition.sim.P3.UP, if (s in 5f..7f) 0.2f else 1f, 7, false); val ey = if (s < 8f) 0.45f else 0.17f; val ez = if (s < 8f) 0.75f else 0.54f; val p = c.player; p.none(); p.ahead(1, 0f, 0f, -1f); p.tip(0, at.x, 0.03f, 0.34f, false); p.look(0f, -0.5f, -0.866f)
+            val was = mx.getThreadAllocatedBytes(me); val t = System.nanoTime(); c.step(r, 1f / 72f, at.x, ey, ez); val got = mx.getThreadAllocatedBytes(me) - was; b.begin(); b.eye(at.x, ey, ez); for (f in c.figures) f.write(b); if (i > 60 * 72) { sum += System.nanoTime() - t; n++; bytes += got }; most = max(most, b.count) }
+        println("seven on the hand on this PC: ${sum / n / 1000} us a frame, at most $most quads (${most * 64 / 1024} KB), ${bytes / n} bytes a frame"); assertTrue(most < 3400)
+    }
+
     /** What the ways of sdk/FigureDraw.kt would send in five minutes of waiting, by their own rules: one mesh (half as often while all rest), and movers and resters apart. */
     @Test fun uploads_oneMeshOrTwo() {
         for (head in listOf(0f, 0.05f)) { // the player's head still, and swaying by so much, m, in 6 s

@@ -31,6 +31,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     private fun way(o: Walker) = o.gone - o.step
     /** Whether [c] may set out from [p] over [r] now: single file, `spacing` apart, counted from where each one stands. */
     private fun mayGo(c: Walker, r: Cord, p: Ledge): Boolean {
+        if (trek.still > 0f && p === trek.hoist?.bottom) return false // they are with Hob
         r.still(if (r.a === p) 0f else 1f, f); val x = f[0] - c.at.x; val z = f[2] - c.at.z; val far = kotlin.math.sqrt(x * x + z * z)
         for (o in all) if (o !== c && o.on === r && o.last === p && o.state != ClimberState.Zip && o.state != ClimberState.Tug && o.occupies && way(o) + far < tu.spacing) return false
         return true
@@ -117,7 +118,8 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         // At the rim: lets go a gap behind the one before.
         if (r.leaving) { comeTo(c, p); return }
         for (o in all) if (o !== c && o.on === r && o.last === p && o.state == ClimberState.Zip && o.gone < tu.zipGap) return
-        r.ridden = true; c.state = ClimberState.Zip; c.speed = tu.zipLeast; c.wild = !small(r.other(p)) && alone(c, r, p); w.events.add(Event.Zipped(p.at, c.id, c.wild))
+        r.ridden = true; c.state = ClimberState.Zip; c.speed = tu.zipLeast; // Nobody shoots past the ledge where Hob sits.
+        c.wild = !small(r.other(p)) && (r.other(p) !== trek.hoist?.bottom || r.other(p) === w.camp) && alone(c, r, p); w.events.add(Event.Zipped(p.at, c.id, c.wild))
     }
     override fun act(c: Walker, dt: Float) {
         when (c.state) {
@@ -174,6 +176,8 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         if (all.size > HOB) return false
         val h = Walker(HOB, w.last); all += h; climbers = all.asList(); h.last = trek.hoist!!.bottom; h.state = ClimberState.Ride; loaded = true; h.wave = tu.waveTime; return true
     }
+    /** The six are at [l], with him. */
+    fun allWith(l: Ledge): Boolean { for (c in all) if (c.id != HOB && c.ledge !== l) return false; return true }
     /** The basket is up: he climbs out at [l]. */
     fun unload(l: Ledge) { if (loaded) { loaded = false; comeTo(all[HOB], l) } }
     /** Off a ledge that is gone. */

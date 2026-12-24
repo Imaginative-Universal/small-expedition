@@ -15,8 +15,11 @@ class StrangerTest {
     // ---- Hob ----
 
     @Test fun hobFound_allStandsStill_forThreeSeconds_onceOnly() {
-        val p = seven(0, Idea.Wind); p.hand("camp", "nook"); assertTrue(p.until(40f) { p.run.still > 0f }); val at = p.run.time; assertEquals(7, p.run.climbers.size)
-        val e = p.all<Event.HobFound>(); assertEquals(1, e.size); assertTrue(e[0].at.to(p.run.basket!!.at) < .01f); assertEquals(tu.hobStill, p.run.still, .05f)
+        val p = seven(0, Idea.Wind); p.hand("camp", "nook"); assertTrue(p.until(40f) { p.run.still > 0f }); val first = p.run.time; assertEquals(7, p.run.climbers.size); assertEquals(0, p.all<Event.HobFound>().size)
+        // It waits for the others, not for ever, and those who are there stay.
+        while (p.all<Event.HobFound>().isEmpty()) { assertEquals(tu.hobStill, p.run.still, 0f); assertTrue(p.run.time - first < tu.hobWait + .1f); p.frame() }
+        val at = p.run.time; assertTrue(p.run.time - first >= tu.hobWait - .1f || p.run.climbers.count { it.id < 6 && (it as Walker).ledge?.key == "nook" } == 6)
+        val e = p.all<Event.HobFound>(); assertTrue(e[0].at.to(p.run.basket!!.at) < .01f); assertEquals(tu.hobStill, p.run.still, .05f)
         while (p.run.still > 0f) {
             assertEquals(GustStage.None, p.run.gust.stage); assertEquals(99f, p.run.gustIn, 0f); assertFalse("no haul", p.trek.hoist!!.open)
             p.at[1] = p.run.basket!!.handle; p.frame(); if (p.run.still > 0f) { assertNotEquals(Grab.Hold, p.grab(1)); p.release(1); p.rest(1) }
@@ -28,7 +31,7 @@ class StrangerTest {
         val l = level(long, listOf(Leg("nook", .5f, listOf("nook")), Leg("summit", .9f, listOf("ridge", "summit"), basket = true)), setOf(Idea.Haul), day = 90f, haul = Haul("ridge", "nook"))
         val p = trek(l); val r = p.hand("camp", "nook") as Cord; assertTrue(p.until(40f) { p.run.climbers[0].rope >= 0 && p.run.climbers[1].rope >= 0 }); p.wait(1f)
         val c = p.run.climbers.last { it.rope >= 0 } as Walker; c.state = ClimberState.Dangle; c.left = 1f; c.hang = 30f
-        assertTrue(p.until(40f) { p.run.still > 0f }); p.frame(); val left = c.left; val day = p.run.daylight; while (p.run.still > .05f) p.frame(); assertEquals(left, c.left, 1e-4f); assertEquals(day, p.run.daylight, 1e-4f); assertSame(r, c.on)
+        assertTrue(p.until(40f) { p.run.still > 0f }); p.frame(); val left = c.left; val day = p.run.daylight; while (p.run.still > .05f) p.frame(); assertEquals("he is not waited for for ever", 1, p.all<Event.HobFound>().size); assertEquals(left, c.left, 1e-4f); assertEquals(day, p.run.daylight, 1e-4f); assertSame(r, c.on)
         p.wait(1f); assertTrue(c.left < left); assertTrue(p.run.daylight < day)
     }
 
@@ -89,6 +92,17 @@ class StrangerTest {
         val was = p.run.lantern!!.look; for (i in 0..40) { p.at[1] = p.at[1] + P3(.004f, .003f, -.005f); p.frame(); assertTrue(angle(p.eye, p.run.lantern!!.look, p.eye + was) < .01f) }
         p.lookAt(p.state(ClimberState.Freeze)[0].at); p.frame(); assertTrue(angle(p.eye, p.run.lantern!!.look, p.state(ClimberState.Freeze).firstOrNull()?.at ?: p.run.climbers.first { it.rope >= 0 }.at) < 1f); p.wait(.4f); assertTrue("and they walk", p.run.climbers.any { it.state == ClimberState.Walk })
         p.look = p.away; assertTrue(p.until(8f) { p.state(ClimberState.Freeze).isNotEmpty() }); p.wait(tu.lampFirst + .5f); assertNotEquals("later it comes later", CueKind.Look, p.run.cue?.kind)
+    }
+
+    // ---- the picture at the top ----
+
+    /** Found by the bots in Free Climb (seed 1026, stage 3): some went round by a ledge that became the last goal while they stood on it, and were missing in the end. */
+    @Test fun whoStandsOnTheLastGoalBeforeItIsOne_isThereInTheEnd() {
+        val p = trek(level(ledges("camp -32 9 18", "near 0 14 20", "far 30 22 20"), listOf(Leg("near", 1.5f, listOf("near")), Leg("far", 1.5f, listOf("far")))))
+        p.hand("camp", "far"); assertTrue(p.until(40f) { p.allAt("far") }); p.hand("far", "near"); assertTrue(p.until(20f) { p.trek.leg == 1 })
+        val stayed = p.run.climbers.count { (it as Walker).ledge?.key == "far" }; assertTrue("some never left: $stayed", stayed > 0)
+        var k = 0; while (p.run.result == null && k++ < 6) if (!p.next()) p.wait(5f)
+        p.until(30f) { p.run.result != null }; assertEquals(6, p.run.result!!.count); assertEquals(2, p.run.result!!.flag)
     }
 
     // ---- no way round is a dead end ----

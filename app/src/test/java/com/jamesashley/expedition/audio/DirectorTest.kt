@@ -200,12 +200,29 @@ class DirectorTest {
         assertEquals(1, one.size); assertEquals(2, two.size); assertTrue(two.all { it.rate > one[0].rate * 1.15f })
     }
 
-    /** All at once: his flag, his find, himself. No horn, no chime, no cheer over it: his whistle, then his voice, then the storm again. */
+    /** His flag, his find, himself, all at once: no horn, no chime, no cheer over it. He whistles while the others come up; then the band's four notes, his voice, and the storm again. */
     @Test fun all_stands_still_when_hob_is_found() {
         val band = Desk(); val b = Book(); val r = Fake(); val d = Director(b, Head, band) {}; r.level = mountain(8, Sky.Storm, Leg("a", 1f, listOf("a"))); r.time = 1f; repeat(60) { d.climb(r, emptyList(), DT) }; band.struck.clear(); b.turn()
-        r.climbers = List(7) { Soul(it) }; d.climb(r, listOf(Event.FlagPlanted(P3.ZERO, 1, 2), Event.Found(P3.ZERO, "ski")), DT); repeat(114) { d.climb(r, emptyList(), DT) }
-        assertEquals(listOf<Pair<Piece?, Float>>(Piece.HOB to 0f), band.struck); assertEquals(STILL, band.cued, 0f); assertNotNull(b[Snd.WHISTLED]); assertEquals(null, b[Snd.HORN]); assertEquals(null, b[Snd.FOUND]); assertEquals("nobody speaks before him: ${b.names}", emptySet<String>(), b.names.filter { n -> Word.values().any { n.startsWith(it.name.lowercase()) } }.toSet())
-        repeat(60) { d.climb(r, emptyList(), DT) }; assertNotNull(b[Word.HELLO.by(6)]); assertNotNull(b[Word.JOY.by(0)])
+        val spoken = { b.names.filter { n -> Word.values().any { n.startsWith(it.name.lowercase()) } }.toSet() }
+        r.climbers = List(7) { Soul(it) }; r.still = 3f; d.climb(r, listOf(Event.FlagPlanted(P3.ZERO, 1, 2), Event.Found(P3.ZERO, "ski"), Event.Slipped(P3.ZERO, 1), Event.Zipped(P3.ZERO, 2, true)), DT); repeat(179) { d.climb(r, emptyList(), DT) }
+        assertEquals("they come up", listOf<Pair<Piece?, Float>>(null to 0f), band.struck); assertTrue(band.cued > 1000f); assertEquals(2, b.all.count { it.sound === Snd.WHISTLED }); assertEquals(null, b[Snd.HORN]); assertEquals(null, b[Snd.FOUND]); assertEquals(emptySet<String>(), spoken())
+        band.struck.clear(); d.climb(r, listOf(Event.HobFound(P3.ZERO)), DT); assertEquals(listOf<Pair<Piece?, Float>>(Piece.HOB to 0f), band.struck); assertEquals(3f, band.cued, 0.001f)
+        repeat(108) { r.still -= DT; d.climb(r, emptyList(), DT) }; assertEquals("nobody speaks before him: ${b.names}", emptySet<String>(), spoken())
+        repeat(60) { r.still -= DT; d.climb(r, emptyList(), DT) }; assertNotNull(b[Word.HELLO.by(6)]); assertNotNull(b[Word.JOY.by(0)])
+        r.still = 0f; b.turn(); repeat(30) { d.climb(r, emptyList(), DT) }; d.climb(r, listOf(Event.Zipped(P3.ZERO, 2, true)), DT); repeat(30) { d.climb(r, emptyList(), DT) }; assertNotNull("and all is heard again", b[Word.WHOOP.by(2)])
+    }
+
+    private class Tent : Camp { override var lift = -1f; override var held = false; override var down = -1f; var seen = true; override fun at(who: Int) = if (seen) P3(0.1f * who - 0.3f, 0f, -0.5f) else null }
+
+    /** The first voices of the game: they greet, Bram strains and it flops; carried they whoop; put down, all six cheer and go in. */
+    @Test fun the_six_at_the_folded_tent_are_heard() {
+        val c = Tent(); fun wait(seconds: Float) { repeat((seconds * 60).toInt()) { if (c.lift >= 0f) c.lift += DT; if (c.down >= 0f) c.down += DT; director.title(DT); director.camp(DT, c, false) } }
+        c.seen = false; wait(1f); assertEquals(emptySet<String>(), book.names - Snd.BED.label); c.seen = true; wait(2f); assertNotNull(book[Word.HELLO.by(2)]); assertNotNull(book[Word.HELLO.by(0)])
+        book.turn(); c.lift = 0f; wait(1f); assertNotNull(book[Word.WORRY.by(1)]); assertEquals(null, book[Snd.PUFF]); wait(2f); assertNotNull(book[Word.WHOOP.by(3)]); assertNotNull(book[Snd.PUFF]); c.lift = -1f; wait(1f)
+        book.turn(); c.lift = 0f; wait(3f); assertNotNull(book[Snd.PUFF]); assertEquals("every second try has no voices", emptySet<String>(), book.names - setOf(Snd.PUFF.label, Snd.BELL.label)); c.lift = -1f
+        book.turn(); c.held = true; wait(1.5f); assertNotNull(book[Snd.GRAB]); assertNotNull(book[Word.WHOOP.by(3)]); assertNotNull(book[Word.WORRY.by(4)])
+        book.turn(); c.held = false; c.down = 0f; wait(3f); for (i in 0..5) assertNotNull("$i", book[Word.JOY.by(i)]); assertEquals(2, book.all.count { it.sound === Snd.KNOCK })
+        book.turn(); wait(5f); assertEquals("in the tent", emptySet<String>(), book.names - Snd.BELL.label)
     }
 
     @Test fun hob_whistles_nearer_with_each_expedition_until_he_is_found() {

@@ -17,11 +17,17 @@ internal enum class Mark {
     /** A thin crest like a saw, every tooth and its snow leaning downwind, +x. */
     Saw,
     /** A frozen fall: tall columns of ice side by side, the ledges of ice growing out of them. */
-    Fall;
+    Fall,
+    /** A flat-topped plateau cut in two by a gorge that shows the sky, down almost to the snow. */
+    Gorge,
+    /** Two towers, and nothing between them: only a hand spans it. */
+    Towers,
+    /** A tall sheer wall whose top stands far out to the left, over the camp. */
+    Roof;
 
     companion object {
         /** The mark of each expedition that has one so far; the others are as they were. */
-        fun of(level: Level): Mark? = when (level.id) { 4 -> Saw; 6 -> Fall; else -> null }
+        fun of(level: Level): Mark? = when (level.id) { 2 -> Gorge; 3 -> Towers; 4 -> Saw; 6 -> Fall; 7 -> Roof; else -> null }
     }
 }
 
@@ -30,28 +36,31 @@ internal class Marks(private val level: Level, private val mark: Mark, private v
     private val rnd = Random(level.seed * 7919L + 4242)
     private fun r(a: Float, b: Float) = a + (b - a) * rnd.nextFloat()
     val blocks = ArrayList<Block>()
+    /** Air that belongs to the mark: no rock but what carries a ledge may stand in it. */
+    val voids = ArrayList<Block>()
     /** Highest points, for the grid and for what must not be planed off as too thin. */
     val tips = ArrayList<P3>()
     /** The teeth that carry blown snow: the tip, and the way down along the back. Too fine for the skin, [Trim] draws them. */
     val beaks = ArrayList<Pair<P3, P3>>()
     /** Whether the horn of peak [i] gives way to the mark. */
-    fun replaces(tip: P3) = when (mark) { Mark.Saw -> tip.y > 0.40f; Mark.Fall -> abs(tip.x) < 0.10f }
+    fun replaces(tip: P3) = when (mark) { Mark.Saw -> tip.y > 0.40f; Mark.Fall -> abs(tip.x) < 0.10f; Mark.Gorge -> true; Mark.Towers, Mark.Roof -> tip.y > 0.40f }
 
     /** Every rope a player could think of here, on the way or not: between any two ledges less than 45 cm apart. */
     private val ropes: List<List<P3>> by lazy { val l = level.ledges; l.indices.flatMap { i -> (i + 1 until l.size).filter { l[it].at.to(l[i].at) < 0.45f }.map { j -> val c = level.rope(l[i].key, l[j].key); List(41) { c.at(it / 40f) } } } }
 
-    init { when (mark) { Mark.Saw -> saw(); Mark.Fall -> fall() } }
+    init { when (mark) { Mark.Saw -> saw(); Mark.Fall -> fall(); Mark.Gorge -> gorge(); Mark.Towers -> towers(); Mark.Roof -> roof() } }
 
     private fun saw() {
         val high = floatArrayOf(0.665f, 0.725f, 0.765f, 0.80f, 0.765f, 0.72f, 0.675f); val n = high.size; val w = 0.122f; val x0 = -0.425f
         for (i in 0 until n) {
             val tip = P3(x0 + (i + 0.80f) * w + r(-0.010f, 0.010f), high[i] + r(-0.012f, 0.012f), -0.125f + r(-0.018f, 0.018f)); tips += tip
             val c = Cut(); val thin = r(0.13f, 0.17f); val skew = r(-0.08f, 0.08f); val q = r(0.80f, 0.90f)
+            // Nearly four steps of the skin's grid thick at the tip and not chiselled: thinner ones came and went with where the grid lay.
             // A long back to windward, under snow; a lee side that hangs over; two faces close together.
             c.through(P3(-1f, q, 0f), tip, 2.4f); c.through(P3(1f, -r(0.20f, 0.28f), 0f), tip + P3(0.006f, 0f, 0f))
-            c.through(P3(skew, thin, 1f), tip + P3(0f, 0f, 0.013f)); c.through(P3(skew, thin, -1f), tip - P3(0f, 0f, 0.013f))
+            c.through(P3(skew, thin, 1f), tip + P3(0f, 0f, 0.0185f)); c.through(P3(skew, thin, -1f), tip - P3(0f, 0f, 0.0185f))
             // Its back ends in the notch before the next tooth: the body carries on from there.
-            c.through(P3(-1f, r(0.10f, 0.22f), 0f), tip + P3(-w * 1.25f, -0.13f, 0f)); c.plane(0f, 0f, -1f, Shape.BACK); blocks += c.block(0.12f)
+            c.through(P3(-1f, r(0.10f, 0.22f), 0f), tip + P3(-w * 1.25f, -0.13f, 0f)); c.plane(0f, 0f, -1f, Shape.BACK); blocks += c.block(0f)
             beaks += tip to P3(q, 1f, 0f).unit() * -1f
         }
         // The body under the teeth, in three lengths that do not quite line up.
@@ -89,5 +98,49 @@ internal class Marks(private val level: Level, private val mark: Mark, private v
         val c = Cut(); val turn = r(0f, 1f); tips += top
         for (k in 0 until 6) { val a = turn + (k + r(-0.12f, 0.12f)) * PI.toFloat() / 3; c.through(P3(cos(a), 0.022f, sin(a)), top + P3(cos(a), 0f, sin(a)) * (rad * r(0.88f, 1.05f))) }
         c.through(P3(r(-0.45f, 0.45f), 1f, r(0.1f, 0.5f)), top, 0.6f); c.plane(0f, 0f, -1f, Shape.BACK); blocks += c.block(0.10f, Shape.ICE)
+    }
+
+    /** A cliff from [a] to [b] and [back] to [front], flat on top at [h], its upright edges broken here and there. */
+    private fun cliff(a: Float, b: Float, h: Float, back: Float, front: Float, steep: Float = 0.10f, tilt: Float = 0.04f, fall: Float = 0f) {
+        val c = Cut(); val x = (a + b) / 2; val z = (back + front) / 2; fun k() = steep * r(0.7f, 1.4f)
+        c.through(P3(fall + r(-tilt, tilt), 1f, r(-0.02f, 0.05f)), P3(x, h, z), 0.7f); c.through(P3(-1f, k(), r(-0.1f, 0.1f)), P3(a, h, z)); c.through(P3(1f, k(), r(-0.1f, 0.1f)), P3(b, h, z))
+        c.through(P3(r(-0.10f, 0.10f), k(), 1f), P3(x, h, front)); c.through(P3(r(-0.10f, 0.10f), k(), -1f), P3(x, h, back))
+        for (e in intArrayOf(-1, 1)) { val s = r(0.5f, 1.4f); c.through(P3(e.toFloat(), k(), s), P3(if (e < 0) a + 0.025f else b - 0.025f, h, front)) }
+        c.plane(0f, 0f, -1f, Shape.BACK); blocks += c.block(); tips += P3(x, h, z)
+    }
+
+    private fun gorge() {
+        // Both halves were one table once: the same height nearly, the same steps outward.
+        cliff(-0.415f, -0.10f, 0.570f, -0.20f, 0.020f); cliff(-0.485f, -0.12f, 0.430f, -0.22f, 0.085f); cliff(-0.52f, -0.13f, 0.215f, -0.21f, 0.120f)
+        cliff(-0.12f, 0.345f, 0.640f, -0.21f, -0.015f); cliff(-0.10f, 0.425f, 0.445f, -0.23f, -0.005f); cliff(-0.09f, 0.31f, 0.285f, -0.12f, 0.110f)
+        // Down to a thin line above the snow, right through the mountain, along the player's line of sight.
+        val c = Cut(); c.through(P3(1f, -0.09f, -0.14f), P3(-0.055f, 0.62f, -0.05f)); c.through(P3(-1f, -0.06f, 0.14f), P3(-0.165f, 0.56f, -0.05f)); c.plane(0f, -1f, 0f, -0.050f); voids += c.block()
+    }
+
+    /** A tower with a steep cap: [rad] at the top, wider at the foot, [n] sides. */
+    private fun tower(x: Float, z: Float, rad: Float, h: Float, cap: Float, lean: Float) {
+        val c = Cut(); val n = 7; val turn = r(0f, 1f); val top = P3(x, h, z)
+        for (k in 0 until n) { val a = turn + (k + r(-0.18f, 0.18f)) * 2 * PI.toFloat() / n; val o = P3(cos(a), 0f, sin(a)); c.through(o + P3(0f, r(0.05f, 0.13f), 0f), top + o * (rad * r(0.90f, 1.06f))) }
+        val m = 5; val tip = P3(x + lean, h + cap, z)
+        for (k in 0 until m) { val a = turn + (k + r(-0.2f, 0.2f)) * 2 * PI.toFloat() / m; val o = P3(cos(a), 0f, sin(a)); val q = top + o * (rad * 0.98f); val s = P3(-o.z, 0f, o.x); var nn = s.cross(tip - q).unit(); if (nn.y < 0) nn = nn * -1f; c.through(nn, q, 0.9f) }
+        c.plane(0f, 0f, -1f, Shape.BACK); blocks += c.block(0.8f); tips += tip
+    }
+
+    private fun towers() {
+        tower(-0.335f, 0.010f, 0.095f, 0.555f, 0.125f, -0.020f); tower(0.205f, -0.070f, 0.115f, 0.640f, 0.140f, 0.022f)
+        // One low saddle joins them at the foot.
+        cliff(-0.30f, 0.24f, 0.200f, -0.16f, 0.05f, 0.35f, 0.10f)
+        // The gap, as wide as an open hand, down to the saddle: what hangs in it hangs from a tower.
+        val c = Cut(); c.through(P3(1f, -0.02f, 0f), P3(0.072f, 0.40f, 0f)); c.through(P3(-1f, -0.02f, 0f), P3(-0.212f, 0.40f, 0f)); c.plane(0f, -1f, 0f, -0.225f); voids += c.block()
+    }
+
+    private fun roof() {
+        // The wall, sheer from the snow to the top.
+        cliff(-0.215f, 0.40f, 0.685f, -0.22f, -0.045f, 0.03f, 0.01f, 0.09f)
+        // The roof: thick where it leaves the wall, its underside rising outward to a blunt prow.
+        val c = Cut(); c.through(P3(0.09f, 1f, 0f), P3(-0.30f, 0.720f, -0.10f), 0.8f); c.through(P3(-0.42f, -1f, 0f), P3(-0.215f, 0.360f, 0f)); c.through(P3(-1f, 0.22f, 0.25f), P3(-0.505f, 0.66f, -0.05f)); c.plane(1f, 0f, 0f, -0.05f)
+        c.through(P3(-0.16f, 0.08f, 1f), P3(-0.215f, 0.66f, -0.040f)); c.through(P3(-0.15f, 0f, -1f), P3(-0.30f, 0.66f, -0.205f)); blocks += c.block(0.6f); tips += P3(-0.47f, 0.70f, -0.10f); tips += P3(-0.32f, 0.70f, -0.10f)
+        // Under it, beside the wall, there is only sky.
+        val v = Cut(); v.through(P3(1f, 0f, 0f), P3(-0.225f, 0f, 0f)); v.through(P3(0.42f, 1f, 0f), P3(-0.225f, 0.350f, 0f)); v.plane(0f, -1f, 0f, -0.115f); v.plane(0f, 0f, 1f, 0.30f); voids += v.block()
     }
 }

@@ -30,6 +30,15 @@ internal class Gale(private val level: Level, private val stand: Stand, rims: Ma
     /** The goal's ledge, or the highest one where the way ends at the camp again. */
     private val last = level.legs.lastOrNull()?.way?.lastOrNull()?.let { k -> level.ledges.firstOrNull { it.key == k } }?.takeIf { it.key != level.camp.key } ?: level.ledges.maxByOrNull { it.at.y }
 
+    /** The paper sun, in the root's frame, or null. */
+    var sun: P3? = null
+    /** How much of a way of [dx], [dy], [dz] from (x, y, z) stays clear of the sun as [eye] sees it: 0..1. */
+    private fun clear(eye: Vector3, x: Float, y: Float, z: Float, dx: Float, dy: Float, dz: Float): Float {
+        val p = sun ?: return 1f; val sx = p.x - eye.x; val sy = p.y - eye.y; val sz = p.z - eye.z; val sl = kotlin.math.sqrt(sx * sx + sy * sy + sz * sz); val near = cos(SUN / sl)
+        for (i in 0..16) { val u = i / 16f; val ax = x + dx * u - eye.x; val ay = y + dy * u * u - eye.y; val az = z + dz * u - eye.z; if ((ax * sx + ay * sy + az * sz) / (sl * kotlin.math.sqrt(ax * ax + ay * ay + az * az)) > near) return max(0f, (i - 1) / 16f) }
+        return 1f
+    }
+
     /** [wind] is signed: over 0 it blows to the player's right; its size 0..1. [lift] 0..1: how far a gust is on its way. */
     fun draw(pen: Pen, eye: Vector3, t: Float, wind: Float, lift: Float, fade: Float, tone: FloatArray) {
         val w = abs(wind); if (w < 0.04f || fade < 0.02f) return
@@ -37,7 +46,8 @@ internal class Gale(private val level: Level, private val stand: Stand, rims: Ma
         pen.reset(); pen.shade = false
         for (n in roots.indices) {
             val r = roots[n]; val o = if (way > 0f) r.right else r.left; val u0 = (n * 0.618034f) % 1f
-            val long = (0.030f + 0.150f * w) * r.big * (0.80f + 0.40f * u0) * fade; val half = (0.0035f + 0.0085f * w) * r.big * fade; val rise = long * (0.10f + 0.45f * lift)
+            var long = (0.030f + 0.150f * w) * r.big * (0.80f + 0.40f * u0) * fade; val half = (0.0035f + 0.0085f * w) * r.big * fade; val up = 0.10f + 0.45f * lift
+            val free = clear(eye, o.x, o.y, o.z, dx * long * 1.25f, long * up * 1.25f, dz * long * 1.25f); if (free < 0.15f) continue; long *= free; val rise = long * up
             var px = o.x; var py = o.y + half * 0.4f; var pz = o.z; var ph = half * 0.55f
             for (i in 1..PARTS) {
                 val u = i.toFloat() / PARTS; val wave = 0.10f * long * u * sin(t * (5f + 4f * w) - u * 5.5f + n * 1.7f)
@@ -45,7 +55,7 @@ internal class Gale(private val level: Level, private val stand: Stand, rims: Ma
                 val torn = if ((i + n) % 2 == 0) 1.15f else 0.80f; val h = half * (0.55f + 1.9f * u) * (1f - u) * torn * 1.35f
                 // Light above, the sky's shaded snow below: it reads on dark rock and on a pale wall.
                 pen.color(tone[0], tone[1], tone[2]); pen.quad(px, py, pz, x, y, z, x, y + h, z, px, py + ph, pz, s, 0f, c)
-                pen.color(tone[3], tone[4], tone[5]); pen.quad(px, py - ph * 0.75f, pz, x, y - h * 0.75f, z, x, y, z, px, py, pz, s, 0f, c)
+                pen.color(tone[6], tone[7], tone[8]); pen.quad(px, py - ph * 0.95f, pz, x, y - h * 0.95f, z, x, y, z, px, py, pz, s, 0f, c)
                 px = x; py = y; pz = z; ph = h
             }
             // Flakes that have come off its end.
@@ -62,7 +72,7 @@ internal class Gale(private val level: Level, private val stand: Stand, rims: Ma
 
     /** Striped red and snow: it hangs when it is calm and stands straight out in a blow. */
     private fun sock(pen: Pen, at: P3, yaw: Float, t: Float, way: Float, w: Float, fade: Float) {
-        val u = -0.058f; val v = -0.030f; val x = at.x + cos(yaw) * u + sin(yaw) * v; val z = at.z - sin(yaw) * u + cos(yaw) * v
+        val u = -0.070f; val v = -0.044f; val x = at.x + cos(yaw) * u + sin(yaw) * v; val z = at.z - sin(yaw) * u + cos(yaw) * v
         pen.frame(x, at.y, z, s, c, 0.001f * fade); pen.shade = true
         pen.paint(Paint.INK); pen.tube(0f, 0f, 0f, 0f, 98f, 0f, 1.3f, 1.1f, 5, 2)
         val a = 1.25f * (1f - min(1f, w * 1.15f)); var px = way * 2f; var py = 94f; var r = 10f
@@ -72,10 +82,10 @@ internal class Gale(private val level: Level, private val stand: Stand, rims: Ma
         }
     }
 
-    companion object { private const val PARTS = 6; private const val STRIPES = 5
-        /** Snow in light and in shade under a sky, linear: what [draw] takes as tone. */
-        fun tones(sky: com.jamesashley.expedition.sim.Sky, to: FloatArray) {
-            for (b in 0..1) for (q in 0..2) { val own = when (q) { 0 -> Paint.SNOW.r; 1 -> Paint.SNOW.g; else -> Paint.SNOW.b }; to[b * 3 + q] = own * com.jamesashley.expedition.terrain.Tones.of(sky, Paint.SNOW.ordinal, if (b == 0) com.jamesashley.expedition.terrain.Tones.LIGHT else com.jamesashley.expedition.terrain.Tones.SHADE, q) }
+    companion object { /** The sun's size with its rays and a little room, metres. */ private const val SUN = 0.085f; private const val PARTS = 6; private const val STRIPES = 5
+        /** Snow in light, middle and shade under a sky, linear: what [draw] takes as tone. */
+        fun tones(sky: com.jamesashley.expedition.sim.Sky, level: Int, to: FloatArray) {
+            for (b in 0..2) for (q in 0..2) { val own = when (q) { 0 -> Paint.SNOW.r; 1 -> Paint.SNOW.g; else -> Paint.SNOW.b }; to[b * 3 + q] = own * Looks.of(level, sky, Paint.SNOW.ordinal, b, q) }
         }
     }
 }

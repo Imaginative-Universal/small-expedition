@@ -1,6 +1,9 @@
 package com.jamesashley.expedition.view
 
 import android.util.Log
+import com.jamesashley.expedition.figure.Crew
+import com.jamesashley.expedition.figure.sdk.Models
+import com.jamesashley.expedition.figure.sdk.OneMesh
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.kit.scene.Pen
@@ -16,10 +19,14 @@ import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Sky
 import com.jamesashley.expedition.sim.Stand
+import com.jamesashley.expedition.terrain.Tones
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.ModelEntity
+import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -38,6 +45,8 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     private val mat = meshes.keep(flat())
     private lateinit var folded: Prop; private lateinit var half: Prop
     private lateinit var tentOpen: Prop; private lateinit var lamp: Prop; private lateinit var bank: Prop; private val scraps = Scraps(24)
+    /** The six round the tent, and the bit of cloud they stand on while it waits. */
+    private var crew: Crew? = null; private var people: OneMesh? = null; private lateinit var raft: Prop; private var tint = FloatArray(3) { 1f }
     private lateinit var lines: Solids; private var sketch: Sketch? = null
     private var t = 0f; private var swell = 1f; private var open = 0f
     /** The drawing's place glides after the offer's; [size] 0 none .. 1 whole. */
@@ -51,11 +60,17 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         half = Prop(meshes.keep(bake("tent half") { it.model(shed["tent_half"]) }), mat, root); delay(12)
         tentOpen = Prop(meshes.keep(bake("tent open") { it.model(shed["tent_open"]) }), mat, root); delay(12)
         lamp = Prop(meshes.keep(bake("tent lamp") { it.model(shed["lantern"]) }), mat, root); delay(12)
-        bank = Prop(meshes.keep(bake("cloud bank") { Bank.draw(it, sky) }), mat, root); delay(12)
+        bank = Prop(meshes.keep(bake("cloud bank") { Bank.draw(it, sky, level?.id ?: 0) }), mat, root); delay(12)
+        val tone = Looks.snow(level?.id ?: 0, sky); val ru = Crew.RAFT_U; val rv = Crew.RAFT_V
+        raft = Prop(meshes.keep(bake("raft") { it.shade = false; it.reset(); it.frame(0f, 0f, 0f, 0f, 1f, 1f); Bank.lobe(it, tone, sky, 0f, 0f, ru, rv, 0f, 0.2f, 0.016f)
+            for (i in 0 until 7) { val u = (i - 3) / 3.4f; Bank.lobe(it, tone, sky, u * ru, rv * (if (i % 2 == 0) 0.55f else 0.35f), 0.040f + 0.008f * (i * 0.6f % 1f), 0.026f, -0.004f, i * 0.9f, 0.026f) } }), mat, root); delay(12)
+        val rigs = withContext(Dispatchers.Default) { Models.rigs(ctx.context.assets) }
         val e = ctx.eye
         lines = Solids(CAP, Vector3(e.x, e.y - 0.4f, e.z), Vector3(3f, 2.2f, 3f), "camp lines"); meshes.keep(lines.mesh)
         root.addChild(ModelEntity(lines.mesh, mat).place(Vector3(0f, 0f, 0f)))
-        Log.i(Kit.TAG, "camp view: 6 entities, at most ${CAP * 176 / 1024} KB a frame")
+        if (meshes.gone) return
+        val sun = Tones.toward(sky); people = OneMesh(root, PEOPLE, Vector3(e.x, e.y - 0.4f, e.z), Vector3(3f, 2.2f, 3f)).also { it.light.from(sun.x, sun.y, sun.z) }; tint = Tint.props(sky); crew = Crew(rigs)
+        Log.i(Kit.TAG, "camp view: 8 entities, at most ${(CAP * 176 + PEOPLE * 64) / 1024} KB a frame")
     }
 
     /** Once a frame: [tent] where the tent is, [held] in a hand, [hot]: a pinch now would take it; [offer] where the mountain would stand; [fade] 0..1 the chapter coming in or going.
@@ -69,11 +84,13 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         val face = yawQuat(atan2(ctx.eye.x - tent.x, ctx.eye.z - tent.z)); val bob = if (held) 0f else 0.004f * sin(t * 2.2f)
         // Put down, it stays whole whatever the chapters do, until its mountain has taken over ([stay], [leave]).
         if (placed != null) { last = placed; lastCamp = camp; stand(tent, placed, camp, dt, 1f); return }
-        last = null; lastCamp = null; left = 0f
+        last = null; lastCamp = null; left = 0f; gone = 0
         down = 0f; tentOpen.hide(); lamp.hide()
-        folded.put(tent.x, tent.y - 0.014f + bob, tent.z, if (open < 0.5f) (1f - 0.3f * open) * swell * BIG * k else 0f, face)
+        follow(offer, dt); spot(camp, size); val low = tent.y - (if (open < 0.5f) 0.014f else 0.020f) + bob; six(P3(tent.x, low, tent.z), held, hot, if (size > 0.3f) ground else null, -1f, dt, k)
+        val up = Crew.TILT * (crew?.heave ?: 0f)
+        folded.put(tent.x, tent.y - 0.014f + bob + 0.068f * sin(up), tent.z, if (open < 0.5f) (1f - 0.3f * open) * swell * BIG * k else 0f, if (up > 0f) tilted(atan2(ctx.eye.x - tent.x, ctx.eye.z - tent.z), -up) else face)
+        raft.put(tent.x, low, tent.z, (crew?.raft ?: 0f).let { smooth(it) } * k, face)
         half.put(tent.x, tent.y - 0.020f, tent.z, if (open >= 0.5f) (0.7f + 0.3f * open) * BIG * k else 0f, face)
-        follow(offer, dt)
         lines.begin(); val pen = lines.pen; pen.reset(); pen.eye(ctx.eye); pen.shade = false
         if (!held) call(pen, tent, bob, hot, k)
         if (size > 0.01f) {
@@ -92,7 +109,11 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     /** The mountain draws its own tent from now on and rises into the outline, which goes from the foot up as the rock fills it. True when nothing is left. */
     internal fun leave(dt: Float): Boolean {
         if (meshes.gone || last == null) return true
-        left += dt; t += dt; folded.hide(); half.hide(); tentOpen.hide(); lamp.hide()
+        left += dt; t += dt; folded.hide(); half.hide(); tentOpen.hide(); lamp.hide(); raft.hide()
+        // Whoever is not in the tent yet runs in now, before the rock lifts it. One mesh a frame: the mountain sends its own besides.
+        down = max(down + dt, Crew.IN_AT + 2f * left); if (crew?.away != false) gone++; turn = !turn
+        if (gone < 10) six(P3(fromX, fromY, fromZ), false, false, ground, down, dt, 1f, turn)
+        if (turn && gone < 10) return false
         lines.begin(); val pen = lines.pen; pen.reset(); pen.eye(ctx.eye); pen.shade = false
         if (on != Base.Cloud && left < 0.7f) foot(pen, 1f, on == Base.Wall)
         height(pen, 1f); pen.shade = true; lines.send()
@@ -100,8 +121,26 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         if (on == Base.Cloud) { val q = 1f - smooth((left - 0.45f) / 0.45f); if (q > 0.02f) bank.grow(x, y, z, 0.97f, q, yawQuat(yaw)) else bank.hide() }
         return left > GONE
     }
+    /** Frames since the last of the six went in; the outline and the six take turns at being sent. */
+    private var gone = 0; private var turn = false
     /** How much of the outline is left at the height [h], 1 .. 0. */
     private fun rest(h: Float) = if (left <= 0f) 1f else 1f - smooth((left - 0.45f - 2.0f * h) / 0.35f)
+
+    private fun tilted(yaw: Float, roll: Float): Quat { val a = sin(yaw / 2); val b = cos(yaw / 2); val c = sin(roll / 2); val d = cos(roll / 2); return Quat(a * c, a * d, b * c, b * d) }
+    /** Where the tent would stand in the place that is drawn now, and which way it would look. */
+    private var ground: P3? = null; private var groundTurn = 0f
+    private fun spot(camp: LedgeSpec?, size: Float) {
+        val s = if (on == Base.Cloud) (smooth(size)) * (OFFER + (1f - OFFER) * smooth(down / UP)) else 1f
+        val c = cos(yaw); val n = sin(yaw); groundTurn = yaw + if (camp != null) atan2(camp.out.x, camp.out.z) else 0f; val tc = cos(groundTurn); val tn = sin(groundTurn)
+        val mx = camp?.at?.x ?: -0.30f; val mz = camp?.at?.z ?: 0.19f; val lx = c * mx + n * mz + tc * PeakView.TENT_U + tn * PeakView.TENT_V; val lz = -n * mx + c * mz - tn * PeakView.TENT_U + tc * PeakView.TENT_V
+        ground = P3(x + lx * s, y + if (on == Base.Cloud) Bank.CAMP * s else 0f, z + lz * s)
+    }
+    /** The six, on by [dt]. */
+    private fun six(tent: P3, held: Boolean, hot: Boolean, spot: P3?, down: Float, dt: Float, k: Float, send: Boolean = true) {
+        val c = crew ?: return; val d = people ?: return; val e = ctx.eye
+        c.step(dt, tent, held, hot, spot, groundTurn, down, e.x, e.y, e.z, k)
+        if (send) { d.begin(e); for (f in c.figures) if (f.visible) { f.tintR = tint[0]; f.tintG = tint[1]; f.tintB = tint[2]; d.add(f) }; d.end() }
+    }
 
     /** Seconds since it was put down, and where from. */
     private var down = 0f; private var fromX = 0f; private var fromY = 0f; private var fromZ = 0f
@@ -116,7 +155,8 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         // A hop, a thump, up go the poles, and it stands.
         val h = smooth(down / HOP); val gust = max(0f, sin((down - 1.2f) * 2.6f)).let { it * it * it } * if (down > 1.2f) 1f else 0f
         val x = fromX + (gx - fromX) * h; val y = fromY + (ay - fromY) * h + 0.05f * sin(PI.toFloat() * h); val z = fromZ + (gz - fromZ) * h
-        val face = yawQuat(turn)
+        val face = yawQuat(turn); raft.put(fromX, fromY, fromZ, smooth(crew?.raft ?: 0f), yawQuat(atan2(ctx.eye.x - fromX, ctx.eye.z - fromZ)))
+        ground = P3(gx, ay, gz); groundTurn = turn; six(P3(x, y, z), false, false, ground, down, dt, k)
         folded.put(x, y, z, if (down < HOP) (BIG + (1f - BIG) * h) * k else 0f, face)
         half.put(gx, ay, gz, if (down >= HOP && down < UP) (0.75f + 0.25f * smooth((down - HOP) / (UP - HOP))) * k else 0f, face)
         if (down >= UP) {
@@ -221,10 +261,10 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     }
 
     /** Takes everything off the scene and frees it. */
-    fun dispose() = meshes.close(root)
+    fun dispose() { val first = !meshes.gone; meshes.close(root); if (first) people?.close(); people = null; crew = null }
 
     private companion object {
-        const val CAP = 800; const val OFFER = 0.72f; const val BIG = 1.55f; const val GONE = 2.6f
+        const val CAP = 800; const val PEOPLE = 2800; const val OFFER = 0.72f; const val BIG = 1.55f; const val GONE = 2.6f
         /** Put down: when it has landed, and when the poles are up, seconds. */
         const val HOP = 0.40f; const val UP = 0.75f; const val LAMP_U = 0.004f; const val LAMP_V = 0.008f
         /** Half the foot's width and depth, metres (full-game.md: 0.9 by 0.5). */

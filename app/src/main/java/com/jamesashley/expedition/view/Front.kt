@@ -23,16 +23,16 @@ internal class Front(private val m: RockMesh, private val bands: List<ByteArray>
     /** It is on its way (or stands still half way, at dusk). */
     var on = false; private set
     var to = 0; private set
-    private var up = false; private var line = 0f; private var glow = 0f
+    private var up = false; private var line = 0f; private var glow = 0f; /** Half its width, metres: a morning's is thinner, for its glow is cut in as well. */ private var half = HALF
 
     /** Puts the line [part] 0..1 of its way toward sky number [to]. */
     fun set(to: Int, sky: Sky, part: Float) {
-        on = part < 1f; if (to != this.to) lost = 0; this.to = to; up = rises(sky); glow = if (sky == Sky.Dawn || sky == Sky.Noon) 1f else 0f
-        val long = high - low + 2 * HALF; line = if (up) low - HALF + long * part else high + HALF - long * part
+        on = part < 1f; if (to != this.to) lost = 0; this.to = to; up = rises(sky); half = if (sky == Sky.Dawn) 0.8f * HALF else HALF; glow = if (sky == Sky.Dawn || sky == Sky.Noon) 1f else 0f
+        val long = high - low + 2 * half; line = if (up) low - half + long * part else high + half - long * part
     }
     fun stop() { on = false }
     /** 1 where the new sky is already, 0 where the old one still is. */
-    fun at(y: Float): Float = if (!on) 1f else smooth((if (up) line + HALF - y else y - line + HALF) / (2 * HALF))
+    fun at(y: Float): Float = if (!on) 1f else smooth((if (up) line + half - y else y - line + half) / (2 * half))
     /** All between [lo] and [hi] has the new sky. */
     fun past(lo: Float, hi: Float) = !on || at(lo) >= 1f && at(hi) >= 1f
     fun ahead(lo: Float, hi: Float) = on && at(lo) <= 0f && at(hi) <= 0f

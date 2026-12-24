@@ -38,11 +38,15 @@ class Figure(val rig: Rig) {
     var faceX = 0f; var faceZ = 1f
     var slope = 0f; var walked = 0f; var clock = 0f; var grip = 1f; var left = 1f; var cheer = 0f; var wave = 0f
     var onRope = false; var ropeT = 0.5f
+    /** It is exactly where [place] says, for whoever works out the leaps too ([Crew]). */
+    var tight = false
     var pointing: P3? = null; var gazing: P3? = null
     /** Someone near worth a look now and then. */
     var friend: P3? = null
     /** A friend's hand to take: who comes over a rim and who helps them up both get one ([Cast]). */
     var help: P3? = null
+    /** The player's fingertip, close enough to be touched ([Notice]). */
+    var touch: P3? = null
     /** Swells while a pinch would grab them. */
     var hover = false
     /** A gust has been announced or blows; [windX], [windZ] its way and strength, m/s. */
@@ -95,7 +99,7 @@ class Figure(val rig: Rig) {
     private var spin = 0f; private var side = 1f
     // A jump from place to place: how far through it, and from where.
     private var leap = 1f; private var fromX = 0f; private var fromY = 0f; private var fromZ = 0f
-    private var waveK = 0f; private var pointK = 0f; private var gazeK = 0f; private var helpK = 0f; private var reach = 0f
+    private var waveK = 0f; private var pointK = 0f; private var gazeK = 0f; private var helpK = 0f; private var touchK = 0f; private val finger = FloatArray(3); private var reach = 0f
     private var pointFor = 0f
     private var gazeYaw = 0f; private var gazeNod = 0f
     private var faceFor = 0f
@@ -140,7 +144,7 @@ class Figure(val rig: Rig) {
         if (here) {
             move(dt)
             choose()
-            base.rest(); box.clear(); act(dt)
+            base.rest(); box.clear(); deeds.begin(); act(dt)
             if (blend < 1f) { blend = (blend + dt / blendTime).coerceAtMost(1f); base.mix(from, soft(blend)) }
             shown.set(base)
             onTop(dt)
@@ -156,6 +160,8 @@ class Figure(val rig: Rig) {
         skeleton.solve(shown, x, y + up, z, yaw + turn, scale)
         if (toys > 0) { mitten(false, mits, 0); mitten(true, mits, 3); box.solve(bones, mits, x, y + up, z, yaw + turn, scale) }
         lag(dt, scale / MM)
+        // The lantern, stick and all, in the mitten instead of on the pack.
+        if (rig.hasLamp && deeds.lamp > 0f) { mitten(true, mits, 3); val o = Bone.Lamp.ordinal * 12; for (q in 0..2) bones[o + 3 + q * 4] += (mits[3 + q] - bones[o + 3 + q * 4]) * deeds.lamp }
     }
 
     /** Writes the figure as it stands after [step], with the face it wears; [far] the plainer one. */
@@ -184,7 +190,7 @@ class Figure(val rig: Rig) {
     private fun move(dt: Float) {
         val gx = tx - x; val gy = ty - y; val gz = tz - z; val gap = sqrt(gx * gx + gy * gy + gz * gz)
         val before = if (fresh) 0f else gap
-        if (fresh) { x = tx; y = ty; z = tz; leap = 1f }
+        if (fresh || tight) { x = tx; y = ty; z = tz; leap = 1f }
         else if (leap < 1f || gap > JUMP) {
             // Too far to slide: over in one leap, with an arc, to wherever the place is by then.
             if (leap >= 1f) { leap = 0f; fromX = x; fromY = y; fromZ = z }
@@ -586,6 +592,14 @@ class Figure(val rig: Rig) {
             }
             p[Pose.ROLL] += 0.09f * waveK; p[Pose.TWIST] += (gazeYaw * 0.5f).coerceIn(-0.6f, 0.6f) * waveK; p[Pose.TILT] += 0.12f * waveK
         }
+        // A mitten to the player's fingertip, as far as it goes, on tiptoe if need be; it stays where the finger was while the arm comes down.
+        val tip = touch; touchK = ease(touchK, tip != null && !bound, dt, 0.07f)
+        if (tip != null) { local(tip.x, tip.y, tip.z); for (q in 0..2) finger[q] = v[q]; if (touchK < 0.15f) reach = if (v[0] < 0f) 1f else 0f }
+        if (touchK > 0.01f) {
+            val right = reach > 0.5f; val s = if (right) -1f else 1f; val rise = (finger[1] - 22f).coerceIn(0f, 5f) * 0.6f * touchK; if (base[Pose.HOP] < 0.5f) p[Pose.HOP] += rise
+            val up = 13.6f + p[Pose.HIP]; val x = finger[0] - s * 4.6f; val y = finger[1] - rise - up; val z = finger[2] - 0.6f; val m = min(1f, ARM * 1.35f / sqrt(x * x + y * y + z * z).coerceAtLeast(0.1f))
+            p[Pose.LONG] = max(p[Pose.LONG], REACH * touchK); p.hand(right, s * 4.6f + x * m, up + y * m, z * m + 0.6f, touchK)
+        }
         if (h != null) { local(h.x, h.y, h.z); aim[0] = v[0]; aim[1] = v[1]; aim[2] = v[2]; if (helpK < 0.2f) reach = if (v[0] < 0f) 1f else 0f }
         if (helpK > 0.01f) {
             val right = reach > 0.5f
@@ -628,7 +642,7 @@ class Figure(val rig: Rig) {
             ClimberState.Freeze -> if (own % 3.2f < 1.1f) Face.Fright else Face.Worry
             ClimberState.Cheer -> Face.Joy
             ClimberState.Walk -> if (cheer > 0f || wave > 0f) Face.Joy else if (help != null || slope > 0.6f) Face.Effort else if (id == EVAN && ropeT < 0.18f) Face.Worry else Face.Open
-            else -> if (cheer > 0f || wave > 0f || gazing != null) Face.Joy else if (deed != null && act % ACTS >= DEEDS) deeds.face(deed!!, deedT, deedN) else if (crack > 0f) if (crack > 0.55f) Face.Fright else Face.Worry else if (hauling && !windy) Face.Effort else if (glad && !windy) Face.Joy else if (windy) Face.Worry else if (help != null) Face.Effort else Face.Open
+            else -> if (deed?.greet == true && act % ACTS >= DEEDS) deeds.face(deed!!, deedT, deedN) else if (cheer > 0f || wave > 0f || gazing != null) Face.Joy else if (deed != null && act % ACTS >= DEEDS) deeds.face(deed!!, deedT, deedN) else if (crack > 0f) if (crack > 0.55f) Face.Fright else Face.Worry else if (hauling && !windy) Face.Effort else if (glad && !windy) Face.Joy else if (windy) Face.Worry else if (help != null) Face.Effort else Face.Open
         }
         faceFor += dt
         val every = 3.1f + (id * 0.77f) % 1.8f; val shut = own % every < 0.12f
@@ -669,7 +683,7 @@ class Figure(val rig: Rig) {
         /** The height the trunk turns about, and how far under a rope it is for one who hangs, mm. */
         private const val HIPS = 6.2f; private const val HANG = -21f
         /** Acts a state may have; how much longer than usual an arm gets in a cheer; how far from the player's eye a face turns to a friend, radians; pulls a haul. */
-        private const val ACTS = 64; private const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
+        private const val ACTS = 128; private const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
         /** How far a mitten that points is from the shoulder, mm. */
         private const val ARM = 15f
         /** A friend's eyes over their feet, m. */

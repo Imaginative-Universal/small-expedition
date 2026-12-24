@@ -50,6 +50,8 @@ class FirstRopeTest {
         println(); for (s in sums) println("- ${s.name}: ${s.tent()}")
         println(); for (s in sums) println("- ${s.name}, within two attempts and 12 s: ${s.hard()}")
         println(); for (s in sums) println("seeds ${s.name}: " + s.all.withIndex().filter { it.value.ties !in 1..2 || it.value.seconds > 12f }.take(10).joinToString(" ") { "${it.index}" })
+        // No lesson may make a hand at rest pinch.
+        if (System.getenv("LEARNED") == null) assertEquals("hands at rest read as closed", 0, sums.sumOf { s -> s.all.count { it.wrong > 0 } })
         assertEquals("[]", bad.toString())
     }
 

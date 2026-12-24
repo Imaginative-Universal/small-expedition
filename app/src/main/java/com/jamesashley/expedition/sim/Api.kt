@@ -221,7 +221,7 @@ sealed class Event(val at: P3) {
     class Wasted(at: P3, val rope: Int) : Event(at)
     /** The level's find comes to light. */
     class Found(at: P3, val what: String) : Event(at)
-    /** The first of them has reached Hob, who sits at [at]: the still moment begins ([Run.still]). Not in a run that starts after it. */
+    /** They are with Hob, who sits at [at]: the still moment begins, and [Run.still] runs down from now. Not in a run that starts after it. */
     class HobFound(at: P3) : Event(at)
 }
 
@@ -261,7 +261,8 @@ interface Run {
     val gustIn: Float get() = 99f
     /** The side that gust will come from, as in [Gust.side]; 0 while none is certain. */
     val gustSide: Int get() = 0
-    /** Seconds left of the moment in which all stands still for Hob: no wind, no ice, no daylight lost, no haul; else 0. */
+    /** Seconds left of the moment in which all stands still for Hob: no wind, no ice, no daylight lost, no haul; else 0.
+     * It is there from when the first of them reaches him, but runs down only from [Event.HobFound], when all are there or 4 s later. */
     val still: Float get() = 0f
     val result: Result?
     /** The expedition being climbed, in the root's frame; null in the slice's run. */

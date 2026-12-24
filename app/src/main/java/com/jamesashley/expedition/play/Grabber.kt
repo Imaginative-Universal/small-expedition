@@ -83,7 +83,8 @@ class Grabber(private val ctx: SceneContext) {
             val at = P3(p.point.x, p.point.y, p.point.z)
             // While the other hand pulls nothing lights, so then the distance says it.
             val near = atSomething(to, k, at) || down[1 - k] && afar[1 - k] && (to as? Run)?.anchors?.any { it.at.to(at) <= REACH } == true
-            if (near) ctx.atThing[k] = true
+            // From the lap it is the eyes that are at the thing.
+            if (near || !down[1 - k] && (to as? Run)?.hover?.hand == k) ctx.atThing[k] = true
             if (p.closed) {
                 // Still closed from pressing Begin, Restart or Resume: not meant for the mountain.
                 if (back && !down[k]) spent[k] = true
@@ -264,7 +265,7 @@ internal object Boards {
 
     // ---- Where the panels go is thought out on a worker while the climb goes on (CardSpot), so that a panel that is wanted has its place.
 
-    private class Thought(val of: P3, val eye: P3, val side: Float, val menu: CardSpot.Spot?, val hint: CardSpot.Spot?, val card: CardSpot.Spot?, val party: List<P3>) {
+    private class Thought(val of: P3, val eye: P3, val side: Float, val menu: CardSpot.Spot?, val hint: CardSpot.Spot?, val card: CardSpot.Spot?, val party: List<P3>, val ropes: Int) {
         fun fits(m: P3?, e: P3, off: Float) = of === m && side == Boards.side && e.to(eye) < off
     }
     @Volatile private var thought: Thought? = null
@@ -279,17 +280,26 @@ internal object Boards {
         if (top == null) top = run.level?.let { l -> l.ledges.firstOrNull { it.key == l.legs.lastOrNull()?.goal }?.at }
         val e = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val r = run.result; val party = if (r == null || card != null) emptyList() else run.climbers.map { it.at }
         val old = thought
-        if (old != null && old.fits(m, e, 0.06f) && old.party.size == party.size && party.indices.all { party[it].to(old.party[it]) < 0.04f }) return
+        val ropes = run.ropes.size
+        if (old != null && old.fits(m, e, 0.06f) && old.ropes == ropes && old.party.size == party.size && party.indices.all { party[it].to(old.party[it]) < 0.04f }) return
         busy = true; asked = ctx.time; val per = ctx.mPerDp; val summit = if (r?.dusk == true) null else top
+        val way = (run.level?.let { way(it) } ?: emptyList()) + run.ropes.flatMap { hangs(it.a.at, it.b.at) }
         Thread {
-            try { val t = think(m, e, per, party, summit); if (mountain === m) thought = t }
+            try { val t = think(m, e, per, party, summit, way, ropes); if (mountain === m) thought = t }
             catch (t: Throwable) { Log.w(Kit.TAG, "panels: no place thought out ($t)") } finally { busy = false }
         }.apply { priority = Thread.MIN_PRIORITY; name = "panels" }.start()
     }
-    private fun think(m: P3, e: P3, per: Float, party: List<P3>, summit: P3?): Thought {
+    private fun think(m: P3, e: P3, per: Float, party: List<P3>, summit: P3?, way: List<CardSpot.Ball>, ropes: Int): Thought {
         val sight = Sight(drawn ?: FloatArray(0), m, turned, e, outline); val s = side; val middle = P3(m.x, e.y - 0.2f, m.z)
-        return Thought(m, e, s, CardSpot.find(sight, MENU_W, MENU_H, middle, emptyList(), s), CardSpot.find(sight, PanelSize.HINT_W * per, PanelSize.HINT_H * per, middle, emptyList(), -s), if (party.isEmpty()) null else result(sight, per, party, summit, s), party)
+        return Thought(m, e, s, CardSpot.find(sight, MENU_W, MENU_H, middle, emptyList(), s), CardSpot.find(sight, PanelSize.HINT_W * per * HINT, PanelSize.HINT_H * per * HINT, middle, way, -s), if (party.isEmpty()) null else result(sight, per, party, summit, s), party, ropes)
     }
+    /** What a card shown during the climb may not cover: every ledge with who stands there, and the ropes of the level's own way. */
+    internal fun way(level: Level): List<CardSpot.Ball> {
+        val at = level.ledges.associate { it.key to it.at }
+        return level.ledges.map { CardSpot.Ball(it.at + P3(0f, 0.025f, 0f), 0.04f) } + level.legs.flatMapIndexed { i, l -> (listOf(if (i == 0) level.camp.key else level.legs[i - 1].goal) + l.way).zipWithNext().flatMap { (a, b) -> val p = at[a]; val q = at[b]; if (p == null || q == null) emptyList() else hangs(p, q) } }
+    }
+    /** Along a rope from [a] to [b]: where it hangs and who walks on it. */
+    private fun hangs(a: P3, b: P3) = (1..7).map { k -> val f = k / 8f; CardSpot.Ball(a + (b - a) * f + P3(0f, -0.12f * f * (1f - f), 0f), 0.03f) }
     private fun result(sight: Sight, per: Float, party: List<P3>, summit: P3?, s: Float): CardSpot.Spot? {
         val size = resultSize(per); val n = party.size
         return CardSpot.find(sight, size.first, size.second, summit ?: P3(party.sumOf { it.x.toDouble() }.toFloat() / n, party.sumOf { it.y.toDouble() }.toFloat() / n, party.sumOf { it.z.toDouble() }.toFloat() / n), guard(party, summit), s)
@@ -338,8 +348,14 @@ internal object Boards {
         val x = m.x - ctx.eye.x; val z = m.z - ctx.eye.z; val a = atan2(-x, -z) + side * aside(sqrt(x * x + z * z))
         Vector3(ctx.eye.x - sin(a) * MENU_AHEAD, ctx.eyeHeight - 0.06f, ctx.eye.z - cos(a) * MENU_AHEAD)
     }
-    /** Where the wordless hint stands, on the other side; null while there is no place for it. */
-    fun hintSpot(ctx: SceneContext): Vector3? = thought?.takeIf { it.fits(mountain, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), 0.15f) }?.hint?.let { Vector3(it.at.x, it.at.y, it.at.z) }
+    /** The wordless card's scale (TheGame shows it so). */
+    const val HINT = 1.25f
+    /** Where the wordless card stands: on the side away from the menu, over no ledge, no rope of the way up and nobody on it. */
+    fun hint(ctx: SceneContext): Vector3 {
+        thought?.takeIf { it.fits(mountain, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), 0.15f) }?.hint?.let { return Vector3(it.at.x, it.at.y, it.at.z) }
+        val m = mountain ?: return ctx.ahead(0.55f, ctx.eyeHeight - 0.2f, 0.35f * side); val a = atan2(-(m.x - ctx.eye.x), -(m.z - ctx.eye.z)) - 0.72f * side
+        return Vector3(ctx.eye.x - sin(a) * 0.72f, m.y + 0.42f, ctx.eye.z - cos(a) * 0.72f)
+    }
     /** How far to the side of a mountain [d] metres away the menu must turn so that no rock is in or before it (MenuSpotTest: all the levels). */
     internal fun aside(d: Float) = (1.27f - (d - 0.60f) * 2f).coerceIn(0.8f, 1.25f)
     /** Where the menu opens now, for autoplay's hand: [menuSpot], else ahead of the face as the kit does it. */

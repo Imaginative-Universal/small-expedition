@@ -166,6 +166,8 @@ class PinchReader(val lesson: TipLesson = TipLesson()) {
     private var opening = 0f
     /** Between the tips, smoothed; how far apart they were lately; how long they have been near. */
     private var even = 9f; private var apart = 0f; private var near = 0f
+    /** The same distance, and the fingertip's from the palm, smoothed so much that noise in a hand at rest does not look like opening. */
+    private var calm = 9f; private var curl = 9f
     /** The pinch was closed by [TipLesson.near] or [TipLesson.closes]: the nearest the tips came since; else 0. */
     private var soft = 0f
     var closed = false
@@ -184,9 +186,11 @@ class PinchReader(val lesson: TipLesson = TipLesson()) {
             lost = 0f; blind = 0f
             val was = closed; val firm = byTips.read(tip, thumb, palm, was)
             // How far apart they were lately, and how long they have been near.
-            even = if (even > 1f) gap else even + (gap - even) * (dt / (dt + EVEN)); apart = maxOf(even, apart - dt * 0.01f)
+            even = if (even > 1f) gap else even + (gap - even) * (dt / (dt + EVEN))
+            calm = if (calm > 1f) gap else calm + (gap - calm) * (dt / (dt + CALM)); apart = maxOf(calm, apart - dt * 0.01f)
+            if (palm != null) (tip - palm).len().let { d -> curl = if (curl > 1f) d else curl + (d - curl) * (dt / (dt + CALM)) }
             near = if (even < lesson.near) near + dt else 0f
-            val together = apart >= maxOf(CAME, even + TipLesson.CAME); val fist = palm != null && (tip - palm).len() <= TipPinch.FIST
+            val together = apart >= maxOf(CAME, even + TipLesson.CAME); val fist = palm != null && minOf(curl, (tip - palm).len()) <= TipPinch.FIST + LOOSE
             if (!was) {
                 closed = byTips.closed
                 if (!closed && together && !fist && (thing && near >= SETTLED || even < lesson.closes)) { closed = true; soft = even } else soft = 0f
@@ -220,6 +224,8 @@ class PinchReader(val lesson: TipLesson = TipLesson()) {
         const val OPENING = 0.04f; const val WIDE = 0.015f
         /** Almost a pinch, before anything was learned: the tips within [NEAR] for [SETTLED] s after they were [CAME] apart, so not a fist at rest. [EVEN]: smoothing, s. */
         const val NEAR = 0.032f; const val SETTLED = 0.15f; const val CAME = 0.040f; const val EVEN = 0.04f
+        /** Smoothing of what tells a hand at rest from one that opened, s; and how much looser than [TipPinch.FIST] a fist may be there, metres. */
+        const val CALM = 0.10f; const val LOOSE = 0.004f
         /** Not on its way open: no further apart than this over what a touch reads, metres. */
         const val FIRM = 0.006f
     }

@@ -4,6 +4,7 @@ import android.util.Log
 import com.jamesashley.expedition.TheGame
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.scene.place
+import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Stand
 import com.jamesashley.expedition.sim.Trek
@@ -34,13 +35,19 @@ class Mountain(private val the: TheGame, val which: String, val stand: Stand) {
         val rock = the.trip.rock(ctx.scope, id).await()
         // What is drawn on a cloud or a wall is cut when first asked for: not on the main thread.
         withContext(Dispatchers.Default) { rock.mesh(stand.on) }
+        // On a real table the snow of the foot spills over its edge. Whatever goes wrong there, the mountain stands as it was built.
+        val standing = if (stand.on != Base.Top) null else withContext(Dispatchers.Default) {
+            try { val a = System.nanoTime(); val top = the.surfaces.tabletop(stand); rock.standing(top).also { Log.i(Kit.TAG, "mountain: ${if (top == null) "no edge known" else "the table's edge"}, %.0f ms".format((System.nanoTime() - a) / 1e6)) } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { Log.w(Kit.TAG, "mountain: no snow over the edge, drawn as built", e); null }
+        }
         val waited = (System.nanoTime() - t0) / 1e6
         val e = ctx.eye; val leg = (0..3).lastOrNull { ctx.flag("leg$it") } ?: 0
         val level = the.trip.levelOf(id).placed(stand.foot, stand.yaw); val placed = rock.placed(stand, the.surfaces)
         again = { Trek(level, placed, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), startLeg = leg) }
         run = again()
         view = PeakView(ctx, root); view.quick = quick
-        view.build(run, rock, stand)
+        view.build(run, rock, stand, standing)
         Log.i(Kit.TAG, "mountain: expedition $id ready ${Place.said(stand)}, from leg $leg, eye %.2f %.2f %.2f, room from ${the.surfaces.source}, waited %.0f ms for the rock, %.0f ms in all".format(e.x, e.y, e.z, waited, (System.nanoTime() - t0) / 1e6))
     }
 

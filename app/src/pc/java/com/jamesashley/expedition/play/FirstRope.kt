@@ -158,6 +158,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     Log.lines.set(if (story) ArrayList() else null)
     fun say(s: String) { if (story) told.add("%6.2f %s".format(clock, s)) }
 
+    var things = 0; var least = 9f
     fun frame() {
         val dt = (1f / fps) * p.f(0.8f, 1.25f); clock += dt; ctx.time += dt
         val eye = eye0 + P3(0.004f * sin(clock * 1.1f), 0.003f * sin(clock * 0.8f), 0.004f * sin(clock * 0.7f))
@@ -171,7 +172,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         sees = off(gaze)
         ctx.look = Vector3(look.x, look.y, look.z); ctx.yaw = atan2(-d.x, -d.z)
         for (k in 0..1) last[k] = if (!seen) null else if (k == main) trackers[k].read(dt, pose, busy, rests, ctx.atThing[k], ctx.pinch.down) else trackers[k].read(dt, rest, false, true, ctx.atThing[k], ctx.pinch.down)
-        ctx.atThing.fill(false)
+        if (ctx.atThing[main]) things++; trackers[main].reader.gap.let { if (it < least) least = it }; ctx.atThing.fill(false)
         // As the host does it.
         if (last[0] != null || last[1] != null) { handsAt = ctx.time; ctx.handsLive = true } else if (ctx.time - handsAt > HANDS_LAPSE) ctx.handsLive = false
         ctx.pinches[0] = last[0]; ctx.pinches[1] = last[1]
@@ -210,17 +211,17 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     val look1 = clock + p.f(1f, 3f); while (clock < look1) frame()
     var tents = 0; var tries = 0
     while (tents == 0 && tries < 12) {
-        tries++; rests = false; busy = true; val shut = (p.shut + p.f(-0.002f, 0.002f)).coerceAtLeast(0.006f); val g0 = gap; gaze = placer.tent
+        tries++; things = 0; least = 9f; rests = false; busy = true; val shut = (p.shut + p.f(-0.002f, 0.002f)).coerceAtLeast(0.006f); val g0 = gap; gaze = placer.tent
         val at = if (way == Way.Lap) lap else p.beside(placer.tent, eye0, 0.9f.pow(tries)); val start = hand; val reach = p.f(0.6f, 1.2f); var s = clock; var pressed = false
         say("tent, attempt $tries: tips will be %.0f mm apart, open %.0f, relaxed %.0f".format(shut * 1000, p.open * 1000, p.loose * 1000))
         while (clock < s + reach + p.closes) { frame(); val q = soft((clock - s) / reach); hand = start + (at - start) * q
             gap = if (clock - s < reach) g0 + (p.open - g0) * q else p.open + (shut - p.open) * soft((clock - s - reach) / p.closes); put(hand, gap)
             if (!pressed && clock > s + reach + p.closes * 0.8f) { pressed = true; press() } }
-        val stay = clock + p.f(0.3f, 0.7f); while (clock < stay && !placer.held) { frame(); put(hand, gap) }
-        val took1 = placer.held; if (took1) { tents = tries; say("the tent is taken"); s = clock; val from0 = hand; val far = from0 + P3(0f, -0.05f, -0.2f)
+        val stay = clock + p.f(0.3f, 0.7f); while (clock < stay && !placer.held && placer.placed == null) { frame(); put(hand, gap) }
+        val took1 = placer.held; if (placer.placed != null) { tents = tries; say("the tent was taken and put down at once") } else if (took1) { tents = tries; say("the tent is taken"); s = clock; val from0 = hand; val far = from0 + P3(0f, -0.05f, -0.2f)
             while (clock < s + 0.8f) { frame(); val n = from0 + (far - from0) * soft((clock - s) / 0.7f); if (sys) (n - hand).let { ctx.pinch.carry(Vector3(it.x, it.y, it.z)) }; hand = n; put(hand, gap) } }
         lift(); s = clock; while (clock < s + p.opens + p.f(0.2f, 0.6f)) { frame(); gap = shut + (p.open - shut) * soft((clock - s) / p.opens); put(hand, gap) }
-        busy = false
+        busy = false; say("   nearest %.0f mm, at the tent for $things frames, lost now ${trackers[main].lost}, ${trackers[main].reader.lesson.lessons} lessons; closes %.2f s, noise %.1f mm lasting %.0f ms".format(least * 1000, p.closes, p.noise * 1000, p.lasts * 1000))
     }
     say("tent done, taught %.0f mm".format(trackers[main].reader.lesson.touch * 1000))
     // Back to the lap, relaxed, while the mountain rises; then they look at it.

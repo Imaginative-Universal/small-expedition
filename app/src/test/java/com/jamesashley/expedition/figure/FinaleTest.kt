@@ -78,7 +78,7 @@ class FinaleTest {
         fun palm(p: P3, steady: Float) { r.palm = Palm(0, p, P3.UP, steady, 7, false); for ((i, m) in r.climbers.withIndex()) (m as Man).at = seats[i] + p }
         while (t < 9f) { t += dt; palm(at * (t / 9f), 1f); c.tick(r) }; assertEquals(8, c.scene); assertTrue(c.figures.all { it.deed == Deed.Seven && it.toys == 1 })
         for (f in c.figures) assertTrue("${Rig.NAMES[f.id]} at ${f.x}, ${f.y}, ${f.z}", kotlin.math.abs(f.x - at.x) < 0.050f && kotlin.math.abs(f.y - at.y) < 0.004f && kotlin.math.abs(f.z - at.z) < 0.050f)
-        for (i in 0..30) { palm(at, 0.1f); c.tick(r) }; assertTrue(c.figures.all { it.state == ClimberState.Ride && it.deed == null && it.toys == 0 })
+        for (i in 0..30) { palm(at, 0.1f); c.tick(r) }; assertTrue(c.figures.all { it.deed == Deed.Cling && it.toys == 0 })
         for (i in 0..60) { palm(at, 1f); c.tick(r) }; assertTrue(c.figures.all { it.deed == Deed.Seven })
         for (m in r.climbers) { (m as Man).state = ClimberState.Wait }; r.palm = null; c.tick(r); assertEquals(0, c.scene); assertTrue(c.figures.all { it.deed == null })
     }

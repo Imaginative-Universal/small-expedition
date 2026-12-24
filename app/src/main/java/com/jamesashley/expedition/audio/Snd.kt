@@ -192,8 +192,8 @@ internal enum class Snd(
     // Hob, whom they look for.
     /** Somewhere far off somebody whistles the theme's first three notes, and stops. Its level is by expedition: [Director]. */
     WHISTLE(2.3f, 0.12f, peak = 0.5f, priority = 1, wobble = 0f, make = { whistled(intArrayOf(86, 91, 95), floatArrayOf(0.02f, 0.48f, 0.94f), 1.55f, 0.6f); far() }),
-    /** Hob, close by, and the fourth note too. */
-    WHISTLED(1.65f, 0.16f, peak = 0.5f, priority = 5, wobble = 0f, make = { whistled(intArrayOf(86, 91, 95, 93), floatArrayOf(0.02f, 0.36f, 0.70f, 1.04f), 1.6f, 0.6f) }),
+    /** Hob, close by, quicker; he breaks off on the third note: somebody is there. */
+    WHISTLED(0.64f, 0.16f, peak = 0.5f, priority = 5, wobble = 0f, make = { whistled(intArrayOf(86, 91, 95), floatArrayOf(0.01f, 0.20f, 0.39f), 0.62f, 0.6f) }),
 
     // From one mountain to the next.
     /** The old one goes down into the snow. */

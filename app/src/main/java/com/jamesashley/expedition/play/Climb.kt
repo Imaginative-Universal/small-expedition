@@ -7,6 +7,7 @@ import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.platform.Hands.Pinch
 import com.jamesashley.expedition.sim.ClimberState
 import com.jamesashley.expedition.sim.Event
+import com.jamesashley.expedition.sim.GustStage
 import com.jamesashley.expedition.sim.Idea
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Sky
@@ -92,8 +93,12 @@ class Climb(private val the: TheGame) : Chapter() {
     private var mine = -1
     private var quiet = 0f
     private var hinted = false
+    private var windTold = false; private var windy = 0f
     /** After [HINT_AFTER] seconds in which the hands did nothing and nobody could go on, what this expedition is about is shown beside it. */
     private fun hint(dt: Float) {
+        // The first gust of the windy ridge says at once what a hand can do about it.
+        if (!windTold && mine == 4 && run.gust.stage == GustStage.Warn) { windTold = true; windy = WIND_SHOWS; hinted = true; the.showHint(Hint.Gust) }
+        if (windy > 0f) { windy -= dt; if (windy <= 0f || run.result != null) { windy = 0f; hinted = false; the.hideHint() }; return }
         val busy = events.any { it is Event.Grabbed || it is Event.Tied || it is Event.TakenBack } || run.pull != null || run.result != null
         val going = run.climbers.any { it.state != ClimberState.Wait && it.state != ClimberState.Tent }
         quiet = if (busy || going) 0f else quiet + dt
@@ -105,6 +110,7 @@ class Climb(private val the: TheGame) : Chapter() {
         return when {
             Idea.Night in i && run.level.sky == Sky.Night -> Hint.Lantern
             Idea.Palm in i && the.trip.id == 3 -> Hint.Palm
+            Idea.Wind in i && the.trip.id == 4 -> Hint.Gust
             Idea.Haul in i && the.trip.id == 7 -> Hint.Haul
             Idea.Ice in i && the.trip.id == 6 -> Hint.Ice
             Idea.Zip in i && the.trip.id == 2 -> Hint.Zip
@@ -132,7 +138,7 @@ class Climb(private val the: TheGame) : Chapter() {
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 
-    private companion object { const val HINT_AFTER = 9f; const val NEXT_AFTER = 2.5f
-        /** Seconds from the last flag to the card. The scenes at the summit begin at 2.15 and have told their story by 5.4 (figure/Finale.kt). */
+    private companion object { const val HINT_AFTER = 9f; const val WIND_SHOWS = 7f; const val NEXT_AFTER = 2.5f
+        /** Seconds from the last flag to the card. The scenes at the summit begin at once, their parts at 1.4, and have told their story by 5 (figure/Finale.kt). */
         const val CARD_AFTER = 5.6f; const val CARD_DUSK = 1.2f; const val CARD_SOONEST = 2f }
 }

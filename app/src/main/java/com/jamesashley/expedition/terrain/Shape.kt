@@ -156,7 +156,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         }
         val marks = mark?.let { Marks(level, it, shelves) { p, room -> airy(p, room) } }; this.marks = marks
         for (k in level.peaks) { val was = body.size; val top = roof; peak(k.tip, k.footX, k.footZ, k.radius); if (marks != null && marks.replaces(k.tip)) { while (body.size > was) body.removeAt(body.size - 1); roof = top } }
-        if (marks != null) { body += marks.blocks; roof = max(roof, marks.tips.maxOf { it.y } + 0.02f) }
+        if (marks != null) { body += marks.blocks; open += marks.voids; roof = max(roof, marks.tips.maxOf { it.y } + 0.02f) }
         // All the walls before any support, so that an arm finds the rock right behind its own ledge.
         for (s in shelves) wall(s)
         // Each from numbers of its own: another arm for one ledge changes nothing at the others.
@@ -285,7 +285,9 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         s.cut(col, 1f, 0.25f, r(0.16f, 0.42f), w - 0.006f); s.cut(col, -1f, 0.25f, r(0.16f, 0.42f), w - 0.006f); s.cut(col, 0f, -1f, 1.1f, hb + 0.02f)
         chip(col, s.world(0f, -0.03f, -s.c.y), s.world(0f, -0.03f, -0.06f), 5, 0.04f, 0.16f); col.plane(0f, 0f, -1f, BACK)
         var pick = col.block(1f, made); var cut = (4..(s.c.y * 100).toInt()).count { airy(s.world(0f, 0f, -it * 0.01f), 0.03f) } > 0
-        var best = 0.16f + (if (under) 0.3f else 0f) + (if (cut) 1f else 0f) + 0.04f * hides(pick); val skew = r(-0.2f, 0.2f); var column = true; var note = ""
+        // Nor may it fill the air a mark is known by.
+        val fills = marks != null && (4..(s.c.y * 100).toInt()).any { val q = s.world(0f, -0.05f, -it * 0.01f); marks!!.voids.any { b -> b.at(q.x, q.y, q.z) < 0f } }
+        var best = 0.16f + (if (fills) 0.8f else 0f) + (if (under) 0.3f else 0f) + (if (cut) 1f else 0f) + 0.04f * hides(pick); val skew = r(-0.2f, 0.2f); var column = true; var note = ""
         // Straight back if it can, else slantwise toward where there is rock.
         for (way in 0..6) for (t in floatArrayOf(0.5f, 0.8f, 1.1f, 1.5f, 2.1f, 3.0f)) {
             val yaw = (way + 1) / 2 * (if (way % 2 == 0) 0.5f else -0.5f); val o = P3(s.o.x * cos(yaw) + s.o.z * sin(yaw), 0f, s.o.z * cos(yaw) - s.o.x * sin(yaw))
@@ -294,7 +296,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             // Rock that goes on for a while, not the edge of some other horn.
             while (d < 0.6f && (solid(s.c + a * d) > -0.030f || solid(s.c + a * (d + 0.03f)) > -0.030f || solid(s.c + a * (d + 0.06f)) > -0.025f)) d += 0.01f
             if ("${s.spec.key} column" in ban || "${s.spec.key} $way $t" in ban || d >= 0.6f || s.c.y + a.y * d < 0.02f) continue
-            val bad = (4..(d * 100).toInt()).count { airy(s.c + a * (it * 0.01f), 0.015f) }; val far = d + max(d - 0.24f, 0f) * 4f + bad * 0.02f + 0.07f * ((way + 1) / 2) + (if ((3..(d * 100).toInt()).any { val q = s.c + a * (it * 0.01f) + P3(0f, -0.02f, 0f); bores.any { b -> b.at(q.x, q.y, q.z) < 0.02f } }) 0.6f else 0f); if (far >= best) continue
+            val bad = (4..(d * 100).toInt()).count { airy(s.c + a * (it * 0.01f), 0.015f) }; val far = d + max(d - 0.24f, 0f) * 4f + bad * 0.02f + 0.07f * ((way + 1) / 2) + (if ((3..(d * 100).toInt()).any { val q = s.c + a * (it * 0.01f) + P3(0f, -0.02f, 0f); bores.any { b -> b.at(q.x, q.y, q.z) < 0.02f } }) 0.6f else 0f) + (if (marks != null && (4..(d * 100).toInt()).count { val q = s.c + a * (it * 0.01f); marks!!.voids.any { b -> b.at(q.x, q.y, q.z) < 0f } } > 8) 0.3f else 0f); if (far >= best) continue
             val c = Cut(); val g = 1f / t; val f1 = z.front - 0.016f; z.cut(c, 0f, 0f, 1f, TOP - 0.004f)
             z.cut(c, skew, 1f, -g, f1); z.cut(c, 0.8f, 1f, -g, f1 + 0.55f * z.halfW); z.cut(c, -0.8f, 1f, -g, f1 + 0.55f * z.halfW); z.cut(c, 1f, 0.45f, 0f, z.halfW); z.cut(c, -1f, 0.45f, 0f, z.halfW)
             z.cut(c, 0f, -1f, 1.1f, hb + 0.03f); z.cut(c, 0f, -1f, 0f, max(d / sqrt(1 + t * t) + 0.02f, hb + 0.02f)); c.through(a, s.c + a * (d + 0.07f)); c.plane(0f, 0f, -1f, BACK)
@@ -329,7 +331,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         val high = shelves.all { it.c.y <= s.c.y + 0.03f }
         var side = r(-0.03f, 0.03f); val back = -hb - r(0.045f, 0.065f); val lx = r(0.025f, 0.05f)
         var h = if (high) r(0.13f, 0.17f) else r(0.09f, 0.16f)
-        if (mark == Mark.Saw && s.c.y > 0.33f || mark == Mark.Fall && s.spec.ground == Ground.Ice) h *= 0.45f
+        if (mark != null && mark != Mark.Fall && s.c.y > 0.33f || mark == Mark.Roof && s.spec === level.camp || mark == Mark.Fall && s.spec.ground == Ground.Ice) h *= 0.45f
         // As high as the air of the others allows; where a rope comes up behind the ledge, beside it.
         val full = h; var best = 0f; var at = side
         for (e in floatArrayOf(side, 0.05f, -0.05f, 0.08f, -0.08f, 0.105f, -0.105f)) {
@@ -375,7 +377,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         // At each rim the rope's first steps, level and upward, are free of any rock.
         for ((e, o) in listOf(pt(0f) to b, pt(1f) to a)) {
             val go = P3(o.x - e.x, 0f, o.z - e.z).unit(); val side = P3(go.z, 0f, -go.x); val k = Cut()
-            k.through(go, e + go * 0.035f); k.through(go * -1f, e - go * 0.010f); k.through(side, e + side * 0.014f); k.through(side * -1f, e - side * 0.014f); k.through(P3(0f, -1f, 0f), e + P3(0f, -0.006f, 0f)); k.through(P3.UP, e + P3(0f, 0.050f, 0f))
+            k.through(go, e + go * 0.035f); k.through(go * -1f, e - go * 0.010f); k.through(side, e + side * 0.014f); k.through(side * -1f, e - side * 0.014f); k.through(P3(0f, -1f, 0f), e + P3(0f, if (mark == Mark.Roof) -0.009f else -0.006f, 0f)); k.through(P3.UP, e + P3(0f, 0.050f, 0f))
             tight += k.block(); air += k.block()
         }
         val t0 = 0.020f / line.span; val t1 = 1f - t0; if (t1 < t0 + 0.05f) return

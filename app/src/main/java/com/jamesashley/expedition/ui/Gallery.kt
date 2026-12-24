@@ -55,7 +55,7 @@ object Gallery {
     }
 
     private fun result(name: String, card: ResultCard) =
-        GalleryCard(name, PanelSize.RESULT_W, PanelSize.RESULT_H) { ResultPanel(card, {}, {}, {}, {}) }
+        GalleryCard(name, PanelSize.RESULT_W, PanelSize.RESULT_H) { ResultPanel(card, {}, {}) }
 
     private fun won(level: Int, there: Int = 6, of: Int = 6) = ResultCard(
         level, List(of) { it < there }, 0.16f, 114f, if (level == 0) "A new mountain. Higher than the last one." else diaries[level - 1])

@@ -20,10 +20,10 @@ internal enum class Part { Foot, Left, Right, Main, Ledge, Pines }
  * [key]: the ledge's, for [Part.Ledge]; [order]: which comes when among its like; [host]: the part of the rock it is or
  * stands on. [layer]: a level slice of the rock; [ground]: it lies round the foot and does not rise. [lo], [hi]: its heights.
  */
-internal class Piece(val part: Part, val pivot: P3, val facets: IntArray, val key: String = "", val order: Int = 0, val host: Part = part, val layer: Boolean = false, val ground: Boolean = false, val lo: Float = 0f, val hi: Float = 1f) {
+internal class Piece(val part: Part, val pivot: P3, val facets: IntArray, val key: String = "", val order: Int = 0, val host: Part = part, val layer: Boolean = false, val ground: Boolean = false, /** Snow over the real edge of what the mountain stands on: it does not spread, it comes down. */ val hang: Boolean = false, val lo: Float = 0f, val hi: Float = 1f) {
     /** How high the whole mountain is. */
     var top = 0.8f
-    fun moved(m: RockMesh, to: IntArray) = Piece(part, pivot, to, key, order, host, layer, ground, Cutter.low(m, to), Cutter.high(m, to))
+    fun moved(m: RockMesh, to: IntArray) = Piece(part, pivot, to, key, order, host, layer, ground, hang, Cutter.low(m, to), Cutter.high(m, to))
 }
 
 /** Deals out the facets of a mountain, all in the mountain's own frame. Heavy enough for a thread of its own; knows no SDK. */
@@ -35,7 +35,8 @@ internal object Cutter {
     /** How thick a layer of rock is. */
     const val THICK = 0.05f
 
-    fun cut(m: RockMesh, level: Level): List<Piece> {
+    /** [over]: the facets of the body of snow over the edge ([com.jamesashley.expedition.terrain.Standing]); its icicles go with it. */
+    fun cut(m: RockMesh, level: Level, over: IntRange = IntRange.EMPTY): List<Piece> {
         val of = IntArray(m.count) { -1 }; val out = ArrayList<Piece>()
         fun x(f: Int) = (m.pos[f * 9] + m.pos[f * 9 + 3] + m.pos[f * 9 + 6]) / 3
         fun y(f: Int) = (m.pos[f * 9 + 1] + m.pos[f * 9 + 4] + m.pos[f * 9 + 7]) / 3
@@ -81,10 +82,13 @@ internal object Cutter {
         }
 
         // The snow or the cloud round the foot stays on the ground; the rest is rock, in layers.
-        val ground = BooleanArray(m.count)
+        val ground = BooleanArray(m.count); val zero = P3(0f, 0f, 0f)
+        if (!over.isEmpty()) {
+            val hang = (0 until m.count).filter { of[it] < 0 && (it in over || low(m, intArrayOf(it)) < -0.004f) }; for (f in hang) of[f] = HANG
+            for ((n, c) in hang.chunked(MOST).withIndex()) out += Piece(Part.Foot, zero, c.toIntArray(), order = 90 + n, ground = true, hang = true)
+        }
         var last = m.count - 1; while (last >= m.rock && of[last] < 0 && m.paint[last].toInt() == RockMesh.SNOW && high(m, last) < 0.09f) ground[last--] = true
         for (f in 0 until m.rock) if (of[f] < 0 && m.paint[f].toInt() == RockMesh.SNOW && high(m, f) < 0.032f && m.normal[f * 3 + 1] > 0.25f) ground[f] = true
-        val zero = P3(0f, 0f, 0f)
         for ((n, c) in (0 until m.count).filter { ground[it] }.chunked(MOST).withIndex()) out += Piece(Part.Foot, zero, c.toIntArray(), order = n, ground = true)
         val kept = out.map { it.moved(m, it.facets) }
         return topped(kept + beds(m, (0 until m.count).filter { of[it] < 0 && !ground[it] }) { f -> layer(y(f)) })
@@ -101,7 +105,7 @@ internal object Cutter {
     private fun high(m: RockMesh, f: Int) = max(m.pos[f * 9 + 1], max(m.pos[f * 9 + 4], m.pos[f * 9 + 7]))
     fun high(m: RockMesh, all: IntArray): Float { var h = -9f; for (f in all) h = max(h, high(m, f)); return h }
     fun low(m: RockMesh, all: IntArray): Float { var h = 9f; for (f in all) for (k in 0..2) h = kotlin.math.min(h, m.pos[f * 9 + 1 + k * 3]); return h }
-    private const val PINES = 1000
+    private const val PINES = 1000; private const val HANG = 1001
 
     /**
      * The edge of a ledge's top as pairs of x and z from its middle, in order round it, so that its lip can be drawn again
@@ -124,13 +128,12 @@ internal object Cutter {
     }
 }
 
-/** What each paint becomes in each band under a sky, or on the way from one sky to another: [rgb] at (paint * 4 + band) * 3, linear. */
+/** What each paint becomes in each band under a sky in one of the expeditions ([Looks]): [rgb] at (paint * 4 + band) * 3, linear. */
 internal class Tint {
     val rgb = FloatArray(Paint.values().size * 12)
-    fun set(from: Sky, to: Sky = from, k: Float = 0f): Tint {
+    fun set(from: Sky, level: Int = 0): Tint {
         for (p in PAINTS) for (b in 0..3) for (c in 0..2) {
-            val own = when (c) { 0 -> p.r; 1 -> p.g; else -> p.b }; val a = Tones.of(from, p.ordinal, b, c)
-            rgb[(p.ordinal * 4 + b) * 3 + c] = own * (a + (Tones.of(to, p.ordinal, b, c) - a) * k)
+            val own = when (c) { 0 -> p.r; 1 -> p.g; else -> p.b }; rgb[(p.ordinal * 4 + b) * 3 + c] = own * Looks.of(level, from, p.ordinal, b, c)
         }
         return this
     }
@@ -181,7 +184,7 @@ internal object Rise {
     /** The same when the mountain is [drop] from its place and its ground [wide] wide. What would be under the ground is pressed flat onto it, never drawn below. */
     fun sit(p: Piece, drop: Float, wide: Float, to: FloatArray) {
         to[0] = p.pivot.x; to[1] = p.pivot.y; to[2] = p.pivot.z; to[3] = 1f; to[4] = 1f
-        if (p.ground) { to[3] = wide; to[4] = wide; return }
+        if (p.ground) { to[3] = if (p.hang) (if (wide > 0f) 1f else 0f) else wide; to[4] = wide; return }
         if (drop >= 0f) return
         val floor = kotlin.math.min(p.lo, 0f); val high = p.hi + drop; if (high <= floor + 1e-4f) { to[3] = 0f; to[4] = 0f; return }
         val low = max(p.lo + drop, floor); val k = if (p.hi - p.lo < 1e-5f) 1f else (high - low) / (p.hi - p.lo); to[4] = k; to[1] = low - (p.lo - p.pivot.y) * k

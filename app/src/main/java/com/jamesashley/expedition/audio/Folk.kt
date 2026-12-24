@@ -71,9 +71,9 @@ private val SPOKEN = Array(FOLK.size * Word.values().size) { Spoken(it / Word.va
 /** Every sound there is, by [Sound.slot]. */
 internal val SOUNDS: List<Sound> = Snd.values().toList<Sound>() + SPOKEN + Taste
 
-/** Those of the first minute: the title's air, the first ropes, the first steps, the first flag. */
+/** Those of the first minute: the title's air, the six at the tent ([Tentside]), the first ropes, the first steps, the first flag. */
 private val EARLY: List<Sound> = listOf<Sound>(Snd.BED, Snd.GRAB, Snd.PAYOUT, Snd.CLINK, Snd.RECOIL, Snd.DRY, Snd.STEP, Snd.SNAP, Snd.CRUNCH) +
-    (0..5).map { Word.HELLO.by(it) } + Snd.FLUTTER + Snd.HORN + (0..5).map { Word.JOY.by(it) }
+    (0..5).map { Word.HELLO.by(it) } + Snd.PUFF + Snd.KNOCK + Snd.STRAIN + Word.WORRY.by(1) + Word.WHOOP.by(3) + Word.WORRY.by(4) + Snd.FLUTTER + Snd.HORN + (0..5).map { Word.JOY.by(it) }
 
 /** [SOUNDS] in the order they are made; the first [FIRST] are the first minute's. */
 internal val ORDER: List<Sound> = EARLY + SOUNDS.filter { it !in EARLY }

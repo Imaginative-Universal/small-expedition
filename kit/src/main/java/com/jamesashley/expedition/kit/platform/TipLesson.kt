@@ -18,7 +18,7 @@ class TipLesson(learned: Float = 0f, private val learns: Boolean = true) {
     /** Lessons since the launch, for the log. */
     var lessons = 0
         private set
-    /** The nearest the tips come while the hand is at nothing and does not pinch, metres: all but the lowest twentieth of the time. */
+    /** The nearest the tips come while the hand does not pinch, metres: all but the lowest twentieth of the time. */
     var rest = 0.06f
         private set
     private var rested = 0f
@@ -28,17 +28,22 @@ class TipLesson(learned: Float = 0f, private val learns: Boolean = true) {
 
     init { if (learned in LEAST..MOST) { touch = learned; last[0] = learned; count = 1 } }
 
+    /** What the hand reads at rest, as far as it is known: no lesson reaches beyond it, above all not one of whoever wore the headset before. */
+    private val most get() = if (rested < RESTED) UNKNOWN else rest
     /** Tips closer than this, come together and at rest, at a thing: a pinch. */
-    val near get() = if (touch == 0f) PinchReader.NEAR else (touch + ROOM).coerceIn(PinchReader.NEAR, FURTHEST)
+    val near get() = if (touch == 0f) PinchReader.NEAR else maxOf(PinchReader.NEAR, minOf(touch + ROOM, most, FURTHEST))
     /** Tips closer than this are a pinch anywhere; what the raw distance must be under without a lesson stays [TipPinch.CLOSES]. */
     val closes get() = if (lessons == 0 || rested < RESTED) 0f else (touch + SPARE).coerceAtMost(minOf(rest - UNDER_REST, FARTHEST)).let { if (it > TipPinch.CLOSES) it else 0f }
-    /** Tips further apart than this have let go; never more than the hand reads at rest, or it would stay closed there. */
-    val opens get() = maxOf(TipPinch.OPENS, if (touch == 0f) 0f else if (rested < RESTED) touch + PART else minOf(touch + PART, rest))
+    /**
+     * Tips further apart than this have let go; a little less than the hand reads at rest, or it would stay closed there. What an earlier
+     * launch taught may have been another player's: it does not count here until this one has pinched.
+     */
+    val opens get() = maxOf(TipPinch.OPENS, if (lessons == 0) 0f else minOf(touch + PART, most - 0.003f))
 
     /** Each frame the tips are seen: [even] between them, smoothed; [apart] how far they were lately; [at] a thing; [system] tells of a pinch. */
     fun see(dt: Float, even: Float, apart: Float, at: Boolean, closed: Boolean, system: Boolean) {
         val together = apart - even >= CAME
-        if (!at && !closed && !together && !system) {
+        if (!closed && !together && !system) {
             rested += dt; rest = (rest + (if (even < rest) -0.95f else 0.05f) * dt * 0.05f).coerceIn(0.005f, 0.08f)
         }
         if (low > 8f) {
@@ -77,6 +82,8 @@ class TipLesson(learned: Float = 0f, private val learns: Boolean = true) {
         /** Room for noise over the learned distance, and how far [near] goes at the most. */
         const val ROOM = 0.007f; const val FURTHEST = 0.050f
         /** The same for [closes]: less, for it holds everywhere; and how far it stays under the hand at rest, known after [RESTED] s. */
-        const val SPARE = 0.004f; const val FARTHEST = 0.040f; const val UNDER_REST = 0.008f; const val RESTED = 3f
+        const val SPARE = 0.004f; const val FARTHEST = 0.040f; const val UNDER_REST = 0.008f; const val RESTED = 1f
+        /** Before that nothing learned reaches further than this. */
+        const val UNKNOWN = 0.042f
     }
 }

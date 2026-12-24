@@ -41,7 +41,7 @@ internal object Darkroom {
      */
     fun develop(rigs: List<Rig>, there: BooleanArray, sky: Sky, flag: Sxm, find: Sxm?, level: Int = 0, at: Float = SHUTTER[level.coerceIn(0, 8)]): IntArray {
         val film = Film(W * FINE, H * FINE)
-        val night = sky == Sky.Night; val far = Tint().set(sky).rgb; val near = if (night) Tint().lamp().rgb else far
+        val night = sky == Sky.Night; val far = Tint().set(sky, level).rgb; val near = if (night) Tint().lamp().rgb else far
         backdrop(film, sky, far)
 
         // The summit's snow, and a flat shadow under everyone.
@@ -97,7 +97,7 @@ internal object Darkroom {
         val lamp = tint
         val props = Pen { p, c -> for (i in 0 until 12) c[i] *= lamp[i % 3]; film.quad(p, c) }
         props.frame(0f, 0.001f, -0.020f, 0f, 1f, FLAG); props.model(flag) { it == "pole" }
-        pen.frame(0f, 0.001f, -0.020f, 0f, 1f, FLAG); pen.shade = false; PeakLive.flag(pen, 1f, 1f, 0.25f, 0.4f, 0)
+        pen.frame(0f, 0.001f, -0.020f, 0f, 1f, FLAG); pen.shade = false; PeakLive.flag(pen, 1f, 1f, 0.25f, 0.4f, 0, goal = true)
         if (find != null) { shadow(findX, findZ, 0.011f * findSize); props.frame(findX, findY, findZ, findYaw, 1f, 0.0008f * findSize); props.model(find) { it != "mound" } }
         return film.print(FINE)
     }

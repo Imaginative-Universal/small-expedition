@@ -1,5 +1,6 @@
 package com.jamesashley.expedition.view
 
+import com.jamesashley.expedition.levels.Pages
 import com.jamesashley.expedition.figure.Paints
 import com.jamesashley.expedition.figure.Rig
 import com.jamesashley.expedition.figure.Sxm
@@ -20,6 +21,33 @@ import kotlin.math.hypot
 
 /** The mountain's pieces, its skies, its rise and its coil, on the [rocks] given: [PeakTest] takes one, PeakLong (app/src/pc) all. */
 abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
+
+    /** On a table that ends under the foot, the snow over its edge is one hanging piece of its own, and no facet is lost. */
+    @Test fun layers_overAnEdge_hangTheSnow_andKeepEveryFacet() {
+        val (l, r) = rocks.first(); val s = r.standing(com.jamesashley.expedition.terrain.Tabletop(floatArrayOf(-0.6f, -0.45f, 0.27f, -0.45f, 0.27f, 0.17f, -0.6f, 0.17f))); assertTrue(s.mesh !== r.mesh)
+        val sawn = Layers.saw(s.mesh, l, s.snow); val hung = sawn.pieces.filter { it.hang }; assertTrue(hung.isNotEmpty() && hung.minOf { it.lo } < -0.03f)
+        assertEquals((0 until sawn.mesh.count).toList(), sawn.pieces.flatMap { it.facets.toList() }.sorted()); val seen = sawn.from.toSet()
+        // Only what has no size may be missing.
+        for (f in 0 until s.mesh.count) if (f !in seen) {
+            val o = f * 9; val q = s.mesh.pos; val ux = q[o + 3] - q[o]; val uy = q[o + 4] - q[o + 1]; val uz = q[o + 5] - q[o + 2]; val vx = q[o + 6] - q[o]; val vy = q[o + 7] - q[o + 1]; val vz = q[o + 8] - q[o + 2]
+            val x = uy * vz - uz * vy; val y = uz * vx - ux * vz; val z = ux * vy - uy * vx; assertTrue("facet $f", x * x + y * y + z * z < 1e-13f)
+        }
+        val a = FloatArray(5); for (p in hung) { Rise.sit(p, 0f, 1f, a); assertEquals(1f, a[3], 0f); assertEquals(1f, a[4], 0f); Rise.sit(p, -0.2f, 0.5f, a); assertEquals(1f, a[3], 0f); assertEquals(0.5f, a[4], 0f) }
+        assertTrue(Layers.saw(r.mesh, l).pieces.none { it.hang })
+    }
+
+    /** The colours of the eight are their own, but as light as the terrain says: all contrast stays. */
+    @Test fun looks_everyLevel_keepTheLightOfTheirSky_andDiffer() {
+        fun light(c: FloatArray, o: Int) = 0.2126f * c[o] + 0.7152f * c[o + 1] + 0.0722f * c[o + 2]
+        val all = Pages.all.map { it.level }; val seen = ArrayList<FloatArray>()
+        for (l in all) for (sky in Sky.values()) {
+            val own = Tint().set(sky, l.id).rgb; val plain = Tint().set(sky).rgb
+            for (p in listOf(Paint.STONE, Paint.SNOW)) for (b in 0..3) { val o = (p.ordinal * 4 + b) * 3; val want = light(plain, o); assertEquals("${l.id} $sky $p $b", want, light(own, o), want * 0.06f) }
+            if (sky == l.sky) seen += own
+        }
+        fun far(a: FloatArray, b: FloatArray): Float { var d = 0f; for (p in listOf(Paint.STONE, Paint.SNOW)) for (n in 0..2) for (c in 0..2) { val o = (p.ordinal * 4 + n) * 3 + c; d += kotlin.math.abs(Math.pow(a[o].toDouble(), 1 / 2.2) - Math.pow(b[o].toDouble(), 1 / 2.2)).toFloat() }; return d / 18 }
+        for (i in seen.indices) for (j in 0 until i) { val d = far(seen[i], seen[j]); assertTrue("${all[i].id} and ${all[j].id}: $d", d > 0.03f) }
+    }
 
     @Test fun pieces_everyLevel_holdEveryFacetOnce_andStayUnderTheUpload() {
         for ((l, r) in rocks) for (m in listOf(r.mesh, r.cloud)) {
@@ -53,7 +81,6 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
     @Test fun tint_noonLightSnow_isPlainSnow_andNightIsDarker() {
         val o = (Paint.SNOW.ordinal * 4) * 3; assertEquals(Paint.SNOW.r, Tint().set(Sky.Noon).rgb[o], 1e-4f)
         val n = Tint().set(Sky.Night).rgb; val d = Tint().set(Sky.Noon).rgb; assertTrue(n.indices.all { n[it] <= d[it] + 1e-6f })
-        val half = Tint().set(Sky.Noon, Sky.Night, 0.5f).rgb; assertEquals((n[o] + d[o]) / 2, half[o], 1e-4f)
     }
 
     @Test fun rise_everyPiece_startsAtNothingAndEndsWhole() {

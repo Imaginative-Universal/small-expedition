@@ -3,6 +3,7 @@ package com.jamesashley.expedition.view
 import com.jamesashley.expedition.kit.scene.Pen
 import com.jamesashley.expedition.kit.scene.TAU
 import com.jamesashley.expedition.terrain.RockMesh
+import com.jamesashley.expedition.sim.Sky
 import com.jamesashley.expedition.terrain.Tones
 import kotlin.math.PI
 import kotlin.math.abs
@@ -60,9 +61,15 @@ internal object Scenery {
         fun edge(i: Int): Float { var s = 0f; for (d in -3..3) s += r[(i + d).coerceIn(0, n - 1)]; return (s / 7 + 0.075f + 0.022f * abs(sin(PI.toFloat() * 11 * i / (n - 1)))) * 1000f }
         fun x(i: Int, k: Float = 1f) = cos(LOW + span * i / (n - 1)) * edge(i) * k
         fun y(i: Int, k: Float = 1f) = (cy * 1000f + sin(LOW + span * i / (n - 1)) * edge(i) * k).coerceAtLeast(0f)
-        pen.paint(Paint.INK, 0.45f)
-        for (i in 0 until n - 1) pen.quad(0f, cy * 1000f, 0f, x(i), y(i), 0f, x(i + 1), y(i + 1), 0f, 0f, cy * 1000f, 0f, 0f, 0f, 1f)
-        pen.quad(0f, cy * 1000f, 0f, x(n - 1), y(n - 1), 0f, x(0), y(0), 0f, 0f, cy * 1000f, 0f, 0f, 0f, 1f)
+        // Four sheets, each paler and a little wider than the one before it: the night runs out into the room's light instead of ending in a black edge.
+        for (q in 3 downTo 0) {
+            val out = STEP * q; val z = -1.5f * q
+            if (q == 0) pen.paint(Paint.INK, 0.45f) else { val b = 3 - q; pen.color(Paint.SNOW.r * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 0), Paint.SNOW.g * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 1), Paint.SNOW.b * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 2)) }
+            fun px(i: Int): Float { val a = LOW + span * i / (n - 1); return x(i) + cos(a) * out * (1f + 0.35f * sin(i * 0.9f + q * 2f)) }
+            fun py(i: Int): Float { val a = LOW + span * i / (n - 1); return (y(i) + sin(a) * out * (1f + 0.35f * sin(i * 0.9f + q * 2f))).coerceAtLeast(0f) }
+            for (i in 0 until n - 1) pen.quad(0f, cy * 1000f, z, px(i), py(i), z, px(i + 1), py(i + 1), z, 0f, cy * 1000f, z, 0f, 0f, 1f)
+            pen.quad(0f, cy * 1000f, z, px(n - 1), py(n - 1), z, px(0), py(0), z, 0f, cy * 1000f, z, 0f, 0f, 1f)
+        }
         if (!stars) return
         for (i in 0 until 14) {
             val j = 8 + (i * 37 % 51); val k = if (i % 3 == 0) 0.93f else if (i % 3 == 1) 0.88f else 0.955f; val s = 2.8f + 2.7f * ((i * 0.618f) % 1f)
@@ -78,7 +85,7 @@ internal object Scenery {
             pen.quad(a[0], a[1], 1.5f, b[0], b[1], 1.5f, c[0], c[1], 1.5f, d[0], d[1], 1.5f, 0f, 0f, 1f)
         }
     }
-    private const val MOON = 46
+    private const val MOON = 46; /** How much wider each sheet is, mm. */ private const val STEP = 13f
 
     /** A storm cloud of flat card, [w] mm wide: stone, with a paler lower edge. */
     fun cloud(pen: Pen, w: Float, turn: Int) {

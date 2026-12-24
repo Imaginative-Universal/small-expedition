@@ -56,6 +56,15 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     private var alone = 0f
     /** Hob has been found, and all stands still for him. */
     override var still = 0f; private set
+    /** Since the first of them reached him; and whether the moment itself has begun: when all are there, or after `hobWait`. */
+    private var hobFor = 0f; private var met = false
+    private fun withHob(dt: Float) {
+        if (!met) {
+            hobFor += dt; if (!troop.allWith(hoist!!.bottom) && hobFor < tu.hobWait) return
+            met = true; w.events.add(Event.HobFound(hoist!!.at))
+        }
+        still = max(0f, still - dt)
+    }
     /** The way to the goal is whole. */
     internal var through = false; private set
     /** How they go once it is ([Tuning.trekSoon]). */
@@ -104,7 +113,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
             time += dt
             if (w.phase == Phase.Camp && time >= tu.campTime) { w.phase = Phase.Climb; if (level.day > 0f) weather.day = 0f; show(0) }
             for (r in w.ropes) r.steady = steady(r)
-            if (still > 0f) still = max(0f, still - dt) else { frost.step(dt); waste(dt) }
+            if (still > 0f) withHob(dt) else { frost.step(dt); waste(dt) }
             groans = frost.ticks; leave(); if (stale()) reckon()
             // Those at the goal have waited for the basket.
             if (now.basket && !over && hoist?.done == true) party.all.firstOrNull { it.ledge === w.goal }?.let { reached(w.goal!!, it) }
@@ -122,7 +131,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     /** Somebody stands at the goal: the leg is done, unless it waits for something else. */
     internal fun reached(l: Ledge, c: Walker) {
         if (over || l !== w.goal || now.basket && hoist?.done == false) return
-        if (now.flag) { l.planted = true; w.age++; w.events.add(Event.FlagPlanted(l.at, l.flag, c.id)) }
+        if (now.flag) { l.planted = true; w.age++; for (o in party.all) if (o.ledge === l) o.reached[l.flag] = true /* also who stood here before it was the goal */; w.events.add(Event.FlagPlanted(l.at, l.flag, c.id)) }
         level.find?.let { if (it.ledge == l.key) w.events.add(Event.Found(l.at, it.what)) }
         planted(l, c); party.cheerAll(l)
     }
@@ -137,7 +146,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     override fun letGoSpecial(hand: Int) { hoist?.letGo(hand) }
     override fun planted(flag: Ledge, by: Walker) {
         val n = party.all.size; if (leg + 1 < level.legs.size) show(leg + 1) else over = true
-        if (party.all.size > n) { still = tu.hobStill; weather.hush(); w.events.add(Event.HobFound(hoist!!.at)) }
+        if (party.all.size > n) { still = tu.hobStill; hobFor = 0f; met = false; weather.hush() }
         reckon()
     }
 

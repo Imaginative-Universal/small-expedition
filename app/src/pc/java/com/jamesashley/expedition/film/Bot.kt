@@ -235,6 +235,13 @@ internal open class Bot(val run: Run, protected val hands: Hands, private val st
             if (failed >= 2 && run.climbers.any { it.state == ClimberState.Freeze }) { watch(); continue }
             if (hop == null) {
                 if (welcome()) continue
+                // The page's way is strung, but not from where they stand: the ghost hand shows the rope from there.
+                val shown = run.cue?.takeIf { ropeHint(it) && run.time - max(busy, moved) > 4f }
+                if (shown != null) {
+                    val x = run.anchors.minByOrNull { it.at.to(shown.at) }!!; val y = run.anchors.minByOrNull { it.at.to(shown.to!!) }!!
+                    note("they stand beside the way; the ghost hand shows ${name(x)} to ${name(y)}")
+                    if (tie(x, y, false)) unhelped = 0 else { note("the hint did not work"); if (++unhelped >= 3) { stopped = "stuck, and the hint failed three times"; break } }; continue
+                }
                 // Whoever the palm left behind is fetched; then the basket.
                 val cue = run.cue; val lost = cue?.takeIf { palms && it.kind == CueKind.Anchor }?.let { q -> run.anchors.firstOrNull { it.at.to(q.at) < 0.01f } }; val goal = anchor(path.last())
                 if (lost != null && goal != null && lost !== goal && standing(lost) > 0 && carries++ < 4) { carry(lost, goal); continue }

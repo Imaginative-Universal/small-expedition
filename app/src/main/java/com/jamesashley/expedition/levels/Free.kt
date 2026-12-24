@@ -38,7 +38,7 @@ internal object Free {
     /** How far a peak goes up over the ledge before it, metres. */
     const val PEAK = 0.12f
     /** Expeditions, and how many of their legs lead to the top. */
-    private val STAND = listOf(2 to 3, 5 to 4, 7 to 5)
+    private val STAND = listOf(2 to 4, 5 to 4, 7 to 5, 4 to 4)
 }
 
 /** The shape of one piece's rope, metres: how far it runs and rises, and how deep in the face it may end. */

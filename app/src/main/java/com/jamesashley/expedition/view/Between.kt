@@ -12,7 +12,6 @@ import com.jamesashley.expedition.kit.scene.smooth
 import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.Sky
 import com.jamesashley.expedition.sim.Stand
-import com.jamesashley.expedition.terrain.Tones
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.ModelEntity
 import com.pico.spatial.core.math.Vector3
@@ -25,7 +24,7 @@ import kotlin.math.sin
  */
 class Between(private val ctx: SceneContext) {
     private val root = Entity(); private val meshes = Meshes(); private var solids: Solids? = null
-    private var stand: Stand? = null; private var sky = Sky.Dawn; private var t = 0f; private var size = 0f; private var going = false; private var sent = 9
+    private var stand: Stand? = null; private var sky = Sky.Dawn; private var level = 0; private var t = 0f; private var size = 0f; private var going = false; private var sent = 9
 
     /** Its one mesh, made with the game's shared things. */
     fun build() {
@@ -38,8 +37,8 @@ class Between(private val ctx: SceneContext) {
     /** The camp chapter goes: from now on its [view] is drawn here, and closed here. Its root must be the game's, not the chapter's. */
     fun take(view: CampView) { camp?.dispose(); camp = view; rising = false }
 
-    /** The mountain on [stand] begins to sink; the drift is in the snow of [sky]. */
-    fun begin(stand: Stand, sky: Sky) { this.stand = stand; this.sky = sky; t = 0f; size = 0f; going = false; sent = 0; Log.i(Kit.TAG, "between: the snow whirls") }
+    /** The mountain on [stand] begins to sink; the drift is in the snow of expedition [level] under [sky]. */
+    fun begin(stand: Stand, sky: Sky, level: Int = 0) { this.stand = stand; this.sky = sky; this.level = level; t = 0f; size = 0f; going = false; sent = 0; Log.i(Kit.TAG, "between: the snow whirls") }
     /** Once, right after the next mountain was drawn for the first time: its foot takes the drift's place, and its tent the camp's. */
     fun end() { rising = true; if (stand != null && !going) { going = true; Log.i(Kit.TAG, "between: gone after %.1f s".format(t)) } }
 
@@ -55,7 +54,7 @@ class Between(private val ctx: SceneContext) {
         s.begin(); val pen = s.pen; pen.reset(); pen.eye(ctx.eye); pen.shade = false
         val k = smooth(size); val y = at.foot.y + if (at.on == Base.Cloud) 0.010f else 0f
         pen.frame(at.foot.x, y, at.foot.z, sin(at.yaw), cos(at.yaw), k)
-        val tone = FloatArray(12) { Tones.of(sky, Paint.SNOW.ordinal, it / 3, it % 3) }
+        val tone = Looks.snow(level, sky)
         Bank.lobe(pen, tone, sky, 0f, 0f, 0.150f, 0.100f, 0.030f, 0.2f, 0.004f); Bank.lobe(pen, tone, sky, -0.120f, 0.035f, 0.085f, 0.060f, 0.018f, 1.1f, 0.004f); Bank.lobe(pen, tone, sky, 0.115f, 0.030f, 0.095f, 0.065f, 0.022f, 2.3f, 0.004f)
         whirl(pen, at, y, k)
         // The flag, as tall as a planted one on a summit and a half more.

@@ -10,7 +10,7 @@ class CastTest {
         override var cheer = 0f; override var wave = 0f; override var pointing: P3? = null; override var gazing: P3? = null; override var front = false
     }
     class Fake(override var climbers: List<Climber>) : Run {
-        override var phase = Phase.Climb; override val time = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f; override val coilOn: Anchor get() = error("not asked for"); override val ropes = emptyList<Rope>()
+        override var phase = Phase.Climb; override var still = 0f; override val time = 0f; override val daylight = 1f; override val meter = 1f; override val coil = 1f; override val coilOn: Anchor get() = error("not asked for"); override val ropes = emptyList<Rope>()
         override var level: Level? = null; override var palm: Palm? = null; override var pull: Pull? = null; override var hover: Hover? = null; override var cue: Cue? = null; override var gust = Gust(GustStage.None, 0f, 1, 0f); override var result: Result? = null; override var anchors: List<Anchor> = emptyList(); override var basket: Basket? = null
         override fun way(flag: Int) = emptyList<Anchor>(); override fun drain(to: MutableList<Event>) {}
     }

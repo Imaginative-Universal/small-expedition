@@ -259,7 +259,7 @@ private fun Pennant(place: Place) {
  */
 @Composable
 fun ResultPanel(
-    card: ResultCard?, next: () -> Unit, move: () -> Unit, again: () -> Unit, quit: () -> Unit,
+    card: ResultCard?, next: () -> Unit, again: () -> Unit,
     photo: @Composable (Modifier) -> Unit = { m -> Woodcut(card?.level ?: 0, m) },
 ) {
     if (card == null) return

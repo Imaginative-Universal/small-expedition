@@ -51,7 +51,7 @@ def runs(on): # one call or word: windows that touch
         if not v and a is not None: out.append((a, i)); a = None
     return out
 masks = []; bad = []
-for n in ("launch", "expedition8", "change"):
+for n in ("launch", "storm", "trouble", "expedition8", "change"):
     h, v, r, m = (level(f"{n}-{s}") for s in ("help", "voices", "rest", "music")); plus = lambda *a: 10 * np.log10(sum(10 ** (x / 10) for x in a))
     for what, a, b in (("calls for help over all else", h, plus(v, r, m)), ("voices over the music", v, m), ("voices over the wind and the rest", v, r)):
         d = [((a - b)[i:j].max(), i / 5) for i, j in runs(a > -50)]

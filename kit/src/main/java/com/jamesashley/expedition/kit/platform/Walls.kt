@@ -190,7 +190,7 @@ class Walls(private val context: Context) {
         }
 
         /** The outline seen from above of a level patch's points, as x and z pairs: as they are told if that makes a simple polygon, else the convex one round them; null for none. */
-        internal fun outline(p: FloatArray): FloatArray? {
+        fun outline(p: FloatArray): FloatArray? {
             val n = p.size / 3; if (n < 3) return null
             val told = FloatArray(n * 2) { p[it / 2 * 3 + it % 2 * 2] }
             if (simple(told)) return told

@@ -40,12 +40,12 @@ internal class Signs(private val cords: Cords) {
         pen.paint(Paint.INK); pen.band(0f, 0f, 0f, r * fade, (r + 0.003f) * fade, 22); pen.shade = true
     }
 
-    /** Draws [c], or forgets the last one when there is none. */
-    fun cue(pen: Pen, eye: Vector3, c: Cue?, dt: Float, fade: Float) {
+    /** Draws [c], or forgets the last one when there is none. [beside]: they are at something on the hand, so the ghost hand starts next to them. */
+    fun cue(pen: Pen, eye: Vector3, c: Cue?, dt: Float, fade: Float, beside: Boolean = false) {
         if (c == null) { clock = 0f; return }
         clock += dt
         val to = c.to
-        if (c.kind == CueKind.GhostHand && to != null) { ghostHand(pen, c.at, to, fade); return }
+        if (c.kind == CueKind.GhostHand && to != null) { ghostHand(pen, c.at, to, fade, beside); return }
         // "Hand here": a snow ring with an ink edge closes on the place, twice in 1.3 s, and a small one waits there.
         val up = if (c.kind == CueKind.Coil) 0.015f else 0f
         pen.face(eye, c.at.x, c.at.y + up, c.at.z); pen.shift(0f, 0f, 0.03f)
@@ -54,19 +54,25 @@ internal class Signs(private val cords: Cords) {
     }
 
     /** Shows how: reach, pinch, draw the rope across, let go. Then it goes, and comes again. */
-    private fun ghostHand(pen: Pen, at: P3, to: P3, fade: Float) {
+    private fun ghostHand(pen: Pen, at: P3, to: P3, fade: Float, beside: Boolean) {
+        // On the side it goes to, and reaching in from there: neither the hand nor its arm lies over them.
+        val way = if (beside && cos(yaw) * (to.x - at.x) - sin(yaw) * (to.z - at.z) < 0f) -1f else 1f; val off = if (beside) way * BESIDE else 0f; val fx = at.x + cos(yaw) * off; val fz = at.z - sin(yaw) * off; val turn = yaw + way * HAND_TURN
         val c = clock % 3.6f
         val come = smooth(c / 0.4f) * (1f - smooth((c - 3.0f) / 0.35f)); val pinch = smooth((c - 0.55f) / 0.25f) * (1f - smooth((c - 2.4f) / 0.2f))
         val go = smooth((c - 0.95f) / 1.35f); val up = 0.05f * (1f - smooth((c - 0.1f) / 0.45f)) + 0.05f * smooth((c - 2.55f) / 0.5f)
-        val x = at.x + (to.x - at.x) * go; val y = at.y + (to.y - at.y) * go + up + 0.03f * sin(PI.toFloat() * go); val z = at.z + (to.z - at.z) * go
-        if (come > 0.02f) { pen.frame(x, y, z, sin(yaw + HAND_TURN), cos(yaw + HAND_TURN), 0.0006f * come * fade); Mitts.ghost(pen, pinch) }
+        val x = fx + (to.x - fx) * go; val y = at.y + (to.y - at.y) * go + up + 0.03f * sin(PI.toFloat() * go); val z = fz + (to.z - fz) * go
+        if (come > 0.02f) { pen.frame(x, y, z, sin(turn), cos(turn), 0.0006f * come * fade); Mitts.ghost(pen, pinch) }
         if (c in 0.9f..3.2f) {
             // The rope it would pull, dashed. A picture only: the real droop is the simulation's.
             val n = 18; val y1 = if (c > 2.45f) to.y else y; val p = cords.pts
-            for (i in 0..n) { val u = i.toFloat() / n; p[i * 3] = at.x + (x - at.x) * u; p[i * 3 + 1] = at.y + (y1 - at.y) * u - 0.16f * go * u * (1f - u); p[i * 3 + 2] = at.z + (z - at.z) * u }
+            for (i in 0..n) { val u = i.toFloat() / n; p[i * 3] = fx + (x - fx) * u; p[i * 3 + 1] = at.y + (y1 - at.y) * u - 0.16f * go * u * (1f - u); p[i * 3 + 2] = fz + (z - fz) * u }
             pen.reset(); cords.dashed(pen, n, come.coerceAtMost(1f))
         }
     }
 
-    private companion object { /** The ghost hand reaches in from the right, so that it reads from the side and does not cover the camp. */ const val HAND_TURN = 1.1f }
+    companion object {
+        /** The ghost hand may show: not while they greet the player, show something or doze on the hand, unless it has [rested] so long that help is due. */
+        fun free(aboard: com.jamesashley.expedition.figure.Aboard, rested: Float) = aboard < com.jamesashley.expedition.figure.Aboard.Greet || rested >= HELP
+        const val HELP = 25f; private const val BESIDE = 0.12f
+        /** The ghost hand reaches in from the right, so that it reads from the side and does not cover the camp. */ private const val HAND_TURN = 1.1f }
 }

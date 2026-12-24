@@ -34,6 +34,13 @@ internal class Cords(private val budget: Int) {
     var lively = false
     /** The wind, signed: over 0 to the player's right. */
     var gale = 0f
+    /** How far along the wind pushes for each metre up: signed as [gale]. */
+    val along get() = if (gale > 0f) 0.8f else -0.8f
+    private val taken = HashSet<Int>()
+    /** How far the wind lifts the middle of [r] now, metres. */
+    fun push(r: Rope): Float { val f = ((abs(gale) - BOW) / (1f - BOW)).coerceIn(0f, 1f); return f * if (r.id in taken) min(0.010f, r.length * 0.03f) else min(0.030f, r.length * 0.07f) }
+    /** Who is on a rope this frame. */
+    fun load(run: Run) { taken.clear(); for (i in run.climbers.indices) { val q = run.climbers[i].rope; if (q >= 0) taken.add(q) } }
     private var t = 0f
     private var fade = 1f
 
@@ -168,10 +175,10 @@ internal class Cords(private val budget: Int) {
                 val u = (k - lo).toFloat() / (hi - lo); val env = 4f * u * (1f - u)
                 pts[k * 3 + 1] += env * (shake + writhe * sin(t * 21f + u * 14f)); pts[k * 3] += env * writhe * cos(t * 17f + u * 11f)
             }
-            // The wind bows a rope up and along; one with people on it only trembles, for they stand where the simulation says.
+            // The wind bows a rope up and along; one with people on it leans less, and they with it ([PeakLive]).
             val force = ((abs(gale) - BOW) / (1f - BOW)).coerceIn(0f, 1f)
-            if (force > 0f) { val manned = run.climbers.any { it.rope == r.id }; val high = if (manned) 0f else force * min(0.030f, r.length * 0.07f); val along = high * 0.5f * (if (gale > 0f) 1f else -1f)
-                for (k in lo + 1 until hi) { val u = (k - lo).toFloat() / (hi - lo); val env = 4f * u * (1f - u); pts[k * 3] += env * along; pts[k * 3 + 2] += env * high; pts[k * 3 + 1] += env * high + 0.0022f * force * env * sin(t * 19f - u * 16f) } }
+            if (force > 0f) { val high = push(r)
+                for (k in lo + 1 until hi) { val u = (k - lo).toFloat() / (hi - lo); val env = 4f * u * (1f - u); pts[k * 3] += env * high * along; pts[k * 3 + 2] += env * high; pts[k * 3 + 1] += env * high + 0.0022f * force * env * sin(t * 19f - u * 16f) } }
             val h = run.hover
             // Take this one back: it swells and shrinks 1.5 times a second, its knots yellow.
             val waste = r.wasted > 0f && !r.held

@@ -5,33 +5,38 @@ the volume is as in the game with both settings at full, so turn the PC up rathe
 
 | File | | Peak, dBFS | Average, LUFS |
 |---|---|---|---|
-| First expedition, 90 s | `first.m4a` | -9.1 | -25.7 |
-| Storm, 60 s | `storm.m4a` | -6.5 | -22.6 |
-| Expedition 8: the storm stops, dawn comes down | `dawn.m4a` | -6.3 | -21.8 |
+| First expedition, 90 s | `first.m4a` | -7.8 | -25.7 |
+| Storm, 60 s | `storm.m4a` | -6.3 | -24.1 |
+| Expedition 8: the storm stops, dawn comes down | `dawn.m4a` | -6.4 | -22.1 |
 | What they do while they wait, one by one | `pastimes.m4a` | -16.0 | -30.2 |
-| The first minute from the start | `launch.m4a` | -7.9 | -25.7 |
-| Expedition 8, whole | `expedition8.m4a` | -6.0 | -23.9 |
-| Next: one mountain goes, the next comes | `change.m4a` | -10.4 | -26.8 |
-| Summit 1: the mitten | `summit1.m4a` | -10.8 | -24.7 |
-| Summit 2: the cold campfire | `summit2.m4a` | -10.0 | -26.5 |
-| Summit 3: the second mitten | `summit3.m4a` | -7.3 | -24.7 |
-| Summit 4: the cut rope | `summit4.m4a` | -10.1 | -29.1 |
-| Summit 5: the lantern | `summit5.m4a` | -10.7 | -26.2 |
-| Summit 6: half a ski | `summit6.m4a` | -11.2 | -28.7 |
-| Summit 7: the warm fire | `summit7.m4a` | -10.1 | -24.8 |
-| Summit 8: seven for tea, all of them sing | `summit8.m4a` | -10.5 | -26.1 |
+| The first minute from the start | `launch.m4a` | -8.3 | -25.0 |
+| Expedition 8, whole | `expedition8.m4a` | -5.4 | -24.0 |
+| Next: one mountain goes, the next comes | `change.m4a` | -10.9 | -26.2 |
+| Summit 1: the mitten | `summit1.m4a` | -7.9 | -24.3 |
+| Summit 2: the cold campfire | `summit2.m4a` | -9.2 | -25.8 |
+| Summit 3: the second mitten | `summit3.m4a` | -8.1 | -24.5 |
+| Summit 4: the cut rope | `summit4.m4a` | -7.7 | -27.9 |
+| Summit 5: the lantern | `summit5.m4a` | -8.0 | -24.9 |
+| Summit 6: half a ski | `summit6.m4a` | -8.3 | -28.4 |
+| Summit 7: the warm fire | `summit7.m4a` | -9.0 | -24.7 |
+| Summit 8: seven for tea, all of them sing | `summit8.m4a` | -8.7 | -25.9 |
 
 **What is masked.** Best moment of each call or word against what sounds at the same time, 200 Hz to 4 kHz, dB. Above 0 it is the louder one.
 
 | File | | How many | Middle one | Weakest |
 |---|---|---|---|---|
-| launch | voices over the music | 7 | +10.8 | +4.4 at 20 s |
-| launch | voices over the wind and the rest | 7 | +9.8 | +5.2 at 31 s |
-| expedition8 | calls for help over all else | 2 | +4.1 | +2.5 at 18 s |
-| expedition8 | voices over the music | 23 | +16.5 | -0.8 at 95 s |
-| expedition8 | voices over the wind and the rest | 23 | +6.4 | -2.3 at 74 s |
-| change | voices over the music | 2 | +7.4 | +4.6 at 12 s |
-| change | voices over the wind and the rest | 2 | +9.7 | +9.0 at 12 s |
+| launch | voices over the music | 13 | +8.8 | +3.5 at 6 s |
+| launch | voices over the wind and the rest | 13 | +10.2 | +5.8 at 34 s |
+| storm | calls for help over all else | 4 | +6.0 | +4.1 at 9 s |
+| storm | voices over the music | 21 | +16.4 | +3.1 at 54 s |
+| storm | voices over the wind and the rest | 21 | +7.9 | -3.7 at 21 s |
+| trouble | calls for help over all else | 16 | +8.8 | +3.2 at 27 s |
+| trouble | voices over the music | 20 | +12.1 | +2.6 at 3 s |
+| trouble | voices over the wind and the rest | 20 | +9.0 | -4.5 at 54 s |
+| expedition8 | voices over the music | 24 | +13.7 | -0.6 at 59 s |
+| expedition8 | voices over the wind and the rest | 24 | +7.8 | -0.3 at 59 s |
+| change | voices over the music | 4 | +8.3 | +4.8 at 12 s |
+| change | voices over the wind and the rest | 4 | +10.6 | +7.4 at 16 s |
 
 No sound is more than 6 dB from the middle of its group. Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
 
@@ -79,9 +84,9 @@ No sound is more than 6 dB from the middle of its group. Peak and average of eac
 | **The held rope** | | -30.9 | |
 | strain | -14.9 | -28.4 | +2.5 |
 | ease | -16.1 | -33.4 | -2.5 |
-| **Hob, far and near** | | -28.3 | |
-| whistle | -24.4 | -31.5 | -3.2 |
-| whistled | -21.9 | -25.1 | +3.2 |
+| **Hob, far and near** | | -29.0 | |
+| whistle | -24.4 | -31.5 | -2.5 |
+| whistled | -21.9 | -26.5 | +2.5 |
 | **From one mountain to the next** | | -27.8 | |
 | sink | -13.8 | -26.0 | +1.8 |
 | rise | -13.8 | -29.6 | -1.8 |

@@ -198,6 +198,20 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
                 val wide = ramp(t, 0.15f, 0.4f); val hold = ramp(t, Meeting.HUGS - 0.05f, Meeting.HUGS + 0.2f) * (1f - ramp(t, Meeting.LIFT, Meeting.LIFT + 0.2f)); val lift = ramp(t, Meeting.LIFT, Meeting.LIFT + 0.2f); val s = if (mx < 0f) -1f else 1f; val b = sin(t * 9f)
                 hip(-0.4f); trunk(0.05f + 0.16f * hold, 0.10f * b * hold); feet(2.8f); p[Pose.HOP] = 2.4f * abs(b) * wide * (1f - hold); p.hands(3.0f, 15f, 9.6f); p.hands(11.4f, 19f, 3f, wide); p.hands(4.4f, 12.6f, 10.6f, hold); p.hands(6f, 26f, 6f, lift); p[Pose.LONG] = 0.2f * max(hold, lift); head(0.12f * wide + 0.10f * lift, 0f, -s * 0.30f * hold)
             }
+
+            // ---- before the mountain
+
+            // Down to its end, up with it, all of him shaking; it slips; he looks at his mittens, wipes his brow.
+            Deed.Lift -> {
+                val low = ramp(t, 0f, 0.4f) * (1f - ramp(t, 2.05f, 2.25f)); val u = Crew.up(t); val s = sin(t * 37f) * span(t, 0.6f, 2.0f, 0.1f); val oops = hump(t - 2.05f, 0f, 0.3f); val brow = span(t, 2.6f, 3.5f, 0.2f)
+                hip(-3.2f * low + 2.4f * u * low, -1.4f * low, 0.3f * s); trunk(0.70f * low - 0.55f * u * low - 0.35f * oops, 0.05f * s); p.foot(false, 4.0f, 0f, 1.8f * low - 1.5f * oops, 0f, 0.4f); p.foot(true, -4.0f, 0f, -1.6f * low, 0f, 0.4f)
+                p.hands(7.6f, 7.6f, 3f); p.hands(3.4f, 2.6f + 7.4f * u + 0.3f * s, 11.4f, low); p.hands(11.6f, 19f, 2f, oops); p.hand(true, -3f + 4f * sin(t * 7f), 24.5f, 8.6f, brow); head(-0.10f * low + 0.35f * u - 0.1f * brow, 0.05f * s, 0f)
+            }
+            // Heels in, hand over hand.
+            Deed.Pitch -> {
+                val a = sin(t * 13f + n); hip(-1.6f, -2.2f); trunk(-0.34f + 0.10f * a, 0.05f * a); p.foot(false, 3.2f, 0f, 3.6f, -0.25f, 0.2f); p.foot(true, -3.0f, 0f, 0.6f, 0f, 0.2f)
+                p.hand(false, 2.0f, 13.0f, 9.6f - 2.6f * a); p.hand(true, -2.0f, 11.0f, 9.6f + 2.6f * a); head(0.10f)
+            }
             else -> {}
         }
     }
@@ -216,6 +230,8 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         Deed.Toss -> if (t > 3.6f) Face.Joy else Face.Effort
         Deed.Huddle -> if (t < 2.4f) Face.Effort else Face.Joy
         Deed.Lost -> if (t < Meeting.LOOKS) Face.Worry else if (t < Meeting.HUGS - 0.2f) Face.Open else Face.Joy
+        Deed.Lift -> if (t < 2.05f) Face.Effort else if (t < 2.6f) Face.Fright else Face.Open
+        Deed.Pitch -> Face.Effort
         Deed.Gather -> if (t < 0.9f) Face.Fright else Face.Joy
         else -> Face.Joy
     }
