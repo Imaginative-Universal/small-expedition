@@ -37,6 +37,8 @@ class Flags {
         for (p in left) { val at = p.flag; if (all.none { hypot(it.at.x - at.x, it.at.z - at.z) < Across.APART }) { all += Flag(count++, at, p); changed = true } }
         return changed
     }
+    /** The player looks round again: every flag is to be found once more. */
+    fun forget() { for (f in all) { f.up = false; f.age = 0f } }
     /** From a flag to the nearest part of a piece's top. */
     private fun far(p: Piece, at: P3): Float { var m = 99f; for (i in 0 until p.spots.size / 2) m = minOf(m, hypot(p.spots[i * 2] - at.x, p.spots[i * 2 + 1] - at.z)); return m }
 
@@ -50,7 +52,7 @@ class Flags {
  */
 class Tour {
     /** Why it ended, for the log. */
-    enum class End { Found, Time, Start, Nothing }
+    enum class End { Found, Time, Start, Nothing, Taken }
     var end: End? = null; private set
     val done get() = end != null
     /** Seconds since it began. */
@@ -88,6 +90,8 @@ class Tour {
         // Those behind the player's back stand there too, when they turn round later: without a sound.
         if (done) for (f in flags.all) if (!f.up) f.up = true
     }
+    /** A hand has taken the six, or a pinch the tent: that is what all this leads to, so it is over at once. */
+    fun take(flags: Flags) { if (done) return; risen = null; end = End.Taken; for (f in flags.all) f.up = true }
     private fun up(f: Flag) { f.up = true; f.age = 0f; found++; risen = f; on = null; rest = 0f }
 
     companion object {

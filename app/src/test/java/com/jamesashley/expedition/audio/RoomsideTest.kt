@@ -30,6 +30,10 @@ class RoomsideTest {
         way.placeAt = P3(2f, 0f, 0f); way.tied = true; way.ropeAt = null; step(1f); assertEquals(1, heard(Snd.TWANG).size); assertEquals(0f, loops[Snd.HUM]!!.first, 0f); assertEquals(0, heard(Snd.RECOIL).size)
     }
 
+    @Test fun a_crossing_does_not_sound_the_flags_that_stand() {
+        way.places = 3; way.placeAt = P3.ZERO; way.looked = true; side.reset(way); step(3f); assertTrue(said.isEmpty())
+    }
+
     @Test fun let_go_over_nothing_it_springs_back() { way.ropeAt = P3.ZERO; step(0.5f); way.ropeAt = null; step(0.5f); assertEquals(1, heard(Snd.RECOIL).size); assertEquals(0, heard(Snd.TWANG).size) }
 
     @Test fun six_go_over_each_a_note_higher() {
@@ -37,7 +41,7 @@ class RoomsideTest {
         for (i in 0..5) { for (k in 0 until 40) { way.on[i] = P3(k * 0.03f, 0f, 0f); step(1.01f / 60) }; way.on[i] = null; step(0.2f) }
         val notes = heard(Snd.BUD); assertEquals(6, notes.size); assertTrue(notes.zipWithNext().all { (a, b) -> b.rate > a.rate }); assertEquals(6, heard(Snd.SNAP).size); assertEquals(6, heard(Snd.PUFF).size)
         step(0.5f); assertEquals("nobody is on it", 0f, loops[Snd.ZIPLINE]!!.first, 0f)
-        side.reset(); way.places = 1; said.clear(); step(1f); assertEquals("from the first note again", 1f, heard(Snd.BUD).first().rate, 0f)
+        way.tied = false; side.reset(way); way.places = 1; said.clear(); step(1f); assertEquals("from the first note again", 1f, heard(Snd.BUD).first().rate, 0f)
     }
 
     private companion object { const val DT = 1f / 60 }

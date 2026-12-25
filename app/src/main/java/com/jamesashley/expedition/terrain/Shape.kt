@@ -180,7 +180,10 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         if (marks != null) { body += marks.blocks; open += marks.voids; arms += marks.wedged; roof = max(roof, marks.tips.maxOf { it.y } + 0.02f) }
         // All the walls before any support, so that an arm finds the rock right behind its own ledge.
         for (s in shelves) wall(s)
+        // The rock's cells come from one row of numbers: a box higher by the horn would chisel the whole mountain anew, and move the rock behind the first ledge that catches a look beside it.
+        val plain = roof
         if (mark == null || mark == Mark.Fall) shelves.firstOrNull { it.c == goal(level) }?.let { crown(it) }
+        val high = if (mark == null) plain else roof
         // Each from numbers of its own: another arm for one ledge changes nothing at the others.
         val shared = rnd; for ((i, s) in shelves.withIndex()) { rnd = Random(level.seed * 7919L + 1000 + i); support(s) }; rnd = shared
         // Broken ridges tie every ledge's horn to the peak it leans on: one mountain, not a row of towers.
@@ -193,7 +196,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         x0 = xs.min() - 0.09f; x1 = xs.max() + 0.09f; z0 = max(zs.min() - 0.09f, -0.36f).let { if (hung) min(it, -BACK - 0.025f) else it }; z1 = min(zs.max() + 0.09f, 0.42f)
         y1 = roof + 0.02f
         if (hung) belly()
-        big.lay(x0, 0f, z0, x1, y1, z1); small.lay(x0, 0f, z0, x1, y1, z1)
+        big.lay(x0, 0f, z0, x1, high + 0.02f, z1); small.lay(x0, 0f, z0, x1, high + 0.02f, z1)
     } }
 
     /** A half bowl of slanted planes, wide enough at the foot for every ledge, that runs down to a point at the wall. */
@@ -387,6 +390,8 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
 
     /** A white horn, on the plain mountain the picture of the game, on the frozen fall the rock beside the ice: beside the goal, where the flag's cloth does not fly, some 4 cm wide beside the cloth and as high as the flag allows. */
     private fun crown(s: Shelf) {
+        // As many of the shared numbers as the peak that stood here before took: the ridges after it, and the rock behind the first ledge that catches a look beside it, stay where they were.
+        if (mark == null) repeat(11) { rnd.nextFloat() }
         val top = P3(s.c.x - way(level) * (if (mark == null) 0.100f else 0.080f), lid + (if (mark == null) 0.007f else -0.002f), s.c.z - (if (mark == null) 0.110f else 0.055f)); val own = Random(level.seed * 7919L + 77); fun r(a: Float, b: Float) = a + (b - a) * own.nextFloat()
         for ((slim, drop) in if (mark == null) listOf(0.42f to 0.24f, 0.55f to 0.22f) else listOf(0.34f to 0.17f)) {
             // The horn, and lower down a broader one about its foot.

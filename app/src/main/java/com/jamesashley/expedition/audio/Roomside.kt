@@ -42,8 +42,8 @@ internal class Roomside(private val say: (Sound, P3, Float, Float) -> Unit, priv
     private var places = 0; private var looked = false; private var tied = false; private var end: P3? = null; private var long = 0f; private var pace = 0f
     private val on = arrayOfNulls<P3>(MOST); private var gone = 0; private var speed = 0f; private var rider = -1
 
-    /** Another scan or another rope: it begins from the first note again. */
-    fun reset() { for (d in due) d.at = -1f; next = 0f; places = 0; looked = false; tied = false; end = null; long = 0f; pace = 0f; on.fill(null); gone = 0; speed = 0f; rider = -1 }
+    /** Another scan or another rope begins. What [w] has already is old news: flags that stand are not heard again. */
+    fun reset(w: Wayfare) { for (d in due) d.at = -1f; next = 0f; places = w.places; looked = w.looked; tied = w.tied; end = null; long = 0f; pace = 0f; on.fill(null); gone = 0; speed = 0f; rider = -1 }
 
     fun step(dt: Float, w: Wayfare) {
         clock += dt

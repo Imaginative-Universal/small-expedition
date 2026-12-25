@@ -1,0 +1,18 @@
+| 2 The Long Way Down | average | gaze | 200/200 | 38 s | 62 s | 6.0 s | 6.0 s | 0 | 10 s | 0.4 (5) | 0 |
+| 2 The Long Way Down | average | hands | 200/200 | 49 s | 52 s | 6.0 s | 6.0 s | 0 | 10 s | 1.0 (1) | 0 |
+| 2 The Long Way Down | careful | gaze | 200/200 | 27 s | 27 s | 3.8 s | 3.8 s | 0 | 4 s | 0.0 (0) | 0 |
+| 2 The Long Way Down | careful | hands | 200/200 | 34 s | 35 s | 3.3 s | 3.3 s | 0 | 4 s | 0.0 (0) | 0 |
+| 2 The Long Way Down | clumsy | gaze | 200/200 | 54 s | 116 s | 6.3 s | 6.3 s | 0 | 11 s | 2.5 (12) | 0 |
+| 2 The Long Way Down | clumsy | hands | 200/200 | 55 s | 60 s | 7.3 s | 7.3 s | 0 | 9 s | 0.0 (0) | 0 |
+| 6 The Icefall | average | gaze | 200/200 | 50 s | 81 s | 8.0 s | 8.0 s | 0 | 20 s | 0.3 (3) | 0 |
+| 6 The Icefall | average | hands | 200/200 | 62 s | 63 s | 6.3 s | 6.3 s | 0 | 7 s | 0.1 (1) | 0 |
+| 6 The Icefall | careful | gaze | 200/200 | 47 s | 47 s | 6.4 s | 6.4 s | 0 | 6 s | 0.0 (0) | 0 |
+| 6 The Icefall | careful | hands | 200/200 | 60 s | 61 s | 6.3 s | 6.3 s | 0 | 7 s | 0.0 (1) | 0 |
+| 6 The Icefall | clumsy | gaze | 200/200 | 63 s | 130 s | 7.9 s | 7.9 s | 0 | 20 s | 1.1 (9) | 0 |
+| 6 The Icefall | clumsy | hands | 200/200 | 66 s | 72 s | 6.3 s | 6.3 s | 0 | 8 s | 0.2 (4) | 0 |
+| 8 The Seventh Climber | average | gaze | 200/200 | 61 s | 89 s | 5.1 s | 6.4 s | 0 | 19 s | 4.3 (7) | 0 |
+| 8 The Seventh Climber | average | hands | 200/200 | 79 s | 89 s | 5.2 s | 6.2 s | 0 | 11 s | 4.8 (6) | 0 |
+| 8 The Seventh Climber | careful | gaze | 200/200 | 50 s | 50 s | 5.1 s | 6.5 s | 0 | 6 s | 5.0 (5) | 0 |
+| 8 The Seventh Climber | careful | hands | 200/200 | 61 s | 65 s | 5.1 s | 6.2 s | 0 | 7 s | 4.1 (5) | 0 |
+| 8 The Seventh Climber | clumsy | gaze | 200/200 | 74 s | 174 s | 6.9 s | 7.5 s | 0 | 28 s | 4.8 (14) | 0 |
+| 8 The Seventh Climber | clumsy | hands | 200/200 | 89 s | 104 s | 5.2 s | 6.2 s | 0 | 27 s | 4.8 (7) | 0 |

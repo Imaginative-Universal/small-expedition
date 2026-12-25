@@ -179,7 +179,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     }
 
     /** Once a frame while the room is looked at, or a rope goes across it, beside [title] or [climb]; [fresh]: another scan or another rope. */
-    fun across(dt: Float, way: Wayfare, fresh: Boolean) { if (fresh) roomside.reset(); wayside = true; step = dt; roomside.step(dt, way) }
+    fun across(dt: Float, way: Wayfare, fresh: Boolean) { if (fresh) roomside.reset(way); wayside = true; step = dt; roomside.step(dt, way) }
 
     /** Once a frame while the six are at the folded tent, also while the mountain rises already; [fresh]: another tent, they greet again. */
     fun camp(dt: Float, camp: Camp, fresh: Boolean) { if (fresh) tentside.reset(); tentside.step(dt, camp)

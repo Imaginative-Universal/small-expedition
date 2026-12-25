@@ -112,11 +112,11 @@ class TourView(private val ctx: SceneContext, root: Entity) {
 
     private fun lines(dt: Float, look: P3, on: Boolean) {
         val m = map ?: return; if (wide <= 0f) return
-        if (!on) wide = max(0f, wide - dt / 0.6f)
+        if (!on) wide = max(0f, wide - dt / 1.0f)
         // Those in view run on; a sector never seen stays empty.
         val s = floor(atan2(look.x, look.z) / (2 * PI.toFloat()) * Contours.SECTORS - 0.5f).toInt()
         if (on) for (d in -1..2) { val i = Math.floorMod(s + d, Contours.SECTORS); run[i] += dt }
-        // At most [SENDS] sectors a frame, in turn: about 100 KB.
+        // At most [SENDS] sector a frame, in turn: 53 KB, beside the 180 KB that the six may take.
         var n = 0
         for (q in 0 until Contours.SECTORS) { val i = (turn + q) % Contours.SECTORS; val a = m.sectors[i]; var count = 0; while (count < a.size / Contours.SIZE && a[count * Contours.SIZE + 9] <= run[i]) count++
             if (count == has[i] && (on || count == 0)) continue; if (n == SENDS) { turn = i; break }
@@ -140,7 +140,7 @@ class TourView(private val ctx: SceneContext, root: Entity) {
     fun close() { meshes.close(own) }
 
     companion object {
-        const val FLAGS = 8; private const val SENDS = 2; private const val OFF = 0.006f
+        const val FLAGS = 8; private const val SENDS = 1; private const val OFF = 0.006f
         /** The flags' size against those on a mountain, and the pole's height, metres. */
         const val SIZE = 4f; const val TALL = 0.25f
         /** A flag of furniture's size, turned to the eye. [k] 0..1.25 its size, [call] 0..1: it waves. */

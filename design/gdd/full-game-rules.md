@@ -62,7 +62,9 @@ The look is then the face's, which points 5 to 10 degrees beside what the eyes a
 2. `Cue.strength` 0..1 says how strongly to draw it: `hintFrom`, plus `hintTry` for each failed try, and by time alone 1 after `hintGrow` seconds in view. It never falls while the leg is unsolved. It is 0 for as long as the player does the right thing: an open palm within `palmNear` of the ghost palm's start, the right ring lit by a pull from the right ledge, the pulsing rope held, the eyes on whoever stands in the dark. If they give that up it is back as strong as it was.
 3. Where only the palm leads on (`palmHint` seconds, at once until somebody has stood on one), a ledge from which the coil reaches no other ledge does not light. It gives one rope, which springs back; after that a pinch there gives none, clicks, and makes the hint stronger.
 4. A look-and-pinch of the system (`Hands.point`) counts as a look, not as fingers at the ledge: a short one calls the carved hand (Palm 6), and so does any at a ledge that gives no rope.
-5. An open palm held within `palmTouch` of the carved hand, or of its ledge, for `palmDwell` takes them over from it; they glide across.
+5. Every hint carries the gesture that works, whichever way they pinch. Somebody who hangs: `CueKind.Anchor` with `Cue.to` straight above, pinch and lift; at once instead of after `hangHint` when somebody has fallen before. Those cut off: `CueKind.Anchor` with `flat`, the palm from their ledge to where the others wait, if the level has the palm and it is within `palmFar`; else only the mark, for they come by themselves. The wind: once it has taken somebody, the next gust shows the rope to hold (`CueKind.Rope`), as the first one does. Somebody in the dark comes before the next rope.
+6. Bare rock takes no peg nearer than `pegLeast` to where the rope begins: a short pull springs back and leaves the coil whole.
+7. An open palm held within `palmTouch` of the carved hand, or of its ledge, for `palmDwell` takes them over from it; they glide across.
 
 ### Zip (levels with `Idea.Zip`)
 1. A rope whose one end lies lower than the other by `zipFall` of its run is a zip line down to that end, however steep. Upward it is an ordinary rope: walked if it can be climbed, otherwise no way up.
@@ -147,7 +149,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 | `rockDip`, `rimRock` | 0.015, 0.02 | 0.01-0.03, 0.01-0.03 | which ropes count as going through rock (`rockEnds` only serves the old level check) |
 | `wasteTime` | 8 | 5-9 | how long a spoiling rope pulses |
 | `trekStrand` | 6 | 4-8 | help for whoever is cut off |
-| `trekIdle` | 8 | 5-9 | when the ghost hand helps |
+| `trekIdle`, `nightIdle` | 8, 5 | 5-9, 4-8 | when the ghost hand helps; at night |
 | `trekFail`, `trekLeast` | 2.5, 2 | 1.5-4, 1.5-3 | how much sooner the ghost hand helps after tries that failed; the soonest |
 | `hintFrom`, `hintTry`, `hintGrow` | 0.35, 0.13, 20 | 0.2-0.5, 0.1-0.25, 10-30 | how strongly a hint begins, what each failed try adds, seconds until it is at its strongest by itself |
 | `palmNear` | 0.30 | 0.2-0.4 | how near an open hand puts the ghost palm out |
@@ -158,6 +160,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 | `gazeRing` | 1 | 0.5-2 | degrees by which a rope must be nearer to the look than a ledge |
 | `gazeFace` | 12 | 10-14 | how far beside a thing a face may point, without eye tracking |
 | `breath` | 2.5 | 1.5-4 | the calm after a pause |
+| `pegLeast` | 0.25 | 0.15-0.3 | how far from its start a rope needs to be before bare rock takes a peg |
 | `ghostMin` | 0.50 | 0.50-0.70 | what the ghost rope leaves to the hand |
 
 ## Acceptance Criteria

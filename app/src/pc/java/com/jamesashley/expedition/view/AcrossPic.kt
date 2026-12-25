@@ -31,14 +31,14 @@ fun main(a: Array<String>) {
 
     val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = Vector3(eye.x, eye.y, eye.z); val t0 = System.nanoTime(); val map = Contours(room, 0f, eye); val ms = (System.nanoTime() - t0) / 1e6
     val tour = TourView(ctx, root); runBlocking { tour.build() }; tour.show(map); var t = 0f; var most = 0; var first = 0; val dt = 1 / 72f; val times = listOf(.8f, 1.8f, 3.2f, 5f, 7f, 7.35f)
-    for (stop in times) { while (t < stop) { t += dt; val turn = .75f * sin(t * .9f); for (i in at.indices) tour.flag(i, at[i].x, at[i].y, at[i].z, t - 2f - i * 1.1f); tour.draw(dt, P3(-sin(turn), -.35f, -1f), t < 7f); if (t > .2f) most = maxOf(most, tour.sent) else first = maxOf(first, tour.sent) }
+    for (stop in times) { while (t < stop) { t += dt; com.jamesashley.expedition.view.Hold.reset(); val turn = .75f * sin(t * .9f); for (i in at.indices) tour.flag(i, at[i].x, at[i].y, at[i].z, t - 2f - i * 1.1f); tour.draw(dt, P3(-sin(turn), -.35f, -1f), t < 7f); if (t > .2f) most = maxOf(most, tour.sent) else first = maxOf(first, tour.sent) }
         paint(root, Eye(eye, P3(0f, .6f, -1.6f), 84f)) }
     println("scan: %d pieces of line in %.0f ms, at most ${first / 1024} KB in the first frames, then ${most / 1024} KB a frame".format(map.sectors.sumOf { it.size / 10 }, ms))
     repeat(80) { tour.draw(dt, P3(0f, 0f, -1f), false) }; println("scan: gone ${tour.gone}"); tour.close()
 
     val own = Entity(); val c2 = SceneContext(android.content.Context(), own); c2.eye = ctx.eye; val v = CrossingView(c2, own); v.build(); val s = P3(-.05f, 1.16f, -.1f); val line = FloatArray(99); val hand = P3(.45f, .95f, .55f); var big = 0
     fun hang(b: P3, sag: Float) { val deep = 4 * sag * s.to(b); for (i in 0 until 33) { val k = i / 32f; line[i * 3] = s.x + (b.x - s.x) * k; line[i * 3 + 1] = s.y + (b.y - s.y) * k - deep * k * (1 - k); line[i * 3 + 2] = s.z + (b.z - s.z) * k } }
-    fun show(end: P3, sag: Float, waits: Boolean, hot: Boolean, help: Boolean, tied: Boolean, peg: P3?, frames: Int, e: Eye = Eye(eye, P3(0f, .75f, -1.2f), 84f)) { hang(end, sag); repeat(frames) { v.draw(dt, line, end, waits, hot, help, at[2], .25f, false, peg, 1f, tied); if (it > 8) big = maxOf(big, v.sent) }; paint(own, e) }
+    fun show(end: P3, sag: Float, waits: Boolean, hot: Boolean, help: Boolean, tied: Boolean, peg: P3?, frames: Int, e: Eye = Eye(eye, P3(0f, .75f, -1.2f), 84f)) { hang(end, sag); repeat(frames) { com.jamesashley.expedition.view.Hold.reset(); v.draw(dt, line, end, waits, hot, help, at[2], .25f, false, peg, 1f, tied); if (it > 8) big = maxOf(big, v.sent) }; paint(own, e) }
     val top = at[2] + P3(0f, .25f, 0f)
     show(s, .1f, true, false, false, false, null, 60); show(s, .1f, true, false, true, false, null, 170); show(hand, .1f, false, false, false, false, null, 30); show(top, .06f, false, true, false, false, null, 30); show(top, .06f, false, false, false, true, null, 30); show(top, .06f, false, false, false, true, null, 30, Eye(top + P3(-.5f, .15f, 1f), at[2] + P3(0f, .1f, 0f), 50f))
     println("rope: at most ${big / 1024} KB a frame"); v.close()

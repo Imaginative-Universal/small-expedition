@@ -97,6 +97,22 @@ Harder people by how near the tips come (fingers), old reading -> shipping: 10-2
 
 **After a player whose tips read 44 mm** (LEARNED=44): near 99.9 / 95.4 / 99.7 / 96.8, harder 99.5 / 94.5 / 98.2 / 82.2. There 2 to 5 of 1000 still read closed at rest for a moment.
 
-**The floor.** `LEVELS=1 bash tools/studio/first-rope.sh` (eight groups, four at a time: about a minute and a half on a busy PC; `EACH=<file>` writes a line for every person, to compare two runs) plays both kinds and fails about half a point under the shipping figures, when ropes nobody wanted come
+**The floor.** `LEVELS=1 bash tools/studio/first-rope.sh` (eight groups, one after the other: about eight minutes, `JOBS=4` when the PC is free; `EACH=<file>` writes a line for every person, to compare two runs) plays both kinds and fails about half a point under the shipping figures, when ropes nobody wanted come
 to more than 5.5 % of the people, or when a hand at rest reads closed because of a lesson. With the old reading put in it fails: "1 fingers 63.0 under 97.0". No Gradle test runs it:
 it needs the PC stubs.
+
+## 25 December, 00:05: a fault of this test, a fingertip that is no pinch, noise that is no lesson
+
+- **Fault of the test.** It never told the simulation who has no eye tracking (`run.byEyes`, set by `Climb`). That fifth of the people was played with the 7 degree cone of the
+  others instead of 12 degrees. Every lap figure above is too low for that reason. It looked as if new rock had cost the lap 0.4: old rock only caught some of those ropes by chance.
+- **Poke.** The runtime calls a fingertip inside a pick ball a pinch. The people now do that too. Heard as a pinch: near fingers 93.0. Not heard while hands are seen
+  (`SystemPinch.pointer`): 99.9.
+- **Noise.** One hand at rest beside a ledge, 43 mm, learned to pinch at 35. A lesson less than 10 mm under rest now needs 0.25 s (`TipLesson.DOUBTED`). To refuse such lessons
+  altogether cost the harder people 4.6 (fingers): turned down; that version was in commit 9325b02.
+
+| In time | fingers | system's | both | lap |
+|---|---|---|---|---|
+| near | 99.9 | 95.3 | 99.6 | 97.5 |
+| harder | 97.4 | 94.4 | 96.2 | 88.7 |
+
+All over their floors, which were not moved; nobody reads closed at rest. Harder fingers were 98.3 and both 97.0 before: most likely the price of the 0.25 s, not taken out by itself.

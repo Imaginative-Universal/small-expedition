@@ -421,6 +421,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     /** What a rope end at the real ledge [s] would do; an anchor close by wins; null when the meter does not reach. */
     private fun onSurface(p: Tow, s: Place): Plan? {
         magnet(p, s.at, tu.catchR)?.let { return if (it.target == null) NOTHING else it }
+        if (s.rock && s.at.to(p.from.at) < tu.pegLeast) return FREE // as in the air: a ghost rope may still light
         val cost = Hang.length(p.from.at, s.at, tu) + if (s.rock) tu.pegCost else 0f
         if (cost > w.left) return null
         return if (blocked(p.from, s.at)) NOTHING else Plan(if (s.rock) Tie.Peg else Tie.Catch, null, s)

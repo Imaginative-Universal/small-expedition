@@ -11,6 +11,8 @@ import kotlin.math.sin
  * body, for a climber is some thirty pixels high. ([mx], [mz]) is what it is about, in the climber's own frame: a pole, a hole, the player. No allocation. Main thread only.
  */
 internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
+    /** Whose cuff it is. */
+    private val me = rig.id.coerceIn(0, 5)
     /** Rounds a sine off at its ends, so that it stays there for a moment. */
     private fun held(s: Float) = soft(s * 1.9f)
     fun pose(d: Deed, t: Float, n: Int, mx: Float, mz: Float) {
@@ -153,11 +155,11 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             // Flat, palm up, out to the player, and up a little, twice: this is what a hand is for.
             Deed.Please -> { val k = ramp(t, 0f, 0.25f); val u = Plea.lift(t); val s = sin(t * 2.1f + n); p[Pose.LONG] = 0.9f * k; p[Pose.HOP] = 1.6f * u; feet(3.4f, 0f, 0.3f); head(0.30f * k, 0f, 0.10f * s)
                 when (n) {
-                    Plea.PATS -> { val c = abs(sin(t * 6.5f)); hip(-0.6f); trunk(0.16f * k, 0f, 0.18f * k); p.hands(8f, 8f, 3f); p.hand(true, -7.0f, 13.5f + 1.5f * u, 13.0f, k); p.hand(false, -4.5f, 17.0f + 5.5f * c, 14.0f, k); box.put(toys.palmR, Toybox.RIGHT, 0f, 0.8f, 1.0f, -0.80f, 0f, 0f, 1.35f * k) }
+                    Plea.PATS -> { val c = abs(sin(t * 6.5f)); hip(-0.6f); trunk(0.16f * k, 0f, 0.18f * k); p.hands(8f, 8f, 3f); p.hand(true, -8.5f, 14.5f + 1.5f * u, 12.0f, k); p.hand(false, -5.5f, 18.0f + 5.5f * c, 15.5f, k); box.put(toys.palmR[me], Toybox.RIGHT, 0f, 0f, 0f, FLAT, 0f, 0f, 1.10f * k) }
                     // Out to the side, so that both of them are seen; the other mitten shows it to the player.
                     Plea.CARRIES, Plea.CARRIES + 1 -> { val s1 = if (n == Plea.CARRIES) -1f else 1f; hip(-1.2f + 0.8f * u, 0f, -s1 * 1.2f); trunk(-0.05f * k, -s1 * 0.14f * k); p[Pose.HOP] = 0f; p[Pose.LONG] = 1.0f * k; p.hands(9f, 9f, 4f); p.hand(s1 < 0f, s1 * 15.0f, 10.0f + 1.8f * u, 4.0f, k); p.hand(s1 > 0f, -s1 * 9f, 14f, 10f, k)
-                        box.put(if (s1 < 0f) toys.palmR else toys.palmL, if (s1 < 0f) Toybox.RIGHT else Toybox.LEFT, s1 * 2.5f, 0.6f, 1.5f, -1.05f, 0f, 0f, 1.9f * k) }
-                    else -> { hip(-0.8f + 0.8f * u); trunk(0.14f * k); p.hands(9.5f, 12.0f + 3.0f * u, 12.5f, k); box.put(toys.palmR, Toybox.RIGHT, 0f, 0.8f, 1.0f, -0.80f, 0f, 0f, 1.25f * k); box.put(toys.palmL, Toybox.LEFT, 0f, 0.8f, 1.0f, -0.80f, 0f, 0f, 1.25f * k) } } }
+                        box.put(if (s1 < 0f) toys.palmR[me] else toys.palmL[me], if (s1 < 0f) Toybox.RIGHT else Toybox.LEFT, 0f, 0f, 0f, FLAT, 0f, 0f, 1.27f * k) }
+                    else -> { hip(-0.8f + 0.8f * u); trunk(0.14f * k); p.hands(10.5f, 15.5f + 2.5f * u, 11.5f, k); box.put(toys.palmR[me], Toybox.RIGHT, 0f, 0f, 0f, FLAT, 0f, 0f, k); box.put(toys.palmL[me], Toybox.LEFT, 0f, 0f, 0f, FLAT, 0f, 0f, k) } } }
             // Not that! Arms crossed over the head and apart, the head from side to side.
             Deed.Nope -> { val k = ramp(t, 0f, 0.14f); val c = kotlin.math.cos(t * 11f); hip(-0.4f); trunk(-0.04f, 0.05f * c); feet(4.0f, 0f, 0.3f); p[Pose.LONG] = 0.9f * k; p.hands(5.5f + 11f * c, 27f - 2f * c, 3.5f, k); head(0.05f, 0.75f * sin(t * 11f) * k, 0f) }
             // Toes over the edge, down, down, nothing; back with a start; and a look at the player: well?
@@ -260,6 +262,8 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
     }
 
     companion object {
+        /** An open mitten lies nearly level, tipped to somebody who looks down on it, radians. */
+        private const val FLAT = -1.0f
         /** One leap of [Deed.Stamps], seconds; three of them and the listening after. */
         const val LEAP = 0.62f; const val STAMPS = 3.1f
     }

@@ -460,7 +460,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     /** On expedition 4, where the wind is new, its first gust meets one climber: the others wait on their ledges until it is over. */
     val lone get() = level.id == WINDY && weather.teaches
     override val patience get() = longest.let { if (fails == 0) it else minOf(it, max(tu.trekLeast, it - fails * tu.trekFail)) }
-    private val longest get() = if (groans) tu.iceIdle else if (byHand) tu.palmHint else if (home != null) tu.homeIdle else if (tied) tu.trekIdle else if (level.id == 1) tu.firstHint else tu.idleHint
+    private val longest get() = if (groans) tu.iceIdle else if (byHand) tu.palmHint else if (home != null) tu.homeIdle else if (tied) (if (lamp.on) tu.nightIdle else tu.trekIdle) else if (level.id == 1) tu.firstHint else tu.idleHint
 
     /** The player can do nothing more until they are over: the next rope is theirs that they still walk on. */
     internal val held get() = !through && !byHand && todo?.let { !can(it) } == true

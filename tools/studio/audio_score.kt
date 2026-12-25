@@ -14,6 +14,9 @@ private fun start(shot: Int) = SHOTS.take(shot - 1).sum()
 /** Bars and beats of the theme, seconds; how long after the start of shot 12 its last eight bars begin, the tune whole. */
 private const val BAR = 1.26f
 private const val WHOLE = 0.74f
+/** A film has its music further forward than the game, which has to leave room for the player; at the end it is all there is. */
+private const val MUSIC = 1.6f
+private const val ENDING = 2.4f
 
 private class Cue(val at: Float, val snd: Sound, val gain: Float, val pan: Float, val rate: Float, val what: String)
 private class Loop(val snd: Snd, val from: Float, val to: Float, val what: String, val gain: (Float) -> Float, val pan: (Float) -> Float, val rate: (Float) -> Float) { var id = 0 }
@@ -49,7 +52,7 @@ internal fun score(dir: File, sheet: File) {
         t < s(2) -> mood.show(Scene.Camp, 0); t < s(3) -> mood.show(Scene.Climb, 3); t < s(5) -> mood.show(Scene.Climb, 6); t < s(5) + 2.4f -> mood.show(Scene.Camp, 0); t < s(6) -> mood.show(Scene.Climb, 6)
         t < s(6) + 4.4f -> mood.show(Scene.Storm, 6); t < s(7) -> mood.show(Scene.Climb, 4); t < s(9) -> mood.show(Scene.Night, 4); t < s(10) - 0.3f -> mood.show(Scene.Climb, 5); else -> mood.show(Scene.Storm, 6) } }
     fun level(t: Float): Float { val s8 = start(8); val s10 = start(10); return when { t in s8 + 1.3f..s8 + 3.0f -> 0.05f; t in start(5)..start(5) + 2.0f -> 0.55f; t in start(6) + 2.0f..start(6) + 3.8f -> 0.55f; t in s10 + 0.9f..s10 + 2.9f -> 0.45f; else -> 1f } }
-    band.cue(start(1) + 6.0f, 0.02f); var hob = false; var led = false; var ended = false; val none = FloatArray(Part.values().size)
+    band.cue(start(1) + 6.0f + 0.464f, 0.02f); var hob = false; var led = false; var ended = false; val none = FloatArray(Part.values().size)
     val f = (total * 60).toInt(); val all = FloatArray(f * (RATE / 60) * 2); val only = FloatArray(all.size); val todo = cues.sortedBy { it.at }.toMutableList()
     for (i in 0 until f) {
         val t = i / 60f; val n = RATE / 60 * 2
@@ -61,7 +64,7 @@ internal fun score(dir: File, sheet: File) {
         if (!ended && t >= whole + 8 * BAR - 0.15f) { ended = true; last.cue(9999f, 0.7f) }
         scene(t + 0.464f); band.feed(mood.gains, Mix.music * level(t))
         if (t < start(11) - 0.9f) last.feed(none, Mix.music) else { if (t + 0.464f < whole - 0.4f) mood.show(Scene.Home, 7, 0, true) else mood.show(Scene.Seven, 7); last.feed(mood.gains, Mix.music) }
-        val m = FloatArray(n); band.mix(m); val m2 = FloatArray(n); last.mix(m2); for (k in 0 until n) m[k] += m2[k]; m.copyInto(only, i * n); val o = m.copyOf(); desk.mix(o, Array(3) { FloatArray(n) })
+        val m = FloatArray(n); band.mix(m); val m2 = FloatArray(n); last.mix(m2); for (k in 0 until n) m[k] = m[k] * MUSIC + m2[k] * ENDING; m.copyInto(only, i * n); val o = m.copyOf(); desk.mix(o, Array(3) { FloatArray(n) })
         val out = ((total - t) / 1.2f).coerceIn(0f, 1f); for (k in 0 until n) { o[k] *= out; only[i * n + k] *= out }; o.copyInto(all, i * n)
     }
     dir.mkdirs(); wav(File(dir, "video-score.wav"), all); wav(File(dir, "video-score-music.wav"), only)

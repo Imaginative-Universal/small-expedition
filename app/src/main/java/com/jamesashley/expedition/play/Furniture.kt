@@ -20,7 +20,7 @@ import kotlin.math.sqrt
 object Across {
     // ---- The guided look round (Tour).
     /** It ends after the longest in any case; when enough places are found and the head has turned so many degrees, not before the soonest. */
-    const val TOUR_LONGEST = 20f; const val TOUR_NOTHING = 8f; const val TOUR_SOONEST = 6f; const val TOUR_ENOUGH = 2; const val TOUR_ROUND = 90f
+    const val TOUR_LONGEST = 20f; const val TOUR_NOTHING = 8f; /** So long the six cheer after it, before the tent is there; a hand cuts it short. */ const val TOUR_CHEER = 1.2f; const val TOUR_SOONEST = 6f; const val TOUR_ENOUGH = 2; const val TOUR_ROUND = 90f
     /** First the lines run over the floor alone; between two flags; how near to the look a place must be (degrees) and for how long; after the last flag. */
     const val TOUR_FLOOR = 1.6f; const val TOUR_APART = 0.9f; const val TOUR_SEEN = 24f; const val TOUR_DWELL = 0.25f; const val TOUR_REST = 1.2f
     // ---- The rope across the room (Ways, Crossing).

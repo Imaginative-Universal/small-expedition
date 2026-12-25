@@ -67,8 +67,8 @@ class Toys(private val paints: Paints) {
         }
         /** All of it so far, further to the front. */
         fun moved(dz: Float): Shape { for (i in 2 until pts.size step 3) pts[i] += dz; for (i in 0 until plane.size step 4) plane[i + 3] += plane[i + 2] * dz; return this }
-        /** [bright]: takes no shade, as a lamp's glass; [least]: the light it gets at least. */
-        fun done(bright: Boolean = false, least: Float = 0f) = Flesh(0, name, pts.toFloatArray(), idx.toIntArray(), plane.toFloatArray(), rgb.toFloatArray(), BooleanArray(idx.size / 4) { bright }, least)
+        /** [bright]: takes no shade, as a lamp's glass, or only its [first] faces; [least]: the light it gets at least. */
+        fun done(bright: Boolean = false, least: Float = 0f, first: Int = 0) = Flesh(0, name, pts.toFloatArray(), idx.toIntArray(), plane.toFloatArray(), rgb.toFloatArray(), BooleanArray(idx.size / 4) { bright || it < first }, least)
     }
 
     /** Hob's things have his colour. */
@@ -113,10 +113,12 @@ class Toys(private val paints: Paints) {
     val half = Shape("half").slab(WOOD, 3.2f, -15f, 3.2f, 15f, 0f, 0f, 0.8f).slab(WOOD, 3.2f, 15f, 3.2f, 20f, 0f, 2.6f, 0.8f).slab(WOOD, 3.2f, 20f, 3.0f, 23.5f, 2.6f, 7.4f, 0.8f).slab(WOOD, 3.0f, 23.5f, 2.2f, 24.6f, 7.4f, 12.4f, 0.8f).slab(WOOD, 2.2f, 24.6f, 1.3f, 24.0f, 12.4f, 14.6f, 0.8f).slab(hob, 3.5f, 8.5f, 3.5f, 12.0f, 0f, 0f, 1.1f)
         .slab(CANVAS, 1.1f, -15f, 0.1f, -21.0f, 0f, 0.4f, 0.7f, -2.4f).slab(CANVAS, 0.9f, -15f, 0.1f, -17.6f, 0f, 0f, 0.7f, -0.2f).slab(CANVAS, 1.1f, -15f, 0.1f, -23.0f, 0f, 0.9f, 0.7f, 2.2f)
         .box(BRASS, -2.6f, -5.0f, 0.6f, 2.6f, 3.0f, 1.3f).box(INK, -4.0f, -0.6f, 0.4f, -3.0f, 1.8f, 3.4f).box(INK, 3.0f, -0.6f, 0.4f, 4.0f, 1.8f, 3.4f).box(INK, -4.0f, -0.6f, 2.6f, 4.0f, 1.8f, 3.6f).done(least = 0.8f)
-    /** Two open mittens, palm to +z, the fingers down, the thumb out to the side: the guide hand's little brothers. */
-    val palmR = open(-1f); val palmL = open(1f)
-    private fun open(s: Float): Flesh { fun f(vararg v: Float): FloatArray { if (s > 0f) return v; val n = v.size / 2; return FloatArray(v.size) { val k = n - 1 - it / 2; if (it % 2 == 0) -v[k * 2] else v[k * 2 + 1] } }
-        return Shape(if (s > 0f) "palmL" else "palmR").flat(SNOW, f(1.6f, 0.4f, 1.9f, -2.6f, 5.6f, -7.0f, 7.4f, -5.6f), 0.7f).flat(SNOW, f(-2.6f, 1.6f, -3.2f, -3.0f, -3.0f, -8.0f, -1.5f, -10.4f, 1.3f, -10.4f, 2.9f, -8.0f, 3.2f, -3.0f, 2.6f, 1.6f), 0.7f).flat(STONE, f(-3.0f, 4.0f, -3.0f, 1.6f, 3.0f, 1.6f, 3.0f, 4.0f), 0.7f).done(true) }
+    /** An open mitten, palm to +z, its fingers down, the thumb out to the side; the origin is in its cuff, which has the climber's own colour and goes round the wrist. By climber, right and left. */
+    val palmR = Array(6) { open(-1f, it) }; val palmL = Array(6) { open(1f, it) }
+    private fun open(s: Float, id: Int): Flesh { fun f(vararg v: Float): FloatArray { if (s > 0f) return v; val n = v.size / 2; return FloatArray(v.size) { val k = n - 1 - it / 2; if (it % 2 == 0) -v[k * 2] else v[k * 2 + 1] } }
+        return Shape(if (s > 0f) "palmL" else "palmR").flat(SNOW, f(2.4f, -1.8f, 2.4f, -5.8f, 5.6f, -8.4f, 7.6f, -8.2f, 8.0f, -6.2f, 5.4f, -2.8f), 0.7f)
+            .flat(SNOW, f(-2.2f, -1.2f, -3.7f, -3.6f, -4.1f, -6.6f, -3.3f, -9.4f, -1.3f, -11.0f, 1.3f, -11.0f, 3.3f, -9.4f, 4.1f, -6.6f, 3.7f, -3.6f, 2.2f, -1.2f), 0.75f).moved(-0.6f)
+            .drum(paints.parkas[id], -2.2f, 3.3f, 2.6f, 2.8f).done(first = 12) }
     val cup = Shape("cup").drum(RED, -2.0f, 1.7f, 2.0f, 2.5f, WOOD).done()
     /** One millimetre long, downward. */
     val tea = Shape("tea").box(WOOD, -0.6f, -1f, -0.6f, 0.6f, 0f, 0.6f).done()

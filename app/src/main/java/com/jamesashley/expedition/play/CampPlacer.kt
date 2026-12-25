@@ -119,7 +119,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         // Held a while (the menu, or away): a pinch from before does not count, and what was carried stays where it is.
         if (ctx.time - last > 0.15f) { stale.fill(true); seenPinch = ctx.pinch.count; if (palm != null) back("the game was held") else if (held) drop("the game was held") }
         last = ctx.time
-        for (k in 0..1) reads[k].update(ctx.poses[k], dt)
+        for (k in 0..1) if (reads[k].update(ctx.poses[k], dt, !held && ctx.pinches[k]?.closed != true && beside(reads[k].at))) Log.i(Kit.TAG, Palms.met(k, ctx.poses[k]))
         val h = home ?: rest(eye).also { home = it; tent = it }
         for (k in 0..1) { val p = ctx.pinches[k]; if (p != null && !p.closed) stale[k] = false }
         if (!held) wait(h, eye, look, dt)

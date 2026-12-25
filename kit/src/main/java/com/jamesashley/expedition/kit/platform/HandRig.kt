@@ -189,6 +189,8 @@ class HandPose(val left: Boolean) {
     /** Mean curl of the four fingers: 0 open .. 1 fist. */
     var fist = 0f
         private set
+    /** How much further than most this player's fingers bend (curl) and palm leans (up part) when the hand is held out open: found by whoever reads the palm, 0 until then. */
+    var bends = 0f; var leans = 0f
     /** 1 when every finger is straight (the hand is a flat blade), falling to 0 as any finger bends. */
     var flat = 0f
         private set

@@ -22,18 +22,22 @@ class RoomTest {
     @Test fun step_scouts_allOnTheRaftAndApart() { val s = Scouts(Kit.rigs); s.run(12f, 0.5f) { for (a in s.figures) if (a.visible) { assertTrue(hypot(a.x - s.middleX, a.z - s.middleZ) < Scouts.RAFT_U); for (b in s.figures) if (b.visible && b.id > a.id) assertTrue(hypot(a.x - b.x, a.z - b.z) > 0.035f) } } }
 
     private fun rope(a: P3, b: P3, n: Int = 24, high: Float = 0.22f) = FloatArray(n * 3).also { for (i in 0 until n) { val k = i / (n - 1f); it[i * 3] = a.x + (b.x - a.x) * k; it[i * 3 + 1] = a.y + high + (b.y - a.y) * k - 0.08f * 4f * k * (1f - k); it[i * 3 + 2] = a.z + (b.z - a.z) * k } }
-    private fun cross(a: P3, b: P3, high: Float = 0.22f, eye: P3 = this.eye): Slide { val s = Slide(Kit.rigs); s.start(rope(a, b, high = high), 24, a, b); return s }
-
-    @Test fun step_everyGapFromShortestToLongest_allAcrossInTimeAndNobodyJumps() {
-        for (gap in listOf(0.8f, 1.6f, 2.6f, 4f)) for (up in listOf(-0.5f, 0f, 0.4f)) { val a = P3(-gap / 2, 0.7f, -1f); val b = P3(gap / 2, 0.7f + up, -1.2f); val s = cross(a, b); var t = 0f; var lands = 0; var fast = 0f; var say = ""; var riders = 0; val was = arrayOfNulls<P3>(6)
-            while (!s.over && t < 15f) { s.step(dt, eye); t += dt; if (s.lands) lands++; if (s.figures.count { it.state == ClimberState.Zip } > riders) riders = s.figures.count { it.state == ClimberState.Zip }
-                // Who hangs is told by the rope, who stands by the ground: between the two the place is another one.
-                for (f in s.figures) { val p = P3(f.x, f.y - if (f.state == ClimberState.Zip) 0.026f * f.big else 0f, f.z); was[f.id]?.let { if (it.to(p) / dt > fast) { fast = it.to(p) / dt; say = "${f.id} at $t s of $gap m, $up up, ${f.state}: $it to $p, ${f.big}" } }; was[f.id] = p } }
-            assertTrue("$gap m: $t s", s.over && t <= s.long + 0.1f && t in 5f..10f); assertEquals(6, lands); assertEquals(6, s.landed); assertTrue("$say: $fast m/s", fast < 6f)
-            for (f in s.figures) { assertEquals(b.y, f.y, 0.001f); assertTrue(hypot(f.x - b.x, f.z - b.z) < 0.17f) } }
+    /** The crossing's own clock and numbers: play/Crossing.kt and Across. */
+    private inner class Trip(val a: P3, val b: P3, high: Float = 0.22f, val next: Float = 0.28f) {
+        val s = Slide(Kit.rigs); val line = rope(a, b, 33, high); val ride = (a.to(b) / 1.3f).coerceIn(1.1f, 2.8f); var clock = -0.45f; val all = ride + 5 * next + 0.5f; val old = Kit.rigs.take(6).mapIndexed { i, r -> Figure(r).also { it.tight = true; it.state = ClimberState.Wait; it.big = Figure.MAN; it.place(a.x + 0.02f * (i - 2.5f), a.y, a.z + 0.015f * (i % 2)); it.step(dt, eye.x, eye.y, eye.z) } }
+        init { s.begin(old) }
+        fun tick() { clock += dt; s.step(dt, eye, line, 33, b, clock, ride, next) }
+        fun run(each: () -> Unit = {}) { while (clock < all) { tick(); each() } }
     }
-    @Test fun step_farAway_largerThanOnTheMountainAndHomeShrinksThem() { val s = cross(P3(-1.3f, 0.7f, -1.5f), P3(1.3f, 0.5f, -2f)); while (!s.over) s.step(dt, eye); assertTrue(s.figures.all { it.big > 2.5f && it.big <= Slide.MOST }); s.home = true; for (i in 0 until 90) s.step(dt, eye); for (f in s.figures) assertEquals(Figure.MAN, f.big, 0.02f) }
-    @Test fun step_ropeLowOverTheLanding_nobodyUnderTheTop() { val b = P3(1f, 0.6f, -1f); val s = cross(P3(-1f, 0.7f, -1f), b, high = 0.08f); while (!s.over) { s.step(dt, eye); for (f in s.figures) if (abs(f.x - b.x) < 0.10f) assertTrue("${f.id}: ${f.y - b.y}", f.y - (if (f.state == ClimberState.Zip) 0.026f * f.big else 0f) > b.y - 0.012f * f.big) } }
-    @Test fun start_again_beginsAnew() { val s = cross(P3(-1f, 0.7f, -1f), P3(1f, 0.7f, -1f)); while (!s.over) s.step(dt, eye); s.start(rope(P3(1f, 0.7f, -1f), P3(0f, 0.4f, -1.5f)), 24, P3(1f, 0.7f, -1f), P3(0f, 0.4f, -1.5f)); assertFalse(s.over); assertEquals(0, s.landed); s.step(dt, eye); assertEquals(0, s.landed) }
-    @Test fun write_bothInARoom_fitsTheCrewsMesh() { val b = Batch(2800); var most = 0; val c = Scouts(Kit.rigs); c.run(8f, 0.4f) { b.begin(); b.eye(eye.x, eye.y, eye.z); for (f in c.figures) f.write(b); most = max(most, b.count + b.lost) }; val s = cross(P3(-1f, 0.7f, -1f), P3(1f, 0.7f, -1f)); while (!s.over) { s.step(dt, eye); b.begin(); b.eye(eye.x, eye.y, eye.z); for (f in s.figures) f.write(b); most = max(most, b.count + b.lost) }; println("in the room: at most $most quads"); assertTrue("$most", most <= 2800) }
+
+    @Test fun step_everyGapFromShortestToLongest_allAcrossOnTheCrossingsClockAndNobodyJumps() {
+        for (next in listOf(0.28f, 0.55f)) for (gap in listOf(0.8f, 1.6f, 2.6f, 4f)) for (up in listOf(-0.5f, 0f, 0.4f)) { val a = P3(-gap / 2, 0.7f, -1f); val b = P3(gap / 2, 0.7f + up, -1.2f); val p = Trip(a, b, next = next); var fast = 0f; var say = ""; val was = arrayOfNulls<P3>(6); for (f in p.old) was[f.id] = P3(f.x, f.y, f.z)
+            // Who hangs is told by the rope, who stands by the ground: between the two the place is another one.
+            p.run { assertEquals((0..5).count { p.clock - it * next >= p.ride }, p.s.landed); for (f in p.s.figures) { val q = P3(f.x, f.y - if (f.state == ClimberState.Zip) 0.026f * f.big else 0f, f.z); val v = was[f.id]!!.to(q) / dt; if (v > fast) { fast = v; say = "${f.id} at ${p.clock} s of $gap m, $up up, ${f.state}" }; was[f.id] = q } }
+            assertTrue("$say: $fast m/s", fast < 6f); assertEquals(6, p.s.landed); assertTrue(p.s.figures.all { it.deed == Deed.Hooray || it.cheer > 0f }); for (f in p.s.figures) { assertEquals(b.y, f.y, 0.001f); assertTrue(hypot(f.x - b.x, f.z - b.z) < 0.17f) } }
+    }
+    @Test fun step_farAway_largerThanOnTheMountainAndHomeShrinksThem() { val p = Trip(P3(-1.3f, 0.7f, -1.5f), P3(1.3f, 0.5f, -2f)); p.run(); assertTrue(p.s.figures.all { it.big > 2.5f && it.big <= Slide.MOST }); p.s.home = true; for (i in 0 until 160) p.tick(); for (f in p.s.figures) assertEquals(Figure.MAN, f.big, 0.03f) }
+    @Test fun step_ropeLowOverTheLanding_bootsStayOnTop() { val b = P3(1f, 0.6f, -1f); val p = Trip(P3(-1f, 0.7f, -1f), b, high = 0.06f); p.run { for (f in p.s.figures) if (abs(f.x - b.x) < 0.12f) assertTrue("${f.id}: ${f.y - b.y}", f.y - (if (f.state == ClimberState.Zip) 0.026f * f.big else 0f) > b.y - 0.002f) } }
+    @Test fun begin_fromTheMountain_nobodyLeavesTheirPlaceBeforeTheirTurn() { val p = Trip(P3(-1f, 0.7f, -1f), P3(1f, 0.7f, -1f)); while (p.clock < -dt) { p.tick(); for (f in p.s.figures) { assertEquals(p.old[f.id].x, f.x, 1e-4f); assertEquals(p.old[f.id].y, f.y, 1e-4f) } } }
+    @Test fun write_bothInARoom_fitsTheCrewsMesh() { val b = Batch(2800); var most = 0; val c = Scouts(Kit.rigs); c.run(8f, 0.4f) { b.begin(); b.eye(eye.x, eye.y, eye.z); for (f in c.figures) f.write(b); most = max(most, b.count + b.lost) }; val p = Trip(P3(-1f, 0.7f, -1f), P3(1f, 0.7f, -1f)); p.run { b.begin(); b.eye(eye.x, eye.y, eye.z); for (f in p.s.figures) f.write(b); most = max(most, b.count + b.lost) }; println("in the room: at most $most quads"); assertTrue("$most", most <= 2800) }
 }

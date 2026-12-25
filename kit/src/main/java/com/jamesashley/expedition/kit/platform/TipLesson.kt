@@ -57,8 +57,9 @@ class TipLesson(learned: Float = 0f, private val learns: Boolean = true) {
         if (system && !down) told += dt
         if (!system) down = false
         if (even > low + PART) {
-            // Tips no nearer than this hand at rest has them by itself did not touch: noise in a hand that lies beside a ledge.
-            if (held >= STAYED && low in LEAST..MOST && (rested < RESTED || low <= rest - UNDER_REST) && (there && from - low >= DEEP || told >= STAYED && from - low >= DEEPER)) learn(low)
+            // Tips hardly nearer than this hand has them at rest: a pinch if they stayed so, else noise in a hand that lies beside a ledge.
+            val stay = if (rested >= RESTED && low > rest - UNDER_REST) DOUBTED else STAYED
+            if (held >= stay && low in LEAST..MOST && (there && from - low >= DEEP || told >= STAYED && from - low >= DEEPER)) learn(low)
             low = 9f
         }
     }
@@ -79,7 +80,7 @@ class TipLesson(learned: Float = 0f, private val learns: Boolean = true) {
         /** No lesson nearer or further than this is believed. */
         const val LEAST = 0.004f; const val MOST = 0.046f
         /** How much the tips come together before it is a pinch, how much they part after one, and how long they stay. */
-        const val CAME = 0.010f; const val PART = 0.012f; const val STAYED = 0.08f
+        const val CAME = 0.010f; const val PART = 0.012f; const val STAYED = 0.08f; const val DOUBTED = 0.25f
         /** How far the tips must have come together in all for a lesson: at a thing; and with only the system's pinch for a witness, which may be the other
          *  hand's while this one lies in the lap as a loose fist. */
         const val DEEP = 0.014f; const val DEEPER = 0.020f

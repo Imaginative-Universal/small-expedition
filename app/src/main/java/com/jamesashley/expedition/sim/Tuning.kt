@@ -186,6 +186,8 @@ data class Tuning(
     /** A peg in bare rock: seconds the eyes must have rested on the spot, or how near the fingers must be. Safe: 0.3-0.6, 0.04-0.08. */
     val pegDwell: Float = 0.4f,
     val pegNear: Float = 0.06f,
+    /** No peg in bare rock nearer than this to where the rope begins, metres: a short pull that comes to nothing is to spring back, not to eat the coil. Safe: 0.15-0.3. */
+    val pegLeast: Float = 0.25f,
     /** Seconds a rope that spoils every way pulses before it comes off by itself. Safe: 5-9. */
     val wasteTime: Float = 8f,
     /**
@@ -203,6 +205,8 @@ data class Tuning(
     val trekStrand: Float = 6f,
     /** Seconds without a pinch until the ghost hand shows the next rope. Safe: 5-9. */
     val trekIdle: Float = 8f,
+    /** The same at night, where the eyes are busy with the light and the hands try less. Safe: 4-8. */
+    val nightIdle: Float = 5f,
     /** Each try in a stretch that comes to nothing takes so many seconds off that, down to the second. A rope that had to come back counts twice. Safe: 1.5-4, 1.5-3. */
     val trekFail: Float = 2.5f,
     val trekLeast: Float = 2f,

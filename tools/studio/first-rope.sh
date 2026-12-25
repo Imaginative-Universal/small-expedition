@@ -11,6 +11,7 @@
 #   EACH=<file>: one line for every person, to compare two runs with diff.
 #   LEVELS=1 bash tools/studio/first-rope.sh   before a commit (about a minute)      ROPES=100 LEVELS="1 2"   fewer      STORY="1 Fingers 17 near"   one, line by line
 #   WHAT=Outcrop: how often a room has a place for an outcrop (no part of the game)
+#   WHAT=PalmThird: hands of many kinds (small, stiff, shaking, tilted) on expedition 3
 #   WHAT=PalmStart: the people at the start instead (tools/studio/palm-start.sh)
 set -u; export MSYS2_ARG_CONV_EXCL='*'
 cd "$(dirname "$0")/../.."
@@ -39,7 +40,7 @@ D=${BUILD:-$D}
 [ -n "${BUILD:-}" ] || touch $D; B="$D/app;$D/kit"
 L="$(ls $W/lib/*.jar | tr '\n' ';')$CO;$(cygpath -m ~/AppData/Local/Android/Sdk/platforms/android-35/android.jar);$K/kotlin-stdlib.jar;$K/kotlinx-coroutines-core-jvm.jar;$JU;$HA"
 S=app/src/main/java/com/jamesashley/expedition; P=app/src/pc/java; KP=kit/src/main/java/com/jamesashley/expedition/kit
-SRC=($KP/platform/{Hands,SystemPinch,TipLesson}.kt $KP/PickTargets.kt ${SIM:-$S/sim} $S/play/Grabber.kt $S/play/CampPlacer.kt $S/play/Palms.kt $P/stubs $P/com/jamesashley/expedition/play/{FirstRope,FirstRopeTest,PalmStart,Outcrop}.kt)
+SRC=($KP/platform/{Hands,HandRig,SystemPinch,TipLesson}.kt $KP/PickTargets.kt ${SIM:-$S/sim} $S/play/Grabber.kt $S/play/CampPlacer.kt $S/play/Palms.kt $P/stubs $P/com/jamesashley/expedition/play/{FirstRope,FirstRopeTest,PalmStart,PalmThird,Outcrop}.kt)
 # Compiled once, and not again while neither these files nor the build has changed (one after the other: palm-start.sh, the same commit once more).
 key() { { echo "$D"; stat -c %Y $D/app/com/jamesashley/expedition/App.class; find "${SRC[@]}" -name '*.kt' | sort | xargs cat; } | sha1sum | cut -c1-16; }
 X=$W/classes-$(key)
@@ -52,7 +53,7 @@ if [ ! -s $X/whole ]; then
 else C=$X; touch $X; fi
 # core.jar names a class only the headset has; nothing here calls it, so the check for it is off. The code is JUnit's own, not that of a pipe.
 play() { $J -Xmx768m -XX:+UnlockDiagnosticVMOptions -XX:-BytecodeVerificationRemote -cp "$C;$B;$L" org.junit.runner.JUnitCore com.jamesashley.expedition.play.$WHAT; }
-if [ -n "${STORY:-}" ] || [ $WHAT = Outcrop ]; then play 2>&1 | grep -vE "^\s+at (org.junit|java.base|jdk.internal)"; exit ${PIPESTATUS[0]}; fi
+if [ -n "${STORY:-}" ] || [ $WHAT = Outcrop ] || [ $WHAT = PalmThird ]; then play 2>&1 | grep -vE "^\s+at (org.junit|java.base|jdk.internal)"; exit ${PIPESTATUS[0]}; fi
 PARTS=()
 if [ $WHAT = PalmStart ]; then for k in ${KINDS:-Newcomer Tremor Both Lost Turned Closed Idle Pinch Moved Table Wall PinchTable Bed Room}; do PARTS+=("$k"); done
 else for l in ${LEVELS:-1 2 3 4 5 6 7 8}; do for n in ${WHO:-$([ $l = 1 ] && echo near far || echo far)}; do for w in ${WAYS:-Fingers System Both Lap}; do PARTS+=("$l $n $w"); done; done; done; fi

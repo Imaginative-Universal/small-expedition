@@ -119,7 +119,7 @@ private class Take(private val quiet: Boolean = false, told: ((String) -> Unit)?
     }
 }
 
-fun main(args: Array<String>) = if (args[0] == "film") film(args.drop(1)) else if (args[0] == "again") again() else if (args[0] == "whole") whole(args[1]) else if (args[0] == "free") free() else if (args[0] == "game") { game(false, Skill.average); game(true, Skill.clumsy) } else if (args[0] == "check") check(args.drop(1).mapNotNull { it.toIntOrNull() }) else mix(File(args[1]))
+fun main(args: Array<String>) = if (args[0] == "film") film(args.drop(1)) else if (args[0] == "again") again() else if (args[0] == "whole") whole(args[1]) else if (args[0] == "free") free() else if (args[0] == "score") score(File(args[1]), File(args[2])) else if (args[0] == "game") { game(false, Skill.average); game(true, Skill.clumsy) } else if (args[0] == "check") check(args.drop(1).mapNotNull { it.toIntOrNull() }) else mix(File(args[1]))
 
 private fun play(id: Int, gaze: Boolean, skill: Skill, take: Take, seed: Int = 1, rocks: HashMap<Int, Massif>, rise: Boolean = false, free: Page? = null, each: (Stage, Bot, Take) -> Unit): Stage {
     val page = free ?: Pages.all.first { it.level.id == id }; val st = Stage(page, rocks.getOrPut(id) { Massif(page.level) })
@@ -348,7 +348,7 @@ private const val LATE = (Fader.AHEAD / FRAME) * DT
 
 private fun said(t: Take, a: Float, b: Float) = t.log.filter { it.first in a..b && !it.second.startsWith("wind: N") }.joinToString("; ") { "%.0f %s".format(it.first - a, it.second.substringBefore(": near").substringBefore(", pan")) }
 
-private fun wav(f: File, x: FloatArray, tell: Boolean = true) {
+internal fun wav(f: File, x: FloatArray, tell: Boolean = true) {
     val top = x.maxOf { abs(it) }; if (tell) println("${f.name}: peak %.1f dBFS, %.1f s".format(20 * Math.log10(top.toDouble()), x.size / 2f / RATE))
     val d = ByteBuffer.allocate(44 + x.size * 2).order(ByteOrder.LITTLE_ENDIAN)
     d.put("RIFF".toByteArray()).putInt(36 + x.size * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(2).putInt(RATE).putInt(RATE * 4).putShort(4).putShort(16).put("data".toByteArray()).putInt(x.size * 2)
