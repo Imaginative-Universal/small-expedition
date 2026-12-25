@@ -5,8 +5,7 @@ import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.kit.platform.Face
 import com.jamesashley.expedition.kit.platform.Ground
-import com.jamesashley.expedition.levels.Bounds
-import com.jamesashley.expedition.levels.fitted
+import com.jamesashley.expedition.levels.summit
 import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
@@ -340,11 +339,11 @@ internal object Camps {
     }
 
     /**
-     * How far under the eye the foot of [level]'s mountain should be: its last flag ends [SEEN] or a little more under the eye, so that nobody
-     * up there is behind the rim. The very rule the levels are drawn and checked by ([fitted]), so that the two cannot part again. On a real
-     * top the top decides instead, but of two tops the one nearer to this is suggested.
+     * How far under the eye the foot of [level]'s mountain should be: its last flag ends [SEEN] under the eye. So nobody up there is behind the
+     * rim, and the arms stay low: of what the levels allow (levels/Check.kt, `below`: 8 to 15 cm) this is the lowest. On a real top the top
+     * decides instead, but of two tops the one nearer to this is suggested.
      */
-    fun under(level: Level?): Float = level?.let { Bounds().fitted(it).y } ?: IDEAL
+    fun under(level: Level?): Float = level?.let { v -> max(v.summit.at.y + SEEN, v.legs.maxOf { v.ledge(it.goal).at.y } + 0.03f).coerceIn(IDEAL, DEEPEST) } ?: IDEAL
 
     /** What a level's mountain asks of its place, in its own frame: how far [under] the eye its foot is to be, and by how much more it may be lower; where its tent stands; the ledges the hand must reach. */
     class Asks(level: Level? = null) {
@@ -361,7 +360,7 @@ internal object Camps {
     fun mark(a: Asks, s: Stand): P3 { val c = cos(s.yaw); val n = sin(s.yaw); return P3(s.foot.x + c * a.x + n * a.z, s.foot.y + raft(s.on), s.foot.z - n * a.x + c * a.z) }
     private fun hypot(a: P3, b: P3) = hypot(a.x - b.x, a.z - b.z)
     private fun raft(on: Base) = if (on == Base.Cloud) Bank.CAMP else 0f
-    /** The room of a goal under the eye that the levels allow (levels/Check.kt, `below`): a cloud and a wall come down that far to a hand held lower. */
+    /** A cloud and a wall come down this far to a hand held lower. */
     const val LOWER = 0.07f
     /** How far the six hop at most from the hand to a place that is better than the one right under it; further off nothing is offered to a hand. */
     const val HOP = 0.15f
@@ -372,7 +371,7 @@ internal object Camps {
     private const val ARMS = 0.75f; private const val STRETCH = 0.02f; private const val WIDEST = 0.65f; private const val WIDE_AT = 0.56f
     /** Nearer than [NEAR] when it is turned so that it is no wider to the side than this. */
     private const val CLOSE = 0.63f; private const val SLIM = 0.54f
-    private val HOPS = FloatArray(50).also { for (i in 1 until 25) { val r = ((i - 1) / 8 + 1) * HOP / 3; val a = (i - 1) % 8 * (PI / 4).toFloat(); it[i * 2] = sin(a) * r; it[i * 2 + 1] = cos(a) * r } }
+    private val HOPS = FloatArray(66).also { for (i in 1 until 33) { val r = min(((i - 1) / 8 + 1) * 0.04f, HOP - 0.001f); val a = (i - 1) % 8 * (PI / 4).toFloat(); it[i * 2] = sin(a) * r; it[i * 2 + 1] = cos(a) * r } }
 
     /** The mountain whose tent stands at [hx], [hz], its front turned [turn] from the player: [x], [z], [yaw], [d] from the eye; false when it cannot be, or would be too near or too far. */
     private class Way { var x = 0f; var z = 0f; var yaw = 0f; var d = 0f }
@@ -397,7 +396,7 @@ internal object Camps {
     private const val NOT = 100f
     /** [stand] for another expedition's mountain: a cloud and a wall take the height that one wants, a real top stays. */
     fun fit(stand: Stand, eye: P3, level: Level?): Stand = if (stand.on == Base.Top) stand else Stand(P3(stand.foot.x, eye.y - under(level), stand.foot.z), stand.yaw, stand.on)
-    const val SEEN = 0.08f; const val DEEPEST = 0.72f
+    const val SEEN = 0.15f; const val DEEPEST = 0.75f
 
     /** The foot under the eye: best, lowest a suggestion goes, lowest where the hand itself has been, highest. */
     const val IDEAL = 0.45f; const val LOW = 0.80f; const val LOW_HAND = 0.95f; const val HIGH = 0.25f
@@ -606,6 +605,8 @@ internal object Camps {
         var dx = tent.x - eye.x; var dz = tent.z - eye.z; val d = hypot(dx, dz)
         if (d < 0.05f) { dx = 0f; dz = -1f } else { dx /= d; dz /= d }
         val under = below(asks, eye, tent, reached, Base.Cloud); val w = Way(); var best: Pick? = null
+        // Over a table that has no room for it, not on a cloud under that table either: no hand gets there.
+        if (reached && g != null) g.eachLevel(tent.x, tent.z) { y -> if (y < tent.y + 0.02f && y > eye.y - under + Bank.CAMP + 0.03f) return null }
         // Nearer to the player or further off, by a hop at most; without a hand there as far as it takes.
         for (i in 0..(if (reached) 10 else 50)) {
             val more = (if (i % 2 == 0) -1 else 1) * ((i + 1) / 2) * 0.03f; if (d + more < 0.05f) continue
@@ -624,8 +625,8 @@ internal object Camps {
     private const val THROUGH = 0.10f
     /** What a metre of hop costs: 5 cm as much as a turn of 30 degrees. */
     private const val FAR_HOP = 8f
-    /** On a real top more: rather half over an edge, the snow spills over it, than elsewhere on the table. */
-    private const val TOP_HOP = 20f
+    /** On a real top a little more: rather some of it over an edge, the snow spills over that, than elsewhere on the table. */
+    private const val TOP_HOP = 10f
 
     /** The last answer again when the new one is the same place but for a centimetre: the footprint does not shiver. */
     private fun keep(p: Pick, was: Stand?): Pick =

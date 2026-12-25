@@ -54,13 +54,15 @@ class Figure(val rig: Rig) {
     /** It is over and they live: cheers as nobody has seen them cheer. */
     var wild = false
     /** On ice that has groaned: every step on tiptoe. */
-    var softly = false
+    var softly = false; /** The ice under them breaks: runs. */ var flees = false
     /** Ride, boxed: the basket goes down again. */
     var slips = false
     /** A cap: 0 none, 1 on the head, 2 in the air at ([capX], [capY], [capZ]), metres, turned by [capSpin]. */
     var cap = 0; var capX = 0f; var capY = 0f; var capZ = 0f; var capSpin = 0f
     /** Drawn with this one, wherever it is: see [Guest]. */
     internal var guest: Guest? = null
+    /** The rope several of them hold, drawn with this one. */
+    internal var cord: Cord? = null
     /** The bandage round the right boot, 0..1 of its size. */
     internal var bandage = 0f; private val wrap = FloatArray(12)
     /** The rope she holds up to the player, drawn with her. */
@@ -195,8 +197,8 @@ class Figure(val rig: Rig) {
         for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) if (f.bone == Bone.Head.ordinal || f.bone == Bone.Tip.ordinal) b.add(f, m, f.bone * 12, hr, hg, hb) else b.add(f, m, f.bone * 12, tintR * k, tintG * k, tintB * k) }
         if (toys > 0 || box.signs > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)
-        if (bandage > 0f) { val o = Bone.BootR.ordinal * 12; m.copyInto(wrap, 0, o, o + 12); val s = bandage * rig.size; mat.scale(wrap, 0, s, s, s); b.add(rig.toys.bandage, wrap, 0, tintR, tintG, tintB) }
-        guest?.write(b, tintR, tintG, tintB); offer?.write(b, tintR, tintG, tintB)
+        if (bandage > 0f) { val o = Bone.BootR.ordinal * 12; m.copyInto(wrap, 0, o, o + 12); val s = 1.3f * bandage * rig.size; mat.scale(wrap, 0, s, s, s); b.add(rig.toys.bandage, wrap, 0, tintR, tintG, tintB) }
+        guest?.write(b, tintR, tintG, tintB); offer?.write(b, tintR, tintG, tintB); cord?.write(b, tintR, tintG, tintB)
         b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, hr, hg, hb)
         if (own > 0.02f) { m.copyInto(beam, 0, Bone.Head.ordinal * 12, Bone.Head.ordinal * 12 + 12); mat.shift(beam, 0, 0f, rig.crown + 0.8f, 2.4f * rig.size); val r = LAMP_BIG * own; mat.scale(beam, 0, r, r, r); b.add(rig.toys.lamp, beam, 0, 1f, 1f, 1f) }
     }
@@ -437,6 +439,8 @@ class Figure(val rig: Rig) {
         }
         // They have seen the gust before it is there: small, a mitten on the hat, the shoulder into it.
         if (windy && !dread) { base[Pose.HIP] -= 1.1f; base[Pose.LEAN] += 0.16f; if (!thumb) hat(id != FITZ && id != CORA, 3.4f) }
+        // It breaks: off it, both arms in the air.
+        if (flees) { val q = sin(own * 21f); base[Pose.HOP] += 3.2f; base[Pose.LEAN] += 0.22f; base[Pose.LONG] = 0.9f; base.hand(false, 9.5f + 2f * q, 27f, 2f); base.hand(true, -9.5f + 2f * q, 27f, 2f); base[Pose.NOD] -= 0.45f }
         // Over the ice as over a sleeping dog.
         if (softly) { base[Pose.HOP] += 1.6f; base[Pose.LEAN] += 0.14f; base.hands(9.6f, 15.5f + 1.5f * s, 5.5f); base[Pose.NOD] -= 0.35f }
         // Whoever cannot look need not see where they go.
@@ -594,10 +598,11 @@ class Figure(val rig: Rig) {
 
     /** Out of the light: arms round themselves, knees together, only the head dares to move. */
     private fun freeze() {
-        val cold = 0.28f * sin(own * 41f)
-        hip(-2.9f, -0.4f, cold); trunk(0.40f, 0.03f * sin(own * 37f)); base.foot(false, 1.6f, 0f, 0.6f, 0f, -0.3f); base.foot(true, -1.6f, 0f, 0f, 0f, -0.3f)
-        base.hand(false, -3.4f + cold, 9.0f, 8.6f); base.hand(true, 3.4f + cold, 7.4f, 9.2f)
-        head(-0.12f, 0.8f * sin(own * 0.9f), 0.04f * sin(own * 43f))
+        // Where is the light? A mitten over the brow, the other arm feels about in the dark; then both round himself, for it is cold there.
+        val c = (own + 0.7f * id) % 4.2f; val brr = soft((c - 2.7f) / 0.2f) * soft((4.1f - c) / 0.2f); val cold = 0.35f * sin(own * 41f) * (0.3f + 0.7f * brr); val feel = sin(own * 3.1f)
+        hip(-1.4f - 1.8f * brr, -0.4f, cold); trunk(0.02f + 0.24f * brr, 0.08f * feel * (1f - brr)); base.foot(false, 2.6f, 0f, 0.6f, 0f, 0.2f); base.foot(true, -2.6f, 0f, 0f, 0f, 0.2f); base[Pose.LONG] = 0.9f * (1f - brr)
+        base.hand(true, -5.2f, 24.6f, 8.4f); base.hand(false, 17.0f, 15.5f + 3f * feel, 5.0f); base.hand(false, -4.4f + cold, 10.0f, 8.4f, brr); base.hand(true, 4.4f + cold, 8.2f, 9.0f, brr)
+        head(0.05f, 0.35f * feel * (1f - brr), 0.05f * sin(own * 43f)); box.strokes.shiver(brr, own)
     }
 
     // ---- on top of it: the head, and an arm that waves, points or helps

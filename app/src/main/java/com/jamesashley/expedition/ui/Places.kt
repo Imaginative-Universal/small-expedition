@@ -41,7 +41,15 @@ internal object Face {
     const val WORDS_X = 348; const val WORDS_Y = 82; const val WORDS_W = 244; const val WORDS_H = 192; const val WORDS_BIG_H = 216
     /** The figures alone, when there is nothing more to say; else the figures and, under them, who is where. */
     const val ALONE_Y = 300; const val ALONE_H = 68
-    const val FIGURES_Y = 278; const val FIGURES_H = 34; const val BELOW_Y = 316; const val BELOW_H = 52
+    const val FIGURES_Y = 286; const val FIGURES_H = 34; const val BELOW_Y = 320; const val BELOW_H = 52
+    /**
+     * The find's stamp over the photograph's lower right corner, about a third of its height: its middle, its size with the white
+     * rim, and its turn. Its top is below the climbers' faces, which a photograph has in the upper three quarters, and it hangs a
+     * little under the photograph, clear of the words beside it and the figures under it.
+     */
+    const val STAMP_X = 295; const val STAMP_Y = 254; const val STAMP_W = 98; const val STAMP_H = 62; const val STAMP_TURN = 6f
+    /** In the diary, on a photograph of 138 x 84. */
+    const val SMALL_W = 52; const val SMALL_H = 32
 }
 
 /** Every button of every card. The cards are laid out from these, so autoplay and layout cannot drift apart. No Compose here. */

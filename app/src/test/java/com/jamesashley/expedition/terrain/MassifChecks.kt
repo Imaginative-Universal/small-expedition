@@ -78,11 +78,25 @@ abstract class MassifChecks(private val all: List<Massif>, private val long: Boo
         assertEquals(m.name("open edges"), 0, e.values.count { it != 0 })
     }
 
-    /** Whoever stands at the goal stands under the mountain's highest point, not beside something higher. On 1, 5 and 6 the peak is the mark itself. */
-    @Test fun test_highest_point_is_over_the_goal() = each { m ->
-        if (m.level.id in listOf(2, 3, 4, 7, 8)) {
-            val key = if (m.level.id == 8) "summit" else m.level.legs.last().goal; val g = m.level.ledges.first { it.key == key }.at; var top = P3(0f, 0f, 0f); for (i in 0 until m.mesh.count * 3) if (m.mesh.pos[i * 3 + 1] > top.y) top = P3(m.mesh.pos[i * 3], m.mesh.pos[i * 3 + 1], m.mesh.pos[i * 3 + 2])
-            println("level ${m.level.id}: the highest point is %.0f mm beside the goal and %.0f mm over it".format((top.x - g.x) * 1000, (top.y - g.y) * 1000)); assertTrue(m.name("the goal is at ${g.x}, the highest point at ${top.x}"), abs(top.x - g.x) < 0.10f && top.y > g.y + 0.05f)
+    /** The flag at the last goal is the highest thing the player sees, from the seat at a table and from the eye that a cloud is hung to: over the goal by [Crown]'s 2.4 degrees. */
+    @Test fun test_nothing_tops_the_flag() = each { m ->
+        val g = Shape.goal(m.level); val top = g.y + Shape.FLAG; val far = 0.75f - g.z
+        for ((name, eye) in listOf("seat" to P3(0f, 0.45f, 0.75f), "cloud" to P3(0f, top - far * 0.0425f, 0.75f))) {
+            fun up(x: Float, y: Float, z: Float) = Math.toDegrees(kotlin.math.atan2((y - eye.y).toDouble(), kotlin.math.hypot(x - eye.x, z - eye.z).toDouble()))
+            val flag = up(g.x, top, g.z); var most = -90.0; var at = 0; for (i in 0 until m.mesh.count * 3) { val u = up(m.mesh.pos[i * 3], m.mesh.pos[i * 3 + 1], m.mesh.pos[i * 3 + 2]); if (u > most) { most = u; at = i } }
+            assertTrue(m.name("from the $name the rock at ${m.mesh.pos[at * 3]} ${m.mesh.pos[at * 3 + 1]} ${m.mesh.pos[at * 3 + 2]} stands ${most - flag} degrees over the flag"), most - flag < 0.6)
+        }
+    }
+
+    /** The basket's handle (sim/Hoist.kt hangs it: 8.5 cm before the ledge, 5 cm beside, 1 cm under its top) and the rope as far as it is pulled, 30 cm: no rock before them, seen from the seat, and none nearer than 2 cm. (Pulled right down it comes 1 cm over the camp's own ledge on 7: the level's, not the rock's.) */
+    @Test fun test_no_rock_before_the_handle() = each { m ->
+        m.level.haul?.let { h ->
+            val top = m.level.ledge(h.top); val eye = P3(0f, 0.45f, 0.75f); val o = P3(top.out.x, 0f, top.out.z).unit(); val pulley = top.at + o * 0.085f + P3(0f, 0.13f, 0f)
+            for (side in intArrayOf(1, -1)) for (pull in 0..6) {
+                val p = pulley + P3(side * 0.05f, 0f, 0f) + P3(eye.x - pulley.x, 0f, eye.z - pulley.z).unit() * 0.035f + P3(0f, -0.14f - 0.05f * pull, 0f); if (p.y < 0.05f) continue
+                assertTrue(m.name("the handle ${pull * 5} cm down is ${m.ground(p)} from the rock"), m.ground(p) > 0.020f)
+                assertTrue(m.name("rock before the handle ${pull * 5} cm down, side $side: ${m.along(eye, (p - eye).unit(), eye.to(p) - 0.005f)?.at}"), m.along(eye, (p - eye).unit(), eye.to(p) - 0.005f) == null)
+            }
         }
     }
 

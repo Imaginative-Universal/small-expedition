@@ -23,6 +23,7 @@ internal class Scraps(private val most: Int = 24) {
     fun clear() = age.fill(9f)
     /** [n] scraps thrown out from a place at about [speed] metres a second; they fall, shrink and are gone. */
     fun puff(x: Float, y: Float, z: Float, n: Int, speed: Float, c: Paint) {
+        val n = Thrift.some(n)
         for (i in 0 until n) {
             val o = next * 7; val a = TAU * (i + roll()) / n; val s = speed * (0.6f + 0.8f * roll())
             px[o] = x; px[o + 1] = y; px[o + 2] = z; px[o + 3] = cos(a) * s; px[o + 4] = s * (0.5f + 0.7f * roll()); px[o + 5] = sin(a) * s; px[o + 6] = 0.004f + 0.004f * roll()

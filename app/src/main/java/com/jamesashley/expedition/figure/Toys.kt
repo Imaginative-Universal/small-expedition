@@ -52,6 +52,11 @@ class Toys(private val paints: Paints) {
                 val z = lay * 0.9f; var i = 1; while (i < n - 1) { val j = minOf(i + 2, n - 1); quad(if (lay == 0) INK else paint, floatArrayOf(x(0), y(0), z, x(i), y(i), z, x(i + 1), y(i + 1), z, x(j), y(j), z)); i += 2 } }
             return this
         }
+        /** All of it so far, [k] times as thick. */
+        fun thin(k: Float): Shape {
+            for (i in 2 until pts.size step 3) pts[i] *= k
+            for (i in 0 until plane.size step 4) { val z = plane[i + 2] / k; val l = sqrt(plane[i] * plane[i] + plane[i + 1] * plane[i + 1] + z * z); plane[i] /= l; plane[i + 1] /= l; plane[i + 2] = z / l; plane[i + 3] /= l }; return this
+        }
         /** All of it so far, further to the front. */
         fun moved(dz: Float): Shape { for (i in 2 until pts.size step 3) pts[i] += dz; for (i in 0 until plane.size step 4) plane[i + 3] += plane[i + 2] * dz; return this }
         /** [bright]: takes no shade, as a lamp's glass; [least]: the light it gets at least. */
@@ -90,6 +95,8 @@ class Toys(private val paints: Paints) {
     val whip = Shape("whip").box(ROPE, -2.0f, 0f, -2.0f, 2.0f, 0.45f, 2.0f).box(INK, -2.4f, 0.45f, -2.4f, 2.4f, 0.85f, 2.4f).box(YELLOW, -2.0f, 0.85f, -2.0f, 2.0f, 1.3f, 2.0f).done()
     /** The spout goes to +x. */
     val kettle = Shape("kettle").drum(BRASS, -2.6f, 3.9f, 1.6f, 3.1f).drum(INK, 1.6f, 1.4f, 2.8f, 1.0f).box(BRASS, 3.2f, -0.6f, -0.8f, 6.6f, 1.2f, 0.8f).box(INK, -3.2f, 4.2f, -0.7f, 3.2f, 5.6f, 0.7f).box(INK, -3.4f, 1.2f, -0.7f, -2.0f, 5.6f, 0.7f).box(INK, 2.0f, 1.2f, -0.7f, 3.4f, 5.6f, 0.7f).done()
+    /** Hob's, with its handle to +x; empty. */
+    val mug = Shape("mug").drum(RED, -2.6f, 2.3f, 2.6f, 2.5f, INK).box(RED, 2.0f, 1.0f, -0.5f, 4.4f, 1.9f, 0.5f).box(RED, 3.5f, -1.2f, -0.5f, 4.4f, 1.0f, 0.5f).box(RED, 2.0f, -2.0f, -0.5f, 4.4f, -1.2f, 0.5f).done()
     val cup = Shape("cup").drum(RED, -2.0f, 1.7f, 2.0f, 2.5f, WOOD).done()
     /** One millimetre long, downward. */
     val tea = Shape("tea").box(WOOD, -0.6f, -1f, -0.6f, 0.6f, 0f, 0.6f).done()
@@ -111,7 +118,7 @@ class Toys(private val paints: Paints) {
     val wax = Shape("wax").box(YELLOW, -2f, -1.4f, -1f, 2f, 1.4f, 1f).done()
 
     /** Hob's first mitten, upright on its cuff; the one that is found later is the view's. */
-    val mitten = Shape("mitten").box(SNOW, -3.2f, -1.6f, -2.2f, 3.2f, 0.8f, 2.2f).box(RED, -2.8f, 0.8f, -1.8f, 2.8f, 7.4f, 1.8f).box(RED, -2.0f, 7.4f, -1.5f, 2.0f, 8.8f, 1.5f).box(RED, 2.8f, 2.2f, -1.4f, 5.0f, 5.6f, 1.4f).done()
+    val mitten = Shape("mitten").drum(SNOW, -1.6f, 3.0f, 0.9f, 3.3f).drum(RED, 0.9f, 2.5f, 4.0f, 3.4f).drum(RED, 4.0f, 3.4f, 7.2f, 3.0f).drum(RED, 7.2f, 3.0f, 8.8f, 1.5f).thin(0.66f).box(RED, 2.4f, 2.0f, -1.2f, 4.6f, 5.6f, 1.2f).done()
 
     private companion object { // view/Paint.kt's order
         const val RED = 0; const val BLUE = 1; const val YELLOW = 2; const val PINE = 4; const val ROPE = 6; const val STONE = 7; const val SNOW = 8; const val CANVAS = 9; const val BRASS = 10; const val INK = 11; const val ICE = 12; const val WOOD = 14

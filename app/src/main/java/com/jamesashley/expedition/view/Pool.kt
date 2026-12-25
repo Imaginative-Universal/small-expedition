@@ -1,28 +1,17 @@
 package com.jamesashley.expedition.view
 
-import com.jamesashley.expedition.kit.scene.Dyn
 import com.jamesashley.expedition.kit.scene.smooth
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Sky
 import com.jamesashley.expedition.sim.Stand
 import com.jamesashley.expedition.terrain.Body
 import com.jamesashley.expedition.terrain.RockMesh
-import com.pico.spatial.core.math.Vector3
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
-
-/** Triangles with a colour at each corner, rewritten every frame. */
-internal class Patch(cap: Int, centre: Vector3, half: Vector3, name: String) : Dyn(cap, 1, centre, half, name) {
-    /** Corner [k] of the triangle being written; the third is written twice. */
-    fun corner(k: Int, x: Float, y: Float, z: Float) { put(n * 4 + k, x, y, z); if (k == 2) { put(n * 4 + 3, x, y, z); n++ } }
-    /** Corner [k] of 0..3 of a quad; [done] ends it. */
-    fun point(k: Int, x: Float, y: Float, z: Float) = put(n * 4 + k, x, y, z)
-    fun done() { n++ }
-}
 
 /**
  * The lantern's pool (art bible, section 3): where the look falls on the rock, the facets round that place are drawn again
@@ -50,13 +39,20 @@ internal class Pool(private val rock: Body, private val m: RockMesh, private val
     /** How strong the lamp is, 0..1: it grows when a night has just come. */
     var power = 1f
     /** Moves the pool to where the unit line [look] from [eye] meets the rock; [wide]: half the light's angle, degrees. */
-    fun aim(eye: P3, look: P3, wide: Float, dt: Float) {
-        val ox = eye.x - stand.foot.x; val oy = eye.y - stand.foot.y; val oz = eye.z - stand.foot.z
+    fun aim(eyeX: Float, eyeY: Float, eyeZ: Float, lookX: Float, lookY: Float, lookZ: Float, wide: Float, dt: Float) {
+        val ox = eyeX - stand.foot.x; val oy = eyeY - stand.foot.y; val oz = eyeZ - stand.foot.z
         ex = c * ox - s * oz; ey = oy; ez = s * ox + c * oz
         // The way through the rock's shape is dear: asked every third frame, glided to in between.
-        if (!known || turn++ % 3 == 0) seek(P3(c * look.x - s * look.z, look.y, s * look.x + c * look.z), wide)
+        if (!known || turn++ % 3 == 0) seek(P3(c * lookX - s * lookZ, lookY, s * lookX + c * lookZ), wide)
         val k = if (known) (dt / 0.06f).coerceAtMost(1f) else 1f; known = true
         px += (tx - px) * k; py += (ty - py) * k; pz += (tz - pz) * k
+    }
+    private var sentX = 9f; private var sentY = 9f; private var sentZ = 9f; private var sentAt = 0f; private var seen = 0f
+    /** The light or the eye has moved since this last said so: half a millimetre, or a centimetre. */
+    fun stirred(): Boolean {
+        val e = ex + ey + ez
+        if (kotlin.math.abs(px - sentX) + kotlin.math.abs(py - sentY) + kotlin.math.abs(pz - sentZ) < 0.0005f && power == sentAt && kotlin.math.abs(e - seen) < 0.01f) return false
+        sentX = px; sentY = py; sentZ = pz; sentAt = power; seen = e; return true
     }
     private var turn = 0; private var tx = 0f; private var ty = 0f; private var tz = 0f
     private fun seek(look: P3, wide: Float) {
@@ -78,7 +74,7 @@ internal class Pool(private val rock: Body, private val m: RockMesh, private val
     private fun at(x: Float, y: Float, z: Float): Float { val d = sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz)); return power * (1f - smooth((d - r0 * power) / ((r1 - r0) * power).coerceAtLeast(1e-3f))) }
     private fun far(x: Float, y: Float, z: Float) = sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz))
 
-    fun draw(to: Patch, fade: Float) {
+    fun draw(to: Slim, fade: Float) {
         if (fade < 0.999f || power < 0.05f) return; val r1 = r1 * power
         // Lifted toward the eye, all by the same way: facets that meet still meet, and no night shows between them.
         var ux = ex - px; var uy = ey - py; var uz = ez - pz; val ul = UP / sqrt(ux * ux + uy * uy + uz * uz).coerceAtLeast(0.05f); ux *= ul; uy *= ul; uz *= ul
@@ -93,7 +89,7 @@ internal class Pool(private val rock: Body, private val m: RockMesh, private val
     }
 
     /** Cuts the longest side until none is over 3 cm, so that the pool's rim is round. */
-    private fun split(to: Patch, tone: Int, open: Float, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, cx: Float, cy: Float, cz: Float, deep: Int) {
+    private fun split(to: Slim, tone: Int, open: Float, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, cx: Float, cy: Float, cz: Float, deep: Int) {
         val ab = (bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az); val bc = (cx - bx) * (cx - bx) + (cy - by) * (cy - by) + (cz - bz) * (cz - bz); val ca = (ax - cx) * (ax - cx) + (ay - cy) * (ay - cy) + (az - cz) * (az - cz)
         if (deep < 5 && max(ab, max(bc, ca)) > SIDE * SIDE) {
             if (ab >= bc && ab >= ca) { val x = (ax + bx) / 2; val y = (ay + by) / 2; val z = (az + bz) / 2; split(to, tone, open, ax, ay, az, x, y, z, cx, cy, cz, deep + 1); split(to, tone, open, x, y, z, bx, by, bz, cx, cy, cz, deep + 1) }
@@ -103,8 +99,10 @@ internal class Pool(private val rock: Body, private val m: RockMesh, private val
         }
         if (to.full) return
         one[0] = ax; one[1] = ay; one[2] = az; one[3] = far(ax, ay, az); one[4] = bx; one[5] = by; one[6] = bz; one[7] = far(bx, by, bz); one[8] = cx; one[9] = cy; one[10] = cz; one[11] = far(cx, cy, cz)
-        val i = r0 * power; val o = r1 * power
+        // Under [Thrift] one bright sheet as far as the light counts, and no ring.
+        val i = (if (Thrift.on) r1 else r0) * power; val o = r1 * power
         emit(to, two, cut(one, 3, i, true, two), tone, open, 1f)
+        if (Thrift.on) return
         val n = cut(one, 3, i, false, two); if (n > 2) emit(to, tri, cut(two, n, o, true, tri), tone, open, RIM)
     }
     /** Corners as x, y, z and how far from the pool's middle. */
@@ -119,7 +117,7 @@ internal class Pool(private val rock: Body, private val m: RockMesh, private val
         }
         return c
     }
-    private fun emit(to: Patch, p: FloatArray, n: Int, tone: Int, open: Float, l: Float) {
+    private fun emit(to: Slim, p: FloatArray, n: Int, tone: Int, open: Float, l: Float) {
         var k = 1
         while (k < n - 1) {
             if (to.full) return
@@ -127,7 +125,7 @@ internal class Pool(private val rock: Body, private val m: RockMesh, private val
             put(to, 0, p, 0); put(to, 1, p, k); put(to, 2, p, k + 1); put(to, 3, p, min(k + 2, n - 1)); to.done(); k += 2
         }
     }
-    private fun put(to: Patch, k: Int, p: FloatArray, i: Int) { val x = p[i * 4]; val y = p[i * 4 + 1]; val z = p[i * 4 + 2]; to.point(k, stand.foot.x + c * x + s * z, stand.foot.y + y, stand.foot.z - s * x + c * z) }
+    private fun put(to: Slim, k: Int, p: FloatArray, i: Int) { val x = p[i * 4]; val y = p[i * 4 + 1]; val z = p[i * 4 + 2]; to.point(k, stand.foot.x + c * x + s * z, stand.foot.y + y, stand.foot.z - s * x + c * z) }
 
     private companion object { const val FAR = 2.5f; const val UP = 0.0010f; const val SIDE = 0.03f
         /** The rule's light ends at 1.6 of its width and is enough at 0.4 of its strength; the bright sheet's share of that, and how bright the ring round it is. */

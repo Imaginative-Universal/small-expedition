@@ -35,10 +35,10 @@ class FirstRopeTest {
     }
 
     @Test fun clumsyHands_getTheFirstRope() {
-        System.getenv("STORY")?.takeIf { it.isNotBlank() }?.let { s -> val part = s.split(' '); val (l, w, n) = part; val level = Levels.of(l.toInt()); val rock = Massif(level); for (i in n.split(',')) { println("person $i"); firstRope(level, rock, Way.valueOf(w), i.toInt(), story = true, near = part.getOrNull(3) == "near").story.forEach(::println) }; return }
+        System.getenv("STORY")?.takeIf { it.isNotBlank() }?.let { s -> val part = s.split(' '); val (l, w, n) = part; val level = Levels.of(l.toInt()); val rock = Massif(level); for (i in n.split(',')) { println("person $i"); firstRope(level, rock, Way.valueOf(w), i.toInt(), story = true, near = part.getOrNull(3) == "near", raised = System.getenv("RAISED") != null).story.forEach(::println) }; return }
         val many = System.getenv("ROPES")?.toIntOrNull() ?: 1000; val only = System.getenv("LEVELS")?.split(' ')?.mapNotNull { it.toIntOrNull() }
         // The floors hold for these people and no others.
-        val full = many == 1000 && listOf("SHUT", "LEARNED", "NOLESSON", "KINDER", "BREAKS").all { System.getenv(it) == null }
+        val full = many == 1000 && listOf("SHUT", "LEARNED", "NOLESSON", "KINDER", "BREAKS", "RAISED").all { System.getenv(it) == null }
         // PART="1 near Fingers" or "4 far Lap": this group alone, for tools/studio/first-rope.sh, which plays several at the same time.
         val part = System.getenv("PART")?.takeIf { it.isNotBlank() }
         val file = System.getenv("EACH")?.takeIf { it.isNotBlank() }?.let { java.io.File(it).printWriter() }
@@ -50,7 +50,7 @@ class FirstRopeTest {
             // Expedition 1 with both kinds of people, never to be compared with each other: "near" are those of the first figures.
             for (near in if (level.id == 1) listOf(true, false) else listOf(false)) for (way in Way.entries) {
                 if (part != null && part != "${level.id} ${if (near) "near" else "far"} $way") continue
-                val all = (0 until n).map { i -> pool.submit(Callable { firstRope(level, rock, way, i, near = near) }) }.map { it.get() }
+                val all = (0 until n).map { i -> pool.submit(Callable { firstRope(level, rock, way, i, near = near, raised = System.getenv("RAISED") != null) }) }.map { it.get() }
                 val s = Sum("${level.id} ${way.name.lowercase()}${if (near) ", near" else ""}", all); sums += s; println(s); System.out.flush()
                 file?.run { for ((i, a) in all.withIndex()) println("${s.name} $i: ${a.ties} ${a.seconds} ${a.took} ${a.why} ${a.strange} ${a.tent} ${a.wrong} ${a.taught} ${a.unwanted.toList()}"); flush() }
                 val floor = if (level.id == 1 && full) (if (near) NEAR else FAR)[way.ordinal] else if (level.id == 1) 0f else when (way) { Way.System -> SYSTEM; Way.Lap -> LAP; else -> GOAL }

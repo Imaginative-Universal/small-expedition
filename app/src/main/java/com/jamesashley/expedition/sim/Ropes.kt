@@ -90,10 +90,13 @@ internal fun deepest(s: Surfaces, a: P3, b: P3, tu: Tuning): Float {
     return worst
 }
 
+private fun apart(f: FloatArray, p: P3): Float { val x = p.x - f[0]; val y = p.y - f[1]; val z = p.z - f[2]; return sqrt(x * x + y * y + z * z) }
+
 /** How deep the line [c] as it is seen dips into the rock, but for `rimRock` at its ends; 0 where it stays clear. */
 internal fun deepest(s: Surfaces, c: Curve, tu: Tuning): Float {
     val a = c.at(0f); val b = c.at(1f); val n = (c.span / 0.01f).toInt().coerceIn(12, 100); var worst = 0f
-    for (i in 1 until n) { val p = c.at(i / n.toFloat()); if (p.to(a) >= tu.rimRock && p.to(b) >= tu.rimRock) worst = max(worst, -s.depth(p)) }
+    val f = FloatArray(3)
+    for (i in 1 until n) { c.point(i / n.toFloat(), f, 0); if (apart(f, a) >= tu.rimRock && apart(f, b) >= tu.rimRock) worst = max(worst, -s.depth(P3(f[0], f[1], f[2]))) }
     return worst
 }
 
@@ -240,7 +243,11 @@ internal class Cord(override val id: Int, override val a: Ledge, override val b:
 /** What the rules share: anchors, ropes, flags, the coil, waiting events. */
 internal class World(val tu: Tuning, /** Across the layout, which the solver may have turned. */ val right: P3,
                      /** Across the launch heading: how ledges in the air or on a table are drawn. */ val across: P3 = right, /** How many flags the run has. */ val last: Int = 3) {
-    val anchors = ArrayList<Ledge>(); val ropes = ArrayList<Cord>(); val events = ArrayList<Event>()
+    val anchors = ArrayList<Ledge>(); val ropes = ArrayList<Cord>()
+    /** The same two for the many loops of a frame: an array is walked without an iterator. */
+    var ledges = emptyArray<Ledge>(); private set
+    var cords = emptyArray<Cord>(); private set
+    val events = ArrayList<Event>()
     var phase = Phase.Camp
     /** 0 is the camp; from 1 the flags shown so far, and the way to each. */
     val flags = arrayOfNulls<Ledge>(last + 1)
@@ -264,23 +271,23 @@ internal class World(val tu: Tuning, /** Across the layout, which the solver may
     val left: Float get() {
         if (leftAge != age) {
             var s = coil
-            for (r in ropes) if (r.coil == serial) s -= r.length
-            for (a in anchors) if (a.kind == AnchorKind.Peg && a.coil == serial) s -= tu.pegCost
+            for (r in cords) if (r.coil == serial) s -= r.length
+            for (a in ledges) if (a.kind == AnchorKind.Peg && a.coil == serial) s -= tu.pegCost
             leftWas = max(0f, s); leftAge = age
         }
         return leftWas
     }
 
     fun add(kind: AnchorKind, at: P3, normal: P3, real: Boolean, flag: Int = 0, key: String = "", rock: Boolean = false): Ledge {
-        val l = Ledge(anchorIds++, kind, at, normal, real, flag, key, rock); l.coil = serial; l.ix = anchors.size; anchors.add(l); age++; return l
+        val l = Ledge(anchorIds++, kind, at, normal, real, flag, key, rock); l.coil = serial; l.ix = anchors.size; anchors.add(l); ledges = anchors.toTypedArray(); age++; return l
     }
     fun tie(a: Ledge, b: Ledge): Cord {
-        val r = Cord(ropeIds++, a, b, serial, tu, right); r.zip = zips && abs(r.h) >= tu.zipFall * r.d; a.ties++; b.ties++; ropes.add(r); age++; return r
+        val r = Cord(ropeIds++, a, b, serial, tu, right); r.zip = zips && abs(r.h) >= tu.zipFall * r.d; a.ties++; b.ties++; ropes.add(r); cords = ropes.toTypedArray(); age++; return r
     }
-    fun untie(r: Cord) { if (ropes.remove(r)) { r.a.ties--; r.b.ties--; age++ } }
-    fun drop(l: Ledge) { anchors.remove(l); for (i in anchors.indices) anchors[i].ix = i; age++ }
-    fun joined(a: Ledge, b: Ledge): Boolean { for (r in ropes) if (r.joins(a, b)) return true; return false }
-    fun shortest(a: Ledge): Float { var s = Float.MAX_VALUE; for (r in ropes) if (r.a === a || r.b === a) s = min(s, r.length); return s }
+    fun untie(r: Cord) { if (ropes.remove(r)) { cords = ropes.toTypedArray(); r.a.ties--; r.b.ties--; age++ } }
+    fun drop(l: Ledge) { anchors.remove(l); for (i in anchors.indices) anchors[i].ix = i; ledges = anchors.toTypedArray(); age++ }
+    fun joined(a: Ledge, b: Ledge): Boolean { for (r in cords) if (r.joins(a, b)) return true; return false }
+    fun shortest(a: Ledge): Float { var s = Float.MAX_VALUE; for (r in cords) if (r.a === a || r.b === a) s = min(s, r.length); return s }
 
     /** Shortest ways to [from] from every ledge; the same both ways but for zip lines. */
     fun reach(from: Ledge): Reach {
@@ -291,7 +298,7 @@ internal class World(val tu: Tuning, /** Across the layout, which the solver may
             var u = -1; for (i in 0 until n) if (!done[i] && q.dist[i] < FAR && (u < 0 || q.dist[i] < q.dist[u])) u = i
             if (u < 0) break
             done[u] = true; val at = anchors[u]
-            for (r in ropes) if ((r.a === at || r.b === at) && r.opens(r.other(at))) {
+            for (r in cords) if ((r.a === at || r.b === at) && r.opens(r.other(at))) {
                 val v = r.other(at).ix; val s = q.dist[u] + r.length
                 if (s < q.dist[v]) { q.dist[v] = s; q.via[v] = r }
             }
@@ -321,10 +328,10 @@ internal class World(val tu: Tuning, /** Across the layout, which the solver may
         val g = goal ?: return p; val q = reach(p); var least = Float.MAX_VALUE
         val top = flags.lastOrNull { it != null && it.planted } ?: camp; val c = reach(camp)
         val floor = if (q.dist[top.ix] < FAR && c.dist[top.ix] < FAR) c.dist[top.ix] - SAME else -1f
-        for (l in anchors) if (q.dist[l.ix] < FAR && c.dist[l.ix] >= floor) least = min(least, chainLeft(l, g))
+        for (l in ledges) if (q.dist[l.ix] < FAR && c.dist[l.ix] >= floor) least = min(least, chainLeft(l, g))
         var best = p; var newest = -2
-        for (l in anchors) if (q.dist[l.ix] < FAR && c.dist[l.ix] >= floor && chainLeft(l, g) <= least + SAME) {
-            var n = -1; for (r in ropes) if (r.open && (r.a === l || r.b === l)) n = max(n, r.id)
+        for (l in ledges) if (q.dist[l.ix] < FAR && c.dist[l.ix] >= floor && chainLeft(l, g) <= least + SAME) {
+            var n = -1; for (r in cords) if (r.open && (r.a === l || r.b === l)) n = max(n, r.id)
             if (n > newest) { newest = n; best = l }
         }
         p.waitAge = age; p.waitAt = best; return best

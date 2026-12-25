@@ -1,5 +1,9 @@
 package com.jamesashley.expedition.ui
 
+import kotlin.math.sin
+import kotlin.math.PI
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -204,10 +207,15 @@ private fun Cover(name: String, onClick: () -> Unit) {
 private fun Stamp(place: Place, e: JournalEntry, next: Boolean, chosen: Boolean, photo: ImageBitmap?, press: () -> Unit) {
     Box(Modifier.at(place, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).background(Ink.Raised, CORNER)
         .border(if (next) 6.dp else if (chosen) 5.dp else 2.dp, if (next) Ink.CyanDim else if (e.done) Ink.Text else Ink.Line, CORNER)) {
-        Column(Modifier.fillMaxSize().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        Column(Modifier.fillMaxSize().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (e.done && photo != null) Pasted(photo, e.id)
-            else Woodcut(e.id, Modifier.width(138.dp).height(84.dp), climbed = e.done)
+            Box(Modifier.width(138.dp).height(84.dp)) {
+                if (e.done && photo != null) Pasted(photo, e.id)
+                else Woodcut(e.id, Modifier.width(138.dp).height(84.dp), climbed = e.done)
+                // A won expedition's find, stamped on its corner: the eight read as one trail to Hob.
+                if (e.done) FindStamp(e.id, Modifier.align(Alignment.BottomEnd).offset(4.dp, 10.dp).size(Face.SMALL_W.dp, Face.SMALL_H.dp)
+                    .rotate(if (e.id % 2 == 0) -5f else 6f))
+            }
             // Two lines: the longest names do not fit one at the smallest size allowed.
             Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                 Text(e.name, fontSize = Type.STAMP.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, fontFamily = Display, color = Ink.Text,
@@ -262,13 +270,16 @@ private fun Pennant(place: Place) {
 fun ResultPanel(
     card: ResultCard?, next: () -> Unit, again: () -> Unit,
     photo: @Composable (Modifier) -> Unit = { m -> Woodcut(card?.level ?: 0, m) },
+    /** Whether [photo] shows the photograph by now: then what was found is stamped over its corner. */ developed: Boolean = false,
+    /** The stamp has landed: for its thump. */ stamped: () -> Unit = {},
 ) {
     if (card == null) return
     val words = remember(card) { cardWords(card) }
     val w = PanelSize.RESULT_W; val h = PanelSize.RESULT_H
     key(card) {
         ResultFace(words.heading, card.there, words.figures, words.story, photo, signed = card.lost == null,
-            hob = card.lost == null && card.level == LAST, height = card.free?.takeIf { card.level == 0 && card.lost == null }?.let(::heightLine)) {
+            hob = card.lost == null && card.level == LAST, height = card.free?.takeIf { card.level == 0 && card.lost == null }?.let(::heightLine),
+            stamp = card.level.takeIf { developed && card.lost == null && it in 1..8 }, stamped = stamped) {
             if (card.lost == null) {
                 Push(Places.restart, w, h, "Climb again", onClick = again)
                 Push(Places.next, w, h, words.main, main = true, size = Type.NEXT, onClick = next)
@@ -281,6 +292,7 @@ fun ResultPanel(
 private fun ResultFace(
     heading: String, there: List<Boolean>, figures: String, story: String,
     photo: @Composable (Modifier) -> Unit, signed: Boolean = false, hob: Boolean = false, height: String? = null,
+    stamp: Int? = null, stamped: () -> Unit = {},
     buttons: @Composable () -> Unit,
 ) {
     Card {
@@ -293,6 +305,7 @@ private fun ResultFace(
             CompositionLocalProvider(LocalWonCard provides signed) { photo(Modifier.fillMaxSize()) }
             Box(Modifier.fillMaxSize().border(2.dp, Ink.Text))
         }
+        if (stamp != null) Landing(stamp, stamped)
         val who = below(there)
         val more = who != null || hob || height != null
         if (!alone) Column(Modifier.offset(Face.WORDS_X.dp, Face.WORDS_Y.dp).size(Face.WORDS_W.dp, (if (more) Face.WORDS_H else Face.WORDS_BIG_H).dp),
@@ -315,6 +328,39 @@ private fun ResultFace(
         }
         buttons()
     }
+}
+
+/** What Hob left, cut out like a postage stamp: its picture in a white rim with an ink edge. */
+@Composable
+private fun FindStamp(id: Int, modifier: Modifier) {
+    Box(modifier.background(Color(Paint.SNOW.argb)).border(1.dp, Ink.Text).padding(4.dp)) {
+        Cuts(remember(id) { FindArt.picture(id) }, Art.W, Art.H, Modifier.fillMaxSize())
+    }
+}
+
+private const val STAMP_WAITS_MS = 700L
+private const val STAMP_MS = 220f
+
+/** The stamp comes down on the photograph once that has been seen, and presses: large to its size, a hair under, and back. */
+@Composable
+private fun Landing(id: Int, landed: () -> Unit) {
+    var k by remember(id) { mutableFloatStateOf(0f) }
+    // By the clock, as the diary writes.
+    LaunchedEffect(id) {
+        delay(STAMP_WAITS_MS)
+        val start = System.nanoTime(); var down = false
+        while (k < 1.5f) {
+            delay(16)
+            k = ((System.nanoTime() - start) / 1e6f / STAMP_MS).coerceAtMost(1.5f)
+            if (!down && k >= 1f) { down = true; landed() }
+        }
+    }
+    if (k <= 0f) return
+    FindStamp(id, Modifier.offset((Face.STAMP_X - Face.STAMP_W / 2).dp, (Face.STAMP_Y - Face.STAMP_H / 2).dp).size(Face.STAMP_W.dp, Face.STAMP_H.dp)
+        .graphicsLayer {
+            val s = if (k < 1f) 1f + 0.5f * (1f - k * k) else 1f - 0.06f * sin((k - 1f) * 2f * PI.toFloat())
+            scaleX = s; scaleY = s; rotationZ = Face.STAMP_TURN; alpha = (k * 3f).coerceAtMost(1f)
+        })
 }
 
 @Composable

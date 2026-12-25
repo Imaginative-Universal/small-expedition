@@ -25,6 +25,8 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     /** It has set everybody down: it goes at once. */
     private var served = false
     val all get() = aboard.size == trek.party.all.size
+    /** Somebody stands on the carved hand. */
+    val loaded get() = who == WOOD && aboard.isNotEmpty()
     /** Someone is on it, or stepping on or off. */
     val busy get() = aboard.isNotEmpty() || touch != null && boarders(touch!!) || woodWay < 1f && woodTo != null
     private var quiet = 0f; private var riders = 0
@@ -67,22 +69,31 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
         if (aboard.isNotEmpty() && !trek.farewell && (t !== from || away || leads(t))) { if (trek.troop.roomy(t, aboard[0])) off(t) } else if (aboard.size < SEATS && (t !== shy || news(t)) && (who != WOOD || asked === t)) { shy = null; aboard(t) }
     }
 
+    /** The hand they are on was out of sight, or the game paused: where it is seen again they glide there, and do not jump. */
+    private var gap = false; private var slip = P3.ZERO; private var lean = P3.ZERO
+    fun paused() { gap = true }
+    private fun follow(o: Open, dt: Float) {
+        val p = o.at!!; if (gap && aboard.isNotEmpty()) { slip = at - p; lean = normal - o.normal }; gap = false
+        val far = slip.len(); val k = if (far < NEAR) 0f else 1 - GLIDES * minOf(dt, 1f / 60) / far
+        if (k <= 0f) { slip = P3.ZERO; lean = P3.ZERO; at = p; normal = o.normal; return }
+        slip = slip * k; lean = lean * k; at = p + slip; normal = (o.normal + lean).unit()
+    }
     /** Which hand it is: the one they are on; else one near the mountain, before the carved one. */
     private fun choose(dt: Float) {
         if (aboard.isNotEmpty() && who != WOOD) {
-            if (open[who].at == null) { lost += dt; if (lost > tu.lossGrace) { if (w.phase == Phase.Done) underneath() else { setBack(); who = -1 } } else return }
+            if (open[who].at == null) { if (trek.breath <= 0f) lost += dt; gap = true; if (lost > tu.lossGrace) { if (w.phase == Phase.Done) underneath() else { setBack(); who = -1 } } else return }
         }
         lost = 0f
         if (aboard.isEmpty()) {
             who = -1; var least = REACH
-            for (k in 0..1) { val p = open[k].at ?: continue; for (l in w.anchors) { val d = l.at.to(p); if (d < least) { least = d; who = k } } }
+            for (k in 0..1) { val p = open[k].at ?: continue; for (l in w.ledges) { val d = l.at.to(p); if (d < least) { least = d; who = k } } }
             if (who < 0 && wood != null) who = WOOD
             if (who < 0) for (k in 0..1) if (open[k].at != null) who = k
             if (who in 0..1) { wood = null; woodTo = null; next = null }
         }
         if (who == WOOD) { at = wood!!; normal = P3.UP; steady = 1f }
         else if (who >= 0) {
-            val o = open[who]; at = o.at!!; normal = o.normal
+            val o = open[who]; follow(o, dt)
             val flat = ((o.flat - tu.palmTilt) / (tu.palmFlat - tu.palmTilt)).coerceIn(0f, 1f); val calm = ((tu.palmFast - o.speed) / (tu.palmFast - tu.palmCalm)).coerceIn(0f, 1f)
             steady += (flat * calm - steady) * (1 - exp(-dt / SMOOTH))
         }
@@ -91,7 +102,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     private fun still() = if (who == WOOD) woodWay >= 1f else open[who].speed <= tu.palmCalm / 2
     private fun beside(): Ledge? {
         if (who == WOOD) return woodTo.takeIf { woodWay >= 1f }
-        var best: Ledge? = null; var near = tu.palmTouch; for (l in w.anchors) if (trek.holds(l)) { val d = l.at.to(at); if (d <= near) { near = d; best = l } }; return best
+        var best: Ledge? = null; var near = tu.palmTouch; for (l in w.ledges) if (trek.holds(l)) { val d = l.at.to(at); if (d <= near) { near = d; best = l } }; return best
     }
     /** Somebody at [l] would step on: not at the goal, nor where a rope already leads on. */
     private fun boarders(l: Ledge): Boolean { for (c in trek.party.all) if (steps(c, l)) return true; return false }
@@ -99,7 +110,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     /** A rope leads on from [l]: they take that, also those who stand on the palm already. */
     private fun leads(l: Ledge): Boolean { val g = w.goal; return g != null && g !== l && w.connected(l, g) || trek.gather !== l && w.connected(l, trek.gather) || rope(l) }
     /** One tied in this stretch goes from [l] to where the climb can go on. */
-    private fun rope(l: Ledge): Boolean { for (r in w.ropes) if (!r.fixed && !r.waste && r.opens(l) && (r.a === l || r.b === l) && r.to.let { it != null && it !== l }) return true; return false }
+    private fun rope(l: Ledge): Boolean { for (r in w.cords) if (!r.fixed && !r.waste && r.opens(l) && (r.a === l || r.b === l) && r.to.let { it != null && it !== l }) return true; return false }
 
     /** Somebody waits at [l] who has not just come there on this hand: then all of them step on. */
     private fun news(l: Ledge): Boolean { for (c in trek.party.all) if (!c.rode && steps(c, l)) return true; return false }
@@ -124,12 +135,14 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     private fun setBack() { for (c in aboard) trek.party.stand(c, c.last?.takeIf { it in w.anchors } ?: trek.main, ClimberState.Wait); aboard.clear(); from = null }
     fun end() { aboard.clear(); who = -1; wood = null; woodTo = null; touch = null }
 
+    /** The palm's own right and front, for the normal they were reckoned from. */
+    private var turned: P3? = null; private var side = P3.ZERO; private var front = P3.ZERO
     /** Where [c] is on it: a step over from the ledge, then two rows of three and one behind, turned with the palm. */
     fun seat(c: Walker, f: FloatArray) {
-        val n = normal; val x = (w.across - n * (w.across dot n)).unit(); val z = x.cross(n); val i = c.seat
+        val n = normal; if (n !== turned) { turned = n; side = (w.across - n * (w.across dot n)).unit(); front = side.cross(n) }; val x = side; val z = front; val i = c.seat
         val u = if (i == 6) 0f else (i % 3 - 1) * SEAT; val v = if (i == 6) -SEAT * 1.6f else if (i < 3) SEAT * 0.55f else -SEAT * 0.55f
-        val k = (c.clock / STEP).coerceIn(0f, 1f); val p = at + x * u + z * v
-        f[0] = c.fell.x + (p.x - c.fell.x) * k; f[1] = c.fell.y + (p.y - c.fell.y) * k; f[2] = c.fell.z + (p.z - c.fell.z) * k
+        val k = (c.clock / STEP).coerceIn(0f, 1f)
+        f[0] = c.fell.x + (at.x + x.x * u + z.x * v - c.fell.x) * k; f[1] = c.fell.y + (at.y + x.y * u + z.y * v - c.fell.y) * k; f[2] = c.fell.z + (at.z + x.z * u + z.z * v - c.fell.z) * k
         trek.troop.face(c, trek.eye); c.slope = 0f
     }
 
@@ -164,6 +177,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     }
 
     private companion object {
+        /** How fast they glide to a hand seen again, metres a second; so near that it is there. */ const val GLIDES = 0.8f; const val NEAR = 1e-4f
         const val WOOD = 2; const val SEATS = 7
         /** Seconds: how quickly a hand's speed and steadiness follow; a step from ledge to palm; how long the carved hand waits for stragglers. */
         const val SMOOTH = 0.12f; const val STEP = 0.4f; const val PATIENCE = 4f

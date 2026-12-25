@@ -17,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 fun main(a: Array<String>) {
     if (a.size > 1 && a[1] == "palm") { palms(a); return }
     if (a.size > 1 && a[1] == "leave") { leaves(a); return }
+    if (a.size > 1 && a[1] == "nowhere") { nowhere(a); return }
     if (a.size > 1) { over(a); return }
     val w = 796; val h = 700; val r = Raster(w, h); val im = BufferedImage(w * 5, h * 2, 1); val eye = FOOT + P3(0f, .45f, .75f); val e = Eye(eye, FOOT + P3(0f, .30f, 0f), 72f); var n = 0
     fun shot(root: Entity) { r.start(e, 0x8A8078); paintAll(root, r); r.into(im, n % 5 * w, n / 5 * h); n++ }
@@ -62,5 +63,17 @@ private fun leaves(a: Array<String>) {
     val v = CampView(ctx, root); runBlocking { v.build(l.sky, l) }; val tent = FOOT + P3(-.12f, .12f, .15f); val s = Stand(FOOT, -.6f, Base.Top)
     repeat(120) { v.draw(tent, false, false, s, 1 / 60f, 1f, null, l.camp) }; repeat(150) { v.draw(tent, true, false, s, 1 / 60f, 1f, null, l.camp, tent - P3(0f, .03f, 0f), settling = 1f, ahead = P3(.5f, 0f, -.866f)) }
     for (n in 0..5) { if (n > 0) v.draw(tent, false, false, s, 1 / 60f, 1f, s, l.camp); r.start(Eye(eye, tent, 20f), 0x8A8078); paintAll(root, r); r.into(im, n * w, 0) }
+    javax.imageio.ImageIO.write(im, "png", File(a[0]))
+}
+
+/** Row 1: an offer on a cloud in the hand, small; it lands and grows (0, 0.2, 0.5, 0.8, 1.2 s). Rows 2 and 3: carried in the fingers, then on a palm, to where nothing fits: 0, 0.1, 0.2, 0.35, 1.2 s, and 0.15 s after a place is found again. */
+private fun nowhere(a: Array<String>) {
+    val w = 560; val h = 500; val r = Raster(w, h); val im = BufferedImage(w * 6, h * 3, 1); val eye = FOOT + P3(0f, .45f, .75f); val l = Pages.all[0].level; val c = l.camp.at
+    for (row in 0..2) { val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = Vector3(eye.x, eye.y, eye.z); val v = CampView(ctx, root); runBlocking { v.build(l.sky, l) }; var n = 0; var most = 0
+        val on = if (row == 0) Base.Cloud else Base.Top; val s = Stand(FOOT, 0f, on); val mark = FOOT + P3(c.x, if (row == 0) com.jamesashley.expedition.view.Bank.CAMP else 0f, c.z); val tent = mark + P3(0f, .07f, 0f); val hand = if (row == 2) tent - P3(0f, .03f, 0f) else null
+        fun shot() { r.start(if (row == 0) Eye(eye, FOOT + P3(-.05f, .16f, .05f), 56f) else Eye(eye, FOOT + P3(-.12f, .14f, .10f), 46f), 0x8A8078); paintAll(root, r); r.into(im, n * w, row * h); n++ }
+        fun go(k: Int, there: Boolean, placed: Stand? = null) = repeat(k) { com.pico.spatial.core.ecs.resource.sentBytes = 0; v.draw(tent, placed == null, false, if (there) s else null, 1 / 60f, 1f, placed, l.camp, if (placed == null) hand else null, ahead = P3(.3f, 0f, -.95f), mark = if (there) mark else null, nowhere = !there); most = maxOf(most, com.pico.spatial.core.ecs.resource.sentBytes) }
+        go(90, true); shot(); if (row == 0) { for (k in listOf(1, 12, 18, 18, 24)) { go(k, true, s); shot() } } else { for (k in listOf(6, 6, 9, 51)) { go(k, false); shot() }; go(9, true); shot() }
+        println("row $row: at most ${most / 1024} KB a frame") }
     javax.imageio.ImageIO.write(im, "png", File(a[0]))
 }

@@ -43,6 +43,9 @@ class Sounds(private val ctx: SceneContext) {
     /** The result card is shown, now. */
     fun card() = director.card()
 
+    /** The find lands on the photograph, now: a stamp's thump. For `ResultPanel(stamped = the.sounds::stamped)`; [card] has been called before it. */
+    fun stamped() = director.stamped()
+
     /** The mountain begins to go down for the next one: call it with `between.begin`. The next climb ends it by itself. */
     fun sink() = director.sink()
 

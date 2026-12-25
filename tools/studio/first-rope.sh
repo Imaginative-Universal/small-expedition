@@ -5,6 +5,7 @@
 #   SIM=<folder>: the simulation from there, when somebody is changing it.
 #   NOLESSON=1: nothing is learned.   LEARNED=44: what the hands before this player taught, mm.   KINDER=1: with the rule for lost hands that is proposed.
 #   BREAKS=0: the system's pinch never breaks off by itself.   SHUT="25 35": how near the tips come as the tracker sees them, mm
+#   RAISED=1: everybody pinches at the raised end of the rope, nobody at the ring.
 #   BUILD=<folder with app and kit>: the classes from there instead of the last Gradle build's.
 #   EACH=<file>: one line for every person, to compare two runs with diff.
 #   LEVELS=1 bash tools/studio/first-rope.sh   before a commit (about a minute)      ROPES=100 LEVELS="1 2"   fewer      STORY="1 Fingers 17 near"   one, line by line
@@ -59,7 +60,7 @@ for i in "${!PARTS[@]}"; do while [ "$(jobs -rp | wc -l)" -ge 4 ]; do wait -n; d
 # One table, one verdict: a part without its row, without JUnit's OK or with another code than 0 fails the whole.
 bad=0; R=$RUN/result.txt
 { [ $WHAT = PalmStart ] || printf '%s\n' "| Expedition, way | People | First pinch takes the rope | Tied at the first attempt | Within two attempts | Within two attempts and 12 s | Median s | 95th s | Never |" "|---|---|---|---|---|---|---|---|---|"
-  for i in "${!PARTS[@]}"; do sed 's/^\.\([|A-Z]\)/\1/' $RUN/$i.txt | grep -E "^\| [0-9]|^[A-Z][A-Za-z]+, [0-9]+ people|^  (all|expedition [0-9]): "; done
+  for i in "${!PARTS[@]}"; do sed 's/^\.\([|A-Z]\)/\1/' $RUN/$i.txt | grep -E "^\| [0-9]|^[A-Z][A-Za-z]+, [0-9]+ people|^  (all|expedition [0-9]|nothing offered[a-z ]*): "; done
   for q in ", first attempts lost:" ": tent at" ", not wanted," ", within two attempts" "^seeds "; do echo; for i in "${!PARTS[@]}"; do grep -E -- "$q" $RUN/$i.txt; done; done; echo
 } > $R
 for i in "${!PARTS[@]}"; do

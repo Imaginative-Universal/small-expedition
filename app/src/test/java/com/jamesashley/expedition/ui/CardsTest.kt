@@ -39,7 +39,7 @@ class CardsTest {
         *(Places.sound + Places.music + Places.handLeft + Places.handRight + Places.done).toTypedArray())
 
     private fun card(level: Int, there: Int, of: Int = 6, lost: Lost? = null) =
-        ResultCard(level, List(of) { it < there }, 0.16f, 114f, "A line.", lost)
+        ResultCard(level, List(of) { it < there }, 0.16f, 114f, "A line.", lost, line = "You caught Dot at dawn.")
 
     @Test fun journal_pointsAtTheFirstNotClimbed() {
         fun entries(vararg done: Boolean) = done.mapIndexed { i, d -> JournalEntry(i + 1, "x", d) }
@@ -54,8 +54,7 @@ class CardsTest {
         assertEquals("SEVEN COME HOME", cardWords(card(8, 7, 7)).heading)
         assertEquals("Try again", cardWords(card(3, 2, lost = Lost.Dusk)).main)
         assertEquals("Next expedition", cardWords(card(3, 6)).main)
-        assertEquals("16 cm of rope to spare. 1:54", cardWords(card(3, 6)).figures)
-        assertEquals("Not a centimetre to spare. 0:09", figures(0.01f, 9f))
+        assertEquals("You caught Dot at dawn.", cardWords(card(3, 6)).figures)
     }
 
     @Test fun freeClimb_saysItsNumberHeightAndRecord() {

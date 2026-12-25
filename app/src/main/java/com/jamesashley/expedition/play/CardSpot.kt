@@ -102,18 +102,20 @@ internal object CardSpot {
     /** How much nearer than the rock a card stands, metres. */
     const val NEARER = 0.03f
     /** From the eye to a card's middle, level: a seated arm reaches all of it. And its middle under the eye. */
-    private val AWAY = floatArrayOf(0.38f, 0.42f, 0.46f, 0.50f, 0.54f, 0.58f); private const val HIGH = -0.06f; private const val DEEP = 0.42f
+    private val AWAY = floatArrayOf(0.46f, 0.50f, 0.42f, 0.54f, 0.38f, 0.58f); private const val HIGH = -0.06f; private const val DEEP = 0.42f
+    /** The heights [find] tries, against the eye, the likeliest first: what is found early spares looking at most of the rest. */
+    private val HEIGHTS: FloatArray = generateSequence(-HIGH) { it - 0.04f }.takeWhile { it >= -DEEP - 0.001f }.toList().sortedBy { abs(it + 0.12f) }.toFloatArray()
 
     /** For a card [w] x [h] metres; [look]: what the player looks at; [side]: 1 rather to the left, -1 rather to the right. */
     fun find(sight: Sight, w: Float, h: Float, look: P3, keep: List<Ball>, side: Float, away: FloatArray = AWAY): Spot? {
         val e = sight.eye; val mid = atan2(-(look.x - e.x), -(look.z - e.z)); var best: Spot? = null
-        for (d in away) for (i in -STEPS..STEPS) {
+        for (d in away) for (n in 0..2 * STEPS) {
+            // From straight ahead outwards.
+            val i = if (n % 2 == 0) n / 2 else -(n + 1) / 2
             val a = mid + i * STEP
-            var y = -HIGH
-            while (y >= -DEEP - 0.001f) {
+            for (y in HEIGHTS) {
                 val cost0 = 0.6f * abs(-y - 0.12f) + 0.6f * abs(d - 0.46f) + if (i * side < 0f) 0.10f else 0f
                 if (best == null || cost0 < best.cost) judge(sight, P3(e.x - sin(a) * d, e.y + y, e.z - cos(a) * d), w, h, look, keep, cost0, best?.cost ?: 1e9f)?.let { best = it }
-                y -= 0.04f
             }
         }
         return best
@@ -141,6 +143,7 @@ internal object CardSpot {
      * where something drawn is so near that there is no other place.
      */
     private val CARD_AWAY = floatArrayOf(0.46f, 0.43f, 0.40f)
+    private val CARD_FARTHER = floatArrayOf(0.46f, 0.43f, 0.40f, 0.50f)
     /** Beside the mountain: at most this share of the card has any of it behind. */
     private const val BESIDE = 0.2f
 
@@ -166,7 +169,8 @@ internal object CardSpot {
         }
         // Nothing clear and in view beside or before (a high table): over the summit, and only then a longer turn, rather than
         // anything in front of the card.
-        for (most in floatArrayOf(ANY_TURN, LAST_TURN)) for (d in CARD_AWAY) search(sight, d, w, h, summit, keep, floor, ABOVE, 0f, most, 1f, { _, y, turn, _ -> turn + 0.2f * abs(y + 0.2f) })?.let { return it }
+        // A little further off the card is smaller to the eye, and may then fit within the turn (a high table, a near, turned mountain).
+        for (most in floatArrayOf(ANY_TURN, LAST_TURN)) for (d in if (most == ANY_TURN) CARD_FARTHER else CARD_AWAY) search(sight, d, w, h, summit, keep, floor, ABOVE, 0f, most, 1f, { _, y, turn, _ -> turn + 0.2f * abs(y + 0.2f) })?.let { return it }
         return null
     }
 
@@ -262,13 +266,14 @@ internal object CardSpot {
     }
 
     /** The share of the card at [c] that has something drawn behind it within a metre, 0..1; -1 when something is before it or too near behind. */
-    private fun over(sight: Sight, c: P3, w: Float, h: Float): Float {
+    private fun over(sight: Sight, c: P3, w: Float, h: Float, /** More than this need not be counted: -1 then too. */ most: Float = 1f): Float {
         val a = atan2(sight.eye.x - c.x, sight.eye.z - c.z); val rx = cos(a); val rz = -sin(a)
         var over = 0; val n = (w / GRAIN).toInt() + 1; val m = (h / GRAIN).toInt() + 1
+        val enough = most * ((n + 1) * (m + 1)) + 0.5f
         for (j in 0..m) for (i in 0..n) {
             val u = (w + 2 * RIM) * (i.toFloat() / n - 0.5f); val v = (h + 2 * RIM) * (j.toFloat() / m - 0.5f)
             val b = sight.behind(c.x + rx * u, c.y + v, c.z + rz * u); if (b < NEARER) return -1f
-            if (b < 1f) over++
+            if (b < 1f && ++over > enough) return -1f
         }
         return over.toFloat() / ((n + 1) * (m + 1))
     }
@@ -277,7 +282,7 @@ internal object CardSpot {
         // The far corner first: it costs least to know.
         val turn = turn(sight.eye, c, w, h, look); var cost = cost0 + 0.7f * turn + 30f * max(0f, turn - TURN); if (cost >= limit) return null
         val covers = covers(sight.eye, c, w, h, keep); cost += 20f * covers; if (cost >= limit) return null
-        val share = over(sight, c, w, h); if (share < 0f) return null
+        val share = over(sight, c, w, h, (limit - cost) / 0.8f); if (share < 0f) return null
         cost += 0.8f * share
         return if (cost < limit) Spot(c, turn, share, covers, cost) else null
     }

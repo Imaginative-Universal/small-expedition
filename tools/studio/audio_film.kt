@@ -30,6 +30,8 @@ internal fun film(args: List<String>) {
     val (file, start, length, to) = args; val t0 = clock(start); val seconds = length.toFloat()
     val lines = File(file).readLines().mapNotNull { l -> val i = l.indexOf("SmallExpedition: "); if (i < 0 || l.length < 18) null else Said(clock(l.substring(6, 18)) - t0, l.substring(i + 17).trimEnd()) }
     val desk = Desk(); val deck = Deck(); val out = Strip(File(to))
+    // The music and all else apart, for tools/studio/audio_ear.py.
+    val own = if (System.getProperty("strips") == null) emptyList() else listOf("music", "sounds").map { Strip(File(to.removeSuffix(".wav") + "-$it.wav")) }
     val exact = lines.any { it.s.startsWith("mix: ") }
     val from = min(0f, lines.firstOrNull()?.t ?: 0f)
     val teller: (Float) -> Unit = if (exact) exact(lines, desk, deck) else Ghost(lines, desk, deck)::frame
@@ -37,16 +39,16 @@ internal fun film(args: List<String>) {
     while (t < seconds) {
         while (i < lines.size && lines[i].t <= t) { when (lines[i].s) { "music: plays" -> music = true; "music: stands still" -> music = false; "sounds: stand still" -> { held = true; desk.hold() }; "sounds: go on" -> { held = false; desk.go() } }; i++ }
         teller(t)
-        val f = FloatArray(FRAME * 2); deck.mix(f, music); desk.mix(f, Array(3) { FloatArray(FRAME * 2) }); if (t >= 0f) out.add(f); t += DT
+        val f = FloatArray(FRAME * 2); deck.mix(f, music); if (t >= 0f) own.firstOrNull()?.add(f); val s = FloatArray(FRAME * 2); desk.mix(s, Array(3) { FloatArray(FRAME * 2) }); if (t >= 0f) own.getOrNull(1)?.add(s); for (k in f.indices) f[k] += s[k]; if (t >= 0f) out.add(f); t += DT
     }
-    out.close(); println((if (exact) "exact: every sound at the moment, the place and the loudness the game gave it" else "put together from events, first hearings and counts") + "; %d sounds, at most ${desk.most} at once, peak %.1f dBFS, %.1f s".format(desk.plays.size, 20 * Math.log10(out.top.toDouble().coerceAtLeast(1e-6)), seconds))
+    own.forEach { it.close() }; out.close(); println((if (exact) "exact: every sound at the moment, the place and the loudness the game gave it" else "put together from events, first hearings and counts") + "; %d sounds, at most ${desk.most} at once, peak %.1f dBFS, %.1f s".format(desk.plays.size, 20 * Math.log10(out.top.toDouble().coerceAtLeast(1e-6)), seconds))
 }
 
 private fun clock(s: String): Float { val p = s.split(':'); return ((p[0].toInt() * 3600 + p[1].toInt() * 60) + p[2].toDouble()).toFloat().let { it } }
 
 /** Plays the `mix:` lines again. */
 private fun exact(lines: List<Said>, desk: Desk, deck: Deck): (Float) -> Unit {
-    val by = SOUNDS.associateBy { it.label } + (Taste.label to (Taste as Sound)); val ids = HashMap<String, Int>(); val mix = lines.filter { it.s.startsWith("mix: ") }; var i = 0; val lost = LinkedHashMap<String, Int>()
+    val by = SOUNDS.associateBy { it.label } + (Taste.label to (Taste as Sound)); val ids = HashMap<String, Int>(); val mix = mended(lines); var i = 0; val lost = LinkedHashMap<String, Int>()
     return { t -> while (i < mix.size && mix[i].t <= t) { val w = mix[i++].s.split(' '); when (w[1]) {
         "+" -> { val s = by[w[3]]; if (s == null) { lost.merge(w[3], 1, Int::plus); println("no longer there: ${w[3]}") } else ids[w[2]] = desk.play(s, w[4].toFloat(), w[5].toFloat(), w[6].toFloat(), 0, w[7] == "1", w[8].toInt()) }
         "=" -> ids[w[2]]?.let { desk.volume(it, w[3].toFloat(), w[4].toFloat()); desk.rate(it, w[5].toFloat()) }
@@ -55,6 +57,22 @@ private fun exact(lines: List<Said>, desk: Desk, deck: Deck): (Float) -> Unit {
         "strike" -> deck.strike(Piece.values().firstOrNull { it.name == w[2] }, w[3].toFloat())
         "feed" -> deck.feed(FloatArray(Part.values().size) { w.getOrNull(it + 3)?.toFloat() ?: 0f }, w[2].toFloat())
     } } }
+}
+
+/** The `mix:` lines. The first builds that wrote them (24 December 2026, before 19:15) forgot what goes round after 24 other sounds and never told its end: it ends where the same begins
+ *  again, where the climb ends, and, but for the beds of air, a second after it was last told of. */
+private fun mended(lines: List<Said>): List<Said> {
+    val out = ArrayList<Said>(); val open = LinkedHashMap<String, Pair<String, Float>>(); val ends = lines.filter { it.s.startsWith("mix: - ") }.map { it.s.substring(7) }.toSet(); var n = 0
+    fun end(id: String, t: Float) { open.remove(id); out += Said(t, "mix: - $id"); n++ }
+    for (l in lines) {
+        for ((id, o) in open.entries.map { it.key to it.value }) if (id !in ends && o.first != "bed" && o.first != "ridge" && l.t > o.second + 1f) end(id, l.t)
+        if (l.s.startsWith("sound: heard in this climb")) for (id in open.keys.filter { it !in ends }) end(id, l.t)
+        if (!l.s.startsWith("mix: ")) continue
+        val w = l.s.split(' ')
+        when (w[1]) { "+" -> if (w[7] == "1") { for (id in open.filter { it.value.first == w[3] && it.key !in ends }.keys.toList()) end(id, l.t); open[w[2]] = w[3] to l.t }; "=" -> open[w[2]]?.let { open[w[2]] = it.first to l.t }; "-" -> open.remove(w[2]) }
+        out += l
+    }
+    if (n > 0) println("$n sounds that go round had no end in the log: ended by rule"); return out
 }
 
 /** A stereo wav written as it is made: ten minutes do not fit into memory well. */

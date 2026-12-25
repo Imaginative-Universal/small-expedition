@@ -30,7 +30,7 @@ internal interface Sound {
 
 /** What a climber can say. There are no words in it: only pitch, mouth and breath. */
 internal enum class Word(val level: Float, val priority: Int, val gapMs: Long) {
-    HELLO(0.24f, 2, 400), WORRY(0.24f, 2, 400), JOY(0.24f, 3, 60), WHOOP(0.32f, 4, 300), THANKS(0.25f, 3, 300);
+    HELLO(0.24f, 2, 400), WORRY(0.24f, 2, 400), JOY(0.24f, 3, 60), WHOOP(0.26f, 4, 300), THANKS(0.25f, 3, 300);
 
     /** This word as climber [who] (0..6) says it. */
     fun by(who: Int): Sound = SPOKEN[who.coerceIn(0, FOLK.size - 1) * values().size + ordinal]
@@ -41,7 +41,12 @@ internal enum class Word(val level: Float, val priority: Int, val gapMs: Long) {
  * .. 1 only air; [waver] how much the pitch trembles. [says], by [Word]: syllables between bars, each `vowels from to seconds`:
  * the vowel, or two with a dash to move between, then the pitch in semitones from [hz]; `_ 0 0 0.05` is a pause.
  */
-internal class Person(val name: String, val hz: Float, val size: Float, val breath: Float, val waver: Float, vararg val says: String)
+internal class Person(val name: String, val hz: Float, val size: Float, val breath: Float, val waver: Float, vararg val says: String) {
+    /** What is left of a voice above [SHARP]: a small mouth is all edge there, where the ear is sharpest, and Dot is heard all the time. */
+    val edge = if (size <= 1f) 1f else size.pow(-3f)
+}
+/** From here on, in Hz, a small voice is softened, and in full from half as much again. */
+private const val SHARP = 1900f
 
 /** The party by climber id: Ada, Bram, Cora, Dot, Evan, Fitz, and Hob (6). */
 internal val FOLK = arrayOf(
@@ -79,7 +84,7 @@ private val SPOKEN = Array(FOLK.size * Word.values().size) { Spoken(it / Word.va
 internal const val REST = 20f
 
 /** How many more takes there are of what is heard more than 25 times in a game (`tools/studio/audio.sh game` counts). */
-private val OFTEN = mapOf(Snd.STEP to 5, Snd.SNAP to 3, Snd.CREAK to 3, Snd.ICESTEP to 3, Snd.GRAB to 2, Snd.CLINK to 2, Snd.PAT to 2, Snd.SKIN to 3, Snd.TICK to 1, Snd.RECOIL to 1, Snd.KNOCK to 1, Snd.FLUTTER to 2)
+private val OFTEN = mapOf(Snd.STEP to 7, Snd.SNAP to 5, Snd.CREAK to 3, Snd.ICESTEP to 5, Snd.CRUNCH to 3, Snd.GRAB to 2, Snd.CLINK to 2, Snd.PAT to 4, Snd.SKIN to 3, Snd.TICK to 1, Snd.RECOIL to 1, Snd.KNOCK to 1, Snd.FLUTTER to 2)
 
 /** Another take of a sound: the same thing done once more, never quite the same. */
 internal class Again(override val of: Sound, private val take: Int, override val slot: Int, private val made: (Int) -> FloatArray) : Sound by of {
@@ -100,7 +105,7 @@ internal val TAKES: Array<Array<Sound>?> = Array(SOUNDS.size) { i -> val s = SOU
 
 /** Those of the first minute: the title's air, the six at the tent ([Tentside]), the first ropes, the first steps, the first flag. */
 private val EARLY: List<Sound> = listOf<Sound>(Snd.BED, Snd.HITHER, Snd.SKIN, Snd.GRAB, Snd.PAYOUT, Snd.CLINK, Snd.RECOIL, Snd.DRY, Snd.STEP, Snd.SNAP, Snd.CRUNCH) +
-    (0..5).map { Word.HELLO.by(it) } + Snd.PUFF + Snd.GIGGLE + Snd.BREATH + Snd.POLES + Snd.CANVAS + Snd.TITTER + Snd.HERE + Snd.KNOCK + Snd.STRAIN + Word.WORRY.by(1) + Word.WHOOP.by(3) + Word.WORRY.by(4) + Snd.FLUTTER + Snd.HORN + (0..5).map { Word.JOY.by(it) }
+    (0..5).map { Word.HELLO.by(it) } + Snd.PUFF + Snd.GIGGLE + Snd.BREATH + Snd.POLES + Snd.CANVAS + Snd.DRIFT + Snd.BUD + Snd.TITTER + Snd.HERE + Snd.KNOCK + Snd.STRAIN + Word.WORRY.by(1) + Word.WHOOP.by(3) + Word.WORRY.by(4) + Snd.FLUTTER + Snd.HORN + (0..5).map { Word.JOY.by(it) }
 
 /** [SOUNDS] in the order they are made; the first [FIRST] are the first minute's. */
 internal val ORDER: List<Sound> = EARLY + SOUNDS.filter { it !in EARLY }
@@ -165,7 +170,7 @@ internal fun Tape.utter(p: Person, said: List<Syllable>) {
             val top = min(MOST, (4300f / hz).toInt()).coerceAtLeast(2)
             if (i % 32 == 0) {
                 val a = (y.from.f1 + (y.to.f1 - y.from.f1) * x) * mouth; val b = (y.from.f2 + (y.to.f2 - y.from.f2) * x) * mouth
-                for (h in 1..top) gain[h - 1] = (peak(hz * h, a, 240f * mouth) + 0.45f * peak(hz * h, b, 360f * mouth) + 0.02f) / sqrt(h.toFloat())
+                for (h in 1..top) gain[h - 1] = (peak(hz * h, a, 240f * mouth) + 0.45f * peak(hz * h, b, 360f * mouth) + 0.02f) / sqrt(h.toFloat()) * (1f - (1f - p.edge) * ((hz * h / SHARP - 1f) * 2f).coerceIn(0f, 1f))
             }
             // Syllables swell and sink; between two that touch only half way.
             val swell = min(1f, i / (0.03f * RATE)); val sink = min(1f, (n - i) / (RATE * if (last) 0.13f else 0.035f))

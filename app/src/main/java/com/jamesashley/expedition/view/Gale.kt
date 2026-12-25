@@ -84,7 +84,7 @@ internal class Gale(private val level: Level, private val stand: Stand, rims: Ma
 
     companion object { /** The sun's size with its rays and a little room, metres. */ private const val SUN = 0.085f; private const val PARTS = 6; private const val STRIPES = 5
         /** Snow in light, middle and shade under a sky, linear: what [draw] takes as tone. */
-        fun tones(sky: com.jamesashley.expedition.sim.Sky, level: Int, to: FloatArray) {
+        fun tones(sky: com.jamesashley.expedition.sim.Sky, level: Int, to: FloatArray) { // some garbage: only when the sky changes
             for (b in 0..2) for (q in 0..2) { val own = when (q) { 0 -> Paint.SNOW.r; 1 -> Paint.SNOW.g; else -> Paint.SNOW.b }; to[b * 3 + q] = own * Looks.of(level, sky, Paint.SNOW.ordinal, b, q) }
         }
     }

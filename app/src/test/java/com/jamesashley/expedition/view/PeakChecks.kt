@@ -185,4 +185,27 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
         for ((_, r) in rocks) Scenery.card(pen, r.mesh, true)
         Scenery.peg(pen); Scenery.cloud(pen, 180f, 1); Scenery.lightning(pen); Scenery.rays(pen); assertTrue("$n", n > 100)
     }
+
+    /** Under 68 frames a second for three seconds: the first step; three more: the second, and no third; a good second in between counts anew. */
+    @org.junit.Test fun thriftTakesTwoSteps() {
+        Thrift.set(false); var now = 1_000_000_000L; fun run(seconds: Float, fps: Int) { repeat((seconds * fps).toInt()) { now += 1_000_000_000L / fps; Thrift.tick(now, 72f) } }
+        try {
+            run(5f, 72); org.junit.Assert.assertEquals(0, Thrift.step); run(1.5f, 60); run(3f, 72); run(1.5f, 60); org.junit.Assert.assertEquals("a good second between", 0, Thrift.step)
+            run(5f, 72); run(3.3f, 60); org.junit.Assert.assertEquals(1, Thrift.step); org.junit.Assert.assertTrue(Thrift.on)
+            run(5f, 72); org.junit.Assert.assertEquals("it stays", 1, Thrift.step); run(3.3f, 60); org.junit.Assert.assertEquals(2, Thrift.step); run(9f, 40); org.junit.Assert.assertEquals(2, Thrift.step)
+        } finally { Thrift.set(false) }
+    }
+
+    /** Two sheets are as dark as ten where they all lie on one another. */
+    @org.junit.Test fun twoSheetsAreAsDark() = org.junit.Assert.assertEquals(Math.pow(1.0 - Contact.THIN, Contact.SHEETS.toDouble()), Math.pow(1.0 - Contact.THICK, Contact.FEW.size.toDouble()), 0.01)
+
+    /** The snow that waits never reaches over the outline of the foot (0.88 by 0.50 m), which a table is asked to hold. */
+    @org.junit.Test fun swellStaysInTheFoot() {
+        for (i in 0 until Swell.DRIFTS) { var most = 0f; val x = ArrayList<Float>(); val z = ArrayList<Float>(); Swell.draw(com.jamesashley.expedition.kit.scene.Pen { p, _ -> for (k in 0..3) { x += p[k * 3]; z += p[k * 3 + 2] } }, i, FloatArray(12) { 1f }, com.jamesashley.expedition.sim.Sky.Dawn)
+            for (n in 0..600) { val w = Swell.wide(i, n / 60f); for (k in x.indices) { val a = (Swell.x(i) + x[k] * w) / 0.44f; val b = (Swell.z(i) + z[k] * w) / 0.25f; most = maxOf(most, a * a + b * b) } }
+            org.junit.Assert.assertTrue("drift $i reaches $most", most <= 1f) }
+    }
+
+    /** The light on the find: whole for two seconds, then gone. */
+    @org.junit.Test fun praiseLastsTwoSeconds() { var whole = 0; for (n in 0..600) if (Praise.at(n / 100f) >= 0.999f) whole++; org.junit.Assert.assertTrue("$whole", whole in 198..212); org.junit.Assert.assertEquals(0f, Praise.at(0f), 0f); org.junit.Assert.assertEquals(0f, Praise.at(3.3f), 0f) }
 }

@@ -27,6 +27,10 @@ data class Tuning(
     /** Gaze picking (targets are at least 11 apart). Safe: 3-5, 5-10. */
     val gazeTight: Float = 4f,
     val gazeWide: Float = 7f,
+    /** The same without eye tracking, where the face points beside what the eyes are on. Safe: 10-14. */
+    val gazeFace: Float = 12f,
+    /** Seconds after a pause in which wind, ice, the basket and whoever hangs hold still, or until a hand has taken something. Safe: 1.5-4. */
+    val breath: Float = 2.5f,
     /** Forgiveness of a rope end. Safe: 0.06-0.14. */
     val catchR: Float = 0.10f,
     /** Same, first rope only. Safe: 0.10-0.18. */

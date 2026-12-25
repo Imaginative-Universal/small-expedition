@@ -30,8 +30,15 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
         swing = s
     }
     private fun way(u: Float, s: Float) = from + (to - from) * u + out * (s * 4 * u * (1 - u))
-    val at get() = way(up, swing)
-    val shown get() = Basket(up, at, pulley, handle, notch / tu.haulNotches.toFloat(), hand >= 0)
+    private var atUp = -1f; private var atWas = P3.ZERO
+    val at: P3 get() { if (atUp != up) { atUp = up; atWas = way(up, swing) }; return atWas }
+    private var basket: Basket? = null
+    /** The same one until something about it changes. */
+    val shown: Basket get() {
+        val n = notch / tu.haulNotches.toFloat(); val held = hand >= 0
+        basket?.let { if (it.up == up && it.handle === handle && it.notch == n && it.held == held) return it }
+        return Basket(up, at, pulley, handle, n, held).also { basket = it }
+    }
     /** It can be pulled now: from the start where it stands in the camp, else once its load is there. */
     val open get() = !done && trek.still <= 0f && w.phase == Phase.Climb && (bottom === w.camp || trek.level.legs[trek.leg].basket)
 
@@ -47,30 +54,35 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
         // What is nearer to the fingers is meant, unless nothing but the basket is missing.
         if (near <= tu.haulGrab) {
             if (!trek.pullNow) {
-                for (l in w.anchors) if (l.at.to(p) < near) return false
-                for (r in w.ropes) if (!r.leaving && r.near(p) < near) return false
+                for (l in w.ledges) if (l.at.to(p) < near) return false
+                for (r in w.cords) if (!r.leaving && r.near(p) < near) return false
             }
             for (c in trek.party.all) if (c.catchable && c.at.to(p) < near) return false
         } else {
-            val a = angle(eye, look, handle); if (a > tu.gazeWide) return false
+            val a = angle(eye, look, handle); if (a > trek.wide) return false
             // Nothing but the basket is missing: what is beside it must be nearer to the look by far.
             val more = if (trek.pullNow) FAVOUR else 0f
-            for (l in w.anchors) if (!trek.pullNow && l.at.to(p) <= tu.handZone || angle(eye, look, l.at) + more < a) return false
-            for (r in w.ropes) if (!r.leaving && (r.near(p) <= tu.grabRope || r.near(eye, look) + more < a)) return false
+            for (l in w.ledges) if (!trek.pullNow && l.at.to(p) <= tu.handZone || angle(eye, look, l.at) + more < a) return false
+            for (r in w.cords) if (!r.leaving && (r.near(p) <= tu.grabRope || r.near(eye, look) + more < a)) return false
             for (c in trek.party.all) if (c.catchable && angle(eye, look, c.at) <= tu.gazeWide) return false
         }
         return true
     }
-    fun letGo(h: Int) { holds[h] = false; if (hand == h) { hand = if (holds[1 - h]) 1 - h else -1; if (hand >= 0) was = trek.hands[hand].at else if (up * tu.haulNotches - notch > SLIPS) w.events.add(Event.Hauled(at, false)) } }
+    fun letGo(h: Int) { holds[h] = false; if (hand == h) { hand = if (holds[1 - h]) 1 - h else -1; if (hand >= 0) was = trek.hands[hand].at else if (trek.breath <= 0f && up * tu.haulNotches - notch > SLIPS) w.events.add(Event.Hauled(at, false)) } }
     /** Somebody has pulled at it: the lesson is over. */
     var known = false; private set
 
+    /** The handle runs back to its place. */
+    private fun back(dt: Float) {
+        val k = 1 - exp(-dt * BACK); val x = handle.x + (rest.x - handle.x) * k; val y = handle.y + (rest.y - handle.y) * k; val z = handle.z + (rest.z - handle.z) * k
+        if (x != handle.x || y != handle.y || z != handle.z) handle = P3(x, y, z)
+    }
     fun step(dt: Float) {
-        if (done) { handle += (rest - handle) * (1 - exp(-dt * BACK)); return }
+        if (done) { back(dt); return }
         val floor = notch / tu.haulNotches.toFloat()
         if (hand >= 0) {
             val h = trek.hands[hand]; if (h.tracked) { val d = was.y - h.at.y; handle += h.at - was; if (handle.y < rest.y - LOWEST) handle = P3(handle.x, rest.y - LOWEST, handle.z); was = h.at; up = (up + d / tu.haulPull).coerceIn(floor, 1f) }
-        } else { up = maxOf(floor, up - tu.haulSlip * dt); handle += (rest - handle) * (1 - exp(-dt * BACK)) }
+        } else { if (trek.breath <= 0f) up = maxOf(floor, up - tu.haulSlip * dt); back(dt) }
         val n = (up * tu.haulNotches + 1e-3f).toInt()
         if (n >= tu.haulNotches) up = 1f
         if (n > notch) { notch = n; w.events.add(Event.Hauled(at, true)); trek.cheerHaul() }

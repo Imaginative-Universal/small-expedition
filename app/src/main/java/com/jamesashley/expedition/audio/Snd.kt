@@ -280,6 +280,12 @@ internal enum class Snd(
     SHY(0.24f, 0.10f, gapMs = 1000, wobble = 0.03f, make = { utter(SOMEBODY, listOf(Syllable("u 1 3 .20"))) }),
     SHY_WAVES(0.72f, 0.11f, gapMs = 1000, wobble = 0.03f, make = { utter(SOMEBODY, "m-u 3 3 .20|_ 0 0 .05|u 0 0 .42".split("|").map { Syllable(it) }) }),
 
+    // While the camp stands and its mountain is not ready ([Tentside.waits]).
+    /** Snow that gathers round the tent: goes round; its level and pitch rise with the wait. */
+    DRIFT(3f, 0.26f, peak = 0.6f, seam = 0.8f, make = { noise(0f, 3.8f, 0.55f, 260f, 1250f) { x -> 0.72f + 0.28f * sin(TAU * 3.8f / 3f * 2f * x) }; whistle(0f, 3.8f, 0.30f, 520f, 900f, 0.16f) }),
+    /** One step of what is on its way: D of the band's middle, played up from there ([Tentside]). */
+    BUD(0.9f, 0.17f, gapMs = 200, priority = 3, wobble = 0f, make = { box(0f, 74, 0.45f); tone(0.004f, 293.7f, 0.30f, 0.16f, 0.02f); tone(0f, 1174.7f, 0.05f, 0.10f, 0.01f) }),
+
     // From one mountain to the next.
     /** The old one goes down into the snow. */
     SINK(1.8f, 0.34f, priority = 4, wobble = 0.03f, make = {
@@ -300,6 +306,12 @@ internal enum class Snd(
     PAPER(0.5f, 0.16f, priority = 3, make = {
         for (i in 0 until 14) noise(0.018f * i + 0.008f * rnd.nextFloat(), 0.022f, 0.20f + 0.35f * rnd.nextFloat() * sin(TAU * 0.5f * i / 14f), 1000f, 3600f) { x -> (1f - x) * (1f - x) }
         noise(0f, 0.30f, 0.25f, 600f, 2600f) { x -> sin(TAU * 0.5f * x) }; noise(0.31f, 0.09f, 0.40f, 220f, 1500f) { x -> (1f - x) * (1f - x) }; tone(0.31f, 190f, 0.20f, 0.02f, 0.004f)
+    }),
+
+    /** The find, stamped on the photograph: a wooden stamp with a rubber face, a sheet, a table; and it comes off again. */
+    SEAL(0.42f, 0.28f, priority = 3, wobble = 0.02f, make = {
+        noise(0f, 0.035f, 0.8f, 240f, 1500f) { x -> (1f - x) * (1f - x) }; tone(0f, 128f, 0.9f, 0.045f, 0.002f); tone(0.002f, 236f, 0.4f, 0.028f, 0.002f); wood(0.006f, 390f, 0.35f)
+        noise(0.17f, 0.05f, 0.16f, 500f, 2100f) { x -> x * (1f - x) * 4f }; wood(0.215f, 520f, 0.10f)
     }),
 
     // The end.

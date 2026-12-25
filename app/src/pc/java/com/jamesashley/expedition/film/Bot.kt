@@ -2,6 +2,7 @@ package com.jamesashley.expedition.film
 
 import com.jamesashley.expedition.levels.Page
 import com.jamesashley.expedition.sim.*
+import com.jamesashley.expedition.sim.Target
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.random.Random
@@ -48,6 +49,10 @@ internal open class Bot(val run: Run, protected val hands: Hands, private val st
     /** Where the eyes are, for the film's mark. */
     val mark get() = aim
     val dt = 1f / 60
+    /** By gaze: the most seconds they look on until what they mean is what lights, before they pinch or let go. 0: they do not look at that. */
+    var patient = 0f
+    private fun lights(ok: () -> Boolean) { if (gaze && patient > 0f) until(patient, ok) }
+    private fun lit(t: Target, id: Int = -1) = run.hover.let { it != null && it.target == t && (id < 0 || it.id == id) }
 
     protected fun note(s: String) { said.add(run.time to s) }
     protected fun off() = P3(rnd.nextFloat() - .5f, rnd.nextFloat() - .5f, rnd.nextFloat() - .5f) * (2 * skill.off)
@@ -108,7 +113,7 @@ internal open class Bot(val run: Run, protected val hands: Hands, private val st
     private fun tie(a: Anchor, b: Anchor, air: Boolean): Boolean {
         val was = run.ropes.map { it.id }.toSet(); val h = if ((a.at.x + b.at.x) / 2 < foot.x - 0.12f) 0 else 1
         aim = a.at; wait(0.3f); val to = if (air) a.at + (b.at - a.at) * 0.55f + P3(0f, 0.03f, 0.10f) else b.at + off()
-        if (gaze) { pinch(h); wait(0.25f); aim = to; wait(0.75f) }
+        if (gaze) { lights { lit(Target.Anchor, a.id) }; pinch(h); wait(0.25f); aim = to; wait(0.75f); if (!air) lights { run.pull.let { it == null || it.target === b } } }
         else {
             go(h, a.at + P3(0f, 0.012f, 0.012f) + off() * 0.6f); wait(0.1f)
             val got = pinch(h); if (got != Grab.Pull) { note("at ${name(a)} the pinch takes ${got.name.lowercase()}, not a rope${run.basket?.let { b -> ", basket handle %.0f mm away".format(b.handle.to(at[h]) * 1000) } ?: ""}${run.ropes.firstOrNull { it.held }?.let { ", holds rope " + name(it.a) + " to " + name(it.b) } ?: ""}, %.0f mm from the anchor".format(at[h].to(a.at) * 1000)); wait(0.3f); open(h); return false }
@@ -136,7 +141,7 @@ internal open class Bot(val run: Run, protected val hands: Hands, private val st
         note("player takes a rope back: ${name(q.a)} to ${name(q.b)}"); 
         // An anchor in line with the middle of the rope wins the pinch: then another part of the rope.
         for (t in listOf(.5f, .3f, .7f)) {
-            aim = q.at(t); wait(0.35f); if (!gaze) go(1, q.at(t)); val got = pinch(1); frame(); if (got == Grab.Hold) break
+            aim = q.at(t); wait(0.35f); lights { lit(Target.Rope, q.id) }; if (!gaze) go(1, q.at(t)); val got = pinch(1); frame(); if (got == Grab.Hold) break
             val p = run.pull; fun off(x: P3): Float { val u = (x - eye).unit(); val v = look.unit(); return Math.toDegrees(kotlin.math.acos((u.x * v.x + u.y * v.y + u.z * v.z).coerceIn(-1f, 1f)).toDouble()).toFloat() }
             note("at the rope ${name(q.a)} to ${name(q.b)} (at $t) the pinch takes ${got.name.lowercase()}" + (p?.let { ": a rope from ${name(it.from)}, by ${if (it.far) "gaze" else "hand"}; that ledge is %.1f degrees off the look, the rope %.1f".format(off(it.from.at), (0..20).minOf { k -> off(q.at(k / 20f)) }) } ?: "")); if (t != .7f) { open(1); frame() }
         }
@@ -146,7 +151,7 @@ internal open class Bot(val run: Run, protected val hands: Hands, private val st
     // ---- the palm ----
 
     protected fun beside(a: Anchor) = a.at + P3(eye.x - a.at.x, 0f, eye.z - a.at.z).unit() * 0.085f
-    protected fun tap(a: Anchor) { aim = a.at; wait(0.35f); pinch(1); wait(0.15f); open(1); frame() }
+    protected fun tap(a: Anchor) { aim = a.at; wait(0.35f); lights { lit(Target.Anchor, a.id) }; pinch(1); wait(0.15f); open(1); frame() }
     /** They step on at [a] and off at [b]. The clumsy do not wait for all of them. */
     private fun carry(a: Anchor, b: Anchor): Boolean {
         val h = if (a.at.x < foot.x - 0.12f) 0 else 1; val on = { run.palm?.aboard ?: 0 }; val pace = if (skill == Skill.clumsy) 0.40f else 0.24f
@@ -175,7 +180,7 @@ internal open class Bot(val run: Run, protected val hands: Hands, private val st
         val b = run.basket ?: return false; if (!asked && !level.legs[run.leg].basket || b.up >= 1f) return false
         note("player hauls the basket (%.0f%%)".format(b.up * 100)); var h = 1; var n = 0; val up = b.up
         while ((run.basket?.up ?: 1f) < 1f && n++ < 14 && run.result == null) {
-            val k = run.basket!!.handle; aim = k; wait(if (n == 1) 0.35f else 0.05f); if (!gaze) go(h, k + off() * 0.4f, 0.9f)
+            val k = run.basket!!.handle; aim = k; wait(if (n == 1) 0.35f else 0.05f); lights { lit(Target.Basket) }; if (!gaze) go(h, k + off() * 0.4f, 0.9f)
             pinch(h); frame(); go(h, at[h] + P3(0f, -0.26f, 0.03f), if (skill == Skill.clumsy) 0.8f else 0.5f)
             // The other hand takes hold before this one lets go; the clumsy let go first.
             val o = 1 - h; if (skill != Skill.clumsy) { val k2 = run.basket?.handle ?: break; if (!gaze) go(o, k2, 1.2f); pinch(o); frame() }
@@ -194,16 +199,16 @@ internal open class Bot(val run: Run, protected val hands: Hands, private val st
         val f = run.climbers.firstOrNull { it.state == ClimberState.Fly && it.clock > skill.think * 0.4f }
         if (f != null && missed.none { it.first == f.id && it.second == run.leg }) {
             if (rnd.nextFloat() < skill.miss) { missed += f.id to run.leg; note("player misses ${who(f.id)}"); return }
-            aim = f.at; wait(0.25f); if (!gaze) go(0, f.at, 0.9f); pinch(0); wait(0.3f); open(0); frame(); if (!gaze) go(0, rest[0]); return
+            aim = f.at; wait(0.25f); lights { lit(Target.Climber, f.id) || f.state != ClimberState.Fly }; if (!gaze) go(0, f.at, 0.9f); pinch(0); wait(0.3f); open(0); frame(); if (!gaze) go(0, rest[0]); return
         }
         val c = run.climbers.firstOrNull { it.state == ClimberState.Dangle }
         if (c != null && skill != Skill.clumsy) {
-            aim = c.at; wait(0.35f); if (!gaze) go(1, c.at)
+            aim = c.at; wait(0.35f); lights { lit(Target.Climber, c.id) || c.state != ClimberState.Dangle }; if (!gaze) go(1, c.at)
             if (pinch(1) == Grab.Lift) go(1, at[1] + P3(0f, 0.05f, 0f)); open(1); if (!gaze) go(1, rest[1]) else at[1] = rest[1]; return
         }
         val r = run.ropes.firstOrNull { q -> !q.held && q.exposure > 0.05f && run.climbers.any { it.rope == q.id && it.state != ClimberState.Zip } }
         if (run.gust.stage != GustStage.None && r != null && skill == Skill.careful) {
-            aim = r.at(.5f); wait(0.25f); if (!gaze) go(1, r.at(.5f)); pinch(1); until(8f) { run.gust.stage == GustStage.None }; open(1); if (!gaze) go(1, rest[1]); return
+            aim = r.at(.5f); wait(0.25f); lights { lit(Target.Rope, r.id) || run.gust.stage == GustStage.None }; if (!gaze) go(1, r.at(.5f)); pinch(1); until(8f) { run.gust.stage == GustStage.None }; open(1); if (!gaze) go(1, rest[1]); return
         }
         val dark = run.climbers.firstOrNull { it.state == ClimberState.Freeze }
         // The carved hand has taken them up again though nobody asked: whoever sees it sends them back to the ledge.

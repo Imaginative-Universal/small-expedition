@@ -31,7 +31,7 @@ class Place(private val the: TheGame) : Chapter() {
         the.trip.rock(ctx.scope)
         // Under the game's root, not the chapter's: it outlives the chapter by a second.
         view = CampView(ctx, Entity().also { ctx.root.addChild(it) }).also { it.build(the.trip.level.sky, the.trip.level); it.heard = the.sounds::camp }
-        the.between.end()
+        the.between.end(); the.mountains.ahead(the.trip.id)
         Log.i(Kit.TAG, "place: the tent waits, expedition ${the.trip.id}, the room from ${the.surfaces.source}")
     }
 
@@ -39,9 +39,11 @@ class Place(private val the: TheGame) : Chapter() {
 
     override fun update(dt: Float) {
         placer.update(dt)
+        the.sounds.settling = placer.settling
         view.draw(placer.tent, placer.held, placer.hot, placer.offer, dt, game.fade, placed = placer.placed, camp = the.trip.level.camp,
             palm = placer.palm?.at, showPalm = placer.showPalm, settling = placer.settling,
-            normal = placer.palm?.normal ?: P3.UP, ahead = placer.palm?.ahead, right = placer.palm?.hand != 0, near = near())
+            normal = placer.palm?.normal ?: P3.UP, ahead = placer.palm?.ahead, right = placer.palm?.hand != 0, near = near(),
+            mark = placer.offer?.let(placer::campOf), nowhere = placer.nowhere)
         the.sounds.title(dt)
         if (!walled && placer.offer?.on == Base.Wall) {
             // A wall wants a rock of its own, up to a second's work: begun as soon as one is aimed at.
@@ -56,7 +58,7 @@ class Place(private val the: TheGame) : Chapter() {
                 else if (it !is kotlinx.coroutines.CancellationException) {
                     // The tent folds again, to be put down once more: never a camp that waits for ever.
                     Log.e(Kit.TAG, "place: no mountain", it)
-                    ctx.scope.launch { the.trip.passOver(); the.trip.think(); placer.lift(s); went = false }
+                    ctx.scope.launch { the.trip.passOver(); the.trip.think(); placer.lift(s); went = false; the.mountains.ahead(the.trip.id) }
                 }
             }
         }

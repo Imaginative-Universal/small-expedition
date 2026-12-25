@@ -124,8 +124,8 @@ class Tried(val who: Person, val took: Boolean, val ties: Int, val seconds: Floa
 private val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").let { it.isAccessible = true; it.get(null) as sun.misc.Unsafe }
 @Suppress("UNCHECKED_CAST") private fun <T> blank(c: Class<T>): T = unsafe.allocateInstance(c) as T
 
-/** [seed]'s first rope on [home] with its [rock]; [limit] seconds of trying. [story]: tell it line by line. */
-fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f, story: Boolean = false, tu: Tuning = Tuning(), near: Boolean = false): Tried {
+/** [seed]'s first rope on [home] with its [rock]; [limit] seconds of trying. [story]: tell it line by line. [raised]: everybody goes for the raised end of the rope, never for the ring or the coil. */
+fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f, story: Boolean = false, tu: Tuning = Tuning(), near: Boolean = false, raised: Boolean = false): Tried {
     val p = Person(seed, near); val told = ArrayList<String>(); val fps = 82f
     val eye0 = P3(0f, 1.06f + p.f(-0.08f, 0.12f), 0f)
     // Where the placer puts it, and where a hand does: near and far, on a table lower or higher than it would like.
@@ -249,7 +249,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         // The ring is 12 mm wide and stands on the anchor (tie_ring.sxm); the coil is three times that and lies beside it (PeakView, COIL_U
         // and COIL_V): some take hold of the rope they see, at least at first.
         val o0 = level.ledges.firstOrNull { it.key == from.key }?.out ?: P3(0f, 0f, 1f); val up = P3(0f, 0.007f, 0f)
-        val ring = from.at + (if (p.coil && why.size < 2 && run.coilOn === from) P3(o0.z * 0.062f - o0.x * 0.036f, 0.008f, -o0.x * 0.062f - o0.z * 0.036f) else up); val there = to.at + up
+        val ring = (if (raised) Grabber.raised(run, eye0) else null) ?: from.at + (if (p.coil && why.size < 2 && run.coilOn === from) P3(o0.z * 0.062f - o0.x * 0.036f, 0.008f, -o0.x * 0.062f - o0.z * 0.036f) else up); val there = to.at + up
         wants = true; goal = to
         took = null; tied = false; tiedTo = null; closedSeen = false; openedAt = -1f; met = true; broke = false; val sg = strange; val a0 = clock
         say("attempt ${why.size + 1}: ${from.key} to ${to.key}, tips will be %.0f mm apart, noise %.1f mm".format(p.shut * 1000, p.noise * 1000))

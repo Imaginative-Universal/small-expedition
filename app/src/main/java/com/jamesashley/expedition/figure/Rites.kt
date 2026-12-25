@@ -101,8 +101,9 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             // Hats would come off if they could: heads down, and something held before the chest.
             Deed.Bow -> {
                 val on = ramp(t, 0.1f + 0.14f * n, 0.8f + 0.14f * n); val up = if (id == Figure.ADA) ramp(t, 3.0f, 3.5f) else 0f; val breath = sin(t * 1.9f + n)
-                hip(-0.5f + 0.15f * breath); p[Pose.HIP_Z] = -2.2f * (on - up); trunk(0.74f * on - 0.70f * up); feet(2.4f, 0f, 0.1f); head(-0.60f * on + 0.94f * up, 0f, 0.05f * breath); p.hands(7.2f, 7.2f, 2.0f); p.hand(true, -1.2f, 8.8f, 8.6f, on); p.hand(false, 1.4f, 7.6f, 8.6f, on)
-                when (id) {
+                hip(-0.5f + 0.15f * breath); p[Pose.HIP_Z] = -2.2f * (on - up); trunk(0.52f * on - 0.48f * up); feet(2.4f, 0f, 0.1f); head(-0.48f * on + 0.94f * up, 0f, 0.05f * breath); p.hands(7.2f, 7.2f, 2.0f); p.hand(true, -1.2f, 8.8f, 8.6f, on); p.hand(false, 1.4f, 7.6f, 8.6f, on)
+                // A hand on each half, so that it is one ski once more.
+                if (n == 0) { val s = sin(t * 1.7f); p[Pose.HIP_Z] = 0f; p[Pose.LONG] = 1.1f * on; p.hand(true, 11.5f + 0.5f * s, 20.5f, 6.4f, on); p.hand(false, 14.5f + 0.8f * s, 35.0f, 4.0f, on); trunk(-0.02f, 0.05f * on, 0.12f * on); head(-0.30f * on + 0.55f * up, 0f, -0.14f * on) } else when (id) {
                     Figure.EVAN -> { p.hands(3.4f, 9.6f, 9.2f, on); box.lend(goggles, Toybox.RIGHT, 3.4f, 0.6f, 1.8f, 0f, 0f, on) }
                     Figure.CORA -> { val eye = span(t, 1.8f, 3.6f, 0.25f); p.hand(true, -3.6f + 0.5f * sin(t * 11f), 18.4f, 9.4f, eye); p[Pose.HIP] += 0.25f * sin(t * 17f) * eye }
                     Figure.BRAM -> { p.hand(true, -1.4f, 12.6f, 9.4f, on); p.hand(false, 9.8f, 13.4f, 3.4f, ramp(t, 1.5f, 2.0f)) } // an arm for whoever stands beside him
@@ -124,11 +125,12 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
                 }
             }
             // The kettle over it, a look under the lid of steam, and round it goes.
+            // Off the fire, up with it, and it boils. Tea!
             Deed.Kettle -> {
-                val over = ramp(t, 0.5f, 1.0f); val s = sin(t * 3.4f) * over; val glad = ramp(t, 2.9f, 3.2f)
-                hip(-1.6f * over, 0f, 0.5f * s); trunk(0.24f * over, 0.05f * s); p.foot(false, 4.0f, 0f, 1.6f, 0f, 0.3f); p.foot(true, -4.0f, 0f, -0.8f, 0f, 0.3f); p.hand(true, -5.4f, 8.6f, 7.6f); p.hand(true, -1.2f + 0.7f * s, 15.6f, 13.4f, over); p.hand(false, 6.8f, 7.6f, 3.4f); p.hand(false, 3.0f, 14.6f + 1.2f * sin(t * 11f), 10.4f, span(t, 1.7f, 2.8f)); head(-0.10f + 0.3f * glad, 0f, 0.12f * s); p.hand(false, 11.6f, 23f + 1.4f * sin(t * 9f), 2f, glad)
-                box.put(toys.kettle, Toybox.RIGHT, 0f, -5.4f, 0.8f, 0f, 0f, 0.10f * s, ramp(t, 0.1f, 0.4f))
-                for (k in 0..2) { val u = ((t - 1.6f) * 0.8f + k / 3f) % 1f; if (t > 2.2f) box.put(toys.ball, Toybox.RIGHT, 3.6f + 1.6f * sin(u * 5f + k), -1f + 15f * u, 0.8f, 0f, 0f, 0f, 1.5f * sin(u * PI.toFloat())) }
+                val low = ramp(t, -0.2f, 0.15f) * (1f - ramp(t, 0.35f, 0.7f)); val up = ramp(t, 0.35f, 0.75f) * (1f - ramp(t, 3.7f, 4.0f)); val s = sin(t * 4.2f) * up; hip(-3.6f * low + 0.3f * up, 0f, 0.6f * s); trunk(0.6f * low - 0.06f * up, 0.05f * s); feet(3.4f, 0f, 0.3f); p[Pose.LONG] = 0.8f * up
+                p.hands(5.4f, 7.0f, 9.0f); p.hands(4.4f, 4.6f, 12.4f, low); p.hand(false, 6.2f + 1.0f * s, 29.5f, 3.0f, up); p.hand(true, -6.2f + 1.0f * s, 29.5f, 3.0f, up); head(0.22f * up - 0.2f * low, 0f, 0.10f * s)
+                val k = 2.3f * ramp(t, 0.1f, 0.4f) * (1f - ramp(t, 3.95f, 4.25f)); box.put(toys.kettle, Toybox.RIGHT, 6.2f, 5.6f, 0f, 0f, 0f, 0.10f * s, k)
+                for (i in 0..2) { val u = (t * 0.7f + i / 3f) % 1f; if (up > 0.9f) box.put(toys.ball, Toybox.RIGHT, 23f + 5f * u + 1.6f * sin(u * 5f + i), 9f + 17f * u, 0f, 0f, 0f, 0f, (1.6f + 2.4f * u) * sin(u * PI.toFloat())) }
             }
 
             // Seven. [n]: 0 is the one who was found, 1 at his left and 2 at his right hold him, the others jump; then they all sit down to tea.

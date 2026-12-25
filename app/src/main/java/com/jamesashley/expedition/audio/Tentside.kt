@@ -1,6 +1,10 @@
 package com.jamesashley.expedition.audio
 
 import com.jamesashley.expedition.sim.P3
+import kotlin.math.pow
+
+/** One breath of the snow that swells, seconds: view/Swell.kt. */
+internal const val BREATH = 1.9f
 
 /** The six round the folded tent, before there is a mountain (figure/Crew.kt). Read once a frame, after they have moved. */
 internal interface Camp {
@@ -35,11 +39,13 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
     private val due = Array(32) { Due() }
     private var clock = 0f; private var there = false; private var held = false; private var set = false; private var lift = -1f; private var tries = 0; private var voicesAt = 0f; private var carriedAt = 0f; private var turn = 0; private var inside = false; private var cold = 0f
     private var rides = false; private var clings = false; private var calledAt = 0f; private var holds = false; private var squealed = 0f; private var laughs = 0; private var landing = 0f
+    /** Seconds since the tent has landed, until the mountain comes; below 0 else. As long as that the snow behind it swells ([Snd.DRIFT]), and if it takes long something is on its way, step by step ([Snd.BUD]). */
+    var waits = -1f; private set; private var step = 0; private var stepAt = 0f
     /** 0..1: how far the music should stand back. */
     var hush = 0f; private set
 
     /** Another tent, or the same folded once more: they will greet again. */
-    fun reset() { forget(); there = false; held = false; set = false; lift = -1f; tries = 0; clock = 0f; voicesAt = 0f; rides = false; clings = false; calledAt = 0f; holds = false; squealed = 0f; landing = 0f; hush = 0f }
+    fun reset() { forget(); there = false; held = false; set = false; lift = -1f; tries = 0; clock = 0f; voicesAt = 0f; rides = false; clings = false; calledAt = 0f; holds = false; squealed = 0f; landing = 0f; hush = 0f; waits = -1f }
 
     fun step(dt: Float, c: Camp) {
         clock += dt
@@ -55,15 +61,26 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
         if (!carried && !down && c.calls >= 0f && clock >= calledAt) { calledAt = clock + CALLS; forget(); soon(0.12f, Snd.HITHER, DOT, 1f, 1f); soon(2.9f, Word.HELLO.by(BRAM), BRAM, 1f, 0.7f) }
         if (c.aboard && !down) aboard(c)
         else if (carried && clock >= carriedAt) { carriedAt = clock + CARRIED; when (turn++ % 3) { 0 -> soon(0f, Word.WORRY.by(BRAM), BRAM, 1f, 0.7f); 1 -> soon(0f, Word.WHOOP.by(DOT), DOT, 1f, 0.5f); else -> soon(0f, Word.JOY.by(FITZ), FITZ, 1f, 0.7f) } }
-        hush = if (holds || down && c.down < STANDS) 1f else 0f
+        if (down && !inside && !c.boo && c.down >= HOP) promise(dt) else { waits = -1f; step = 0 }
+        hush = if (holds || down && c.down < STANDS || waits >= FIRST_BUD) 1f else 0f
         if (!carried && !down && c.calls < 0f && c.lift >= 0f && lift < 0f) heave()
         if (down && !inside) {
-            if (c.boo) { inside = true; soon(0f, Snd.GASP, DOT, 1f, 1f); for (i in 0 until 6) soon(LEAPT + 0.05f * i, Snd.STEP, IN[i], 1.1f, 1f) }
+            if (c.boo) { inside = true; forget(); soon(0f, Snd.GASP, DOT, 1f, 1f); for (i in 0 until 6) soon(LEAPT + 0.05f * i, Snd.STEP, IN[i], 1.1f, 1f) }
             else if (c.stays) { cold += dt; if (cold - dt < SHIVERS && cold >= SHIVERS) soon(0f, Snd.CHATTER, EVAN, 1f, 0.8f) }
             else if (c.down >= GO_IN) { inside = true; for (i in 0 until 6) soon(0.05f + 0.10f * i, Snd.STEP, IN[i], 1f, 1f) }
         }
         held = carried; set = down; lift = c.lift
         for (d in due) if (d.at >= 0f && clock >= d.at) { d.at = -1f; val p = c.at(d.who) ?: continue; say(d.snd, p, d.rate, d.gain) }
+    }
+
+    /** Up the chord that wants to go home, D E F# A C, and then to and fro on its last two, once as the snow breathes in and once as it breathes out, for as long as it takes: the mountain comes up in G ([Snd.RISE]). */
+    private fun promise(dt: Float) {
+        waits = if (waits < 0f) 0f else waits + dt
+        if (step == 0) stepAt = FIRST_BUD
+        if (waits < stepAt) return
+        val k = if (step < CHORD.size) step else CHORD.size - 1 - (step - CHORD.size + 1) % 2
+        soon(0f, Snd.BUD, ADA, 2f.pow(CHORD[k] / 12f), if (step < CHORD.size) 0.6f + 0.1f * step else 0.6f)
+        step++; stepAt += if (step < CHORD.size) BREATH / 4 else BREATH / 2
     }
 
     /** The times are those of Crew.up: it trembles from 0.6 s, comes up at 1.5 and drops at 2.05. */
@@ -106,7 +123,7 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
         forget(); inside = false; cold = 0f; holds = false
         if (hops) for (i in 0 until 6) { soon(0.035f * i, Snd.SKIN, i, 1.2f * SMALL[i], 0.5f); soon(0.42f + 0.03f * i, Snd.STEP, i, SMALL[i], 1f) }
         soon(if (hops) 0.36f else 0f, Snd.PUFF, DOT, 1f, 1f); soon(0.38f, Snd.KNOCK, BRAM, 1f, 0.7f); soon(0.58f, Snd.KNOCK, FITZ, 1.12f, 0.7f); soon(0.44f, Snd.POLES, CORA, 1f, 0.9f); soon(0.68f, Snd.CANVAS, ADA, 1f, 1f)
-        for (i in 0 until 6) { soon(0.80f + 0.09f * i, Word.JOY.by(IN[i]), IN[i], 1f, 0.9f) }
+        for (i in 0 until 6) { soon(0.80f + 0.17f * i, Word.JOY.by(IN[i]), IN[i], 1f, 0.9f) }
     }
 
     private fun soon(wait: Float, snd: Sound, who: Int, rate: Float, gain: Float) { for (d in due) if (d.at < 0f) { d.at = clock + wait; d.snd = snd; d.who = who; d.rate = rate; d.gain = gain; return } }
@@ -119,9 +136,10 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
         /** They go in (Crew.IN_AT); the leap before they run (Crew.BOO); so long out there, and teeth begin to chatter. */
         const val GO_IN = 1.55f; const val LEAPT = 0.27f; const val SHIVERS = 1.6f
         /** Between two calls for the hand; two squeals; the tent stands, and the music may come back. */
-        const val CALLS = 9f; const val SQUEALS = 3f; const val STANDS = 0.68f; /** All six are on the hand. */ const val LANDED = 0.75f
+        const val CALLS = 9f; const val SQUEALS = 3f; const val STANDS = 0.68f; /** The tent lands (CampView.HOP); is the mountain not there so long after that, the bells begin. */ const val HOP = 0.40f; const val FIRST_BUD = 0.78f; /** All six are on the hand. */ const val LANDED = 0.75f
         /** By climber: the turn in which they jump (Crew.ORDER), and how light they are. */
         val LEAPS = intArrayOf(2, 1, 3, 0, 5, 4); val SMALL = floatArrayOf(1f, 0.82f, 1.06f, 1.28f, 0.95f, 1.02f)
+        val CHORD = intArrayOf(0, 2, 4, 7, 10)
         val GREETS = intArrayOf(5, 0, 4, 2); val IN = intArrayOf(3, 1, 0, 2, 5, 4)
     }
 }

@@ -7,7 +7,7 @@ import java.io.RandomAccessFile
  * The version of the recipe: a checksum of all samples of all [SOUNDS]. Sounds kept by an app with another one are thrown away.
  * SoundTest fails when a sound has changed and this has not, and says the new value.
  */
-internal const val RECIPE = 0xeb74ebeb.toInt()
+internal const val RECIPE = 0x721e5d8a
 
 /**
  * The finished sounds as WAV files in the app's cache, so that only the first launch has to make them. A file is written beside its

@@ -48,9 +48,9 @@ internal class Guise(val a: Mark?, val b: Mark? = null) {
         }
         /**
          * Free Climb's: from one mountain to the next the seed goes up by one, so fifteen in a row are fifteen different ones; none is
-         * one of the eight, and no two neighbours share a mark. A new player's first mountain is number 2 of them.
+         * one of the eight, and no two neighbours share a mark. A new player's first mountain is number 2 of them: the arch, the most surprising.
          */
-        val ROUND = listOf(Guise(Mark.Arch, Mark.Roof), Guise(Mark.Towers, Mark.Gorge), Guise(Mark.Balance), Guise(Mark.Hook, Mark.Hook), Guise(Mark.Roof, Mark.Towers), Guise(Mark.Arch), Guise(Mark.Gorge, Mark.Hook), Guise(Mark.Stairs),
+        val ROUND = listOf(Guise(Mark.Arch, Mark.Roof), Guise(Mark.Towers, Mark.Gorge), Guise(Mark.Arch), Guise(Mark.Hook, Mark.Hook), Guise(Mark.Roof, Mark.Towers), Guise(Mark.Balance), Guise(Mark.Gorge, Mark.Hook), Guise(Mark.Stairs),
             Guise(Mark.Burst, Mark.Towers), Guise(Mark.Roof, Mark.Roof), Guise(Mark.Balance, Mark.Gorge), Guise(Mark.Hook, Mark.Burst), Guise(Mark.Arch, Mark.Towers), Guise(Mark.Stairs, Mark.Hook), Guise(Mark.Balance, Mark.Burst))
     }
 }
@@ -58,6 +58,8 @@ internal class Guise(val a: Mark?, val b: Mark? = null) {
 /** Builds the blocks of a [guise]. Its random numbers are its own: nothing else of the mountain changes with it. */
 internal class Marks(private val level: Level, guise: Guise, private val shelves: List<Shelf>, private val airy: (P3, Float) -> Boolean) {
     private val mark = guise.a
+    /** Nothing of a mark stands higher: from the seat the goal's flag tops the mountain. */
+    private val lid = Shape.lid(level)
     private val rnd = Random(level.seed * 7919L + 4242)
     private fun r(a: Float, b: Float) = a + (b - a) * rnd.nextFloat()
     val blocks = ArrayList<Block>()
@@ -75,7 +77,7 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
     /** Every rope a player could think of here, on the way or not: between any two ledges less than 45 cm apart. */
     private val ropes: List<List<P3>> by lazy { val l = level.ledges; l.indices.flatMap { i -> (i + 1 until l.size).filter { l[it].at.to(l[i].at) < 0.45f }.map { j -> val c = level.rope(l[i].key, l[j].key); List(41) { c.at(it / 40f) } } } }
 
-    private fun make(mark: Mark?) { when (mark) { null -> {}; Mark.Saw -> saw(); Mark.Fall -> fall(); Mark.Gorge -> gorge(); Mark.Towers -> towers(); Mark.Roof -> roof(); Mark.Hook -> hook(); Mark.Burst -> burst(); Mark.Arch -> arch(); Mark.Balance -> balance(); Mark.Stairs -> stairs() } }
+    private fun make(mark: Mark?) { when (mark) { null -> {}; Mark.Saw -> saw(); Mark.Fall -> fall(); Mark.Gorge -> gorge(); Mark.Towers -> towers(); Mark.Roof -> roof(); Mark.Hook -> if (level.id == 0) hook() else worn(1f, 1f, 0f, 0f) { hook() }; Mark.Burst -> burst(); Mark.Arch -> arch(); Mark.Balance -> balance(); Mark.Stairs -> stairs() } }
     init {
         val b = guise.b
         if (level.id != 0 || mark == null) make(mark)
@@ -86,22 +88,23 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
         else { val mid = r(-0.03f, 0.03f); worn(r(0.56f, 0.64f), r(0.86f, 1.04f), mid - 0.205f, mid) { make(mark) }; worn(-r(0.56f, 0.64f), r(0.86f, 1.04f), mid + 0.205f, mid, 1f) { make(b) } }
     }
 
-    /** What [go] builds, [sx] times as wide (less than 0: turned round), [sy] times as high and [dx] further right; its air keeps to its own [side] of [mid], when it has one. */
-    private fun worn(sx: Float, sy: Float, dx: Float, mid: Float, side: Float = -1f, go: () -> Unit) {
+    /** What [go] builds, [sx] times as wide (less than 0: turned round), [high] times as high, or as high as the flag lets it, and [dx] further right; its air keeps to its own [side] of [mid], when it has one. */
+    private fun worn(sx: Float, high: Float, dx: Float, mid: Float, side: Float = -1f, go: () -> Unit) {
         val nb = blocks.size; val nv = voids.size; val nw = wedged.size; val nt = tips.size; go()
-        fun turned(b: Block, air: Boolean): Block {
+        fun turned(b: Block, sy: Float, air: Boolean): Block {
             val c = Cut(); val p = b.p
             for (i in p.indices step Block.STEP) c.plane(p[i] / sx, p[i + 1] / sy, p[i + 2], p[i + 3] + p[i] * dx / sx, p[i + 4])
             if (air && dx != 0f) c.plane(-side, 0f, 0f, -side * mid)
             return c.block(b.rough, b.kind)
         }
-        for (i in nb until blocks.size) blocks[i] = turned(blocks[i], false); for (i in nv until voids.size) voids[i] = turned(voids[i], true); for (i in nw until wedged.size) wedged[i] = turned(wedged[i], false)
+        val top = (nt until tips.size).maxOfOrNull { tips[it].y } ?: 0f; val sy = min(high, (lid - 0.008f) / max(top, 0.01f))
+        for (i in nb until blocks.size) blocks[i] = turned(blocks[i], sy, false); for (i in nv until voids.size) voids[i] = turned(voids[i], sy, true); for (i in nw until wedged.size) wedged[i] = turned(wedged[i], sy, false)
         for (i in nt until tips.size) tips[i] = P3(tips[i].x * sx + dx, tips[i].y * sy, tips[i].z)
     }
 
 
     private fun saw() {
-        val high = floatArrayOf(0.590f, 0.640f, 0.685f, 0.725f, 0.765f, 0.815f, 0.700f); val n = high.size; val w = 0.122f; val x0 = -0.425f
+        val high = floatArrayOf(0.535f, 0.560f, 0.585f, 0.608f, 0.630f, 0.650f, 0.575f); val n = high.size; val w = 0.122f; val x0 = -0.425f
         for (i in 0 until n) {
             val tip = P3(x0 + (i + 0.80f) * w + r(-0.010f, 0.010f), high[i] + r(-0.012f, 0.012f), -0.125f + r(-0.018f, 0.018f)); tips += tip
             val c = Cut(); val thin = r(0.13f, 0.17f); val skew = r(-0.08f, 0.08f); val q = r(0.80f, 0.90f)
@@ -114,7 +117,7 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
             beaks += tip to P3(q, 1f, 0f).unit() * -1f
         }
         // The body under the teeth, in three lengths that do not quite line up.
-        for ((a, b, h) in listOf(Triple(-0.41f, -0.12f, 0.50f), Triple(-0.17f, 0.20f, 0.60f), Triple(0.13f, 0.42f, 0.53f))) {
+        for ((a, b, h) in listOf(Triple(-0.41f, -0.12f, 0.385f), Triple(-0.17f, 0.20f, 0.430f), Triple(0.13f, 0.42f, 0.420f))) {
             val c = Cut(); val m = P3((a + b) / 2, h, -0.125f + r(-0.012f, 0.012f)); val s = r(-0.08f, 0.08f)
             c.through(P3(s, r(0.20f, 0.28f), 1f), m + P3(0f, 0f, 0.020f), 0.4f); c.through(P3(s, r(0.20f, 0.28f), -1f), m - P3(0f, 0f, 0.020f))
             c.through(P3(-1f, r(0.10f, 0.18f), 0f), P3(a, h, 0f)); c.through(P3(1f, r(0.10f, 0.18f), 0f), P3(b, h, 0f)); c.through(P3(-1f, 0.9f, 0f), P3(a + 0.05f, h, 0f)); c.through(P3(1f, 0.9f, 0f), P3(b - 0.05f, h, 0f)); c.through(P3(r(-0.15f, 0.15f), 1f, 0f), m, 0.6f)
@@ -130,7 +133,7 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
         val n = 9
         for ((row, z) in floatArrayOf(-0.085f, -0.030f, 0.028f).withIndex()) for (i in 0 until n) {
             val u = (i - (n - 1) / 2f) / ((n - 1) / 2f); val x = 0.165f * u + (if (row % 2 == 1) 0.018f else 0f) + r(-0.005f, 0.005f)
-            val h = floatArrayOf(0.775f, 0.56f, 0.40f)[row] - floatArrayOf(0.10f, 0.10f, 0.08f)[row] * abs(u) + (if (i % 2 == 0) 0.020f else -0.020f) + r(-0.014f, 0.014f)
+            val h = floatArrayOf(0.618f, 0.50f, 0.37f)[row] - floatArrayOf(0.115f, 0.12f, 0.08f)[row] * abs(u) + (if (i % 2 == 0) 0.020f else -0.020f) + r(-0.014f, 0.014f)
             pipe(P3(x, h, z + r(-0.006f, 0.006f)), r(0.021f, 0.027f))
         }
         // And under every ledge of ice the fall comes down in front as well, to the snow, but for the ways of ropes.
@@ -140,7 +143,7 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
             if (y <= 0.01f) pipe(at, rad)
         }
         // Rock behind them holds them up.
-        val c = Cut(); val m = P3(0f, 0.60f, -0.10f); c.through(P3(0f, 0.16f, 1f), m); c.through(P3(1f, 0.30f, 0f), m + P3(0.10f, 0f, 0f)); c.through(P3(-1f, 0.30f, 0f), m - P3(0.10f, 0f, 0f)); c.through(P3(0.1f, 1f, 0f), m, 0.5f); c.plane(0f, 0f, -1f, Shape.BACK); blocks += c.block()
+        val c = Cut(); val m = P3(0f, 0.51f, -0.10f); c.through(P3(0f, 0.16f, 1f), m); c.through(P3(1f, 0.30f, 0f), m + P3(0.10f, 0f, 0f)); c.through(P3(-1f, 0.30f, 0f), m - P3(0.10f, 0f, 0f)); c.through(P3(0.1f, 1f, 0f), m, 0.5f); c.plane(0f, 0f, -1f, Shape.BACK); blocks += c.block()
     }
     /** One column, six-sided, a little wider at the foot, its top broken off aslant. */
     private fun pipe(want: P3, rad: Float) {
@@ -190,7 +193,7 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
     private fun gorge() {
         // Both halves were one mountain once: the same beds with the same slope, worn away in steps to the outside; behind the goal the highest is left.
         beds(0.485f, { y -> if (y < 0.12f) -0.52f else if (y < 0.26f) -0.485f else if (y < 0.40f) -0.45f else -0.405f }, { -0.10f })
-        beds(0.755f, { -0.20f }, { y -> if (y < 0.20f) 0.43f else if (y < 0.36f) 0.40f else if (y < 0.47f) 0.355f else if (y < 0.60f) 0.215f else 0.085f })
+        beds(0.685f, { -0.20f }, { y -> if (y < 0.20f) 0.43f else if (y < 0.36f) 0.40f else if (y < 0.47f) 0.355f else if (y < 0.60f) 0.215f else 0.085f })
         // The gorge: down to a thin line above the snow, in bends, along the player's line of sight.
         val ys = floatArrayOf(0.045f, 0.19f, 0.33f, 0.47f, 0.80f); val mid = floatArrayOf(-0.170f, -0.148f, -0.188f, -0.158f, -0.170f); val half = floatArrayOf(0.012f, 0.019f, 0.027f, 0.040f, 0.066f); val z = -0.05f; val sight = -0.176f
         for (i in 0 until ys.size - 1) {
@@ -214,7 +217,7 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
     }
 
     private fun towers() {
-        tower(-0.325f, 0.000f, 0.105f, 0.625f, 0.165f, 0.012f); tower(0.205f, -0.070f, 0.110f, 0.520f, 0.095f, 0.022f)
+        tower(-0.325f, 0.000f, 0.105f, 0.545f, 0.105f, 0.012f); tower(0.205f, -0.070f, 0.110f, 0.480f, 0.085f, 0.022f)
         // The goal is on the left one: that is the higher by far.
         // One low saddle joins them at the foot.
         cliff(-0.30f, 0.24f, 0.200f, -0.16f, 0.05f, 0.35f, 0.10f)
@@ -258,11 +261,11 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
             tips += top; tips += top - d * 0.12f
         }
         // The needle stands right behind the goal, and nothing is near as high.
-        shard(-0.205f, -25f, 0.520f, 0.085f, 0.024f, -0.050f, 0.048f, 0.060f)
-        shard(-0.145f, -8.5f, 0.800f, 0.120f, 0.034f, -0.105f, 0.060f, 0.100f)
-        shard(0.060f, 6f, 0.520f, 0.078f, 0.026f, -0.120f, 0.050f, -0.060f)
-        shard(0.125f, 17f, 0.660f, 0.092f, 0.028f, -0.085f, 0.050f, -0.085f)
-        shard(0.180f, 34f, 0.560f, 0.080f, 0.024f, -0.110f, 0.045f, -0.060f)
+        shard(-0.205f, -27f, 0.480f, 0.085f, 0.024f, -0.050f, 0.048f, 0.060f)
+        shard(-0.150f, -8.5f, 0.672f, 0.110f, 0.036f, -0.105f, 0.055f, 0.125f)
+        shard(0.060f, 6f, 0.450f, 0.078f, 0.026f, -0.120f, 0.050f, -0.060f)
+        shard(0.125f, 17f, 0.590f, 0.092f, 0.028f, -0.085f, 0.050f, -0.085f)
+        shard(0.180f, 36f, 0.540f, 0.080f, 0.024f, -0.110f, 0.045f, -0.060f)
         // The root they all burst from.
         slab(listOf(P3(-0.36f, 0f, 0f), P3(-0.31f, 0.26f, 0f), P3(-0.20f, 0.36f, 0f), P3(-0.04f, 0.31f, 0f), P3(0.02f, 0f, 0f)), 0.030f, -0.18f, 1f); slab(listOf(P3(-0.10f, 0f, 0f), P3(-0.08f, 0.30f, 0f), P3(0.20f, 0.38f, 0f), P3(0.33f, 0.24f, 0f), P3(0.37f, 0f, 0f)), 0.010f, -0.19f, 1f)
         // The cleft: sky between the needle and the rest.
@@ -292,12 +295,12 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
 
     private fun roof() {
         // The wall, sheer from the snow to the top.
-        cliff(-0.215f, 0.40f, 0.655f, -0.22f, -0.045f, 0.03f, 0.01f, 0.09f)
+        cliff(-0.215f, 0.40f, 0.560f, -0.22f, -0.045f, 0.03f, 0.01f, 0.09f)
         // A real peak stands on it, right behind the flag.
-        tower(0.030f, -0.135f, 0.115f, 0.645f, 0.225f, 0.004f)
+        tower(0.030f, -0.135f, 0.115f, 0.560f, 0.122f, 0.004f)
         // The roof: thick where it leaves the wall, its underside rising outward to a blunt prow.
-        val c = Cut(); c.through(P3(0.09f, 1f, 0f), P3(-0.30f, 0.690f, -0.10f), 0.8f); c.through(P3(-0.42f, -1f, 0f), P3(-0.215f, 0.360f, 0f)); c.through(P3(-1f, 0.22f, 0.25f), P3(-0.505f, 0.66f, -0.05f)); c.plane(1f, 0f, 0f, -0.05f)
-        c.through(P3(-0.16f, 0.08f, 1f), P3(-0.215f, 0.66f, -0.040f)); c.through(P3(-0.15f, 0f, -1f), P3(-0.30f, 0.66f, -0.205f)); blocks += c.block(0.6f); tips += P3(-0.47f, 0.67f, -0.10f); tips += P3(-0.32f, 0.67f, -0.10f)
+        val c = Cut(); c.through(P3(0.09f, 1f, 0f), P3(-0.30f, 0.625f, -0.10f), 0.8f); c.through(P3(-0.42f, -1f, 0f), P3(-0.215f, 0.360f, 0f)); c.through(P3(-1f, 0.22f, 0.25f), P3(-0.505f, 0.66f, -0.05f)); c.plane(1f, 0f, 0f, -0.05f)
+        c.through(P3(-0.16f, 0.08f, 1f), P3(-0.215f, 0.66f, -0.040f)); c.through(P3(-0.15f, 0f, -1f), P3(-0.30f, 0.66f, -0.205f)); blocks += c.block(0.6f); tips += P3(-0.47f, 0.610f, -0.10f); tips += P3(-0.32f, 0.610f, -0.10f)
         // Under it, beside the wall, there is only sky.
         val v = Cut(); v.through(P3(1f, 0f, 0f), P3(-0.225f, 0f, 0f)); v.through(P3(0.42f, 1f, 0f), P3(-0.225f, 0.350f, 0f)); v.plane(0f, -1f, 0f, -0.115f); v.plane(0f, 0f, 1f, 0.30f); voids += v.block()
     }

@@ -299,6 +299,30 @@ class DirectorTest {
         }
     }
 
+    /** Not ready yet: snow gathers and something comes nearer step by step; with the mountain it stops. A mountain that is ready is not waited for. */
+    @Test fun the_wait_for_the_mountain_promises_something() {
+        for (late in listOf(false, true)) {
+            val band = Desk(); val b = Book(); val d = Director(b, Head, band) {}
+            val c = object : Camp { override var lift = -1f; override var held = false; override var down = 0f; override var stays = false; override var boo = false; override fun at(who: Int) = P3(0.1f * who - 0.3f, 0f, -0.5f) }
+            fun wait(seconds: Float) { repeat((seconds * 60).toInt()) { c.down += DT; c.stays = c.down >= 1.5f; d.title(DT); d.camp(DT, c, false) } }
+            wait(if (late) 6f else 0.9f); val buds = b.all.filter { it.sound === Snd.BUD }
+            if (late) { assertTrue("${buds.size}", buds.size in 6..9); assertTrue("up", buds.take(5).zipWithNext().all { (x, y) -> y.rate > x.rate }); assertNotNull(b[Snd.DRIFT]); assertTrue("the band waits: ${band.level}", band.level < 0.5f) }
+            c.boo = true; val n = b.all.size; wait(2f); assertEquals(0, b.all.drop(n).count { it.sound === Snd.BUD }); if (!late) assertTrue(buds.isEmpty()); assertFalse("the snow is still", b[Snd.DRIFT]!!.on)
+            assertEquals("nobody cheers into the gasp", 0, b.all.drop(n).count { it.sound.label.startsWith("joy") })
+        }
+    }
+
+    @Test fun the_stamp_is_heard_once_it_lands() { director.stamped(); assertNotNull(book[Snd.SEAL]) }
+
+    /** What tires: the same boot again and again, everybody at once. */
+    @Test fun a_crowd_is_thinned() {
+        val r = Fake(); val b = Book(); val d = Director(b, Head, Still) {}; d.climb(r, emptyList(), DT); var n = b.takes.size; fun fresh(of: (Sound) -> Boolean) = b.takes.drop(n).filter(of)
+        repeat(6) { d.climb(r, listOf(Event.SteppedOn(P3.ZERO, it)), DT) }; assertEquals("six at once clip in once", 1, fresh { it.of === Snd.SNAP }.size)
+        n = b.takes.size; repeat(12) { d.climb(r, listOf(Event.SteppedOn(P3.ZERO, 1)), DT); repeat(40) { d.climb(r, emptyList(), DT) } }
+        val clips = fresh { it.of === Snd.SNAP }; assertTrue("${clips.size}", clips.size > 8); assertTrue("none of the last three again", clips.windowed(4).all { it.toSet().size == 4 })
+        n = b.takes.size; d.climb(r, (0..5).map { Event.Rescued(P3.ZERO, it) }, DT); assertEquals("three voices, no more", 3, fresh { it.of.label.startsWith("thanks") }.size)
+    }
+
     @Test fun the_card_lets_the_last_bars_end_or_cuts_them_short() {
         for (early in listOf(true, false)) {
             val band = Desk(); val b = Book(); val r = Fake(); val show = Play(); val d = Director(b, Head, band) {}; d.climb(r, emptyList(), DT, show); r.result = won; show.scene = 3; show.sceneT = 0f; d.climb(r, emptyList(), DT, show)

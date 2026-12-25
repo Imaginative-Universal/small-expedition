@@ -53,8 +53,6 @@ class CardRopesTest {
     private fun sight(e: End, pos: FloatArray, eye: P3, all: Boolean) =
         Sight(pos, FOOT, 0f, eye, e.level.ledges.map { it.at }, if (all) CardSpot.strung(e.run, eye) else emptyList())
     private fun underFoot(c: P3) = c.y - h / 2 < FOOT.y - 0.001f
-    /** As the game did it until now: from the ledges and peaks alone, as nothing gave Boards the drawn rock. */
-    private fun before(e: End, eye: P3, side: Float) = CardSpot.find(Sight(FloatArray(0), FOOT, 0f, eye, e.level.ledges.map { it.at } + e.level.peaks.map { it.tip }), w, h, e.top, CardSpot.guard(e.party, e.top), side)
     private fun after(e: End, pos: FloatArray, eye: P3, side: Float) = CardSpot.card(sight(e, pos, eye, true), w, h, e.top, CardSpot.guard(e.party, e.top), side, FOOT.y)
 
     /** Whether [p], a thing [r] round, is between the eye and the card at [c]. */
@@ -112,8 +110,13 @@ class CardRopesTest {
         }
     }
 
+    /**
+     * Turned up to 35 degrees either way from the player, from 0.63 m (the nearest a camp chosen by the hand can be) and 0.90 m.
+     * A mountain turned one way is the same as an unturned one with the eye gone round its foot the other way, so the eye moves here.
+     */
     @Test fun test_nothing_is_before_the_result_card() {
-        val free = System.getenv("FREE")?.toInt() ?: 200; val was = Tally(); val now = Tally(); val stuck = ConcurrentLinkedQueue<String>(); val bad = ConcurrentLinkedQueue<String>()
+        val free = System.getenv("FREE")?.toInt() ?: 200; val turns = intArrayOf(-35, -20, 0, 20, 35)
+        val all = Tally(); val each = turns.associateWith { Tally() }; val near = Tally(); val stuck = ConcurrentLinkedQueue<String>(); val bad = ConcurrentLinkedQueue<String>()
         val pool = Executors.newFixedThreadPool(3); val broken = ConcurrentLinkedQueue<Throwable>()
         val jobs = Pages.all.map { p -> { p } } + (0 until free).map { i -> { Free.page(i, 1 + i % 10) } }
         val done = AtomicInteger()
@@ -122,19 +125,20 @@ class CardRopesTest {
             val goals = e.level.legs.mapTo(HashSet()) { it.goal }; val under = (e.page.level.ledges.filter { it.key in goals }.maxOf { it.at.y } + 0.03f).coerceIn(0.45f, 0.72f)
             for (on in Base.entries) {
                 val pos = e.rock.mesh(on).pos
-                for (below in if (on == Base.Top) floatArrayOf(0.30f, 0.45f, 0.65f, 0.88f) else floatArrayOf(under)) for (d in floatArrayOf(0.68f, 0.90f, 1.10f)) for (aside in floatArrayOf(-0.15f, 0f, 0.15f)) for (side in floatArrayOf(1f, -1f)) {
-                    val eye = FOOT + P3(aside, below, d)
-                    look(now, e, pos, eye, after(e, pos, eye, side), bad, "${e.level.id}/${e.level.seed} $on below $below d $d aside $aside side $side")
-                    // The old place, a tenth as often: to say what has changed.
-                    if (aside == 0f) look(was, e, pos, eye, before(e, eye, side), null, "")
+                for (turned in turns) for (below in if (on == Base.Top) floatArrayOf(0.30f, 0.45f, 0.65f, 0.88f) else floatArrayOf(under)) for (d in floatArrayOf(0.63f, 0.90f)) for (aside in floatArrayOf(-0.15f, 0f, 0.15f)) for (side in floatArrayOf(1f, -1f)) {
+                    val z = if (d < 0.65f) sqrt(d * d - aside * aside) else d
+                    val yaw = atan2(aside, z) + Math.toRadians(turned.toDouble()).toFloat()
+                    val eye = FOOT + P3(cos(yaw) * aside - sin(yaw) * z, below, sin(yaw) * aside + cos(yaw) * z)
+                    val s = after(e, pos, eye, side); val name = "${e.level.id}/${e.level.seed} $on below $below d $d aside $aside turned $turned side $side"
+                    look(all, e, pos, eye, s, bad, name); look(each.getValue(turned), e, pos, eye, s, null, name); if (d < 0.65f) look(near, e, pos, eye, s, null, name)
                 }
             }
             done.incrementAndGet()
         } catch (t: Throwable) { broken += t } }
         pool.shutdown(); pool.awaitTermination(1, TimeUnit.HOURS); broken.firstOrNull()?.let { throw it }
         println("${done.get()} mountains climbed, ${stuck.size} not finished by the bot ${stuck.take(5)}")
-        println(was.line("before")); println(now.line("after")); bad.take(8).forEach { println("   $it") }
-        assertEquals("rope/other/rock/party/none", listOf(0, 0, 0, 0, 0), listOf(now.roped.get(), now.other.get(), now.rocky.get(), now.covers.get(), now.none.get()))
+        for (t in turns) println(each.getValue(t).line("turned $t")); println(near.line("from 0.63 m")); println(all.line("all")); bad.take(8).forEach { println("   $it") }
+        assertEquals("rope/other/rock/party/none", listOf(0, 0, 0, 0, 0), listOf(all.roped.get(), all.other.get(), all.rocky.get(), all.covers.get(), all.none.get()))
     }
     private fun look(t: Tally, e: End, pos: FloatArray, eye: P3, s: CardSpot.Spot?, bad: ConcurrentLinkedQueue<String>?, name: String) {
         t.n.incrementAndGet(); if (s == null) { t.none.incrementAndGet(); bad?.add("$name: no place"); return }

@@ -72,7 +72,7 @@ survey() {
   begin "$1" survey; $A shell rm -f $FILES/autoplay
   $A shell am force-stop $PKG; $A logcat -c; front
   wait_for "survey: all done" 600 || { $A logcat -d > "$OUT/$N-survey.log"; $A shell rm -f $FILES/survey; return 1; }
-  $A logcat -d > "$OUT/$N-survey.log"; $A shell rm -f $FILES/survey
+  $A logcat -d > "$OUT/$N-survey.log"; $A pull $FILES/room.f32 "$OUT/$N-room.f32" > /dev/null; $A shell rm -f $FILES/survey $FILES/room.f32
   grep -F SmallExpedition "$OUT/$N-survey.log" | grep -oE "survey: .*" > "$map"; grep -E "done|survey: go" "$map"
   { echo "launch|"; sed -nE 's/^survey: go ([a-z-]+) right (-?[0-9.]+) forward (-?[0-9.]+) down (-?[0-9.]+) turned (-?[0-9]+) expect (.*)$/\1|\2 \3 \4 \5|\6/p' "$map" | tr -d '\r'; } > "$OUT/$N-places.txt"
   while IFS='|' read -r name plan expect <&3; do

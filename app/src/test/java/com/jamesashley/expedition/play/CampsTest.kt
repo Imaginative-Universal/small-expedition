@@ -17,6 +17,8 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -143,7 +145,7 @@ class CampsTest {
         val g = ground(seated, room { box(0f, 0f, -0.85f, 0.7f, 0.72f, 0.4f) })
         for (x in floatArrayOf(-0.2f, 0f, 0.2f)) for (z in floatArrayOf(-0.5f, -0.6f, -0.7f)) {
             val p = Camps.near(g, seated, P3(x, 0.85f, z), true)!!; check("$x $z", seated, p.stand)
-            assertEquals(Base.Top, p.stand.on); assertEquals(0.72f, p.stand.foot.y, 0.01f); assertTrue("$x $z: $p", aside(camp(p), P3(x, 0f, z)) < 0.051f)
+            assertEquals(Base.Top, p.stand.on); assertEquals(0.72f, p.stand.foot.y, 0.01f); assertTrue("$x $z: $p", aside(camp(p), P3(x, 0f, z)) < 0.05f)
         }
     }
 
@@ -154,7 +156,7 @@ class CampsTest {
         val on = g.cover(s.foot.x, s.foot.z, s.foot.y, s.yaw, 0.84f, 0.44f); assertTrue("$p: hop ${aside(camp(p), hand)}", aside(camp(p), hand) <= Camps.HOP + 0.001f)
         val far = Camps.near(ground(seated, room { box(0f, 0f, -0.75f, 1.2f, 0.72f, 0.4f) }), seated, hand, true)!!
         println("by the edge: $p, ${(on * 100).toInt()} in 100 on it, hop ${aside(camp(p), hand)}; on a wide one: $far, hop ${aside(camp(far), hand)}")
-        assertTrue("turned to where the table is: ${facingOff(seated, s)} and ${facingOff(seated, far.stand)}, $p", facingOff(seated, s) < facingOff(seated, far.stand) - 0.05f)
+        assertTrue("it is not over to where the table is: $p, $far", s.foot.x < far.stand.foot.x - 0.10f && abs(facingOff(seated, s) - facingOff(seated, far.stand)) > 0.1f)
     }
     /** How far the front is turned from the player, radians, positive to their left. */
     private fun facingOff(eye: P3, s: Stand): Float { val w = kotlin.math.atan2(eye.x - s.foot.x, eye.z - s.foot.z); return kotlin.math.atan2(sin(s.yaw - w), cos(s.yaw - w)) }
@@ -205,9 +207,9 @@ class CampsTest {
         for (on in Base.entries) { val h = hops[on.ordinal].sorted(); if (h.isNotEmpty()) println("$on, ${h.size} hands: hop half %.3f, 90 of 100 %.3f, 95 of 100 %.3f, within 5 cm %.1f%%; every ledge of the ways within 0.80 m of a shoulder: %.1f%%".format(h[h.size / 2], h[h.size * 9 / 10], h[h.size * 95 / 100], h.count { it <= 0.05f } * 100f / h.size, reach[on.ordinal] * 100f / h.size)) }
     }
 
-    /** The eight and forty of Free Climb, seated and standing, on a cloud and on a wall: the last flag 8 to 15 cm under the eye, no goal over it, the camp in reach. */
+    /** The eight and forty of Free Climb, seated and standing, on a cloud and on a wall: the last flag 15 cm under the eye (22 when the hand is low), no goal over it, the camp in reach. */
     @Test fun test_a_cloud_and_a_wall_put_every_last_flag_well_under_the_eye() {
-        val b = Bounds(); assertEquals(Camps.IDEAL, b.foot.start, 0f); assertEquals(Camps.DEEPEST, b.foot.endInclusive, 0f); assertEquals(Camps.SEEN, b.below.start, 0f)
+        val b = Bounds(); assertTrue(Camps.SEEN in b.below)
         val arm = 0.60f; val zone = Tuning().handZone; var ways = 0; var high = 0; var farCamp = 0f; var farAll = 0f; var most = 9f; var least = 0f; var hand = 9f
         val levels = Levels.all.map { "expedition ${it.id}" to it } + (0 until 40).map { "Free Climb $it" to Levels.free(it, 1 + it % 10) }
         for ((name, level) in levels) {
@@ -216,7 +218,7 @@ class CampsTest {
                 Camps.suggest(null, eye, 0f, asks).stand, Camps.near(null, eye, P3(0f, eye.y - 0.2f, -0.6f), true, null, asks)!!.stand,
                 Camps.suggest(ground(eye, room { wall(1.05f) }), eye, 0f, asks).stand, Camps.near(ground(eye, room { wall(1.1f) }), eye, P3(-0.1f, eye.y - 0.2f, -0.7f), true, null, asks)!!.stand)) {
                 val what = "$name on ${s.on}, eye ${eye.y}"; check(what, eye, s); assertTrue("$what: no cloud and no wall", s.on != Base.Top)
-                val seen = eye.y - (s.foot.y + last); assertTrue("$what: the last flag $seen under the eye", seen >= Camps.SEEN - 0.001f && (seen <= b.below.endInclusive + 0.001f || under == Camps.IDEAL))
+                val seen = eye.y - (s.foot.y + last); assertTrue("$what: the last flag $seen under the eye", seen >= min(Camps.SEEN, Camps.DEEPEST - last) - 0.001f && seen <= max(Camps.SEEN, Camps.IDEAL - last) + Camps.LOWER + 0.001f)
                 val p = level.placed(s.foot, s.yaw)
                 for (k in level.legs.map { it.goal }) assertTrue("$what: goal $k is over the eye", p.ledge(k).at.y < eye.y)
                 // From the nearer shoulder, 25 cm under the eye and 18 cm to the side; only where the mountain stands ahead at the distance it is meant to.

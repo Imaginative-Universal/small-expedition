@@ -96,12 +96,21 @@ Any mountain: two mittens over a rim (a pat); two with one map (one frets, one s
 catch; no thanks for a stolen one), "oh" for the leap in vain, a **giggle** of two, joy when it is back; the tower: Bram heaves, Dot whoops from the top, a
 flop, a giggle. **Somebody** (**shy**, **shy waves**): one note when seen; B and G when it waves, every 20 s at most. Not in the log's words, not in any text.
 **The mountain comes** (`Tentside.kt`): put down, they cheer and wait; after 1.6 s Evan's teeth; then one **gasp** of six voices as they leap, small steps
-into the tent, and the rumble swells up under it. Where they do not wait they go in at 1.55 s as before, without a gasp.
+into the tent, and the rumble swells up under it. Where they do not wait they go in at 1.55 s as before, without a gasp. Cheers not yet given are dropped for the gasp.
+
+**The wait** (`Tentside.waits`): from the tent's landing snow swells behind it as it is seen to (`view/Swell.kt`): **drift**, a loop whose level and pitch rise
+over some 5 s and breathe with it, 1.9 s a breath. Is the mountain not there after 1.2 s, the music stands back and a small bell goes up the chord that wants to
+go home, D E F# A C, a step every quarter of a breath (**bud**), then to and fro on A and C, twice a breath, for as long as it takes. The rise ends both, and its
+wooden notes are the G they waited for.
 
 ### What must not tire
 
-Counted over a whole game, all eight, by `tools/studio/audio.sh game`. **Takes**: what is heard more than 25 times in 12 minutes has two to six
-(`Again`, `OFTEN` in `Folk.kt`): every layer struck a little differently, never the same one twice running; for a voice another turn of the tune.
+Counted over a whole game, all eight, by `tools/studio/audio.sh game`. **Takes**: what is heard more than 25 times in 12 minutes has two to eight
+(`Again`, `OFTEN` in `Folk.kt`): every layer struck a little differently, always one of the third heard longest ago; for a voice another turn of the tune.
+**A crowd** (`Director.emit`): three voices at once and no fourth, unless it must be (a summit's cheer, Hob); while four things sound (the wheel, the rope off the coil and the wind count), no step, clip or
+creak is added. Steps come in strolls of about seven with a pause; the first onto a rope clips in aloud, those behind at 0.6 and not all of them. A flag with
+a find beside it has no horn: the find is heard, and the horn a moment later, when all are up. **Edge** (`Person.edge`): above 1.9 kHz the small voices are softened, Dot's to 0.43, Cora's to 0.71.
+Measured by `tools/studio/audio.sh ear` (below).
 **Rest** (`Sound.rest`): what asks to be noticed (every word of every voice, horn, oh, stamp, phew, teeth, cap) is not heard again for 20 s, over the
 change of mountains too. Exempt: calls for help, warnings (wind, ice, a rope that ticks), what the player's hand does, a flag's cloth, the summit, its scene, Hob.
 A flag has two cheerers, who were not heard lately; only a summit has all of them.
@@ -196,20 +205,24 @@ All up: the horn call and the cheers. When the figures stand in their places, 1.
 a fanfare of two bars),
 made of the theme's first notes (D G B A) and laid on what is seen; then the theme, except on 4 and 6.
 
-| Summit | Ada's line | Its bars |
-|---|---|---|
-| 1 mitten | "We follow." | music box skips off, the tune left open; 4.1 s |
-| 2 cold campfire | "His campfire is cold." | the tune turns to minor and shivers with whoever touched the ashes; 4.6 s |
-| 3 second mitten | "Best hurry." | two halves of the tune, left and right, meet as the mittens do, clap, and run; 4.9 s |
-| 4 cut rope | "Something has gone wrong." | one note with the rope from hand to hand; the tune's fourth never comes; 5.0 s |
-| 5 lantern | "He is out there in the dark." | glass climbs with the lantern, a horn far out while they listen; 4.7 s |
-| 6 half a ski | "We did not say much." | two chords, three notes down, one up as Ada lifts her head; 4.9 s |
-| 7 warm fire | "He is close." | harmonium glows, the kettle bubbles in the music box, the tune looks up; 4.8 s |
-| 8 Hob | "Seven for tea." | none of its own: the whole theme from bar 1, sung by all seven |
-| Free Climb | | the theme from bar 1; two or six voices with each of three hurrahs, Dot's with each toss |
+**Hob's four notes.** That first bar is what he whistles. At 0.55 s of every scene, when the find is up and at its largest, the music box says as much of it
+as they have found of him: always the same octave, the same time (0.28 s apart), the same loudness, and until then nobody else plays the music box.
+
+| Summit | Ada's line | Of his tune | Its bars |
+|---|---|---|---|
+| 1 mitten | "We follow." | D G | the zither skips off, left open; 4.1 s |
+| 2 cold campfire | "His campfire is cold." | D G and a wrong third, B flat | the third shivers between wrong and right, with whoever touched the ashes; 4.6 s |
+| 3 second mitten | "Best hurry." | D G on the left; B late, on the right | they meet as the mittens do, clap, and run; 4.9 s |
+| 4 cut rope | "Something has gone wrong." | D G B | the same once more, a note for each hand the rope goes through; no fourth; 5.0 s |
+| 5 lantern | "He is out there in the dark." | D G B; the A is a horn, far out | glass climbs with the lantern; they listen; 4.7 s |
+| 6 half a ski | "We did not say much." | D G B; the A late, an octave down | two chords, one note up as Ada lifts her head; 4.9 s |
+| 7 warm fire | "He is close." | D G B A, the A only touched | harmonium glows, the kettle bubbles, it all looks up; 4.8 s |
+| 8 Hob | "Seven for tea." | whole and held, with a bell, as he is hugged (`Piece.HOB`) | on the summit none of its own: the whole theme from bar 1, sung by all seven |
+| Free Climb | | | the theme from bar 1; two or six voices with each of three hurrahs, Dot's with each toss |
 
 The card comes 5.6 s after the last flag, on the last bars; they end under it and the theme follows. If a pinch calls it more than 3 s before they
-end, they are cut short and the theme comes after 1.2 s. On 8 the song goes on.
+end, they are cut short and the theme comes after 1.2 s. On 8 the song goes on. When the find lands on the photograph, 0.9 s after the photograph is there,
+a stamp comes down (**seal**, `Sounds.stamped()`): rubber, paper, the table under it, and off again.
 
 ### Dawn on 8
 
@@ -246,4 +259,5 @@ sounds none is more than 6 dB from the middle one (`production/listen/loudness.m
 |---|---|
 | `bash tools/studio/audio.sh` | tests, measures and draws every sound and scene: `shots/audio/` |
 | `bash tools/studio/audio.sh check` | the film's bot plays all eight expeditions; fails if an event was not heard, two pastimes came within 4 s, or a summit lacked its bars |
-| `bash tools/studio/audio.sh listen` | `production/listen/`: a first expedition, a storm, the dawn after it, all eight summits, the pastimes, the table of loudness |
+| `bash tools/studio/audio.sh listen` | `production/listen/`: four short files, one question each, and the table of loudness |
+| `bash tools/studio/audio.sh ear [run]` | the whole game by the bot, or an emulator run with its `mix:` lines: how often each sound comes, the same recording again within 2 s, more than five at once, what stands out of the music, long stretches between 2 and 5 kHz |

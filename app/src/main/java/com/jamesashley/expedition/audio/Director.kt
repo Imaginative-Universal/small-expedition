@@ -52,7 +52,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
 
     private val bed = Held(Snd.BED); private val ridge = Held(Snd.RIDGE)
     private val payout = Held(Snd.PAYOUT); private val near = Held(Snd.WIND); private val body = Held(Snd.WIND)
-    private val zip = Held(Snd.ZIPLINE)
+    private val zip = Held(Snd.ZIPLINE); private val drift = Held(Snd.DRIFT)
 
     private var seen: Run? = null
     private var clock = 0f
@@ -79,6 +79,8 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     /** One mountain is gone and the next not there; the sound of the one that rises, and whether it stands. */
     private var whirling = false; private var whirled = 0f; private var rising = 0; private var risen = false
     /** The next gust has been heard coming; where a rope was held in this one. */
+    /** With this frame's flag something was found. */
+    private var finds = false
     private var rushed = false; private var strained: P3? = null
     /** How far each was in their pastime a frame ago, and which; the one that is heard, whose it is, and when the next may be. */
     private val idleT = FloatArray(MOST); private val idles = arrayOfNulls<Idle>(MOST); private var idleStream = 0; private var idleWho = 0; private var idleLeft = 0f; private var idleAt = 0f
@@ -98,6 +100,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         clock += dt; age += dt
         if (run.still > 0f) stillTill = clock + run.still
         if (run.climbers.size > party) joined(run)
+        finds = false; for (i in events.indices) if (events[i] is Event.Found) finds = true
         for (i in events.indices) hear(run, events[i])
         if (run.still > 0f && !met && clock >= hobAt) { hobAt = clock + HOB_AGAIN; after(0f, Snd.WHISTLED, 0.92f, 0.9f, null, HOB) }
         waiting(run)
@@ -113,7 +116,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         riders(run, dt)
         val hanging = run.result == null && calls(run)
         val wasted = ticks(run, dt)
-        air(dt, run.daylight, run.gust.stage == GustStage.None)
+        drift.feed(dt, 0f, glide = 0.35f); air(dt, run.daylight, run.gust.stage == GustStage.None)
         if (show != null) { offer(run, show, hanging); idle(run, show, dt, hanging || wasted); scene(run, show)
             taleside.step(dt, show, hanging || clock < stillTill || clock < barsTill)
             palmside.step(dt, show, hanging || wasted || run.gust.stage != GustStage.None || clock < stillTill || clock < barsTill || idleStream != 0) }
@@ -135,6 +138,9 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         emit(Snd.PAPER, Snd.PAPER.level, 0f, 1f); duck(0.7f, 0.5f)
         if (barsTill - clock > CARD_WAITS) { barsTill = 0f; music.strike(null, 0f); music.cue(CARD_THEME) }
     }
+
+    /** What was found is stamped on the photograph, now. */
+    fun stamped() { emit(Snd.SEAL, Snd.SEAL.level, 0f, 1f) }
 
     /** The mountain goes down, and until the next climb begins snow whirls where it stood ([whirl]). */
     fun sink() {
@@ -162,7 +168,11 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     private val taleside = Taleside({ snd, p -> play(snd, p) }) { snd, who, rate, gain -> seen?.climbers?.getOrNull(who)?.at?.let { play(snd, it, rate, gain); idleAt = maxOf(idleAt, clock + IDLE_GAP) } }
 
     /** Once a frame while the six are at the folded tent, also while the mountain rises already; [fresh]: another tent, they greet again. */
-    fun camp(dt: Float, camp: Camp, fresh: Boolean) { if (fresh) tentside.reset(); tentside.step(dt, camp) }
+    fun camp(dt: Float, camp: Camp, fresh: Boolean) { if (fresh) tentside.reset(); tentside.step(dt, camp)
+        if (seen != null) return // the mountain comes, and [climb] lets it go
+        // As it is seen to swell and to breathe (view/Swell.kt).
+        val w = tentside.waits; val p = camp.at(0); val full = 1f - exp(-w.coerceAtLeast(0f) / 2.2f)
+        drift.feed(dt, if (w < 0f) 0f else Snd.DRIFT.level * (0.25f + 0.75f * full) * (0.8f + 0.2f * sin(TAU * (w - 0.42f) / BREATH)), if (p == null) 0f else panOf(p.x, p.z), 0.80f + 0.45f * full, 0.25f) }
 
     /** Once a frame at the title, and in front of the folded tent. */
     fun title(dt: Float) {
@@ -177,14 +187,14 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     /** The climb ends or the scene goes: loops stop. The music goes on into whatever comes next, and stops by itself if nothing does. */
     fun quiet() {
         if (seen != null) { log("sound: heard in this climb: " + SOUNDS.filter { times[it.slot] > 0 }.joinToString { "${it.label} ${times[it.slot]}" }); times.fill(0) }
-        bed.stop(); ridge.stop(); payout.stop(); near.stop(); body.stop(); zip.stop()
+        bed.stop(); ridge.stop(); payout.stop(); near.stop(); body.stop(); zip.stop(); drift.stop()
         for (l in later) l.due = -1f
         for (r in rides) { out.stop(r.stream); r.stream = 0; r.wait = 0f }
         seen = null; stillTill = 0f; shown = null
     }
 
     private fun begin(run: Run) {
-        seen = run; clock = 0f; cry = 0f; offers = false; offerAt = 0f; offered = 0; baseYaw = 0f; whirling = false; whirled = 0f; stillTill = 0f; barsTill = 0f; upAt = 0f; whistleIn = WHISTLE_FIRST; strained = null; met = true; palmside.reset(); taleside.reset()
+        seen = run; clock = 0f; cry = 0f; snapAt = -9f; strode = 0; offers = false; offerAt = 0f; offered = 0; baseYaw = 0f; whirling = false; whirled = 0f; stillTill = 0f; barsTill = 0f; upAt = 0f; whistleIn = WHISTLE_FIRST; strained = null; met = true; palmside.reset(); taleside.reset()
         rising = emit(Snd.RISE, Snd.RISE.level, 0f, 1f); risen = false
         pulling = false; wasTaut = false; speed = 0f; creakIn = 0f; stepIn = 0f
         trodden.fill(0f); roped.fill(false); callAt.fill(0f); was.fill(null); from.fill(null); greeted.fill(false)
@@ -206,7 +216,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             is Event.Recoiled -> play(Snd.RECOIL, e.at)
             is Event.TooSteep -> { play(Snd.GROAN, e.at); worry(e.climber, 0.5f) }
             is Event.TakenBack -> play(Snd.TAKEBACK, e.at)
-            is Event.SteppedOn -> play(Snd.SNAP, e.at)
+            is Event.SteppedOn -> snap(e.at)
             is Event.FlagShown -> play(Snd.FLUTTER, e.at, 1.15f, 0.7f)
             is Event.FlagPlanted -> {
                 play(Snd.FLUTTER, e.at)
@@ -216,6 +226,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
                     dawn(run) -> { // the storm stops, a breath, and the light comes down; they are quiet about it
                         cheers(run, e.climber, 0.7f, 0.6f, 0.28f, all = true); music.strike(Piece.LIGHT, 0f); music.cue(DAWN, 0.3f); log("music: dawn")
                     }
+                    finds -> cheers(run, e.climber, 0.7f) // what lies there is heard instead, and the horn when all are up, a moment later
                     // The horn for a flag after a while; for the next ones, close behind it, the cloth and two glad voices are enough.
                     else -> { if (play(Snd.HORN, e.at) != 0) duck(0.45f, 1.5f); cheers(run, e.climber, 0.45f) }
                 }
@@ -229,7 +240,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             is Event.Waved -> say(Word.HELLO, e.climber, e.at)
             is Event.DuskWarn -> { duck(0.3f, 3f); play(Snd.BELL, e.at); after(1.7f, Snd.BELL, 1f, 0.75f, e.at) }
             is Event.Done -> if (e.result.dusk) { after(0.8f, Snd.GENTLE, 1f, 1f, null); music.cue(DUSK_REST) }
-                else { anew(Snd.HORN); play(Snd.HORN, e.at); cheers(run, 0, 0.1f, all = true); if (Mix.music > 0f) { music.strike(null, 0f); upAt = clock + UP_WAITS } else after(1.2f, Snd.WARM, 1f, 1f, null); music.cue(SUMMIT_REST) }
+                else { anew(Snd.HORN); play(Snd.HORN, e.at); cheers(run, 0, 0.1f, 0.85f, all = true); if (Mix.music > 0f) { music.strike(null, 0f); upAt = clock + UP_WAITS } else after(1.2f, Snd.WARM, 1f, 1f, null); music.cue(SUMMIT_REST) }
             is Event.Zipped -> { play(Snd.SNAP, e.at); ride(e.climber, e.at, e.last) }
             is Event.Caught -> { play(Snd.PAT, e.at, 0.85f); say(Word.THANKS, e.climber, e.at, 0.25f) }
             is Event.SteppedOnPalm -> {
@@ -251,6 +262,13 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             is Event.Wasted -> { tickIn = 0f; ticked = 0 } // [ticks] does the rest; another rope says it again
             is Event.Found -> if (clock >= stillTill) { play(Snd.FOUND, e.at); duck(0.45f, 2f) } // Hob is the find himself
         }
+    }
+
+    /** The first onto a rope clips in for all to hear; those behind them quieter, and not all of them. */
+    private var snapAt = -9f
+    private fun snap(at: P3) {
+        val since = clock - snapAt; if (since < SNAPS) return
+        if (play(Snd.SNAP, at, 1f, if (since < 4f) 0.6f else 1f) != 0) snapAt = clock
     }
 
     private fun duck(to: Float, seconds: Float) { duckTo = if (duckFor > 0f) min(duckTo, to) else to; duckFor = maxOf(duckFor, seconds) }
@@ -363,7 +381,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     private fun whistle(run: Run, dt: Float) {
         val l = run.level ?: return; if (l.id !in 1..HOB_AT || run.climbers.size > HOB || run.result != null || run.time <= 0f) return
         whistleIn -= dt; if (whistleIn > 0f) return
-        val busy = run.gust.stage != GustStage.None || run.ropes.any { it.wasted > 0f } || run.climbers.any { it.state == ClimberState.Dangle || it.state == ClimberState.Held }
+        val busy = run.gust.stage != GustStage.None || run.ropes.any { it.wasted > 0f } || run.climbers.any { it.state == ClimberState.Dangle || it.state == ClimberState.Held } || till.count { it > age } > 2 // the mountain is full of noise
         if (busy) { whistleIn = 2f; return }
         whistleIn = WHISTLE_GAP * (0.8f + 0.5f * rnd.nextFloat()); idleAt = maxOf(idleAt, clock + IDLE_GAP)
         val from = l.find?.ledge; val to = l.ledges.firstOrNull { it.key == from }?.at ?: return
@@ -566,13 +584,15 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
             if (c.walked < trodden[i]) trodden[i] = c.walked // walked out of the tent again
             if (c.state != ClimberState.Walk && !(c.rope < 0 && stands(c)) || c.walked - trodden[i] < STRIDE) continue // on a ledge they shuffle about while they wait
             trodden[i] = c.walked; stepNext = i + 1
-            stepIn = 0.14f + 0.12f * rnd.nextFloat()
+            stepIn = 0.27f + 0.20f * rnd.nextFloat()
+            if (++strode >= STROLL) { strode = rnd.nextInt(3); stepIn += 0.9f + 0.8f * rnd.nextFloat() } // now and then nobody is heard for a moment
             if (c.rope >= 0) play(Snd.STEP, c.at, step(i), 0.6f)
             else play(under(run, c.at), c.at, step(i))
             return
         }
     }
 
+    private var strode = 0
     private fun stands(c: Climber) = c.state == ClimberState.Wait || c.state == ClimberState.Cheer || c.state == ClimberState.Walk
     private fun under(run: Run, p: P3) = when (ground(run, p)) { Ground.Rock -> Snd.STEP; Ground.Snow -> Snd.CRUNCH; Ground.Ice -> Snd.ICESTEP }
 
@@ -618,12 +638,13 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
 
     private fun waiting(run: Run) {
         for (l in later) if (l.due >= 0f && clock >= l.due) {
-            l.due = -1f; if (l.must) anew(l.snd)
+            l.due = -1f; if (l.must) anew(l.snd); must = l.must
             when {
                 l.who >= 0 && l.who < run.climbers.size -> play(l.snd, run.climbers[l.who].at, l.rate, l.gain)
                 l.placed -> place(l.snd, l.x, l.y, l.z, l.rate, l.gain)
                 else -> emit(l.snd, l.snd.level * l.gain, 0f, l.rate)
             }
+            must = false
         }
     }
 
@@ -638,23 +659,33 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         val still = clock < stillTill && snd !== Snd.WHISTLED && !(snd === Word.HELLO.by(HOB) && clock >= talksAt) && snd !== Word.JOY.by(0) && snd !== Word.JOY.by(DOT)
         if (still && (snd !is Snd || snd === Snd.CALL || snd === Snd.YELP)) return 0
         if (!rested(snd)) return 0
+        // An ear follows three voices and four things. Beyond that nobody else speaks up, and steps, clips and creaks are left out; a summit's cheer is a crowd and may be one.
+        val talk = snd !is Snd; var voices = 0; var things = 0; for (i in till.indices) if (till[i] > age) { things++; if (told[i]) voices++ }
+        if (zip.volume > LOUD_LOOP) things++; if (payout.volume > LOUD_LOOP) things++; if (near.volume > LOUD_LOOP) things++
+        if (talk && !must && voices >= VOICES || things >= THINGS && (snd.priority == 0 || snd === Snd.SNAP || snd === Snd.CREAK)) return 0
         val stray = 1f + (rnd.nextFloat() - 0.5f) * snd.wobble
         val stream = out.play(another(snd), volume.coerceIn(0f, LOUDEST) * (if (still) 0.35f else 1f) * Mix.sound, pan, rate * stray, snd.gapMs, false, snd.priority)
-        if (stream != 0) { heardAt[snd.slot] = age; times[snd.slot]++; if (tell) note(snd) }
+        if (stream != 0) { var k = 0; for (i in till.indices) if (till[i] < till[k]) k = i; till[k] = age + (if (talk) 0.95f else 0.75f) * snd.seconds / rate; told[k] = talk; heardAt[snd.slot] = age; times[snd.slot]++; if (tell) note(snd) }
         return stream
     }
 
+    /** Until when, by [age], each of the last sounds is still in the ear, and whether it is somebody's voice. What waited and must be heard is due now. */
+    private val till = FloatArray(12) { -1f }; private val told = BooleanArray(12); private var must = false
     /** Whether [snd] may be heard already: [Sound.rest]. */
     private fun rested(snd: Sound) = snd.rest <= 0f || age - heardAt[snd.slot] >= snd.rest
     /** It is heard whenever it was last: a summit, a scene, Hob; only not a moment ago. */
     private fun anew(snd: Sound) { if (age - heardAt[snd.slot] > JUST) heardAt[snd.slot] = -99f }
 
-    /** One of the takes of [snd] that are ready, never the one before. */
+    /** One of the takes of [snd] that are ready: of the third of them that was heard the longest ago. */
     private fun another(snd: Sound): Sound {
-        val all = TAKES[snd.slot] ?: return snd; val k = (taken[snd.slot] + 1 + rnd.nextInt(all.size - 1)) % all.size
+        val all = TAKES[snd.slot] ?: return snd; var k = (taken[snd.slot] + 1 + rnd.nextInt(all.size - 1)) % all.size
+        if (all.size > 3) { var left = 9; while (left-- > 0 && lately(all[k], all.size * 2 / 3)) k = (k + 1) % all.size }
         if (!out.ready(all[k])) return snd
-        taken[snd.slot] = k; return all[k]
+        taken[snd.slot] = k; takenAt[all[k].slot] = ++takes; return all[k]
     }
+    /** Which play of all each take was last in; whether [take] is among the last [n] of its sound. */
+    private val takenAt = IntArray(SOUNDS.size); private var takes = 0
+    private fun lately(take: Sound, n: Int): Boolean { val at = takenAt[take.slot]; if (at == 0) return false; val all = TAKES[take.of.slot] ?: return false; var since = 0; for (o in all) if (takenAt[o.slot] > at) since++; return since < n }
 
     /** The first time each is heard, for the log's proof of coverage. */
     private fun note(snd: Sound) { if (!heard[snd.slot]) { heard[snd.slot] = true; log("sound: ${snd.label}") } }
@@ -672,7 +703,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     private fun nearness(x: Float, y: Float, z: Float) = (0.9f / (0.4f + far(x, y, z))).coerceIn(0.35f, 1.15f)
 
     /** The same for what flies past the face: it swells more. */
-    private fun close(far: Float) = (0.75f / (0.25f + far)).coerceIn(0.3f, 1.6f)
+    private fun close(far: Float) = (0.75f / (0.25f + far)).coerceIn(0.3f, 1.3f)
 
     /** Metres from the eye. */
     private fun far(x: Float, y: Float, z: Float) = dist(x - ear.x, y - ear.y, z - ear.z)
@@ -753,7 +784,9 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         const val DUSK_REST = 4.6f
         /** Pitch by climber: Ada, Bram (low), Cora, Dot (high), Evan, Fitz, Hob (lowest). */
         val VOICE = floatArrayOf(1f, 0.76f, 1.18f, 1.45f, 0.87f, 1.08f, 0.66f)
-        const val CHEER_STEP = 0.15f
+        const val CHEER_STEP = 0.19f
+        /** Voices at once, and things at once, before the least of them are left out; seconds between two clips; steps before a pause. */
+        const val VOICES = 3; const val THINGS = 4; const val SNAPS = 0.9f; const val STROLL = 7; const val LOUD_LOOP = 0.04f
         const val PAN = 0.75f
         const val WIND_PAN = 0.8f
         const val LOUDEST = 0.5f

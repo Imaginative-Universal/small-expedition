@@ -39,7 +39,7 @@ class Expedition private constructor(surfaces: Surfaces, eye: P3, yaw: Float, tu
         if (n == 1) { w.flags[0]?.let { seen.add(it) }; w.flags[1] = w.add(AnchorKind.Flag, mountain.flag1.at, mountain.flag1.normal, false, 1); w.ways[1] = listOf(w.flags[1]!!) }
         else {
             val before = ArrayList<P3>(); before.add(w.camp.at); for (k in 1 until n) for (a in w.ways[k]) before.add(a.at)
-            val way = mountain.way(n, before); w.serial++; for (r in w.ropes) r.fixed = true
+            val way = mountain.way(n, before); w.serial++; for (r in w.cords) r.fixed = true
             w.ways[n] = way.stones.map { w.add(AnchorKind.Stone, it.at, it.normal, it.real) } + w.add(AnchorKind.Flag, way.flag.at, way.flag.normal, way.flag.real, n)
             w.flags[n] = w.ways[n].last(); var a = w.flags[n - 1]!!; var sum = 0f
             for (b in w.ways[n]) { sum += Hang.length(a.at, b.at, tu); a = b }
@@ -56,7 +56,7 @@ class Expedition private constructor(surfaces: Surfaces, eye: P3, yaw: Float, tu
         if (w.phase != Phase.Done) {
             time += dt
             if (w.phase == Phase.Camp && time >= tu.campTime) { w.phase = Phase.First; show(1) }
-            for (r in w.ropes) r.steady = steady(r)
+            for (r in w.cords) r.steady = steady(r)
             leave(); routes(); lesson(dt)
         }
         party.step(dt)
@@ -80,9 +80,9 @@ class Expedition private constructor(surfaces: Surfaces, eye: P3, yaw: Float, tu
     private fun lesson(dt: Float) {
         val one = w.flags[1] ?: return; if (one.planted) return
         val last = w.ropes.lastOrNull()?.takeIf { !it.fixed && !it.leaving }
-        val stuck = last != null && !w.connected(w.camp, one) && w.anchors.none { a ->
+        val stuck = last != null && !w.connected(w.camp, one) && w.ledges.none { a ->
             a !== one && w.connected(a, w.camp) && Hang.climbable(a.at, one.at, tu) && Hang.length(a.at, one.at, tu) <= w.left && !w.joined(a, one) }
-        if (last == null || !stuck) { doom = 0f; for (r in w.ropes) if (r.doomed) { r.doomed = false; w.age++ }; return }
+        if (last == null || !stuck) { doom = 0f; for (r in w.cords) if (r.doomed) { r.doomed = false; w.age++ }; return }
         if (!last.doomed) { last.doomed = true; w.age++; doom = 0f }
         doom += dt
         if (doom >= tu.autoRecoil && pulling == null && !last.held && !party.occupied(last)) { last.leaving = true; last.recoil = true }

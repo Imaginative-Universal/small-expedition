@@ -5,44 +5,44 @@ the volume is as in the game with both settings at full, so turn the PC up rathe
 
 | File | | Peak, dBFS | Average, LUFS |
 |---|---|---|---|
-| The very first: the six and the open hand, 16 s | `hand.m4a` | -11.8 | -25.7 |
-| First expedition, 90 s | `first.m4a` | -8.0 | -26.1 |
+| The very first: the six and the open hand, 19 s, then the mountain, and Ada holds up the rope | `hand.m4a` | -10.8 | -26.8 |
+| First expedition, 90 s | `first.m4a` | -8.2 | -25.9 |
 | Storm, 60 s | `storm.m4a` | -6.9 | -24.4 |
-| Expedition 8: the storm stops, dawn comes down | `dawn.m4a` | -6.9 | -22.7 |
+| Expedition 8: the storm stops, dawn comes down | `dawn.m4a` | -6.9 | -22.8 |
 | What they do while they wait, one by one | `pastimes.m4a` | -16.0 | -30.2 |
 | Free Climb: a mountain on which somebody else lives | `somebody.m4a` | -7.9 | -25.9 |
 | The small stories of 2, 4, 6, 7 and 8, one moment after another | `stories.m4a` | -11.7 | -26.3 |
-| The first minute from the start | `launch.m4a` | -8.6 | -25.9 |
-| Expedition 8, whole | `expedition8.m4a` | -6.5 | -24.6 |
-| Next: one mountain goes, the next comes | `change.m4a` | -10.8 | -25.9 |
+| The first minute from the start | `launch.m4a` | -9.0 | -25.6 |
+| Expedition 8, whole | `expedition8.m4a` | -7.0 | -24.6 |
+| Next: one mountain goes, the next comes | `change.m4a` | -10.6 | -25.9 |
 | On the open palm, one by one | `palm.m4a` | -15.1 | -30.5 |
-| Summit 1: the mitten | `summit1.m4a` | -9.7 | -24.7 |
+| Summit 1: the mitten | `summit1.m4a` | -9.0 | -24.8 |
 | Summit 2: the cold campfire | `summit2.m4a` | -9.4 | -25.8 |
-| Summit 3: the second mitten | `summit3.m4a` | -8.3 | -25.0 |
-| Summit 4: the cut rope | `summit4.m4a` | -8.6 | -28.1 |
+| Summit 3: the second mitten | `summit3.m4a` | -8.2 | -24.9 |
+| Summit 4: the cut rope | `summit4.m4a` | -8.6 | -28.0 |
 | Summit 5: the lantern | `summit5.m4a` | -9.2 | -25.2 |
 | Summit 6: half a ski | `summit6.m4a` | -9.7 | -27.9 |
-| Summit 7: the warm fire | `summit7.m4a` | -9.3 | -25.2 |
-| Summit 8: seven for tea, all of them sing | `summit8.m4a` | -9.1 | -25.9 |
+| Summit 7: the warm fire | `summit7.m4a` | -9.8 | -25.2 |
+| Summit 8: seven for tea, all of them sing | `summit8.m4a` | -8.0 | -25.8 |
 
 **What is masked.** Best moment of each call or word against what sounds at the same time, 200 Hz to 4 kHz, dB. Above 0 it is the louder one.
 
 | File | | How many | Middle one | Weakest |
 |---|---|---|---|---|
-| launch | voices over the music | 17 | +5.7 | -9.9 at 18 s |
-| launch | voices over the wind and the rest | 17 | +10.9 | -11.2 at 18 s |
+| launch | voices over the music | 23 | +5.7 | -14.5 at 44 s |
+| launch | voices over the wind and the rest | 23 | +10.3 | -11.2 at 18 s |
 | storm | calls for help over all else | 1 | +9.8 | +9.8 at 48 s |
-| storm | voices over the music | 29 | +10.6 | -12.6 at 29 s |
-| storm | voices over the wind and the rest | 29 | +5.1 | -15.5 at 5 s |
-| trouble | calls for help over all else | 16 | +12.5 | +6.6 at 120 s |
-| trouble | voices over the music | 66 | +6.6 | -17.4 at 48 s |
-| trouble | voices over the wind and the rest | 66 | +2.3 | -20.1 at 55 s |
-| expedition8 | voices over the music | 37 | +7.4 | -11.4 at 36 s |
-| expedition8 | voices over the wind and the rest | 37 | +3.5 | -23.1 at 55 s |
-| change | voices over the music | 5 | +9.7 | +3.0 at 13 s |
-| change | voices over the wind and the rest | 5 | +9.3 | +4.6 at 13 s |
+| storm | voices over the music | 30 | +8.9 | -13.8 at 56 s |
+| storm | voices over the wind and the rest | 30 | +4.5 | -24.0 at 56 s |
+| trouble | calls for help over all else | 17 | +12.3 | +1.6 at 32 s |
+| trouble | voices over the music | 68 | +5.2 | -16.6 at 62 s |
+| trouble | voices over the wind and the rest | 68 | +0.6 | -20.3 at 55 s |
+| expedition8 | voices over the music | 37 | +7.6 | -11.4 at 36 s |
+| expedition8 | voices over the wind and the rest | 37 | +4.3 | -23.1 at 55 s |
+| change | voices over the music | 5 | +9.7 | +1.9 at 13 s |
+| change | voices over the wind and the rest | 5 | +9.3 | +3.5 at 13 s |
 
-More than 6 dB from the middle of their group: flutter_2 -6.2, miffed +9.8. Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
+More than 6 dB from the middle of their group: flutter_2 -6.2, here +9.8, miffed +9.8. Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
 
 | Sound | Peak, dBFS | Average, dB | From its group |
 |---|---|---|---|
@@ -119,16 +119,17 @@ More than 6 dB from the middle of their group: flutter_2 -6.2, miffed +9.8. Peak
 | **The held rope** | | -30.9 | |
 | strain | -14.9 | -28.4 | +2.5 |
 | ease | -16.1 | -33.4 | -2.5 |
-| **The open hand, first of all** | | -31.9 | |
-| hither | -17.2 | -28.2 | +3.8 |
-| skin | -16.8 | -29.0 | +3.0 |
-| skin 2 | -16.8 | -28.8 | +3.2 |
-| skin 3 | -16.8 | -29.1 | +2.9 |
-| skin 4 | -16.8 | -29.0 | +3.0 |
-| titter | -22.2 | -36.2 | -4.3 |
-| breath | -19.8 | -32.3 | -0.3 |
-| poles | -16.8 | -33.2 | -1.3 |
-| canvas | -16.1 | -31.6 | +0.3 |
+| **The open hand, first of all** | | -31.6 | |
+| hither | -17.2 | -28.2 | +3.4 |
+| skin | -16.8 | -29.0 | +2.6 |
+| skin 2 | -16.8 | -28.8 | +2.8 |
+| skin 3 | -16.8 | -29.1 | +2.5 |
+| skin 4 | -16.8 | -29.0 | +2.6 |
+| titter | -22.2 | -36.2 | -4.6 |
+| breath | -19.8 | -32.3 | -0.7 |
+| poles | -16.8 | -33.2 | -1.6 |
+| canvas | -16.1 | -31.6 | +0.0 |
+| here | -13.3 | -21.8 | +9.8 |
 | **The small stories** | | -33.2 | |
 | clatter | -17.6 | -36.2 | -2.9 |
 | miffed | -16.8 | -23.4 | +9.8 |

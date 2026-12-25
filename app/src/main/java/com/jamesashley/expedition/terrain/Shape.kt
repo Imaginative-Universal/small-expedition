@@ -118,6 +118,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         return false
     }
     private val high = max(level.peaks.maxOf { it.tip.y }, level.ledges.maxOf { it.at.y })
+    private val lid = lid(level)
     private val body = ArrayList<Block>()
     /** What carries the ledges: [open] sky does not cut it, only the [air] of ledges and ropes does. */
     private val arms = ArrayList<Block>()
@@ -172,10 +173,11 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             tight += k.block(); air += k.block()
         }
         val marks = mark?.let { Marks(level, guise, shelves) { p, room -> airy(p, room) } }; this.marks = marks
-        for (k in level.peaks) { val was = body.size; val top = roof; peak(k.tip, k.footX, k.footZ, k.radius); if (marks != null && marks.replaces(k.tip)) { while (body.size > was) body.removeAt(body.size - 1); roof = top } }
+        for (k in level.peaks) { val was = body.size; val top = roof; peak(if (k.tip.y > lid - 0.006f) P3(k.tip.x, lid - 0.006f, k.tip.z) else k.tip, k.footX, k.footZ, k.radius); if (marks != null && marks.replaces(k.tip)) { while (body.size > was) body.removeAt(body.size - 1); roof = top } }
         if (marks != null) { body += marks.blocks; open += marks.voids; arms += marks.wedged; roof = max(roof, marks.tips.maxOf { it.y } + 0.02f) }
         // All the walls before any support, so that an arm finds the rock right behind its own ledge.
         for (s in shelves) wall(s)
+        if (mark == null) shelves.firstOrNull { it.c == goal(level) }?.let { crown(it) }
         // Each from numbers of its own: another arm for one ledge changes nothing at the others.
         val shared = rnd; for ((i, s) in shelves.withIndex()) { rnd = Random(level.seed * 7919L + 1000 + i); support(s) }; rnd = shared
         // Broken ridges tie every ledge's horn to the peak it leans on: one mountain, not a row of towers.
@@ -360,9 +362,11 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     private fun wall(s: Shelf) {
         val hb = s.back
         val high = shelves.all { it.c.y <= s.c.y + 0.03f }
-        var side = r(-0.03f, 0.03f); val back = -hb - r(0.045f, 0.065f); val lx = r(0.025f, 0.05f)
+        var side = r(-0.03f, 0.03f); val back = -hb - r(0.045f, 0.065f); var lx = r(0.025f, 0.05f)
         var h = if (high) r(0.13f, 0.17f) else r(0.09f, 0.16f)
         if (mark != null && mark != Mark.Fall && s.c.y > 0.33f || mark == Mark.Roof && s.spec === level.camp || mark == Mark.Fall && s.spec.ground == Ground.Ice) h *= 0.45f
+        // Lower than the flag at the goal, its slant along the ledge counted in.
+        if (h > lid - s.c.y - 0.012f - lx) { lx = 0.012f; h = min(h, max(lid - s.c.y - 0.012f, 0.046f)) }
         // As high as the air of the others allows; where a rope comes up behind the ledge, beside it.
         val full = h; var best = 0f; var at = side
         for (e in floatArrayOf(side, 0.05f, -0.05f, 0.08f, -0.08f, 0.105f, -0.105f)) {
@@ -374,6 +378,13 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         h = best; side = at
         val tip = s.world(side, back, h); val far = max(tip.y * r(0.34f, 0.44f), 0.10f)
         horn(tip, s.world(side * 1.5f, back - far * 0.30f, -s.c.y), far, 7, 7, if (high) 1.5f else 1f, s.r, lx, if (mark == Mark.Fall && s.spec.ground == Ground.Ice) ICE else ROCK)
+    }
+
+    /** The plain mountain's own peak: broad and white, right behind the goal, as high as the flag allows. A thin horn that low would not show. */
+    private fun crown(s: Shelf) {
+        val c = Cut(); val n = 5; val turn = r(0f, 1f); val rad = 0.105f; val top = s.world(0.012f, -s.back - 0.075f, lid - s.c.y - 0.006f); val foot = top - P3(0f, 0.150f, 0f)
+        for (i in 0 until n) { val a = turn + (i + r(-0.2f, 0.2f)) * 2 * PI.toFloat() / n; val o = P3(cos(a), 0f, sin(a)); val q = foot + o * (rad * r(0.9f, 1.1f)); val side = P3(-o.z, 0f, o.x); var m = side.cross(top - q).unit(); if (m.y < 0f) m = m * -1f; c.through(m, q, 1.6f); c.through(o + P3(0f, 0.10f, 0f), q + o * 0.012f) }
+        c.plane(0f, 0f, -1f, BACK); body += c.block(0.5f)
     }
 
     /** Takes away what is over a ledge, what hides it, and what a rope from it would run into. */
@@ -539,7 +550,13 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
 
     companion object { const val ROCK = 0; const val SNOW = 1; const val ICE = 2; const val DEEP = 0.045f; const val OVER = 0.56f; /** How far a hung mountain runs down the wall below its foot. */ const val HANG = 0.26f; const val BACK = 0.25f
         /** The rock under a ledge ends this far below the ledge's top; lip and shadow line lie between. */
-        const val TOP = -0.013f }
+        const val TOP = -0.013f
+        /** The top of the flag at the goal over its ledge (view: the pole at a goal). */
+        const val FLAG = 0.110f
+        /** No rock stands higher than this: the flag at the last goal is the highest thing the player sees. */
+        fun lid(level: Level) = goal(level).y + FLAG
+        /** Where the last flag is planted. */
+        fun goal(level: Level): P3 = level.legs.lastOrNull { it.flag }?.let { level.ledge(it.goal).at } ?: level.ledges.maxBy { it.at.y }.at }
 }
 
 /** Space in cells about random sites, in each a tilted plane that says how deep the rock is chiselled there: never less than 0. */

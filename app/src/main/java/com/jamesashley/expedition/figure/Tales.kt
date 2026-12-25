@@ -46,7 +46,7 @@ internal class Tales {
     val near get() = air > flight - 0.45f
 
     /** The stories that need no certain expedition, and Free Climb's own. */
-    val larks = Larks(this); /** 7: Fitz and his foot. */ val patient = Patient(this); /** Waves at the player on the way. */ val hail = BooleanArray(N)
+    val larks = Larks(this); /** 7: Fitz and his foot. */ val patient = Patient(this); /** Waves at the player on the way. */ val hail = BooleanArray(N); /** Pushed along by the wind: leans as they do anyway. */ val pushed = BooleanArray(N); private val squall = Squall(this)
     /** The rope held up to the player, before the first is tied. */ var offer: Offer? = null; private var arrivals: (Int) -> Boolean = { false }
     internal val eyeX get() = ex; internal val eyeZ get() = ez
     internal fun arrives(id: Int) = arrivals(id)
@@ -67,7 +67,7 @@ internal class Tales {
     /** [elsewhere]: Hob's [Meeting] has them. [arriving]: still on the way out of the tent. [figures] as they stood in the last frame. The eye is over ([ex], [ez]); [player]: whose closed hand holds a rope. */
     fun step(run: Run, dt: Float, ex: Float, ez: Float, figures: List<Figure>, player: Player, elsewhere: Boolean, helper: Int, helped: Int, arriving: (Int) -> Boolean) {
         this.ex = ex; this.ez = ez; arrivals = arriving; val all = run.climbers; val level = run.level?.id ?: 0
-        for (i in all.indices) { val n = all[i].id; if (n < N) { on[n] = false; dread[n] = false; thumb[n] = false; hauls[n] = false; hail[n] = false; walked[n] = 0f; turned[n] = false } }
+        for (i in all.indices) { val n = all[i].id; if (n < N) { on[n] = false; dread[n] = false; thumb[n] = false; hauls[n] = false; hail[n] = false; pushed[n] = false; walked[n] = 0f; turned[n] = false } }
         fear(run, dt, all)
         val quiet = !elsewhere && run.result == null && run.still <= 0f && run.phase != Phase.Done; val still = quiet && run.gust.stage == GustStage.None && run.gustIn > 1f; val calm = still && run.phase != Phase.Camp
         larks.step(run, dt, all, still, helper, helped, figures); val lark = larks.kind
@@ -76,6 +76,7 @@ internal class Tales {
         load(run, dt, all, calm, lark == Lark.King, arriving)
         if (calm) { listen(run, dt, all); gape(run, dt, all) }
         wind(run, dt, all, figures, player, level == 4 || lark == Lark.Cap, lark == Lark.Keep)
+        if (quiet) squall.step(run, dt, all)
         offer?.step(run, dt, all, still, ex, ez)
         for (i in all.indices) { val c = all[i]; val n = c.id; if (n >= N) continue
             if (!on[n]) { deed[n] = null; clock[n] = -1f; home(c, n, dt, run.result == null) }
@@ -116,6 +117,17 @@ internal class Tales {
         for (i in all.indices) { val c = all[i]; if (c.id >= N || on[c.id] || !free(c) || arrives(c.id)) continue; val dx = c.at.x - x; val dz = c.at.z - z; if (dx * dx + dz * dz > 0.13f * 0.13f) continue; toward(c, x, z, if (c.id == who) 0.5f else 0.9f); play(c.id, if (c.id == who) Deed.Alarm else Deed.Shrug, dt) }
     }
 
+    /** Room for a story round (x, z), metres: whoever stands within [r] of it with nothing to do steps back, stays on the ledge of the [stage] and watches, [d] if given. After those who play in it. */
+    internal fun clear(all: List<Climber>, x: Float, z: Float, r: Float, dt: Float, d: Deed? = null) {
+        val vx = ex - x; val vz = ez - z; val v = sqrt(vx * vx + vz * vz).coerceAtLeast(0.01f)
+        for (i in all.indices) { val c = all[i]; val k = c.id; if (k >= N || on[k] || c.state != ClimberState.Wait || c.rope >= 0 || arrives(k) || abs(c.at.y - ay) > 0.02f) continue
+            val hx = c.at.x - x; val hz = c.at.z - z; val h = sqrt(hx * hx + hz * hz); if (h > r + 0.012f) continue
+            // As the player sees it: how far beside it, and how far before it. Beside is better than before or behind: there the outlines run into one.
+            var side = (hx * vz - hz * vx) / v; var front = (hx * vx + hz * vz) / v; val s = if (side < 0f) -1f else 1f; if (abs(side) < r * 0.75f) side = s * r * 0.75f; front = front.coerceIn(-r, 0f); val l = sqrt(side * side + front * front); if (l < r) { side *= r / l; front *= r / l }
+            val gx = x + (side * vz + front * vx) / v - ax; val gz = z + (-side * vx + front * vz) / v - az; val u = (gx * oz - gz * ox).coerceIn(-0.068f, 0.072f); val w = (gx * ox + gz * oz).coerceIn(-0.030f, 0.042f)
+            val there = go(c, atX(u, w), c.at.y, atZ(u, w), 0.13f, dt); if (there) toward(c, x, z, 0.8f); play(k, if (there) d else null, dt) }
+    }
+
     // ---- 2: the zip line
 
     /** Evan, wherever there is one: hands before his eyes to the rim, eyes shut on the rope, and beside himself when it is over. */
@@ -150,6 +162,7 @@ internal class Tales {
         if (t < SHOVED) { val q = ((t - MEET) / (SHOVED - MEET)).coerceIn(0f, 1f); val v = 0.019f + 0.014f * Figure.MAN + 0.011f * q; go(evan, atX(-0.016f, v), ay, atZ(-0.016f, v), if (t < MEET) 0.11f else 0.2f, dt); if (t >= MEET) face(e, ox + 0.35f * oz, oz - 0.35f * ox); play(e, if (t < MEET) null else Deed.Pushed, dt) }
         else if (t < SCARED) { face(e, ox + 0.35f * oz, oz - 0.35f * ox); play(e, Deed.Brink, dt) }
         else { val x = atX(POLE_U - 0.0045f * Figure.MAN, POLE_V + 0.0080f * Figure.MAN); val z = atZ(POLE_U - 0.0045f * Figure.MAN, POLE_V + 0.0080f * Figure.MAN); if (go(evan, x, ay, z, 0.16f, dt)) { face(e, atX(POLE_U, POLE_V) - x, atZ(POLE_U, POLE_V) - z); aimX[e] = ex; aimZ[e] = ez; play(e, Deed.Post, dt) } else play(e, null, dt) }
+        if (t < SHRUGGED) clear(all, atX(-0.016f, 0.036f), atZ(-0.016f, 0.036f), 0.044f, dt)
     }
 
     // ---- 7: the basket
@@ -177,7 +190,7 @@ internal class Tales {
                 else if (b.at.y - c.at.y < 0.045f && d < 0.09f) { if (go(c, b.at.x + bx / d * 0.030f, c.at.y, b.at.z + bz / d * 0.030f, RUNS, dt)) { toward(c, b.at.x, b.at.z, 0.4f); play(k, Deed.Shove, dt, k) } else play(k, null, dt) }
                 else { toward(c, b.at.x, b.at.z, 0.7f); play(k, Deed.Shade, dt, k) } } }
     }
-    private fun stageAt(run: Run, c: Climber): Boolean { var best: Anchor? = null; var least = 0.12f; val l = run.anchors; for (i in l.indices) { val d = far(l[i].at, c.at); if (d < least) { least = d; best = l[i] } }; if (best != null) stage(run, best); return best != null }
+    internal fun stageAt(run: Run, c: Climber): Boolean { var best: Anchor? = null; var least = 0.12f; val l = run.anchors; for (i in l.indices) { val d = far(l[i].at, c.at); if (d < least) { least = d; best = l[i] } }; if (best != null) stage(run, best); return best != null }
 
     /** Before anybody has set out: Fitz finds the one place in this camp where one need not stand, and Bram finds out what it weighs. */
     private fun throne(run: Run, dt: Float, all: List<Climber>, at: P3, arriving: (Int) -> Boolean) {

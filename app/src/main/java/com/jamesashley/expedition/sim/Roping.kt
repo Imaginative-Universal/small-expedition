@@ -100,7 +100,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         if (dt > 0f) {
             hold(dt); before(dt)
             val n = max(1, ceil(dt / SLICE - 0.001f).toInt()); repeat(n) { slice(dt / n) }
-            for (r in w.ropes) shape(r, dt)
+            for (r in w.cords) shape(r, dt)
             party.place(dt); watch(dt)
         }
         pulling?.let { aim(it, dt) }
@@ -128,8 +128,22 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
 
     // ---- the hands ----
 
+    /** What the look is taken for: the eyes' as it is, a face's as [Trek] reads it. */
+    internal open fun meant(look: P3) = look
+    /** A pull by the look begins at [at]; it has ended in a rope to [at]; it is over. */
+    internal open fun aimed(at: P3) {}
+    internal open fun aimedTo(at: P3) {}
+    internal open fun aimedNo() {}
+    /** Degrees by which [a] seems nearer to the look than it is. */
+    internal open fun favour(a: Ledge) = 0f
+    /** A pinch has taken nothing. */
+    internal open fun missed() {}
+    /** Degrees beside a thing a look still takes it; and beside a rope, or a ledge before a rope. */
+    internal open val wide get() = tu.gazeWide
+    internal open val close get() = tu.gazeTight
+
     override fun grab(hand: Int, at: P3, eye: P3, look: P3): Grab {
-        val h = hands[hand]; this.eye = eye; this.look = look; if (h.mode != Mode.Open) drop(h)
+        val look = meant(look); val h = hands[hand]; this.eye = eye; this.look = look; if (h.mode != Mode.Open) drop(h)
         h.at = at; h.from = at; h.tracked = true; h.closed = true; h.lost = 0f; h.back = false; idle = 0f; ghostHand = false
         if (w.phase == Phase.Done) return Grab.Nothing
         if (special(hand, at, eye, look)) { h.mode = Mode.Special; return Grab.Hold }
@@ -149,9 +163,10 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         }
         if (kind == Target.Anchor && pulling == null) {
             val a = pickLedge!!; h.mode = Mode.Pull; val p = Tow(hand, pickFar, a, tu, w.zips); pulling = p
-            p.goal = if (pickFar) a.at else at; p.to(p.goal); w.events.add(Event.Grabbed(a.at, Target.Anchor)); aim(p, 0f); return Grab.Pull
+            p.goal = if (pickFar) a.at else at; if (pickFar) aimed(a.at); p.to(p.goal); w.events.add(Event.Grabbed(a.at, Target.Anchor)); aim(p, 0f); return Grab.Pull
         }
         if (greeted) return Grab.Greet
+        missed()
         w.events.add(Event.DryClick(at)); if (!tied && ++dry >= DRY) ghostHand = true
         return Grab.Nothing
     }
@@ -163,7 +178,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     }
 
     override fun move(hand: Int, at: P3?, eye: P3, look: P3) {
-        val h = hands[hand]; this.eye = eye; this.look = look
+        val h = hands[hand]; this.eye = eye; this.look = meant(look)
         if (at == null) { h.tracked = false; return }
         if (!h.tracked) h.back = true
         h.tracked = true; h.at = at; h.lost = 0f
@@ -248,11 +263,11 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         }
         pickFar = true; far(eye, look)
         return when {
-            dC <= tu.gazeWide -> climber(nearC)
+            dC <= tu.gazeWide || dC <= wide && dC <= dA -> climber(nearC)
             // The nearer to the look; about equally near, the ledge.
-            dA <= tu.gazeTight && dA <= dR + ring -> anchor(nearA)
-            dR <= tu.gazeTight -> rope(nearR)
-            dA <= tu.gazeWide -> anchor(nearA)
+            dA <= close && dA <= dR + ring -> anchor(nearA)
+            dR <= close -> rope(nearR)
+            dA <= wide -> anchor(nearA)
             else -> null
         }
     }
@@ -269,17 +284,17 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     private fun near(p: P3) {
         clearNear(); var tight = FAR
         for (c in party.all) if (c.catchable) { val d = body(c.at, p); if (d < dC) { dC = d; nearC = c } }
-        for (a in w.anchors) if (a.crack < 1f) {
+        for (a in w.ledges) if (a.crack < 1f) {
             val d = a.at.to(p); if (d < dA) { dA = d; nearA = a }
             if (d < tight && d <= tu.grabAnchorTight && d <= w.shortest(a) / 4) { tight = d; tightA = a }
         }
-        for (r in w.ropes) if (!r.leaving) { val d = r.near(p); if (d < dR) { dR = d; nearR = r; nearT = r.found } }
+        for (r in w.cords) if (!r.leaving) { val d = r.near(p); if (d < dR) { dR = d; nearR = r; nearT = r.found } }
     }
     private fun far(eye: P3, look: P3) {
         clearNear()
         for (c in party.all) if (c.catchable) { val d = angle(eye, look, c.at); if (d < dC) { dC = d; nearC = c } }
-        for (a in w.anchors) if (a.crack < 1f) { val d = angle(eye, look, a.at); if (d < dA) { dA = d; nearA = a } }
-        for (r in w.ropes) if (!r.leaving) { val d = r.near(eye, look); if (d < dR) { dR = d; nearR = r; nearT = r.found } }
+        for (a in w.ledges) if (a.crack < 1f) { val d = angle(eye, look, a.at).let { if (it <= wide) max(0f, it - favour(a)) else it }; if (d < dA) { dA = d; nearA = a } }
+        for (r in w.cords) if (!r.leaving) { val d = r.near(eye, look); if (d < dR) { dR = d; nearR = r; nearT = r.found } }
     }
 
     /** By hand before by gaze; nothing for a closed or a lost hand, and no anchor while a rope is pulled. */
@@ -357,7 +372,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     /** The nearest anchor within [r] of [at] that a rope from [p] may end at; without one, one it is already joined to. */
     private fun magnet(p: Tow, at: P3, r: Float): Plan? {
         var best: Ledge? = null; var near = r; var old: Ledge? = null; var no = false
-        for (a in w.anchors) { val d = a.at.to(at); if (d <= r && a !== p.from) { if (free(p, a)) { if (d <= near) { near = d; best = a } } else if (w.joined(p.from, a)) old = a else if (!airPegs) no = true } }
+        for (a in w.ledges) { val d = a.at.to(at); if (d <= r && a !== p.from) { if (free(p, a)) { if (d <= near) { near = d; best = a } } else if (w.joined(p.from, a)) old = a else if (!airPegs) no = true } }
         return best?.let { anchorPlan(it) } ?: old?.let { Plan(Tie.Recoil, null, Place.air(it.at)) } ?: if (no) NOTHING else null
     }
 
@@ -395,8 +410,8 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
 
     /** The end goes where the eyes are, start anchor included: looking at it again lets the rope recoil. */
     private fun aimFar(p: Tow, dt: Float) {
-        val l = look ?: return; var best: Ledge? = null; var near = tu.gazeWide
-        for (a in w.anchors) if (a === p.from || w.joined(p.from, a) || !holds(a) || reaches(p.from, a.at)) { val d = angle(eye, l, a.at); if (d <= near) { near = d; best = a } }
+        val l = look ?: return; var best: Ledge? = null; var near = wide
+        for (a in w.ledges) if (a === p.from || w.joined(p.from, a) || !holds(a) || reaches(p.from, a.at)) { val d = angle(eye, l, a.at); if (d <= near) { near = d; best = a } }
         p.taut = false; var plan: Plan? = null
         if (best != null) { p.goal = best.end(p.from.at, tu); plan = if (free(p, best)) anchorPlan(best) else NOTHING }
         else {
@@ -430,10 +445,10 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     }
     private fun alike(a: Glimpse, b: Glimpse) = if (a.anchor != null || b.anchor != null) a.anchor === b.anchor else a.place.at.to(b.place.at) <= tu.catchR
     private fun seen(p: Tow, h: Hand, l: P3): Glimpse? {
-        var best: Ledge? = null; var near = tu.gazeWide
-        for (a in w.anchors) { val d = angle(eye, l, a.at); if (d <= near) { near = d; best = a } }
+        var best: Ledge? = null; var near = wide
+        for (a in w.ledges) { val d = angle(eye, l, a.at); if (d <= near) { near = d; best = a } }
         if (best != null) return if (free(p, best) && best.at.to(eye) > tu.ghostMin) Glimpse(best, Place.air(best.at)) else null
-        if (angle(eye, l, h.at) <= tu.gazeWide) return null
+        if (angle(eye, l, h.at) <= wide) return null
         val s = ledgeOn(surfaces.along(eye, l, tu.lookMax)) ?: return null
         // Eyes rest on the mountain's rock all the time: only a ledge or the room makes a ghost.
         if (s.rock) { magnet(p, s.at, tu.catchR)?.target?.let { if (it.at.to(eye) > tu.ghostMin) return Glimpse(it as Ledge, Place.air(it.at)) }; return null }
@@ -456,11 +471,11 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         knot(p, to, made)
     }
     private fun knot(p: Tow, to: Ledge, made: Tie) {
-        end(p); tied = true; ghostHand = false
+        if (p.far) aimedTo(to.at); end(p); tied = true; ghostHand = false
         val r = w.tie(p.from, to); w.events.add(Event.Tied(to.at, r.id, made, !r.climbable && !(r.zip && r.top === p.from)))
     }
     internal fun recoil() { val p = pulling ?: return; end(p); w.events.add(Event.Recoiled(p.from.at)); tidy() }
-    internal fun end(p: Tow) { pulling = null; hands[p.hand].mode = Mode.Open }
+    internal fun end(p: Tow) { pulling = null; aimedNo(); hands[p.hand].mode = Mode.Open }
 
     // ---- hints and habits ----
 
@@ -473,7 +488,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
             var near = tu.noticeR; for (h in hands) if (h.tracked) { val d = h.at.to(c.at); if (d <= near) { near = d; c.gazing = h.at } }
         }
         val c = party.all[CORA]; val l = look
-        if (l == null || !c.onLedge || angle(eye, l, c.at) > tu.gazeWide) { gazed = 0f; return }
+        if (l == null || !c.onLedge || angle(eye, l, c.at) > wide) { gazed = 0f; return }
         val was = gazed; gazed += dt; if (was < tu.waveDwell && gazed >= tu.waveDwell) wave(c)
     }
     internal fun cue(k: CueKind, at: P3, to: P3?, flat: Boolean = false): Cue = cue?.takeIf { it.kind == k && it.at == at && it.to == to && it.flat == flat } ?: Cue(k, at, to, flat)

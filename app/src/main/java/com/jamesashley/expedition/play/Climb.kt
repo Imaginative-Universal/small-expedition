@@ -57,9 +57,14 @@ class Climb(private val the: TheGame) : Chapter() {
     override fun autoplay(t: Float, dt: Float) = the.auto.climb(run, dt)
     override fun paused() = run.cancel()
 
+    /** What the display shows a second: fewer frames than that for long, and the view draws less ([com.jamesashley.expedition.view.Thrift]). */
+    private val hertz by lazy { (ctx.context.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.refreshRate ?: 0f).also { Log.i(Kit.TAG, "climb: the display says %.0f frames a second".format(it)) } }
+
     override fun update(dt: Float) {
         val t0 = System.nanoTime()
         // The mountain rises first; nobody walks on rock that is not there yet.
+        com.jamesashley.expedition.view.Thrift.tick(rate = hertz)
+        run.byEyes = ctx.lookFromEyes // without eye tracking the light of 5 follows the face, and is wider
         if (view.risen) { grabber.feed(run); palms.feed(run, dt); run.step(dt) } else grabber.wait(run)
         val t1 = System.nanoTime()
         events.clear(); run.drain(events)

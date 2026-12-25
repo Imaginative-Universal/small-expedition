@@ -169,7 +169,7 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
         val to = if (route) g else w.waitAt(p)
         if (to !== p) { w.reach(to).via[p.ix]?.let { if (roomOn(it, p)) setOff(c, it, p) }; return }
         if (!c.front) return
-        for (r in w.ropes) if ((r.a === p || r.b === p) && !r.climbable && !r.tugged && !r.loose && !r.leaving) {
+        for (r in w.cords) if ((r.a === p || r.b === p) && !r.climbable && !r.tugged && !r.loose && !r.leaving) {
             goTug(c, r, p); return
         }
         c.pointing = if (c.tried) (w.ways[g.flag].firstOrNull { !w.connected(it, p) } ?: g).at else g.at
@@ -326,7 +326,7 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
         return HANGS.size
     }
     /** Whether something of the mountain stands between the eye and a point. */
-    protected open fun covered(x: Float, y: Float, z: Float): Boolean { for (a in w.anchors) if (a.kind != AnchorKind.Peg && hides(a, x, y, z)) return true; return false }
+    protected open fun covered(x: Float, y: Float, z: Float): Boolean { for (a in w.ledges) if (a.kind != AnchorKind.Peg && hides(a, x, y, z)) return true; return false }
     /**
      * Whether the line from the eye to a point passes through the stone of [a]: walked in short steps past the stone,
      * against its outline as view/Props.kt draws it (widest at the snow's rim, then narrower down the rock) and half a body more.

@@ -65,6 +65,8 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
         class Way(val eye: Float, val x: Float, val z: Float, val quarter: Int, val pick: Camps.Pick)
         val now = ctx.eyeHeight; val low = room.floorY + SEATED
         Thread {
+            // The room itself for the PC (app/src/pc/.../play/Outcrop.kt): nine floats a triangle, little endian.
+            runCatching { val b = java.nio.ByteBuffer.allocate(room.tris.size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN); b.asFloatBuffer().put(room.tris); java.io.File(ctx.context.getExternalFilesDir(null), "room.f32").writeBytes(b.array()) }
             val tops = ArrayList<Pair<String, Way>>(); val go = ArrayList<Pair<String, Way>>()
             for ((name, eye) in listOf("launch" to now, "seated" to low)) {
                 val n = IntArray(Base.entries.size); var ahead = 0; var full = 0; var ms = 0L; var worst = 0L

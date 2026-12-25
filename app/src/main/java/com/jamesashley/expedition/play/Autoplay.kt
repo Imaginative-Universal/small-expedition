@@ -134,7 +134,7 @@ class Autoplay(game: TheGame) : Actor(game) {
         if (!gaze && !ctx.flag("pinch") && onTheHand(p)) return
         for (go in 0..2) {
             val to = p.suggest()
-            val foot = to.foot + P3(0f, 0.06f, 0f)
+            val foot = p.campOf(to) + P3(0f, 0.06f, 0f)
             val spot = if (gaze) freePlace() else p.tent
             look = { p.tent }; right.want = 0f; right.send { spot }; arrive(right); looked(); pause(0.4f)
             shut(right)
@@ -157,12 +157,12 @@ class Autoplay(game: TheGame) : Actor(game) {
         right.send { under + P3(0.10f, -0.16f, 0.08f) }; arrive(right); right.send(0.8f) { p.showPalm ?: under }; arrive(right)
         if (!await(3f) { p.palm != null }) { note("nobody steps on the open hand: tent at ${p.tent}, hand at ${right.at}"); right.flat = false; return false }
         look = { right.at }; right.send(1.6f) { local(-0.03f, -0.15f, -0.30f) }; arrive(right); pause(2.5f)
-        val to = p.suggest().foot
+        val pick = p.suggest(); val to = p.campOf(pick)
         look = { to }; right.send(1.8f) { reach(to + P3(0f, 0.16f, 0f)) }; arrive(right)
         // Straight down from here: the offer moves with the hand, so a hand that followed it would run away with it.
         val over = right.at; right.send(0.8f) { reach(P3(over.x, to.y + 0.07f, over.z)) }; arrive(right)
         val ok = await(4f) { p.placed != null }
-        if (ok) { val s = p.placed!!; pass(1, "the camp put down from the open hand ${Place.said(s)}, %.2f m from where the game would put it".format(s.foot.to(to))) }
+        if (ok) { val s = p.placed!!; pass(1, "the camp put down from the open hand ${Place.said(s)}, %.2f m from where the game would put it".format(s.foot.to(pick.foot))) }
         else note("not set down from the open hand: hand at ${right.at}, offer ${p.offer?.foot}, settling ${p.settling}")
         right.park(); return ok
     }

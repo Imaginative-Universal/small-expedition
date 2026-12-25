@@ -37,8 +37,24 @@ internal object Depth {
             val x = (m.pos[f * 9] + m.pos[f * 9 + 3] + m.pos[f * 9 + 6]) / 3
             for (l in level.ledges) if (l.at.y - top(m, f) in -0.002f..0.035f && abs(l.at.x - x) < 0.085f && abs(l.at.z - z(m, f)) < 0.085f) { to[f] = Tones.LIGHT.toByte(); break }
         }
+        if (sky == Sky.Noon) sun(m, to, pieces, level.id)
         return to
     }
+
+    /**
+     * Expeditions 2 and 4 are one broad front in the light, more than half of it in one tone: a rock with dots on it. There the sun has come only so far down: over a slanting line
+     * the rock takes the light tone, under it one tone less, the snow of the steps too. Ledge tops stay light, wherever they are; shade and deep stay, for they draw the form.
+     */
+    private fun sun(m: RockMesh, to: ByteArray, pieces: List<Piece>, id: Int) {
+        val at = when (id) { 2 -> LINE2; 4 -> LINE4; else -> return }
+        for (p in pieces) if (p.part <= Part.Main || p.part == Part.Ledge) for (f in p.facets) { val o = f * 9; val x = (m.pos[o] + m.pos[o + 3] + m.pos[o + 6]) / 3; val y = (m.pos[o + 1] + m.pos[o + 4] + m.pos[o + 7]) / 3; val b = to[f].toInt()
+            val over = y > at[0] + at[1] * x; val stone = m.paint[f].toInt() == Paint.STONE.ordinal
+            if (stone) to[f] = (if (over) (if (b == Tones.MID) Tones.LIGHT else b) else if (b == Tones.LIGHT) Tones.MID else if (b == Tones.MID) Tones.SHADE else b).toByte()
+            else if (!over && p.part != Part.Ledge && m.paint[f].toInt() == Paint.SNOW.ordinal && b == Tones.LIGHT && y > 0.02f) to[f] = Tones.MID.toByte() }
+    }
+    /** How high the line is in the middle, metres, and how it climbs to the right. The sun stands on the right. */
+    private val LINE2 = floatArrayOf(0.30f, -0.45f); private val LINE4 = floatArrayOf(0.32f, -0.55f)
+
     /** Warm: the light tone is the warm one, so nothing far keeps it. Cool: only the two lighter tones are left. */
     private fun back(b: Int, warm: Boolean) = if (warm) (if (b == Tones.DEEP) Tones.SHADE else Tones.MID) else if (b == Tones.DEEP || b == Tones.SHADE) Tones.MID else Tones.LIGHT
 

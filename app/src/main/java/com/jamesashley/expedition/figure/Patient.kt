@@ -38,7 +38,7 @@ internal class Patient(private val t: Tales) {
             // Out with a wave, and no eye for what stands in the way.
             q < TRIPS -> { t.go(c, lx, camp.at.y, lz, 0.055f, dt); t.play(k, null, dt); t.hail[k] = true }
             // Over it, flat, and a good way further.
-            q < HURTS -> { val p = soft((q - TRIPS) / 0.30f); if (t.deed[k] != Deed.Sprawl) { fx = c.at.x + t.offX[k]; fz = c.at.z + t.offZ[k] }; t.put(c, fx + (sx - fx) * p, camp.at.y + 0.010f * 4f * p * (1f - p), fz + (sz - fz) * p); t.toward(c, sx + (sx - lx), sz + (sz - lz), 0.45f); t.play(k, Deed.Sprawl, dt) }
+            q < HURTS -> { val p = soft((q - TRIPS) / 0.30f); if (t.deed[k] != Deed.Sprawl) { fx = c.at.x + t.offX[k]; fz = c.at.z + t.offZ[k] }; t.put(c, fx + (sx - fx) * p, camp.at.y + 0.024f * 4f * p * (1f - p), fz + (sz - fz) * p); t.toward(c, sx + (sx - lx), sz + (sz - lz), 0.45f); t.play(k, Deed.Sprawl, dt) }
             q < HELP || !carry(all, calm, dt, camp, sx, sz, false) && q < HELP + 2.5f -> { t.put(c, sx, camp.at.y, sz); t.toward(c, t.eyeX, t.eyeZ, 1f); t.play(k, Deed.Ouch, dt) }
             // Between the two, on one leg, to the basket; and in.
             inAt < 0f -> { fx = c.at.x + t.offX[k]; fz = c.at.z + t.offZ[k]; val dx = b.at.x - fx; val dz = b.at.z - fz; val l = sqrt(dx * dx + dz * dz); val near = l < EDGE
@@ -46,6 +46,7 @@ internal class Patient(private val t: Tales) {
             else -> { inAt += dt; val p = min(1f, inAt / 0.38f); val s = soft(p); t.put(c, fx + (b.at.x - fx) * s, camp.at.y + (b.at.y + Tales.ON_LOAD - camp.at.y) * s + 0.022f * 4f * p * (1f - p), fz + (b.at.z - fz) * s); t.toward(c, t.eyeX, t.eyeZ, 1f)
                 t.play(k, if (p < 1f) Deed.Limp else Deed.Patient, dt); if (inAt < 0.8f) carry(all, calm, dt, camp, fx, fz, true) else if (boxed && inAt > 1.6f) over = true }
         }
+        if (q >= TRIPS && inAt < 0f) t.clear(all, c.at.x + t.offX[k], c.at.z + t.offZ[k], STAGE, dt, if (q < HELP) Deed.Gape else null)
     }
 
     /** The two who help, one on each side of ([x], [z]) as the player sees it; [lift]: up with him. True once both are there. */
@@ -80,7 +81,7 @@ internal class Patient(private val t: Tales) {
         /** Seconds after he came out: he trips; sits, and it hurts; they come. At the top: all is over. */
         const val TRIPS = 0.75f; const val HURTS = 1.55f; const val HELP = 3.6f; const val CURED = 3.3f
         /** On the camp's ledge, metres to the right and outward: the door, the lantern as the view stands it, where he comes to sit. */
-        private const val DOOR_U = -0.040f; private const val DOOR_V = 0.014f; private const val LAMP_U = 0.004f; private const val LAMP_V = 0.008f; private const val SEAT_U = 0.034f; private const val SEAT_V = 0.018f
+        private const val DOOR_U = -0.040f; private const val DOOR_V = 0.014f; private const val LAMP_U = 0.004f; private const val LAMP_V = 0.008f; private const val SEAT_U = 0.041f; private const val SEAT_V = 0.027f; /** The room he gets, m. */ private const val STAGE = 0.046f
         /** Beside him; from the basket's middle to where they lift him, metres. */
         private const val SIDE = 0.020f * Figure.MAN; private const val EDGE = 0.034f
         private val ASK = intArrayOf(Figure.BRAM, Figure.CORA, Figure.DOT, Figure.EVAN, Figure.ADA)

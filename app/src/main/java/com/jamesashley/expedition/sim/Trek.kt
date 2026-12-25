@@ -45,7 +45,30 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     internal var sky = level.sky; private set
     private val lamp = Lamp(this)
     override val lantern: Lantern? get() = lamp.shown
+    /** Seconds left of the moment after a pause. */
+    internal var breath = 0f; private set
+    override fun pause() { if (w.phase == Phase.Done && !farewell) { cancel(); return }; breath = tu.breath; weather.holds = true; cancel(); carry.paused() }
+    override fun grab(hand: Int, at: P3, eye: P3, look: P3) = super.grab(hand, at, eye, look).also { if (it != Grab.Nothing && it != Grab.Greet) breath = 0f }
     override var byEyes = true
+    private val face = Face(tu); private var raw = P3(0f, 0f, -1f)
+    override fun meant(look: P3): P3 { raw = look; return if (byEyes) look else face.meant(look) }
+    override fun aimed(at: P3) { if (!byEyes) face.takes(eye, raw, at) }
+    override fun aimedTo(at: P3) { misses = -1; if (!byEyes) face.ties(eye, raw, at) }
+    /** Pinches at nothing since the last rope by the look: each lets a face reach further, so that nobody is shut out for good. */
+    private var misses = 0
+    override fun missed() { if (!byEyes && misses < 4) misses++ }
+    override fun aimedNo() { face.ends(); missed() }
+    /**
+     * What a face most likely means: where they stand, since that is where the next rope begins; with them on the carved hand, where
+     * it is to bring them. Until a rope has shown how the face is off; and on a palm's level always, but not in a gust, when a rope is meant.
+     */
+    override fun favour(a: Ledge): Float {
+        if (byEyes) return 0f
+        val rides = carry.on && carry.loaded; val it = if (rides) todo?.second ?: w.goal else gather
+        return if (a !== it) 0f else if (!face.taught) FAVOUR else if (carry.on && (rides || byHand) && weather.stage == GustStage.None) FAVOUR / 2 else 0f
+    }
+    override val wide get() = if (byEyes) tu.gazeWide else tu.gazeFace + misses * WIDER
+    override val close get() = if (byEyes) tu.gazeTight else wide / 2
     /** Somebody stands on ice that has groaned: they hurry. */
     internal var groans = false; private set
     private val frost = Frost(this, Idea.Ice in level.ideas)
@@ -66,8 +89,9 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         }
         still = max(0f, still - dt)
     }
-    /** The way to the goal is whole. */
+    /** The way to the goal is whole; and since when, in seconds of the run. */
     internal var through = false; private set
+    private var wholeAt = 0f; private var wholeLeg = -1
     /** How they go once it is ([Tuning.trekSoon]). */
     internal var hurry = tu.trekPace; private set
     /** The same while the player can tie nothing until they are over ([held]). */
@@ -101,7 +125,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     /** Leg [n] begins: its goal, its way and its coil. What was left on the last coil is gone; older ropes stay for good. */
     private fun show(n: Int) {
         leg = n; val g = ledges.getValue(now.goal)
-        if (n > 0) { w.serial++; for (r in w.ropes) r.fixed = true }
+        if (n > 0) { w.serial++; for (r in w.cords) r.fixed = true }
         w.flags[n + 1] = g; w.ways[n + 1] = now.way.map { ledges.getValue(it) }; w.aim = g
         w.coil = now.coil; w.coilOn = start; w.age++
         now.sky?.let { sky = it }
@@ -121,16 +145,16 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     override fun slice(dt: Float) {
         if (w.phase != Phase.Done) {
             time += dt
-            if (w.phase == Phase.Camp && time >= tu.campTime) begin()
-            for (r in w.ropes) r.steady = steady(r)
-            if (still > 0f) withHob(dt) else { frost.step(dt); waste(dt) }
+            if (w.phase == Phase.Camp) { if (time >= tu.campTime) begin() else outlook.prepare() }
+            for (r in w.cords) r.steady = steady(r)
+            if (still > 0f) withHob(dt) else { if (breath <= 0f) frost.step(dt); waste(dt) }
             groans = frost.ticks; leave(); if (stale()) reckon()
             // Those at the goal have waited for the basket.
             if (now.basket && !over && hoist?.done == true) party.all.firstOrNull { it.ledge === w.goal && !hauled(it) }?.let { reached(w.goal!!, it) }
         }
         party.step(dt)
         if (w.phase == Phase.Done) return
-        if (still <= 0f) weather.step(dt); tidy()
+        if (still <= 0f && breath <= 0f) weather.step(dt); tidy()
         // Whoever plays with the hands carries them home on their own: the carved one is for the eyes, or when no hand comes at all.
         val own = byFingers && hands.any { it.tracked }
         if (over && !now.flag) alone = if (carry.busy || own && carry.offered) 0f else alone + dt
@@ -174,20 +198,22 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     private var checked = -1
     private fun stale() = checked != w.age || party.moved
     /** Rope on the coil, with what is on its way back. */
-    private val coming: Float get() { var s = w.left; for (r in w.ropes) if (r.leaving && r.coil == w.serial) s += r.length; return s }
+    private val coming: Float get() { var s = w.left; for (r in w.cords) if (r.leaving && r.coil == w.serial) s += r.length; return s }
 
     /** Everything that hangs on which ropes there are and who stands where. Not every frame: when either changes. */
     private fun reckon() {
         checked = w.age; party.moved = false; val g = w.goal
-        if (w.phase != Phase.Climb || g == null || over) { if (over && !through) hurry = tu.trekHurry; through = over; todo = null; for (r in w.ropes) r.waste = false; main = if (over) g!! else main; gather = main; return }
+        if (w.phase != Phase.Climb || g == null || over) { if (over && !through) hurry = tu.trekHurry; through = over; todo = null; for (r in w.cords) r.waste = false; main = if (over) g!! else main; gather = main; return }
         val sight = outlook.look(g, frost.on, helped); lifeline(sight)
         main = body(sight); val was = through; through = w.connected(main, g)
         if (through) { todo = null; byHand = false }
-        if (through && !was) {
-            hurry = tu.trekPace; for (c in party.all) hurry = max(hurry, soon(c, g)); hurry = hurry.coerceAtMost(tu.trekHurry)
+        // Where the next way hangs already when a flag is won, both walks share one `trekSoon`: the player can do nothing in either.
+        if (through && (!was || leg != wholeLeg)) {
+            if (!was) wholeAt = time; wholeLeg = leg
+            hurry = tu.trekPace; for (c in party.all) hurry = max(hurry, soon(c, g, time - wholeAt)); hurry = hurry.coerceAtMost(tu.trekHurry)
         }
         spoiled(g, sight)
-        for (r in w.ropes) if (r.to == null) r.to = ahead(r)
+        for (r in w.cords) if (r.to == null) r.to = ahead(r)
         onward = sight; gather = if (through) g else goOn(sight)
         // The next rope, or the hand, starts where they gather, not where the stretch began.
         if (!through) { 
@@ -195,7 +221,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
             val page = page(gather)
             if (page != null) { todo = page.first; byHand = page.second } else { todo = onward.first(gather); byHand = todo?.let { onward.carry[it.first.ix] } == true }
             // Before anybody walks back, a rope that is too steep is tugged at and comes off.
-            val steep = w.ropes.any { r -> (r.a === gather || r.b === gather) && barred(r, gather) && !r.waste }
+            val steep = w.cords.any { r -> (r.a === gather || r.b === gather) && barred(r, gather) && !r.waste }
             if (steep && todo?.first !== gather) { todo = null; byHand = false }
             else if (todo != null && todo!!.first !== gather) { val near = onward.from(gather, (if (frost.on) w.coil else coming) + Outlook.SLACK); if (near != null) { todo = near; byHand = false } else if (onward.need[gather.ix] <= (if (frost.on) w.coil else coming) + Outlook.SLACK) gather = todo!!.first }
             if (byHand) hurry = HAND }
@@ -205,7 +231,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
 
     /** Whatever has happened, the climb can go on: with all of this stretch's rope back and still too little, the coil grows by what is missing. */
     private fun lifeline(sight: Outlook.Sight) {
-        val short = sight.need[body(sight).ix] - coming; if (short <= Outlook.SLACK || short >= FAR / 2 || w.ropes.any { !it.fixed && it.coil == w.serial } || w.anchors.any { it.kind == AnchorKind.Peg && it.coil == w.serial }) return
+        val short = sight.need[body(sight).ix] - coming; if (short <= Outlook.SLACK || short >= FAR / 2 || w.cords.any { !it.fixed && it.coil == w.serial } || w.ledges.any { it.kind == AnchorKind.Peg && it.coil == w.serial }) return
         w.coil += short + Outlook.SLACK; w.age++; checked = w.age
     }
     /**
@@ -213,9 +239,9 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
      * what is left, the oldest that lies behind everybody pulses to be taken back, as many as it takes.
      */
     private fun behind() {
-        for (r in w.ropes) if (r.coil != w.serial && !r.leaving && !needed(r)) { r.leaving = true; r.recoil = true; w.age++ }
+        for (r in w.cords) if (r.coil != w.serial && !r.leaving && !needed(r)) { r.leaving = true; r.recoil = true; w.age++ }
         val next = todo; var short = if (through || next == null || byHand) 0f else Hang.length(next.first.at, next.second.at, tu) - coming
-        for (r in w.ropes) if (r.coil == w.serial && !r.fixed && !r.leaving) {
+        for (r in w.cords) if (r.coil == w.serial && !r.fixed && !r.leaving) {
             val was = r.waste; r.waste = short > Outlook.SLACK && !needed(r); if (r.waste) short -= r.length else r.wasted = 0f
             if (r.waste && !was) w.events.add(Event.Wasted(r.at(0.5f), r.id))
         }
@@ -230,8 +256,8 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         }
         return false
     }
-    /** The pace that brings [c] to [g] in `trekSoon`, with the zip lines, the ledges to cross and those to wait for on the way. */
-    private fun soon(c: Walker, g: Ledge): Float {
+    /** The pace that brings [c] to [g] in `trekSoon`, of which [gone] seconds are over, with the zip lines, the ledges to cross and those to wait for on the way. */
+    private fun soon(c: Walker, g: Ledge, gone: Float = 0f): Float {
         var p = spot(c) ?: return 0f; val q = w.reach(g); if (q.dist[p.ix] >= FAR) return 0f
         var walk = c.on?.let { if (c.state == ClimberState.Zip) 0f else max(0f, it.span - c.gone + c.step) } ?: 0f; var ride = 0f; var before = 0
         for (o in party.all) if (o !== c && spot(o) === p) before++
@@ -241,7 +267,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
             if (zip) ride += r.span / RIDE + (if (first) before * tu.zipGap / tu.zipLeast else 0f) else walk += r.span + (if (first) before * tu.spacing else 0f)
             walk += ACROSS; first = false; p = r.other(p)
         }
-        return walk / (tu.speed * FLAT * max(tu.trekSoon - ride, tu.trekSoon / 3))
+        return walk / (tu.speed * FLAT * max(tu.trekSoon - gone - ride, tu.trekSoon / 3))
     }
 
     /** The ledge the climb goes on from: the leg's start while everybody hangs together with it, else where most of them are, if the coil gets them on from there. */
@@ -264,7 +290,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     /** Where [c] stands or is on the way to. */
     internal fun spot(c: Walker): Ledge? = c.ledge ?: c.on?.let { r -> if (c.state == ClimberState.Tug) c.last else r.other(c.last!!) }
     /** What this leg's ropes and pegs would give back. */
-    private fun strung(): Float { var s = 0f; for (r in w.ropes) if (!r.fixed && !r.leaving && r.coil == w.serial) s += r.length; return s }
+    private fun strung(): Float { var s = 0f; for (r in w.cords) if (!r.fixed && !r.leaving && r.coil == w.serial) s += r.length; return s }
 
     /** The end of [r] that leads on from the party, or null while neither end can be reached. */
     private fun ahead(r: Cord): Ledge? {
@@ -290,7 +316,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
             val to = r.to ?: continue; if (!w.connected(main, to)) continue
             onward = on(r, to, sight, have) ?: continue
             var at = to
-            repeat(w.ropes.size) { at = w.ropes.lastOrNull { q -> q.coil == w.serial && (!q.waste || frost.on) && q.to != null && q.to !== at && q.other(q.to!!) === at && q.opens(at) && on(q, q.to!!, sight, have)?.also { onward = it } != null }?.to ?: return at }
+            repeat(w.ropes.size) { at = w.cords.lastOrNull { q -> q.coil == w.serial && (!q.waste || frost.on) && q.to != null && q.to !== at && q.other(q.to!!) === at && q.opens(at) && on(q, q.to!!, sight, have)?.also { onward = it } != null }?.to ?: return at }
             return at
         }
         onward = sight; return main
@@ -328,11 +354,11 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         if (frost.on) return
         val off = HashSet<Cord>()
         if (!through && sight.need[main.ix] > coming + Outlook.SLACK) {
-            val may = w.ropes.filter { !it.fixed && !it.leaving && it.coil == w.serial }
+            val may = w.cords.filter { !it.fixed && !it.leaving && it.coil == w.serial }
             /** Rope over with [set] taken back; below 0: still no way. */
             fun spare(set: Set<Cord>): Float {
                 var back = coming; for (r in set) back += r.length
-                for (a in w.anchors) if (a.kind == AnchorKind.Peg && a.coil == w.serial && a.ties > 0 && w.ropes.none { (it.a === a || it.b === a) && it !in set }) back += tu.pegCost
+                for (a in w.ledges) if (a.kind == AnchorKind.Peg && a.coil == w.serial && a.ties > 0 && w.cords.none { (it.a === a || it.b === a) && it !in set }) back += tu.pegCost
                 return back - outlook.look(g, frost.on, helped) { it in set }.need[main.ix] + Outlook.SLACK
             }
             val each = may.associateWith { spare(setOf(it)) }
@@ -345,8 +371,8 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
             }
         }
         // By hand the climb goes on for no rope at all; a rope to a peg that leads nowhere still gives the coil back when that is empty.
-        else if (!through && helped && coming < tu.pegCost) for (r in w.ropes) if (!r.fixed && !r.leaving && r.coil == w.serial && pegged(r) && r.to?.let { on(r, it, sight, coming + Outlook.SLACK) } == null) off.add(r)
-        for (r in w.ropes) {
+        else if (!through && helped && coming < tu.pegCost) for (r in w.cords) if (!r.fixed && !r.leaving && r.coil == w.serial && pegged(r) && r.to?.let { on(r, it, sight, coming + Outlook.SLACK) } == null) off.add(r)
+        for (r in w.cords) {
             val was = r.waste; r.waste = r in off; if (!r.waste) r.wasted = 0f
             if (r.waste && !was) w.events.add(Event.Wasted(r.at(0.5f), r.id))
         }
@@ -356,7 +382,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
 
     /** A marked rope comes off by itself after `wasteTime`, but not out of a hand, nor before those out on it or beyond it are back. */
     private fun waste(dt: Float) {
-        for (r in w.ropes) {
+        for (r in w.cords) {
             if (!r.waste || r.leaving) continue
             r.wasted = minOf(1f, r.wasted + dt / (if (frost.on) tu.iceWaste else tu.wasteTime)); if (r.wasted < 1f || r.held || pulling != null || party.crossed(r)) continue
             if (beyond(r)) continue
@@ -384,24 +410,24 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     // ---- the palm ----
 
     override fun palm(hand: Int, at: P3?, normal: P3, flat: Float) { carry.feel(hand, at, normal, flat) }
-    override fun before(dt: Float) { lamp.step(dt); hoist?.step(dt); if (w.phase == Phase.Climb || farewell) carry.step(dt) else if (w.phase == Phase.Camp && carry.meets(w.camp, dt)) hasten() }
+    override fun before(dt: Float) { breath = max(0f, breath - dt); weather.holds = breath > 0f; lamp.step(dt); hoist?.step(dt); if (w.phase == Phase.Climb || farewell) carry.step(dt) else if (w.phase == Phase.Camp && carry.meets(w.camp, dt)) hasten() }
     override fun useless(r: Cord) = r.waste || !r.climbable && !r.zip
     /** By gaze: a ledge pinched and let go again without looking away, or a look from the carved hand's ledge to another. */
     override fun called(p: Tow): Boolean {
         val l = look; if (l == null || !p.far || !helped && !farewell || p.tie != Tie.Recoil) return false
-        var to: Ledge? = null; var near = tu.gazeWide
-        for (a in w.anchors) { val d = angle(eye, l, a.at); if (d <= near && holds(a)) { near = d; to = a } }
+        var to: Ledge? = null; var near = wide
+        for (a in w.ledges) { val d = angle(eye, l, a.at); if (d <= near && holds(a)) { near = d; to = a } }
         if (to == null || to !== p.from && !carry.waits(p.from)) return false
         // A rope pulled out and brought back is a rope thought better of, not a call.
         if (p.left && to === p.from) return false
-        end(p); carry.call(to); return true
+        end(p); misses = 0; carry.call(to); return true
     }
 
     // ---- hints ----
 
     override val home: Anchor? get() = if (w.phase == Phase.Climb && !now.flag && !over) w.goal else null
 
-    override val idling get() = w.phase == Phase.Climb && (todo?.let { can(it) } == true || pullNow) && !carry.busy && still <= 0f && w.ropes.none { it.waste }
+    override val idling get() = w.phase == Phase.Climb && (todo?.let { can(it) } == true || pullNow) && !carry.busy && still <= 0f && w.cords.none { it.waste }
     /** Nothing but the basket is missing. */
     internal val pullNow get() = now.basket && !over && todo == null && hoist?.open == true
     /** On expedition 4, where the wind is new, its first gust meets one climber: the others wait on their ledges until it is over. */
@@ -416,7 +442,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     override fun hint(): Cue? {
         if (w.phase != Phase.Climb) return null
         carry.stuck?.let { at -> val g = w.goal; val to = todo?.second?.takeIf { g == null || g.at.to(at) > tu.palmFar } ?: g; if (to != null && pulling == null) return cue(CueKind.GhostHand, at, to.at, true) }
-        if (pulling == null) for (r in w.ropes) if (r.waste) return cue(CueKind.Rope, restAt(r, 0.5f), null)
+        if (pulling == null) for (r in w.cords) if (r.waste) return cue(CueKind.Rope, restAt(r, 0.5f), null)
         weather.lesson?.let { if (!it.steady && party.hanging() == 0) return cue(CueKind.Rope, restAt(it, 0.5f), null) }
         for (c in party.all) if (c.state == ClimberState.Dangle && c.clock >= tu.hangHint) return cue(CueKind.Anchor, c.at, null)
         val next = todo
@@ -430,6 +456,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
 
     private companion object {
         /** Pace to a hand that waits; the share of their pace that slopes leave them, about; metres over a ledge; a zip line's metres a second. */
+        /** Degrees. */ const val WIDER = 3f; const val FAVOUR = 7f
         /** Seconds until the one for the basket is out of the tent, and how much later the others are. */ const val FIRST = 0.3f; const val AFTER = 0.35f
         const val HAND = 2.2f; /** The expedition that teaches the wind. */ const val WINDY = 4; /** A pull at the basket's handle as the ghost hand shows it, in notches: a little more than the one it is to win. */ const val STROKE = 1.2f; const val FLAT = 0.85f; const val ACROSS = 0.09f; const val RIDE = 0.4f
         /** Level, across the player's view of the mountain, to the right. */

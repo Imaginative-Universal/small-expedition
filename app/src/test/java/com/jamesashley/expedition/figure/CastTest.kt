@@ -80,6 +80,6 @@ class CastTest {
     /** From the left (side -1) the scarf goes to the player's right. */
     @Test fun step_gustFromTheLeft_blowsScarfRight() {
         val r = Fake(listOf(Man(1))); val c = Cast(Kit.rigs); c.run(r, 0.5f); val o = Bone.Scarf3.ordinal * 12 + 3; val was = c.figures[1].bones[o]
-        val h = Bone.Head.ordinal * 12 + 3; val hw = c.figures[1].bones[h]; r.gust = Gust(GustStage.Blow, 0f, -1, 1f); c.run(r, 1.5f); assertTrue("they lean against it", c.figures[1].bones[h] < hw - 0.001f); assertTrue(c.figures[1].bones[o] - c.figures[1].bones[h] > was - hw + 0.001f)
+        val h = Bone.Head.ordinal * 12 + 3; val hw = c.figures[1].bones[h]; val stood = c.figures[1].x; r.gust = Gust(GustStage.Blow, 0f, -1, 1f); c.run(r, 1.5f); assertTrue("they lean against it", c.figures[1].bones[h] - c.figures[1].x < hw - stood - 0.001f); assertTrue("and are pushed along", c.figures[1].x - stood in 0.003f..Squall.SLIDES + 0.001f); assertTrue(c.figures[1].bones[o] - c.figures[1].bones[h] > was - hw + 0.001f)
     }
 }

@@ -21,6 +21,8 @@ android {
     }
     kotlinOptions { jvmTarget = "11" }
     buildFeatures { compose = true }
+    // Two test classes at a time, as many as org.gradle.workers.max allows on this shared PC.
+    testOptions { unitTests.all { it.maxParallelForks = 2 } }
     androidResources { noCompress += listOf("glb", "png", "jpg", "ogg", "wav", "bundle") }
 }
 

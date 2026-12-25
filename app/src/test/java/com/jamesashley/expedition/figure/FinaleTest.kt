@@ -28,22 +28,23 @@ class FinaleTest {
     private val side = 62f; private val front = 41f
     @Test fun step_everySummit_growsAtOnceAndPlaysBeforeTheCard() {
         for (id in (1..7) + listOf(0)) for (turn in listOf(-1.18f, -0.8f, -0.4f, 0f, 0.4f, 0.8f, 1.18f)) for (won in if (id == 0) listOf(60f, 60.1f, 60.2f) else listOf(60f)) {
-            val (r, c) = won(id, turn, won); var t = 0f; var from = -1f; var to = -1f; var close = 9f; var pair = ""; var out = -99f; var glad = 0; var grown = -1f; var step = 0f
+            val (r, c) = won(id, turn, won); var t = 0f; var from = -1f; var to = -1f; var close = 9f; var pair = ""; var brush = 0f; var tight = false; var out = -99f; var glad = 0; var grown = -1f; var step = 0f
             while (t < 12f) { t += dt; c.tick(r); if (c.scene > 0 && from < 0f) from = t; if (from > 0f && c.scene == 0 && to < 0f) to = t; if (grown < 0f && c.figures.all { it.id == 6 || it.big == 1.5f }) grown = t
                 if (c.sceneT > -0.4f && from > 0f) for (m in r.climbers) { val f = c.figures[m.id]; val u = (f.x * kotlin.math.cos(turn) - f.z * kotlin.math.sin(turn)) * 1000f; val v = (f.x * kotlin.math.sin(turn) + f.z * kotlin.math.cos(turn)) * 1000f; out = max(out, max(kotlin.math.abs(u) - side, max(v - front, -23f - v)))
-                    for (o in r.climbers) if (o.id > m.id) { val g = c.figures[o.id]; val d = sqrt((f.x - g.x) * (f.x - g.x) + (f.z - g.z) * (f.z - g.z)); if (d < close) { close = d; pair = "${Rig.NAMES[m.id]} and ${Rig.NAMES[o.id]} at ${c.sceneT}" } } }
-                if (to > 0f && c.figures.any { it.cheer > 0f }) glad++ }
+                    for (o in r.climbers) if (o.id > m.id && kotlin.math.abs(f.y - c.figures[o.id].y) < 0.022f) { val g = c.figures[o.id]; val d = sqrt((f.x - g.x) * (f.x - g.x) + (f.z - g.z) * (f.z - g.z)); if (c.sceneT < 0.15f) { if (d < 0.0115f) tight = true } else if (d < close) { close = d; pair = "${Rig.NAMES[m.id]} and ${Rig.NAMES[o.id]} at ${c.sceneT}" } } }
+                if (tight) brush += dt; tight = false; if (to > 0f && c.figures.any { it.cheer > 0f }) glad++ }
             val say = "$id at $won, ledge turned $turn"; assertTrue("$say: began at $from", from < 0.1f); assertTrue("$say: over at $to", to in 4.5f..6.1f); assertTrue("$say: grown at $grown", grown in 0.4f..1.1f)
             // At the end everybody has their own piece of the view, and all is as big as it was.
             val a = r.climbers.map { c.figures[it.id] }.sortedBy { it.x }; step = a.zipWithNext { p, q -> (q.x - p.x) * 1000f }.min(); assertTrue(a.all { it.big == 1.5f })
             println("$say: over at ${"%.1f".format(to)} s, nearest ${"%.1f".format(close * 1000)} mm $pair, side by side ${"%.1f".format(step)} mm"); assertTrue("$say: $out mm off the ledge", out <= -0.9f)
+            assertTrue("$say: for $brush s two are in each other as they run to their places", brush < 0.25f)
             assertTrue("$say: $pair ${close * 1000} mm apart", close > (if (id == 0) 0.0115f else 0.0145f)); assertTrue("$say: $step mm side by side", step > 13f); if (id > 0) assertEquals("$say: cheers after it", id != 4 && id != 6, glad > 0)
         }
     }
 
     /** Behind the party there is the flag, and nobody stands in what was found, before the scene or in it. */
     @Test fun step_flagAndFind_nobodyStandsInThem() {
-        for (id in 1..7) for (turn in listOf(-1.18f, -0.8f, -0.5f, 0f, 0.5f, 0.8f, 1.18f)) { val (r, c) = won(id, turn); val res = r.result; r.result = null; r.phase = Phase.Climb; c.until(r, 1f); val s = kotlin.math.sin(turn); val k = kotlin.math.cos(turn); val x = k * c.findU + s * c.findV; val z = -s * c.findU + k * c.findV
+        for (id in 1..7) for (turn in listOf(-1.18f, -0.8f, -0.5f, 0f, 0.5f, 0.8f, 1.18f)) { val (r, c) = won(id, turn); val res = r.result; r.result = null; r.phase = Phase.Climb; r.leg = 1; c.until(r, 1f); val s = kotlin.math.sin(turn); val k = kotlin.math.cos(turn); val x = k * c.findU + s * c.findV; val z = -s * c.findU + k * c.findV
             fun check(w: String, least: Float) { for (m in r.climbers) { val f = c.figures[m.id]; val d = sqrt((f.x - x) * (f.x - x) + (f.z - z) * (f.z - z)); assertTrue("$id, $turn, $w: ${Rig.NAMES[m.id]} ${d * 1000} mm from the find", d > least)
                 val px = -0.026f * s; val pz = -0.026f * k; val e = sqrt((f.x - px) * (f.x - px) + (f.z - pz) * (f.z - pz)); if (w == "scene") assertTrue("$id, $turn: ${Rig.NAMES[m.id]} ${e * 1000} mm from the pole", e > 0.013f) } }
             check("waiting", 0.021f); r.result = res; r.phase = Phase.Done; c.until(r, 1.45f); check("scene", 0.0165f) }
@@ -53,8 +54,8 @@ class FinaleTest {
     @Test fun held_goesFromHandToHandAndDown() {
         for (id in 1..8) { val (r, c) = won(id); var t = 0f; var top = 0f; var worst = 0f; var x = 0f; var y = 0f; var z = 0f; var was = false
             while (t < 10f) { t += dt; c.tick(r); val h = c.held; if (h.on) { if (was) worst = max(worst, sqrt((h.x - x) * (h.x - x) + (h.y - y) * (h.y - y) + (h.z - z) * (h.z - z))) else { x = c.findU; y = 0f; z = c.findV; worst = sqrt((h.x - x) * (h.x - x) + h.y * h.y + (h.z - z) * (h.z - z)) }; was = true; x = h.x; y = h.y; z = h.z; top = max(top, h.y) } }
-            assertEquals("$id", id != 8, was); if (id !in listOf(1, 3, 4, 5)) { if (was) assertEquals("$id: stays", 0f, top, 0f); continue }
-            assertTrue("$id: ${worst * 1000} mm in a frame", worst < 0.009f); assertTrue("$id: only ${top * 1000} mm up", top > (if (id == 4) 0.008f else 0.026f)); if (id != 4) assertEquals("$id: lies again", 0f, y, 0.0005f) }
+            assertEquals("$id", id != 8, was); if (id !in listOf(1, 3, 4, 5, 6)) { if (was) assertEquals("$id: stays", 0f, top, 0f); continue }
+            assertTrue("$id: ${worst * 1000} mm in a frame", worst < 0.009f); assertTrue("$id: only ${top * 1000} mm up", top > (if (id == 4 || id == 6) 0.008f else 0.026f)); if (id != 4) assertEquals("$id: lies again", 0f, y, 0.0005f) }
     }
 
     /** A second after anything calls there is no part, nothing in hand, and in the very frame for whoever was called. */

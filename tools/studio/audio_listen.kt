@@ -117,7 +117,7 @@ private class Take(private val quiet: Boolean = false, told: ((String) -> Unit)?
     }
 }
 
-fun main(args: Array<String>) = if (args[0] == "film") film(args.drop(1)) else if (args[0] == "again") again() else if (args[0] == "free") free() else if (args[0] == "game") { game(false, Skill.average); game(true, Skill.clumsy) } else if (args[0] == "check") check(args.drop(1).mapNotNull { it.toIntOrNull() }) else mix(File(args[1]))
+fun main(args: Array<String>) = if (args[0] == "film") film(args.drop(1)) else if (args[0] == "again") again() else if (args[0] == "whole") whole(args[1]) else if (args[0] == "free") free() else if (args[0] == "game") { game(false, Skill.average); game(true, Skill.clumsy) } else if (args[0] == "check") check(args.drop(1).mapNotNull { it.toIntOrNull() }) else mix(File(args[1]))
 
 private fun play(id: Int, gaze: Boolean, skill: Skill, take: Take, seed: Int = 1, rocks: HashMap<Int, Massif>, rise: Boolean = false, free: Page? = null, each: (Stage, Bot, Take) -> Unit): Stage {
     val page = free ?: Pages.all.first { it.level.id == id }; val st = Stage(page, rocks.getOrPut(id) { Massif(page.level) })
@@ -247,16 +247,36 @@ private fun sound(e: Event): Sound? = when (e) {
     is Event.Hauled -> if (e.up) Snd.RATCHET else Snd.SLIPBACK; is Event.Wasted -> Snd.TICK; is Event.Found -> Snd.FOUND; is Event.HobFound -> Snd.WHISTLED
 }
 
+/** hand.wav. On its own, so that its minutes are let go of again. */
+/** The whole game as one player has it, from the six on the open hand to seven for tea: its log, as a run on the emulator would have written it, to [to]. */
+private fun whole(to: String) {
+    val said = StringBuilder("12-24 12:00:00.000  1  1 I SmallExpedition: music: plays\n"); lateinit var t: Take; val rocks = HashMap<Int, Massif>()
+    fun say(s: String) { said.append("12-24 12:%02d:%06.3f  1  1 I SmallExpedition: ".format(java.util.Locale.ROOT, (t.clock / 60).toInt(), t.clock % 60)).append(s).append('\n') }
+    t = Take(quiet = true, told = { say(it) }); t.head.at = P3(0f, 0.45f, 0.75f); hand(t); t.director.quiet()
+    for (id in 1..8) { say("whole: expedition $id"); val st = play(id, false, Skill.average, t, 1, rocks, rise = true) { _, _, _ -> }; stay(st, t, if (id == 8) 24f else 12f); if (id < 8) { t.director.sink(); stay(st, t, 0.45f); t.director.quiet(); repeat(54) { t.director.whirl(DT); t.frame() } } }
+    File(to).writeText(said.toString()); println("whole: %.1f s, ${t.desk.plays.size} sounds".format(java.util.Locale.ROOT, t.clock))
+}
+
+private fun opening(dir: File, rocks: HashMap<Int, Massif>) {
+    val o = Take(); o.head.at = P3(0f, 0.45f, 0.75f); hand(o); o.director.quiet()
+    // And the first mountain, with nobody who takes the rope that Ada holds up.
+    val lazy = Stage(Pages.all.first(), rocks.getOrPut(1) { Massif(Pages.all.first().level) }).run; o.rise(lazy); repeat(60 * 14) { lazy.step(DT); o.climb(lazy, emptyList()); o.frame() }
+    println("hand: " + o.desk.plays.filter { it.second.seam == 0f }.joinToString { "%.1f ${it.second.label}".format(it.first) }); wav(File(dir, "hand.wav"), o.strip(0f, o.clock))
+}
+
 private fun mix(dir: File) {
     dir.mkdirs(); val rocks = HashMap<Int, Massif>()
     // The sounds and their levels as they are now, for the table.
     val sfx = File(dir.parentFile, "sfx").apply { mkdirs() }; val sheet = StringBuilder("file,level,loop,seconds\n")
     for (s in SOUNDS) { File(sfx, "${s.label}.wav").writeBytes(Store.wav(s.render())); sheet.append("${s.label},${s.level},${if (s.seam > 0f) 1 else 0},${s.seconds}\n") }
     File(dir.parentFile, "sfx.csv").writeText(sheet.toString())
-    val o = Take(); o.head.at = P3(0f, 0.45f, 0.75f); hand(o); o.director.quiet()
-    // And the first mountain, with nobody who takes the rope that Ada holds up.
-    val lazy = Stage(Pages.all.first(), rocks.getOrPut(1) { Massif(Pages.all.first().level) }).run; o.rise(lazy); repeat(60 * 14) { lazy.step(DT); o.climb(lazy, emptyList()); o.frame() }
-    println("hand: " + o.desk.plays.filter { it.second.seam == 0f }.joinToString { "%.1f ${it.second.label}".format(it.first) }); wav(File(dir, "hand.wav"), o.strip(0f, o.clock))
+    opening(dir, rocks)
+    // What the music box says of Hob as each find is held up, one after another, and the tune whole when he is found.
+    val k = Take(); val from8 = ArrayList<Float>(); k.director.title(DT); k.deck.cue(9999f); repeat(60) { k.frame() }
+    for (p in (1..7).map { Piece.of(it)!! } + Piece.HOB) { k.deck.strike(p, 0.5f); from8 += k.clock + 0.5f; repeat(((if (p == Piece.HOB) 4.5f else 3.1f) * 60).toInt()) { k.frame() }; k.deck.strike(null, 0f); repeat(45) { k.frame() } }
+    println("finds: " + from8.joinToString { "%.1f".format(it) }); wav(File(dir, "finds.wav"), k.strip(0f, k.clock))
+    // A minute with all that a day has: from the second rope of expedition 2 on, with the ride home on the wire.
+    val y = Take(); val two = play(2, false, Skill.average, y, 1, rocks) { _, _, _ -> }; if (y.clock < 48f) stay(two, y, 48f - y.clock); println("climb: " + said(y, 0f, y.clock)); wav(File(dir, "climb.wav"), y.strip(maxOf(0f, y.clock - 60f), 60f))
     // The first expedition: the title, the camp, the climb and what comes after, as long as it takes.
     val a = Take(); a.head.at = P3(0f, 0.45f, 0.75f)
     repeat(60 * TITLE) { a.director.title(DT); a.frame() }
@@ -296,6 +316,9 @@ private fun mix(dir: File) {
     println("launch: title 0 to 4 s, the six at the tent, carried at 12, put down at 14.5, they wait, 17.5 the mountain comes (a gasp), stands at 20.5 s; " + said(d, 0f, 60f)); d.save(dir, "launch", 0f, 60f)
     // Not to be listened to, only measured: the clumsy one lets them fall, and they call.
     val w = Take(); play(4, true, Skill.clumsy, w, 1, rocks) { _, _, _ -> }; println("trouble: " + w.desk.plays.filter { it.second !in PLAIN || it.second === Snd.STRAIN }.joinToString { "%.1f ${it.second.label}".format(it.first) }); w.save(dir, "trouble", 0f, w.clock)
+    // Three quarters of a minute of the storm with the clumsy one: somebody calls, and the wind is loud.
+    val u = Take(); play(8, true, Skill.clumsy, u, 1, rocks) { _, _, _ -> }; val cries = u.desk.plays.filter { it.second === Snd.CALL || it.second === Snd.YELP }.map { it.first }; val a0 = cries.maxByOrNull { c -> cries.count { it in c..c + 38f } } ?: 5f
+    println("help: calls at " + cries.filter { it in a0 - 5f..a0 + 40f }.joinToString { "%.1f".format(it - a0 + 5f) }); wav(File(dir, "help.wav"), u.strip(maxOf(0f, a0 - 5f), 45f))
     // The eighth, whole.
     val e = Take(); val s = play(8, false, Skill.careful, e, 1, rocks, rise = true) { _, _, _ -> }; stay(s, e, 24f); println("expedition8: " + said(e, 0f, e.clock)); e.save(dir, "expedition8", 0f, e.clock)
     // Next: from the summit of the first to the camp of the second, nine tenths of a second of snow between them (view/Between.kt).

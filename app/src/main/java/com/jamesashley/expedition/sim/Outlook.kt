@@ -11,10 +11,20 @@ internal class Outlook(private val w: World, private val surfaces: Surfaces) {
     private val tu = w.tu
     /** A rope that could hang between two ledges. */
     class Hop(val length: Float, val climb: Boolean, val clear: Boolean)
-    private val hops = HashMap<Long, Hop>()
+    /** What is known of each pair, by both ids: open addressing, so that asking makes nothing. */
+    private var keys = LongArray(256); private var kept = arrayOfNulls<Hop>(256); private var many = 0
+    private fun place(k: Long): Int { var i = ((k * 31) xor (k shr 27)).toInt() and keys.size - 1; while (kept[i] != null && keys[i] != k) i = i + 1 and keys.size - 1; return i }
+    private fun keep(k: Long, h: Hop): Hop {
+        if (many * 2 >= keys.size) { val a = keys; val b = kept; keys = LongArray(a.size * 2); kept = arrayOfNulls(a.size * 2); for (i in a.indices) b[i]?.let { val j = place(a[i]); keys[j] = a[i]; kept[j] = it } }
+        val i = place(k); keys[i] = k; kept[i] = h; many++; return h
+    }
+    private var ahead = 0
+    /** Looks at one more pair, while there is time: the rock is asked along the whole rope, too much for all pairs in one frame. */
+    fun prepare() { val n = w.ledges.size; if (ahead >= n * n) return; while (ahead < n * n) { val i = ahead / n; val j = ahead++ % n; if (i < j) { hop(w.ledges[i], w.ledges[j]); return } } }
     fun hop(a: Ledge, b: Ledge): Hop {
         val lo = minOf(a.id, b.id); val hi = max(a.id, b.id); val key = lo.toLong() shl 32 or hi.toLong()
-        return hops.getOrPut(key) { Hop(Hang.length(a.at, b.at, tu), Hang.climbable(a.at, b.at, tu), deepest(surfaces, Curve(tu).also { it.set(a.at, b.at, a.end(b.at, tu), b.end(a.at, tu)) }, tu) <= tu.rockDip) }
+        kept[place(key)]?.let { return it }
+        return keep(key, Hop(Hang.length(a.at, b.at, tu), Hang.climbable(a.at, b.at, tu), deepest(surfaces, Curve(tu).also { it.set(a.at, b.at, a.end(b.at, tu), b.end(a.at, tu)) }, tu) <= tu.rockDip))
     }
     /** The party could go from [a] to [b] by a new rope. */
     fun may(a: Ledge, b: Ledge): Boolean {
@@ -29,7 +39,7 @@ internal class Outlook(private val w: World, private val surfaces: Surfaces) {
         /** The best new rope from [a] itself with which the goal can be reached for [have], not by way of [a] again; or null. */
         fun from(a: Ledge, have: Float): Pair<Ledge, Ledge>? {
             var best: Ledge? = null; var least = have
-            for (v in w.anchors) if (v !== a && need[v.ix] < FAR && may(a, v) && !w.joined(a, v)) {
+            for (v in w.ledges) if (v !== a && need[v.ix] < FAR && may(a, v) && !w.joined(a, v)) {
                 val c = hop(a, v).length; val all = if (chain) max(need[v.ix], c) else need[v.ix] + c; if (all > least) continue
                 var at = v; var n = need.size; while (at !== a && n-- > 0) at = next[at.ix] ?: break
                 if (at !== a) { least = all; best = v }
@@ -53,7 +63,7 @@ internal class Outlook(private val w: World, private val surfaces: Surfaces) {
             var u = -1; for (i in 0 until n) if (!done[i] && s.need[i] < FAR && (u < 0 || s.need[i] < s.need[u])) u = i
             if (u < 0) return s
             done[u] = true; val at = w.anchors[u]
-            for (v in w.anchors) if (!done[v.ix]) {
+            for (v in w.ledges) if (!done[v.ix]) {
                 var cost = FAR; var new = true; val r = rope(v, at)
                 if (r != null && r === shut) {} else if (r != null && !gone(r)) { if (r.climbable || r.zip && r.top === v) { cost = STEP; new = false } }
                 else if (may(v, at)) cost = hop(v, at).length
@@ -65,7 +75,7 @@ internal class Outlook(private val w: World, private val surfaces: Surfaces) {
             }
         }
     }
-    private fun rope(a: Ledge, b: Ledge): Cord? { for (r in w.ropes) if (!r.leaving && r.joins(a, b)) return r; return null }
+    private fun rope(a: Ledge, b: Ledge): Cord? { for (r in w.cords) if (!r.leaving && r.joins(a, b)) return r; return null }
 
     /** Of ways that need the same rope, the one over fewer ledges; and the slack for it when needs are compared. */
     companion object { const val STEP = 1e-4f; const val SLACK = 2e-3f }

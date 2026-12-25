@@ -53,6 +53,8 @@ class Cast(rigs: List<Rig>) {
     var findV = Finale.FIND_V * 0.001f; private set
     private var spotted = false
     /** The find, when the summit's scene has moved it: draw it there. See [Held]. */
+    /** The middle of what they show the player on the summit, for a light behind it: the find in their hands, or the mug (2) or the kettle (7) that belongs to the fire. Null when there is no scene. */
+    val shown: P3? get() = finale?.takeIf { it.over == 0f && it.t > 0f }?.sight
     val held: Held get() = finale?.held ?: LIES
     /** Which scene is on, 0 none; for logs and pictures. */
     val scene: Int get() = finale?.takeIf { it.over == 0f }?.scene ?: 0
@@ -98,11 +100,18 @@ class Cast(rigs: List<Rig>) {
             if (fin != null && f.state == ClimberState.Wait && c.id < Finale.N) f.big = fin.size(c.id) else if (c.id < Meeting.N && meeting.inIt[c.id]) f.big = meeting.size else { val own = if (c.state == ClimberState.Ride && run.palm != null) Finale.ON_PALM else Figure.MAN; if (f.size <= 0f) f.big = own else if (f.big != own) f.big += (own - f.big) * (dt / 0.15f).coerceAtMost(1f) }
             f.step(dt, eyeX, eyeY, eyeZ)
         }
-        finale?.carry(figures)
+        finale?.carry(figures); rope()
         val ada = figures.getOrNull(Figure.ADA); if (ada != null) { ada.offer = offer; offer.strand(ada) }
         for (f in figures) { var there = false; for (i in all.indices) if (all[i].id == f.id) there = true; if (!there) { f.state = ClimberState.Tent; f.step(dt, eyeX, eyeY, eyeZ) } }
     }
 
+    private val cord = Cord(rigs[0].toys)
+    /** The fourth summit: Hob's rope through all their mittens, as far as it has come. */
+    private fun rope() {
+        val s = finale; cord.clear(); if (s == null || s.rowed == 0 || s.t <= 0f || s.over > 0f) { if (ropes != null) { ropes!!.cord = null; ropes = null }; return }
+        val f = figures[s.row[0]]; f.cord = cord; ropes = f; for (k in 0 until s.rowed) { val next = if (k + 1 < s.rowed) figures[s.row[k + 1]] else null; cord.through(figures[s.row[k]], next, soft((s.t - 0.35f - 0.34f * (k + 0.6f)) / 0.34f), midY) }
+    }
+    private var ropes: Figure? = null
     private val guest = Guest(rigs[0].toys)
     /** What this mountain of Free Climb has to tell, null on an expedition; and whether the rare one lets itself be seen just now. For logs, pictures and sound. */
     val lark: Lark? get() = tales.larks.kind
@@ -124,16 +133,16 @@ class Cast(rigs: List<Rig>) {
     private fun middle(run: Run) { val l = run.level ?: return; rowOf = l; rowX = 0f; rowZ = 0f; for (i in l.ledges.indices) { rowX += l.ledges[i].at.x / l.ledges.size; rowZ += l.ledges[i].at.z / l.ledges.size } }
     /** Hands [f] its part in a story of [Tales], and what stays on it whatever it does: the cap, the fear, the thumb. */
     private fun tell(f: Figure, c: Climber, won: Boolean) {
-        val n = c.id; f.bandage = if (n == Figure.FITZ) tales.patient.bandage else 0f; f.thumb = false; f.dread = false; f.wild = false; f.slips = tales.slips; f.softly = false; f.cap = 0; if (n >= Tales.N) return; val t = tales
+        val n = c.id; f.bandage = if (n == Figure.FITZ) tales.patient.bandage else 0f; f.thumb = false; f.dread = false; f.wild = false; f.slips = tales.slips; f.softly = false; f.flees = false; f.cap = 0; if (n >= Tales.N) return; val t = tales
         if (t.wearer == n) if (t.air < 0f) f.cap = 1 else { f.cap = 2; f.capX = t.cap[0]; f.capY = t.cap[1]; f.capZ = t.cap[2]; f.capSpin = t.spin }
         if (t.offX[n] != 0f || t.offZ[n] != 0f || t.offY[n] != 0f) { f.shift(t.offX[n], t.offY[n], t.offZ[n]); f.walked += t.walked[n] }
         if (won) return
-        f.dread = t.dread[n]; f.thumb = t.thumb[n]; f.softly = c.state == ClimberState.Walk && under(c) in 0.01f..0.99f
+        f.dread = t.dread[n]; f.thumb = t.thumb[n]; val ice = under(c); f.softly = c.state == ClimberState.Walk && ice in 0.01f..0.30f; f.flees = c.state == ClimberState.Walk && ice > 0.30f && ice <= 1f; if (c.state == ClimberState.Freeze) { f.faceX = eyeX - c.at.x; f.faceZ = eyeZ - c.at.z }
         if (t.relief[n] > 0f && !f.windy && f.crack <= 0f && (c.state == ClimberState.Wait || c.state == ClimberState.Walk || c.state == ClimberState.Cheer)) { f.cheer = 1f; f.wave = 0f; f.wild = true; f.faceX = eyeX - c.at.x; f.faceZ = eyeZ - c.at.z } // to the player, and no small thank-you wave before his face now
         if (t.turned[n]) { f.faceX = t.faceX[n]; f.faceZ = t.faceZ[n] }
         if (t.wearer == n && t.caught < 0.9f && (c.state == ClimberState.Wait || c.state == ClimberState.Walk)) f.cheer = 1f
         if (!t.on[n]) return
-        f.state = ClimberState.Wait; f.cheer = 0f; f.wave = if (t.hail[n]) 1f else 0f; f.pointing = null; f.gazing = null; f.watch = null; f.windy = false; f.crack = 0f; f.hauling = t.hauls[n]; f.boxed = false
+        f.state = ClimberState.Wait; f.cheer = 0f; f.wave = if (t.hail[n]) 1f else 0f; f.pointing = null; f.gazing = null; f.watch = null; f.windy = t.pushed[n]; f.crack = 0f; f.hauling = t.hauls[n]; f.boxed = false
         f.deed = t.deed[n]; f.deedT = t.since[n]; f.deedN = t.role[n]; f.mateX = t.aimX[n]; f.mateZ = t.aimZ[n]
     }
     /** Those on the player's hand: from where the rules, or the summit's scene, have them. */
@@ -195,7 +204,7 @@ class Cast(rigs: List<Rig>) {
     private fun door(run: Run, c: Climber) {
         val a = run.anchors.firstOrNull() ?: return; val o = run.level?.ledges?.firstOrNull { it.key == a.key }?.out ?: return
         val l = kotlin.math.sqrt(o.x * o.x + o.z * o.z); if (l < 0.01f) return
-        val s = o.x / l; val k = o.z / l; pastime.enter(c.id, a.at.x + k * DOOR_U + s * DOOR_V - c.at.x, a.at.z - s * DOOR_U + k * DOOR_V - c.at.z, run.level?.id == 1 && (c.id == Figure.ADA || c.id == Figure.BRAM))
+        val s = o.x / l; val k = o.z / l; pastime.enter(c.id, a.at.x + k * DOOR_U + s * DOOR_V - c.at.x, a.at.z - s * DOOR_U + k * DOOR_V - c.at.z, run.level?.id == 1 && (c.id == Figure.ADA || c.id == Figure.BRAM) || run.level?.id == 7 && c.id == Figure.ADA)
     }
     /** Hands [f] its part while Hob is found, and the way back after it. */
     private fun meet(f: Figure, c: Climber, eyeX: Float, eyeZ: Float) {
@@ -285,7 +294,7 @@ class Cast(rigs: List<Rig>) {
         if (f.state != ClimberState.Wait) return
         // The rules' own cheer goes on into the scene: here it ends when the parts begin.
         if (!s.broken && s.over == 0f) f.cheer = if (s.cheers(n)) 1f else 0f
-        f.place(s.x[n], c.at.y, s.z[n]); f.walked = c.walked + pastime.walked[n] + s.walked[n]
+        f.place(s.x[n], c.at.y + s.y[n], s.z[n]); if (s.y[n] > 0f || s.stacked(n)) f.tight = true; f.walked = c.walked + pastime.walked[n] + s.walked[n]
         f.faceX = s.faceX[n]; f.faceZ = s.faceZ[n]; f.deed = if (s.t > 0f) s.deed[n] else null; f.deedT = s.t; f.deedN = s.role[n]; f.mateX = s.aimX[n]; f.mateZ = s.aimZ[n]
         val d = f.deed; if (n != s.lead && s.held.on && s.over == 0f && (d == Deed.Marvel || d == Deed.Clap || d == Deed.Bow && s.scene == 4)) f.watch = s.sight
     }

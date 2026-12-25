@@ -63,7 +63,7 @@ internal object Pages {
         peak(3, 67, -10, 3, -8, 26); peak(26, 31, -6, 26, -4, 22)
         leg(0.85f, "porch stair"); leg(0.68f, "lip", basket = true); leg(0.42f, "crown")
         red("camp-lip stair-crown"); shut("porch-lip"); pays(1, "stair"); haul = Haul("lip", "camp")
-        find = Find("campfire", "crown"); diary = "A fire, still warm. He is close. Bram filled the kettle."
+        find = Find("campfire", "crown"); diary = "Warm fire. Fitz hurt his foot and rode in the basket."
     }
     val seventh = draw(8, "The Seventh Climber", Sky.Storm, *Idea.values()) {
         seed = 206

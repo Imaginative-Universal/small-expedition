@@ -46,7 +46,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         c.step = 0f; return false
     }
     override fun follows(c: Walker, at: Ledge) = c.ledge !== at && w.connected(c.ledge!!, at)
-    override val hushed get() = trek.still > 0f
+    override val hushed get() = trek.still > 0f || trek.breath > 0f
     override fun stands(l: Ledge, i: Int) = if (l === w.camp) CAMP[i] else null
     override fun small(l: Ledge) = l.kind == AnchorKind.Peg
     /** A peg holds `pegRoom`; the others wait on the rope before it, and turn round when the climb goes on elsewhere. */
@@ -77,7 +77,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         if (c.dark && to !== p && c.stray == 0f) { c.state = ClimberState.Freeze; return }
         if (to !== p) { w.reach(to).via[p.ix]?.let { if (it.zip && it.top === p) toRide(c, it, p) else if (mayGo(c, it, p)) { setOff(c, it, p); stepOut(c) } }; if (c.stray == 0f) return }
         if (!firstAt(c, p)) return
-        for (r in w.ropes) if ((r.a === p || r.b === p) && trek.barred(r, p)) { goTug(c, r, p); stepOut(c); return }
+        for (r in w.cords) if ((r.a === p || r.b === p) && trek.barred(r, p)) { goTug(c, r, p); stepOut(c); return }
         c.pointing = if (c.tried) (trek.todo?.second ?: g).at else g.at
     }
     /** Counts how long [c], at [p] or in the row before it, is cut off from [to]; true: too long, back over the tent. */

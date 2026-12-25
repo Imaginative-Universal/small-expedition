@@ -97,6 +97,6 @@ Harder people by how near the tips come (fingers), old reading -> shipping: 10-2
 
 **After a player whose tips read 44 mm** (LEARNED=44): near 99.9 / 95.4 / 99.7 / 96.8, harder 99.5 / 94.5 / 98.2 / 82.2. There 2 to 5 of 1000 still read closed at rest for a moment.
 
-**The floor.** `LEVELS=1 bash tools/studio/first-rope.sh` (3 to 5 minutes) plays both kinds and fails about half a point under the shipping figures, when ropes nobody wanted come
+**The floor.** `LEVELS=1 bash tools/studio/first-rope.sh` (eight groups, four at a time: about a minute and a half on a busy PC; `EACH=<file>` writes a line for every person, to compare two runs) plays both kinds and fails about half a point under the shipping figures, when ropes nobody wanted come
 to more than 5.5 % of the people, or when a hand at rest reads closed because of a lesson. With the old reading put in it fails: "1 fingers 63.0 under 97.0". No Gradle test runs it:
 it needs the PC stubs.

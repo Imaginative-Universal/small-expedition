@@ -116,6 +116,15 @@ class CardsRenderTest {
             if (f.exists()) g.drawImage(ImageIO.read(f), x, y, bw, bh, null) else cuts(Art.picture(id), Art.W, Art.H, x, y, bw, bh)
         }
 
+        /** The find's stamp, its middle at [cx], [cy]. */
+        fun find(id: Int, cx: Int, cy: Int, bw: Int, bh: Int, turn: Float) {
+            val old = g.transform; g.rotate(Math.toRadians(turn.toDouble()), cx.toDouble(), cy.toDouble())
+            val x = cx - bw / 2; val y = cy - bh / 2
+            g.color = Color(Paint.SNOW.argb.toInt(), true); g.fillRect(x, y, bw, bh); g.color = ink; g.stroke = BasicStroke(1f); g.drawRect(x, y, bw, bh)
+            cuts(FindArt.picture(id), Art.W, Art.H, x + 4, y + 4, bw - 8, bh - 8)
+            g.transform = old
+        }
+
         fun save() = ImageIO.write(image, "png", File(dir, "card-$name.png"))
     }
 
@@ -123,7 +132,7 @@ class CardsRenderTest {
         "Hob left before breakfast. He dropped a mitten. We follow.", "His campfire is cold. He never even finished his tea.",
         "His other mitten. His hands will be freezing. Best hurry.", "His rope, cut. Something has gone wrong. Nobody said so.",
         "His lantern, still lit. He is out there in the dark.", "Half of Hob's ski. We did not say much.",
-        "A fire, still warm. He is close. Bram filled the kettle.", "Found Hob. Very sorry about the ski. Seven for tea.")
+        "Warm fire. Fitz hurt his foot and rode in the basket.", "Found Hob. Very sorry about the ski. Seven for tea.")
     private val names = listOf("First Rope", "The Long Way Down", "A Helping Hand", "The Windy Ridge",
         "The Night Climb", "The Icefall", "The Heavy Load", "The Seventh Climber")
 
@@ -137,6 +146,8 @@ class CardsRenderTest {
         else if (card.lost == null) photo(card.level, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
         else cuts(Art.picture(card.level), Art.W, Art.H, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
         g.color = ink; g.stroke = BasicStroke(2f); g.drawRect(Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
+        if (stand == null && card.lost == null && card.level in 1..8 && File(dir, "photo-${card.level}.png").exists())
+            find(card.level, Face.STAMP_X, Face.STAMP_Y, Face.STAMP_W, Face.STAMP_H, Face.STAMP_TURN)
         val signed = card.lost == null
         val sign = if (signed) Type.line(Type.SIGN) else 0
         val free = card.free?.takeIf { card.level == 0 && card.lost == null }
@@ -174,7 +185,14 @@ class CardsRenderTest {
     }
 
     private fun won(level: Int, up: Int = 6, of: Int = 6) = ResultCard(
-        level, List(of) { it < up }, 0.16f, 114f, if (level == 0) "A new mountain. Higher than the last one." else diaries[level - 1])
+        level, List(of) { it < up }, 0.16f, 114f, if (level == 0) "A new mountain. Higher than the last one." else diaries[level - 1],
+        line = SAID.getOrElse(level) { "" })
+
+    private val SAID = listOf(
+        "Not one wasted rope on mountain 128.", "You caught Dot at dawn.", "Three good catches on the way down.",
+        "Cora rode your hand at dusk.", "Two gusts, nobody slipped on the ridge.", "Evan fell in the dark. Be ready.",
+        "Five ropes tied on the ice.", "You hauled the basket all the way.",
+    )
 
     @Test fun everyResultCard_fits() {
         for (id in 1..7) result("result-$id", won(id))
@@ -211,9 +229,11 @@ class CardsRenderTest {
             box(x, y, p.w, p.h, raised, if (i == next) red else if (climbed) ink else Color(0x152F4A).brighter().brighter(),
                 if (i == next) 6f else if (i == chosen) 5f else 2f)
             if (climbed && File(dir, "photo-$i.png").exists()) {
-                g.color = Color.WHITE; g.fillRect(x + 10, y + 10, 132, 80); photo(i, x + 13, y + 13, 126, 74)
-            } else cuts(if (climbed) Art.picture(i) else Art.unclimbed(i), Art.W, Art.H, x + 7, y + 8, 138, 84)
-            text(names[i - 1], x + 10, y + 94, p.w - 20, p.h - 94, Type.STAMP, 22, 2, title = true)
+                g.color = Color.WHITE; g.fillRect(x + 10, y + 6, 132, 80); photo(i, x + 13, y + 9, 126, 74)
+            } else cuts(if (climbed) Art.picture(i) else Art.unclimbed(i), Art.W, Art.H, x + 7, y + 4, 138, 84)
+            text(names[i - 1], x + 10, y + 90, p.w - 20, p.h - 90, Type.STAMP, 22, 2, title = true)
+            // On the corner of the picture, as Panels lays it: bottom end of the 138 x 84, 4 right and 10 down.
+            if (climbed) find(i, x + 7 + 138 + 4 - Face.SMALL_W / 2, y + 4 + 84 + 10 - Face.SMALL_H / 2, Face.SMALL_W, Face.SMALL_H, if (i % 2 == 0) -5f else 6f)
             if (i == next) {
                 val px = x + p.w - 30; val py = y - 14
                 val cloth = Path2D.Float().apply { moveTo(px + 9f, py + 4f); lineTo(px + 43f, py + 15f); lineTo(px + 9f, py + 27f); closePath() }

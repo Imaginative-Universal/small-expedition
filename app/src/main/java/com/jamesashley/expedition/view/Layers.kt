@@ -1,10 +1,7 @@
 package com.jamesashley.expedition.view
 
-import com.jamesashley.expedition.kit.scene.Dyn
-import com.jamesashley.expedition.kit.scene.Pen
 import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.terrain.RockMesh
-import com.pico.spatial.core.math.Vector3
 import kotlin.math.max
 import kotlin.math.min
 
@@ -62,30 +59,4 @@ internal class Layers private constructor(val mesh: RockMesh, val pieces: List<P
             return n
         }
     }
-}
-
-/** Like the kit's Solids, with a [floor]: what lies under that height is cut off, so that nothing shows below a table while the mountain sinks. */
-internal class Floored(cap: Int, centre: Vector3, half: Vector3, name: String) : Dyn(cap, 1, centre, half, name) {
-    var floor = NONE
-    /** What reaches over this height is left out. */
-    var ceil = -NONE
-    val pen = Pen(::add)
-    var lost = 0; private set
-    /** Bytes the last [send] gave to the SDK. */
-    var sent = 0; private set
-    private val past = IntArray(4); private var at = 0; private var first = 4
-    fun send(): Boolean {
-        var used = n; for (h in past) used = max(used, h); val bytes = (if (used > 0 && first > 0) cap else used) * 176
-        val ok = end(); sent = if (ok) bytes else 0
-        if (ok && used > 0) { past[at] = n; at = (at + 1) and 3; if (first > 0) first-- }
-        return ok
-    }
-    private fun add(p: FloatArray, c: FloatArray) {
-        if (p[1] <= floor && p[4] <= floor && p[7] <= floor && p[10] <= floor) return
-        if (p[1] > ceil || p[4] > ceil || p[7] > ceil || p[10] > ceil) return
-        if (n >= cap) { lost++; return }
-        for (k in 0..3) { val i = k * 3; color(c[i], c[i + 1], c[i + 2]); put(n * 4 + k, p[i], max(p[i + 1], floor), p[i + 2]) }
-        n++
-    }
-    companion object { const val NONE = -1e6f }
 }

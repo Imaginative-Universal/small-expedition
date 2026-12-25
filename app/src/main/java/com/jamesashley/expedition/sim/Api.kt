@@ -17,7 +17,7 @@ data class P3(val x: Float, val y: Float, val z: Float) {
     fun cross(o: P3) = P3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x)
     fun len() = sqrt(x * x + y * y + z * z)
     fun unit(): P3 = len().let { if (it < 1e-6f) this else this * (1f / it) }
-    fun to(o: P3) = (o - this).len()
+    fun to(o: P3): Float { val a = o.x - x; val b = o.y - y; val c = o.z - z; return sqrt(a * a + b * b + c * c) }
     companion object { val UP = P3(0f, 1f, 0f); val ZERO = P3(0f, 0f, 0f) }
 }
 
@@ -292,8 +292,10 @@ interface Hands {
     fun move(hand: Int, at: P3?, eye: P3, look: P3)
     /** A tracked hand was seen to open. Never called because a hand was lost. */
     fun release(hand: Int)
-    /** The menu opened: any pull recoils, any hold or lift lets go. */
+    /** Any pull recoils, any hold or lift lets go. */
     fun cancel()
+    /** The menu opened or the player went away: as [cancel], and when the run goes on what is dangerous waits a moment (`breath`) for the hands to be back. */
+    fun pause() = cancel()
     /** Every frame for both hands: an open palm at [at], [normal] out of it, [flat] 0..1 how open and level; null when there is none. */
     fun palm(hand: Int, at: P3?, normal: P3, flat: Float) {}
 }

@@ -34,7 +34,7 @@ object Gallery {
         "Hob left before breakfast. He dropped a mitten. We follow.", "His campfire is cold. He never even finished his tea.",
         "His other mitten. His hands will be freezing. Best hurry.", "His rope, cut. Something has gone wrong. Nobody said so.",
         "His lantern, still lit. He is out there in the dark.", "Half of Hob's ski. We did not say much.",
-        "A fire, still warm. He is close. Bram filled the kettle.", "Found Hob. Very sorry about the ski. Seven for tea.")
+        "Warm fire. Fitz hurt his foot and rode in the basket.", "Found Hob. Very sorry about the ski. Seven for tea.")
 
     private fun entries(done: Int) = List(8) { JournalEntry(it + 1, names[it], it < done, diary = diaries[it]) }
 
@@ -58,7 +58,15 @@ object Gallery {
         GalleryCard(name, PanelSize.RESULT_W, PanelSize.RESULT_H) { ResultPanel(card, {}, {}) }
 
     private fun won(level: Int, there: Int = 6, of: Int = 6) = ResultCard(
-        level, List(of) { it < there }, 0.16f, 114f, if (level == 0) "A new mountain. Higher than the last one." else diaries[level - 1])
+        level, List(of) { it < there }, 0.16f, 114f, if (level == 0) "A new mountain. Higher than the last one." else diaries[level - 1],
+        line = SAID.getOrElse(level) { "" })
+
+    /** What a climb of each expedition might have said of itself ([Tally]); 0: Free Climb. */
+    private val SAID = listOf(
+        "Not one wasted rope on mountain 3.", "You caught Dot at dawn.", "Three good catches on the way down.",
+        "Cora rode your hand at dusk.", "Two gusts, nobody slipped on the ridge.", "Evan fell in the dark. Be ready.",
+        "Five ropes tied on the ice.", "You hauled the basket all the way.",
+    )
 
     private fun settings(name: String, sound: Int, music: Int, left: Boolean) =
         GalleryCard(name, PanelSize.SETTINGS_W, PanelSize.SETTINGS_H) {

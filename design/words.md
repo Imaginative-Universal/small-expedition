@@ -49,7 +49,7 @@ SETTINGS; Sound; Music; Hand; Off; Left; Right; Done; Move the mountain (while a
 | Lost, under the heading | Everyone is safe at camp. The flag can wait. | |
 | | Everyone is safe in the tent. We go again. | |
 | Signature | Ada | |
-| Rope and time | 16 cm of rope to spare. 1:54; Not a centimetre to spare. 0:09 | 120 cm of rope to spare. 99:59 |
+| The climb's one line (`ui/Tally.kt`), only when all are up | You caught Dot {end}.; Two good catches {end}.; Evan fell {end}. Be ready.; Two gusts, nobody slipped {end}.; Cora rode your hand {end}.; You hauled the basket all the way. (7th); You hauled the basket in a storm. (8th); Not one wasted rope {end}.; Not a centimetre spare {end}.; Five ropes tied {end}.; Six at the flag {end}. {end}: at dawn, on the way down, at dusk, on the ridge, in the dark, on the ice, before nightfall, in the storm, on mountain 3 | Three gusts, nobody slipped on the way down. |
 | Not all up | Still below: ...; At the top: ...; Nobody reached the top. | At the top: Ada, Bram and Cora. |
 | The eighth | Thank you for the ropes. / Hob is coming home. | |
 | Free Climb height | 61 metres up. Your first. / Your highest yet. / Level with your highest. / Your highest is 68. | 100 metres up. Level with your highest. |
@@ -72,7 +72,7 @@ SETTINGS; Sound; Music; Hand; Off; Left; Right; Done; Move the mountain (while a
 | 4 | The Windy Ridge | His rope, cut. Something has gone wrong. Nobody said so. |
 | 5 | The Night Climb | His lantern, still lit. He is out there in the dark. |
 | 6 | The Icefall | Half of Hob's ski. We did not say much. |
-| 7 | The Heavy Load | A fire, still warm. He is close. Bram filled the kettle. |
+| 7 | The Heavy Load | Warm fire. Fitz hurt his foot and rode in the basket. |
 | 8 | The Seventh Climber | Found Hob. Very sorry about the ski. Seven for tea. |
 
 Names used in cards: Ada, Bram, Cora, Dot, Evan, Fitz, Hob.
@@ -96,7 +96,7 @@ Names used in cards: Ada, Bram, Cora, Dot, Evan, Fitz, Hob.
 1. Cold at the top. Cora had spare mittens. Just the one pair.
 1. Evan wore his goggles for the view. They were fogged.
 1. Bram sat on his pack and would not get off it.
-1. Dot built a small climber out of snow. It is better at knots.
+1. Dot built a little climber from snow. It ties better knots.
 1. Cora did a turn on the summit. Then another, to be sure.
 1. We all agreed it was higher than it looked. Except Fitz.
 1. I counted six going up and six at the top. A good day.
@@ -104,7 +104,7 @@ Names used in cards: Ada, Bram, Cora, Dot, Evan, Fitz, Hob.
 1. Bram tossed a pancake to the next peak. Nearly.
 1. Evan held the rope and looked brave for almost a minute.
 1. Cora has named the mountain. It is called Dennis.
-1. Dot wants to go again. The rest of us want to sit down.
+1. Dot wants to go again. The rest want to sit down.
 1. Quiet at the top. Somebody was eating the biscuits.
 1. My diary got wet. Today was probably very good.
 1. Six mugs, one kettle, no complaints worth writing down.

@@ -33,7 +33,7 @@ internal class Weather(private val w: World, private val party: Party, private v
     /** The first gust is certain, warns or blows. */
     val teaches get() = first || count == 0 && (coming >= 0f || prompt && ready())
     /** A rope is up that the first gust can teach on. */
-    private fun ready(): Boolean { for (r in w.ropes) if (r.climbable && !r.zip && !r.leaving && r.exposure >= tu.firstE && r.length > tu.speed * tu.trekPace * (tu.gustWarn + ahead) + tu.spacing) return true; return false }
+    private fun ready(): Boolean { for (r in w.cords) if (r.climbable && !r.zip && !r.leaving && r.exposure >= tu.firstE && r.length > tu.speed * tu.trekPace * (tu.gustWarn + ahead) + tu.spacing) return true; return false }
     /** The first gust does not wait for `gustFirst`: it is certain as soon as the first climber is on a rope that can teach. */
     var prompt = false
     /** Holds its breath: what blows ends, what was coming does not come. */
@@ -41,8 +41,10 @@ internal class Weather(private val w: World, private val party: Party, private v
     private fun decide(r: Cord?) { if (ahead <= 0f) begin(r) else { coming = ahead; chosen = r } }
     private fun begin(r: Cord?) { if (r != null && r.exposure < tu.firstE) r.lent = tu.firstE; start(r) }
 
+    /** Just back from a pause: it blows, but does nothing yet. */
+    var holds = false
     /** A blow is on and this rope takes it. */
-    fun shakes(r: Cord) = stage == GustStage.Blow && r.exposure >= tu.swayMin && !r.steady
+    fun shakes(r: Cord) = stage == GustStage.Blow && !holds && r.exposure >= tu.swayMin && !r.steady
     /** Sideways push on [r] now, signed metres toward the player's right. */
     fun push(r: Cord) = if (shakes(r)) -side * tu.swayMax * r.exposure * flutter(clock + r.id) else 0f
 

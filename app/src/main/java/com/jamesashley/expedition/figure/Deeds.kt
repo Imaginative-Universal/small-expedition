@@ -74,7 +74,11 @@ enum class Deed(val who: Int, val long: Float) {
     /** The rope's end up to the player, and waves it ([Offer]). */
     Offer(-1, 3600f),
     /** Expedition 7 ([Patient]): over the lantern; the foot; on one leg between two; an arm for him; in the basket with his tea; nothing wrong with it. */
-    Sprawl(-1, 3600f), Ouch(-1, 3600f), Limp(-1, 3600f), Aid(-1, 3600f), Patient(-1, 3600f), Cured(-1, 3600f);
+    Sprawl(-1, 3600f), Ouch(-1, 3600f), Limp(-1, 3600f), Aid(-1, 3600f), Patient(-1, 3600f), Cured(-1, 3600f),
+    /** In a gust on a ledge ([Squall]): holds on for two; flies like a flag. */
+    Hold(-1, 3600f), Stream(-1, 3600f),
+    /** On the summits ([Finale]): holds up what was found, on somebody's shoulders; holds the rope with the others; sits by the fire. */
+    Show(-1, 4.6f), Bear(-1, 4.6f), Hearth(-1, 4.3f), Mug(-1, 4.6f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

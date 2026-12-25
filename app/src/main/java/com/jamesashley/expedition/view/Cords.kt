@@ -36,11 +36,12 @@ internal class Cords(private val budget: Int) {
     var gale = 0f
     /** How far along the wind pushes for each metre up: signed as [gale]. */
     val along get() = if (gale > 0f) 0.8f else -0.8f
-    private val taken = HashSet<Int>()
+    private var taken = IntArray(16); private var many = 0
     /** How far the wind lifts the middle of [r] now, metres. */
-    fun push(r: Rope): Float { val f = ((abs(gale) - BOW) / (1f - BOW)).coerceIn(0f, 1f); return f * if (r.id in taken) min(0.010f, r.length * 0.03f) else min(0.030f, r.length * 0.07f) }
+    fun push(r: Rope): Float { val f = ((abs(gale) - BOW) / (1f - BOW)).coerceIn(0f, 1f); return f * if (busy(r.id)) min(0.010f, r.length * 0.03f) else min(0.030f, r.length * 0.07f) }
     /** Who is on a rope this frame. */
-    fun load(run: Run) { taken.clear(); for (i in run.climbers.indices) { val q = run.climbers[i].rope; if (q >= 0) taken.add(q) } }
+    fun load(run: Run) { many = 0; for (i in run.climbers.indices) { val q = run.climbers[i].rope; if (q >= 0) { if (many == taken.size) taken = taken.copyOf(many * 2); taken[many++] = q } } }
+    private fun busy(id: Int): Boolean { for (i in 0 until many) if (taken[i] == id) return true; return false }
     private var t = 0f
     private var fade = 1f
 
@@ -79,7 +80,7 @@ internal class Cords(private val budget: Int) {
     /** Never shaded: a rope keeps its paints' own light under every sky (art bible, section 3), its strands make it round. */
     private fun cord(pen: Pen, xyz: FloatArray, count: Int, rad: Float, sides: Int, twist: Float, tone: ByteArray, tones: FloatArray) {
         // Every second piece keeps the light strand, so that from the chair a rope is orange with dark marks and not half black.
-        for (i in 1 until count - 1 step 2) if (tone[i] == LAID.toByte()) tone[i] = PALE.toByte()
+        var i = 1; while (i < count - 1) { if (tone[i] == LAID.toByte()) tone[i] = PALE.toByte(); i += 2 }
         val was = pen.shade; pen.shade = false; pen.cord(xyz, count, rad, sides, twist, tone, tones); pen.shade = was
     }
 
@@ -256,7 +257,7 @@ internal class Cords(private val budget: Int) {
         if (hi <= lo || force <= 0f) return
         val way = if ((pts[hi * 3] - pts[lo * 3]) * along >= 0f) 1f else -1f; val was = pen.shade; pen.shade = false; pen.reset(); pen.paint(Paint.SNOW)
         // As many as it is long, so that the rope is seen between them.
-        val dl = pts[hi * 3] - pts[lo * 3]; val dh = pts[hi * 3 + 1] - pts[lo * 3 + 1]; val many = (sqrt(dl * dl + dh * dh) / 0.045f).toInt().coerceIn(2, RACERS)
+        val dl = pts[hi * 3] - pts[lo * 3]; val dh = pts[hi * 3 + 1] - pts[lo * 3 + 1]; val many = (sqrt(dl * dl + dh * dh) / 0.045f).toInt().coerceIn(2, Thrift.some(RACERS))
         for (i in 0 until many) {
             val h = (i * 0.618034f + seed * 0.37f) % 1f; val u = (t * (1.1f + 0.7f * h) + h * 5f + i.toFloat() / many) % 1f; val q = lo + (if (way > 0f) u else 1f - u) * (hi - lo); val a = q.toInt().coerceIn(lo, hi - 1); val f = q - a; val o = a * 3
             val x = pts[o] + (pts[o + 3] - pts[o]) * f; val y = pts[o + 1] + (pts[o + 4] - pts[o + 1]) * f; val z = pts[o + 2] + (pts[o + 5] - pts[o + 2]) * f
@@ -297,7 +298,8 @@ internal class Cords(private val budget: Int) {
     private companion object {
         /** The second strand of a rope is this much darker than the first (art bible, section 2). */
         /** So dark that a rope has 3 to 1 on any rock and snow: the bright strand on dark rock, this one on sunlit rock and on snow. */
-        const val DARK = 0.01f
+        /** In a colour of four bytes 0.01 would round up. */
+        const val DARK = 0.0055f
         const val ROPE_R = 0.002f; const val GHOST_R = 0.0013f; const val LINE_R = 0.00075f; const val KNOT = 0.0042f
         /** The knot at a tie ring, over the snow. */
         const val RING = 0.0042f
