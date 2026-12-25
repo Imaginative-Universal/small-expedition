@@ -7,13 +7,15 @@ package com.jamesashley.expedition.ui
 object Say {
     const val LOOK = "Look around the room."
     const val START = "Start"
+    const val WALK = "Walk over to them."
+    const val BRING = "Bring it here"
     const val CARRY = "Carry the rope to the flag."
     const val PALM = "Hold out your open hand."
     fun places(n: Int): String = if (n == 1) "1 place to climb." else "$n places to climb."
 }
 
-/** A line that stands now; [start] non-null puts the button Start under it. */
-data class Spoken(val line: String, val start: (() -> Unit)? = null)
+/** A line that stands now; [start] non-null puts a button under it, with [button] on it. */
+data class Spoken(val line: String, val start: (() -> Unit)? = null, val button: String = Say.START)
 
 /**
  * Words for a hint that alone has not worked: true once [step] has had its hint shown for [after] seconds in which

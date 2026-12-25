@@ -72,7 +72,7 @@ class Climb(private val the: TheGame) : Chapter() {
         events.clear(); run.drain(events)
         for (e in events) { say(e); tally.saw(e) }
         view.draw(run, events, dt, game.fade)
-        if (!drawn) { drawn = true; the.between.end(); the.passage.risen() }
+        if (!drawn) { drawn = true; the.stands = view; the.between.end(); the.passage.risen() }
         val t2 = System.nanoTime()
         the.sounds.climb(run, events, dt, view.cast)
         if (ctx.autoplay) the.auto.saw(run, events)

@@ -776,6 +776,8 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     private var unseen = 0
     /** The six have left on the long rope (play/Passage.kt) and are drawn there; Hob stays. */
     var crossed = false
+    /** Bytes given to the renderer in the last frame. */
+    var gave = 0; private set
     private fun here(g: com.jamesashley.expedition.figure.Figure) = g.visible && !(crossed && g.id < Figure.HOB)
     private fun send(night: Boolean) {
         var bytes = 0; frames++
@@ -805,7 +807,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
             timed { h.send() }; bytes += note(4, h.sent)
         }
         bytes += note(5, shadeSent); shadeSent = 0
-        worst = max(worst, bytes); total += bytes
+        worst = max(worst, bytes); total += bytes; gave = bytes
     }
     private val stir = Stir(); private var frames = 0; private var total = 0L; private var shadeSent = 0
     private val calls = IntArray(MESHES.size); private val load = LongArray(MESHES.size)

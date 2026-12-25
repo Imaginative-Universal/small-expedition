@@ -58,12 +58,12 @@ class TheGame : Game() {
             JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() }, freeMetres = trip.bestMetres)
         },
         Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
-            ResultPanel(result.value, next = { leave { onward() } }, again = { leave { ctx.show(RESULT, null); change() } }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) }, developed = photo.value != null, stamped = { sounds.stamped() })
+            ResultPanel(result.value, next = { leave { onward() } }, again = { leave { ctx.show(RESULT, null); passage.end(); change() } }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) }, developed = photo.value != null, stamped = { sounds.stamped() })
         },
         Panel(HINT, PanelSize.HINT_W, PanelSize.HINT_H) { hint.value?.let { HintCard(it, !ctx.handsLive) } },
         // Two sizes of one card: a line alone, and a line with Start under it.
         Panel(SAY, PanelSize.SAY_W, PanelSize.SAY_H) { said.value?.let { if (it.start == null) SayCard(it.line) } },
-        Panel(SAY_START, PanelSize.SAY_W, PanelSize.SAY_START_H) { said.value?.let { s -> s.start?.let { SayCard(s.line, it) } } },
+        Panel(SAY_START, PanelSize.SAY_W, PanelSize.SAY_START_H) { said.value?.let { s -> s.start?.let { SayCard(s.line, it, s.button) } } },
         Panel(CARDS, Gallery.W, Gallery.H) { if (card.intValue >= 0) GalleryPanel(card.intValue) },
     )
     override val chapters: List<() -> Chapter> = listOf({ if (ctx.flag("cards")) Cards(this) else if (ctx.flag("bench")) com.jamesashley.expedition.figure.sdk.Bench() else Title(this) }, { Place(this) }, { Climb(this) })
@@ -102,9 +102,11 @@ class TheGame : Game() {
         override fun prepare(e: Int, stand: com.jamesashley.expedition.sim.Stand) { mountains.prepare(e, stand) }
         override fun say(line: String?, at: P3?) = this@TheGame.say(line, at)
         override fun hear(dt: Float, way: com.jamesashley.expedition.audio.Wayfare, fresh: Boolean) = sounds.across(dt, way, fresh)
-    }, com.jamesashley.expedition.play.PassageView(ctx, { crossed?.cast?.figures }, { crossed?.crossed = true })) }
+    }, com.jamesashley.expedition.play.PassageView(ctx, { crossed?.cast?.figures }, { crossed?.crossed = true }, { stands?.gave ?: 0 }, { crossed?.crossed = false })) }
     /** The mountain whose summit was reached last: the six leave it on the rope. */
     internal var crossed: com.jamesashley.expedition.view.PeakView? = null
+    /** The mountain drawn last: the crossing sends its own meshes in the frames in which that one sends little. */
+    internal var stands: com.jamesashley.expedition.view.PeakView? = null
     val auto = Autoplay(this)
     val result = mutableStateOf<ResultCard?>(null)
     /** A mountain stands and can be moved. */
@@ -194,13 +196,13 @@ class TheGame : Game() {
     /**
      * One short line in the room (ui/Say has the words); null takes it away. [at] null: ahead of the player, 1.5 m off and
      * below the view's middle; else just under [at], a little toward the eye. [start] puts the button Start under it.
-     * The same words again leave the card where it is. [toward]: with [at] null, the side of the player it stands on.
+     * The same words again leave the card where it is. [toward]: with [at] null, the side of the player it stands on. [button]: the words on the button.
      */
-    fun say(line: String?, at: P3? = null, start: (() -> Unit)? = null, toward: P3? = null) {
+    fun say(line: String?, at: P3? = null, start: (() -> Unit)? = null, toward: P3? = null, button: String = com.jamesashley.expedition.ui.Say.START) {
         val was = said.value
         if (line == null) { if (was != null) { ctx.show(SAY, null); ctx.show(SAY_START, null); said.value = null }; return }
         if (was != null && was.line == line && (was.start == null) == (start == null)) return
-        said.value = Spoken(line, start)
+        said.value = Spoken(line, start, button)
         ctx.show(if (start == null) SAY_START else SAY, null)
         val spot = if (at == null) sideOf(toward) else {
             val back = P3(ctx.eye.x - at.x, 0f, ctx.eye.z - at.z).unit() * 0.06f

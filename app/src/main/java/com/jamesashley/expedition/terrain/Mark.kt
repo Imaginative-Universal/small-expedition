@@ -313,8 +313,30 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
         // A real peak stands on it, right behind the flag.
         tower(0.030f, -0.135f, 0.115f, 0.560f, 0.122f, 0.004f)
         // The roof: thick where it leaves the wall, its underside rising outward to a blunt prow.
-        val c = Cut(); c.through(P3(0.09f, 1f, 0f), P3(-0.30f, 0.625f, -0.10f), 0.8f); c.through(P3(-0.42f, -1f, 0f), P3(-0.215f, 0.360f, 0f)); c.through(P3(-1f, 0.22f, 0.25f), P3(-0.505f, 0.66f, -0.05f)); c.plane(1f, 0f, 0f, -0.05f)
-        c.through(P3(-0.16f, 0.08f, 1f), P3(-0.215f, 0.66f, -0.040f)); c.through(P3(-0.15f, 0f, -1f), P3(-0.30f, 0.66f, -0.205f)); blocks += c.block(0.6f); tips += P3(-0.47f, 0.610f, -0.10f); tips += P3(-0.32f, 0.610f, -0.10f)
+        // On expedition 7 it is a prow, the crane the pulley seems to hang from: it leaves the wall 13 cm thick, runs out to a point that leans up a little,
+        // and there is air between it and the ledge below. No plane of its face is as large as that ledge: one large calm one drew the eye from the pulley.
+        if (level.id == 7) {
+            val slope = 0.22f; val under = 0.95f; val root = P3(-0.205f, 0.592f, 0f); val low = P3(-0.205f, 0.460f, 0f)
+            /** One length of it, from [right] to [left] (x at mid height), its face turned by [yaw] and [pitch] about [at]; the lower part of the face turned under. */
+            fun length(right: Float, left: Float, yaw: Float, pitch: Float, at: P3, back: Float, rough: Float) {
+                val c = Cut(); c.through(P3(slope, 1f, 0f), root, 0.6f); c.through(P3(-under, -1f, 0f), low); c.through(P3(1f, 0.30f, 0f), P3(right, at.y, 0f)); c.through(P3(-1f, -0.30f, 0.10f), P3(left, at.y, 0f))
+                c.through(P3(yaw, pitch, 1f), at); c.through(P3(yaw * 0.4f, -0.70f, 1f), at - P3(0f, 0.028f, 0f)); c.through(P3(-0.10f, 0f, -1f), P3(at.x, at.y, back)); blocks += c.block(rough)
+            }
+            length(-0.120f, -0.268f, -0.34f, 0.10f, P3(-0.235f, 0.545f, -0.044f), -0.190f, 0.35f)
+            length(-0.258f, -0.332f, 0.30f, 0.22f, P3(-0.295f, 0.575f, -0.060f), -0.170f, 0.25f)
+            length(-0.322f, -0.398f, -0.55f, 0.06f, P3(-0.350f, 0.600f, -0.066f), -0.145f, 0.10f)
+            // Snow along its top in two drifts, thin at both ends, a finger over the edge.
+            fun drift(right: Float, left: Float, top: P3, rise: Float, hem: Float, front: P3, yaw: Float) {
+                val c = Cut(); c.through(P3(rise, 1f, 0f), top, 0f); c.through(P3(-hem, -1f, 0f), top - P3(0f, 0.017f, 0f)); c.through(P3(1f, 0.5f, 0f), P3(right, top.y, 0f)); c.through(P3(-1f, 0.5f, 0f), P3(left, top.y, 0f))
+                c.through(P3(yaw, 0.7f, 1f), front); c.through(P3(0f, 0f, -1f), P3(0f, 0f, -0.140f)); blocks += c.block(0.10f, Shape.SNOW)
+            }
+            drift(-0.212f, -0.300f, P3(-0.255f, 0.610f, 0f), 0.17f, 0.36f, P3(-0.255f, 0.602f, -0.043f), -0.30f)
+            drift(-0.290f, -0.366f, P3(-0.325f, 0.624f, 0f), 0.14f, 0.05f, P3(-0.325f, 0.616f, -0.062f), 0.12f)
+            for (x in floatArrayOf(-0.378f, -0.355f, -0.320f, -0.270f)) tips += P3(x, root.y - slope * (x - root.x), -0.095f)
+        } else {
+            val c = Cut(); c.through(P3(0.09f, 1f, 0f), P3(-0.30f, 0.625f, -0.10f), 0.8f); c.through(P3(-0.42f, -1f, 0f), P3(-0.215f, 0.360f, 0f)); c.through(P3(-1f, 0.22f, 0.25f), P3(-0.505f, 0.66f, -0.05f)); c.plane(1f, 0f, 0f, -0.05f)
+            c.through(P3(-0.16f, 0.08f, 1f), P3(-0.215f, 0.66f, -0.040f)); c.through(P3(-0.15f, 0f, -1f), P3(-0.30f, 0.66f, -0.205f)); blocks += c.block(0.6f); tips += P3(-0.47f, 0.610f, -0.10f); tips += P3(-0.32f, 0.610f, -0.10f)
+        }
         // Under it, beside the wall, there is only sky.
         val v = Cut(); v.through(P3(1f, 0f, 0f), P3(-0.225f, 0f, 0f)); v.through(P3(0.42f, 1f, 0f), P3(-0.225f, 0.350f, 0f)); v.plane(0f, -1f, 0f, -0.115f); v.plane(0f, 0f, 1f, 0.30f); voids += v.block()
     }

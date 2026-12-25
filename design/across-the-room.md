@@ -35,7 +35,8 @@ place found means the game plays as it does today, on one place, or on a cloud.
   ever requires getting up.
 - **Order of places.** Never the same place twice in a row if there is another one. Then the nearest that fits the next
   mountain, in the field of view if possible. Known tables, sofas, beds and shelves come before the bare floor.
-- **No dead end.** 10 s without a rope: the ghost hand shows it, and it stays. 20 s: the six throw the rope themselves.
+- **Where to.** The next flag is mostly out of view. From the first second dots of light run to it from the end of the rope, the six turn and point, and the flag calls every 3 s, all until it has been in view for 1 s.
+- **No dead end.** 7 s without a rope: the ghost hand shows it, and it stays. 14 s: the six throw the rope themselves.
   A place that is lost by a new scan is replaced by the next one, last of all by the present one.
 - **Nothing is hidden.** The rope is drawn over the real room and passes at least 10 cm clear of real things on the way.
 - **Restart, Journal, Free Climb** use the same places. "Move the mountain" stays in the settings.

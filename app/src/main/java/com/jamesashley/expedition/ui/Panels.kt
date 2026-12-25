@@ -105,11 +105,11 @@ private fun Title(text: String, size: Int = Type.HEADING, spacing: Int = 3) {
 
 /** One short line in the room, and under it Start where [start] is given. */
 @Composable
-fun SayCard(words: String, start: (() -> Unit)? = null) {
+fun SayCard(words: String, start: (() -> Unit)? = null, button: String = Say.START) {
     val w = PanelSize.SAY_W; val h = if (start == null) PanelSize.SAY_H else PanelSize.SAY_START_H
     Card {
         Band(16, 56) { Text(words, fontSize = Type.SAY.sp, lineHeight = line(Type.SAY), color = Ink.Text, textAlign = TextAlign.Center, maxLines = 1) }
-        if (start != null) Push(Places.start, w, h, Say.START, main = true, onClick = start)
+        if (start != null) Push(Places.start, w, h, button, main = true, onClick = start)
     }
 }
 
