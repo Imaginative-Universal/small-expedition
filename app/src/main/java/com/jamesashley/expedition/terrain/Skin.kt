@@ -1,6 +1,7 @@
 package com.jamesashley.expedition.terrain
 
 import com.jamesashley.expedition.sim.P3
+import java.lang.ref.SoftReference
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
@@ -8,6 +9,19 @@ import kotlin.math.sqrt
 
 /** A closed skin of triangles: [v] three floats a point, [t] three points a triangle, turned outward. */
 internal class Skin(val v: FloatArray, val t: IntArray) { val tris get() = t.size / 3; val points get() = v.size / 3 }
+
+/**
+ * The three arrays with a place for each sample, some 7 MB: lent from one rock to the next, so that the collector gets no work
+ * while somebody climbs. One set is kept, and only as long as memory is not short; who comes while it is out gets a new one.
+ */
+internal class Bench private constructor(n: Int) {
+    val f = FloatArray(n); val stack = IntArray(n); val seen = ByteArray(n)
+    companion object {
+        private val kept = AtomicReference<SoftReference<Bench>?>()
+        fun take(n: Int): Bench { val b = kept.getAndSet(null)?.get(); return if (b != null && b.f.size >= n) b.also { it.seen.fill(0) } else Bench(n + n / 8) }
+        fun give(b: Bench) { val k = kept.get()?.get(); if (k == null || k.f.size <= b.f.size) kept.set(SoftReference(b)) }
+    }
+}
 
 /**
  * Turns a [Shape] into a closed skin (dual contouring: one point in each cell the surface passes, put where the planes round
@@ -20,7 +34,9 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
     private val ys = steps(shape.y0, shape.y1, step, shape.layers)
     private val zs = steps(shape.z0, shape.z1, step, emptyList())
     private val nx = xs.size; private val ny = ys.size; private val nz = zs.size
-    private val f = FloatArray(nx * ny * nz)
+    private val count = nx * ny * nz
+    /** Lent by [Bench], may be longer than [count]. */
+    private val bench = Bench.take(count); private val f = bench.f
     private fun ix(i: Int, j: Int, k: Int) = (k * ny + j) * nx + i
     /** How many samples had to be changed, and pieces dropped: for the tests. */
     var mended = 0; private set
@@ -55,7 +71,7 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
         }
         // The outermost samples are air, so the skin closes.
         for (k in 0 until nz) for (j in 0 until ny) for (i in 0 until nx) if (i == 0 || j == 0 || k == 0 || i == nx - 1 || j == ny - 1 || k == nz - 1) { val o = ix(i, j, k); if (f[o] <= 0f) f[o] = 1e-4f }
-        for (o in f.indices) if (f[o] == 0f) f[o] = 1e-6f
+        for (o in 0 until count) if (f[o] == 0f) f[o] = 1e-6f
     }
 
     private fun mask(o: Int): Int {
@@ -82,8 +98,10 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
         }
     }
 
-    private val seen = ByteArray(f.size)
-    private val stack = IntArray(f.size)
+    /** One byte a sample, for whatever step is at work: all nought between steps. */
+    private val seen = bench.seen
+    /** One number a sample: the places still to go to, and in [skin] each cell's own number. */
+    private val stack = bench.stack
     private fun flood(start: Int, tag: Byte, inside: Boolean): Int {
         var top = 0; var n = 0; stack[top++] = start; seen[start] = tag
         while (top > 0) {
@@ -95,23 +113,26 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
     }
     private fun whole(most: Boolean = true) {
         flood(0, 1, false)
-        for (o in f.indices) if (f[o] >= 0 && seen[o] == 0.toByte()) f[o] = -1e-4f
+        for (o in 0 until count) if (f[o] >= 0 && seen[o] == 0.toByte()) f[o] = -1e-4f
         var best = 0; var tag = 2; val size = IntArray(120)
-        for (o in f.indices) if (f[o] < 0 && seen[o] == 0.toByte() && tag < 120) { size[tag] = flood(o, tag.toByte(), true); if (size[tag] > size[best]) best = tag; tag++ }
+        for (o in 0 until count) if (f[o] < 0 && seen[o] == 0.toByte() && tag < 120) { size[tag] = flood(o, tag.toByte(), true); if (size[tag] > size[best]) best = tag; tag++ }
         if (!most) return
         dropped = tag - 3
-        for (o in f.indices) if (f[o] < 0 && seen[o] != best.toByte()) f[o] = 1e-4f
+        for (o in 0 until count) if (f[o] < 0 && seen[o] != best.toByte()) f[o] = 1e-4f
     }
     /** Drops knobs that hang on by a thread: lumps whose core is not joined to the mountain's core. */
     private fun knobs() {
-        val big = nx * ny; val core0 = BooleanArray(f.size); val core = BooleanArray(f.size); val tag = IntArray(f.size); val list = ArrayList<IntArray>()
-        for (k in 1 until nz - 1) for (j in 1 until ny - 1) for (i in 1 until nx - 1) { val o = ix(i, j, k); core0[o] = f[o] < 0 && f[o - 1] < 0 && f[o + 1] < 0 && f[o - nx] < 0 && f[o + nx] < 0 && f[o - big] < 0 && f[o + big] < 0 }
-        for (o in big until f.size - big) core[o] = core0[o] && core0[o - 1] && core0[o + 1] && core0[o - nx] && core0[o + nx] && core0[o - big] && core0[o + big]
-        for (s in f.indices) if (core[s] && tag[s] == 0) {
-            var top = 0; var n = 0; val id = list.size + 1; stack[top++] = s; tag[s] = id; val at = IntArray(400)
-            while (top > 0) { val o = stack[--top]; if (n < at.size) at[n] = o; n++; for (q in intArrayOf(o - 1, o + 1, o - nx, o + nx, o - big, o + big)) if (core[q] && tag[q] == 0) { tag[q] = id; stack[top++] = q } }
+        val big = nx * ny; val s = seen; val list = ArrayList<IntArray>(); val at = IntArray(400)
+        // 1: all six round it are rock too; 2: and theirs; 4: counted.
+        for (k in 1 until nz - 1) for (j in 1 until ny - 1) for (i in 1 until nx - 1) { val o = ix(i, j, k); if (f[o] < 0 && f[o - 1] < 0 && f[o + 1] < 0 && f[o - nx] < 0 && f[o + nx] < 0 && f[o - big] < 0 && f[o + big] < 0) s[o] = 1 }
+        fun one(o: Int) = s[o].toInt() and 1 != 0
+        for (o in big until count - big) if (one(o) && one(o - 1) && one(o + 1) && one(o - nx) && one(o + nx) && one(o - big) && one(o + big)) s[o] = 3
+        for (b in 0 until count) if (s[b] == 3.toByte()) {
+            var top = 0; var n = 0; stack[top++] = b; s[b] = 7
+            while (top > 0) { val o = stack[--top]; if (n < at.size) at[n] = o; n++; for (d in 0..5) { val q = when (d) { 0 -> o - 1; 1 -> o + 1; 2 -> o - nx; 3 -> o + nx; 4 -> o - big; else -> o + big }; if (s[q] == 3.toByte()) { s[q] = 7; stack[top++] = q } } }
             list += if (n < at.size) at.copyOf(n) else IntArray(0)
         }
+        s.fill(0)
         // But not what carries a ledge: over a rope's way it may well hang on by no more.
         fun carries(o: Int): Boolean { val x = xs[o % nx]; val y = ys[o / nx % ny]; val z = zs[o / big]; return shelves.any { val dx = x - it.c.x; val dz = z - it.c.z; y < it.c.y && y > it.c.y - 0.09f && dx * dx + dz * dz < 0.0064f } }
         // Nor a tooth of the ridge: as thin as it is, its core comes in patches.
@@ -124,7 +145,7 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
     /** Small holes that one can look through from the front are closed with a thin wall of rock, unless a rope or a ledge needs them open. */
     private fun holes() {
         val sh = shape as? Shape ?: return; val big = nx * ny; val on = IntArray(big); val seen = ByteArray(big); val st = IntArray(big)
-        for (o in f.indices) if (f[o] < 0) on[o % big]++
+        for (o in 0 until count) if (f[o] < 0) on[o % big]++
         fun flood(s: Int): ArrayList<Int> { val all = ArrayList<Int>(); var t = 0; st[t++] = s; seen[s] = 1; while (t > 0) { val q = st[--t]; all += q; val i = q % nx; val j = q / nx
             fun go(p: Int) { if (seen[p] == 0.toByte() && on[p] == 0) { seen[p] = 1; st[t++] = p } }
             if (i > 0) go(q - 1); if (i < nx - 1) go(q + 1); if (j > 0) go(q - nx); if (j < ny - 1) go(q + nx) }; return all }
@@ -141,11 +162,13 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
 
     /** Takes needles and fins thinner than some 2 cm off the back and the flanks: what no ledge, no summit and no foot needs. */
     private fun plane() {
-        val big = nx * ny; val core = BooleanArray(f.size); val keep = BooleanArray(f.size)
-        for (o in big until f.size - big) core[o] = f[o] < 0 && f[o - 1] < 0 && f[o + 1] < 0 && f[o - nx] < 0 && f[o + nx] < 0 && f[o - big] < 0 && f[o + big] < 0
-        for (k in 1 until nz - 1) for (j in 1 until ny - 1) for (i in 1 until nx - 1) { val o = ix(i, j, k); if (core[o]) for (c in -1..1) for (b in -1..1) for (a in -1..1) if (a * a + b * b + c * c <= 2) keep[o + a + b * nx + c * big] = true }
-        for (k in 1 until nz - 1) if (zs[k] < -0.05f) for (j in 1 until ny - 1) if (ys[j] > 0.05f || hung) for (i in 1 until nx - 1) { val o = ix(i, j, k); if (f[o] >= 0f || keep[o]) continue
+        val big = nx * ny; val s = seen
+        // 1: all six round it are rock too; 2: near such a one.
+        for (o in big until count - big) if (f[o] < 0 && f[o - 1] < 0 && f[o + 1] < 0 && f[o - nx] < 0 && f[o + nx] < 0 && f[o - big] < 0 && f[o + big] < 0) s[o] = 1
+        for (k in 1 until nz - 1) for (j in 1 until ny - 1) for (i in 1 until nx - 1) { val o = ix(i, j, k); if (s[o].toInt() and 1 != 0) for (c in -1..1) for (b in -1..1) for (a in -1..1) if (a * a + b * b + c * c <= 2) { val q = o + a + b * nx + c * big; s[q] = (s[q].toInt() or 2).toByte() } }
+        for (k in 1 until nz - 1) if (zs[k] < -0.05f) for (j in 1 until ny - 1) if (ys[j] > 0.05f || hung) for (i in 1 until nx - 1) { val o = ix(i, j, k); if (f[o] >= 0f || s[o].toInt() and 2 != 0) continue
             val x = xs[i]; val y = ys[j]; if ((shape as Shape).fine(x, y)) continue; f[o] = 1e-4f; mended++ }
+        s.fill(0)
     }
 
     /** What one thread needs: a shape of its own, and the crossings it finds: place and slope of the surface on every grid edge it cuts. */
@@ -190,17 +213,22 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
         since = Massif.clock(); sample(); lap("sample"); plane(); lap("fins"); knobs(); lap("knobs"); holes(); lap("holes"); mend(); lap("mend"); whole(); lap("whole"); mend(); lap("mend")
         return shelves.filter { s -> var i = 0; while (xs[i + 1] < s.c.x) i++; var k = 0; while (zs[k + 1] < s.c.z) k++; var j = 0; while (ys[j + 1] < s.c.y - 0.022f) j++; (0..7).count { f[corner(ix(i, j, k), it)] < 0 } < 8 }.map { it.spec.key }
     }
+    /** Gives the big arrays back: after this nothing may be asked any more. [skin] does it itself. */
+    fun done() = Bench.give(bench)
     /** For a camp at a wall: the slice each sample was carried back from. */
-    private var from: IntArray? = null
+    private var from: ShortArray? = null
     private var rooted = 0f
     /** Carries all that lies behind [z] straight back to the wall [Shape.BACK] behind the foot, so that the skin is one with it. After [hanging]. */
     fun root(z: Float) {
-        val big = nx * ny; val s = IntArray(f.size) { it / big }
+        val big = nx * ny; val s = ShortArray(count) { (it / big).toShort() }
         for (k in nz - 3 downTo 1) if (zs[k] < z && zs[k] > -Shape.BACK) for (o in k * big until (k + 1) * big) if (f[o] >= 0f && f[o + big] < 0f) { val i = o % nx; val j = o / nx % ny; if (i > 0 && j > 0 && i < nx - 1 && j < ny - 1) { f[o] = -1e-4f; s[o] = s[o + big] } }
         from = s; rooted = z; seen.fill(0); mend(); whole(); mend()
     }
     fun skin(): Skin {
-        since = Massif.clock(); val big = nx * ny; val ex = IntArray(f.size) { -1 }; val ey = IntArray(f.size) { -1 }; val ez = IntArray(f.size) { -1 }
+        since = Massif.clock(); val big = nx * ny; val cell = stack; var nv = 0
+        // Only cells the surface passes get a number, and room for the cuts on the three edges that begin at their first corner: along x, y, z.
+        for (k in 0 until nz) for (j in 0 until ny) for (i in 0 until nx) { val o = ix(i, j, k); cell[o] = if (i < nx - 1 && j < ny - 1 && k < nz - 1 && mask(o).let { it != 0 && it != 255 }) nv++ else -1 }
+        val cuts = IntArray(nv * 3) { -1 }
         // In bricks, so that the shape is told only once where to look.
         val b = 5; val layers = (nz + b - 1) / b; val found = arrayOfNulls<FloatArray>(layers)
         share(layers) { me, n -> val shape = me.shape; val k0 = n * b; me.hn = 0; for (j0 in 0 until ny step b) for (i0 in 0 until nx step b) {
@@ -208,36 +236,35 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
             fun tell() { if (told) return; told = true; val x = xs[minOf(i1 + 1, nx - 1)]; val y = ys[minOf(j1 + 1, ny - 1)]; val z = zs[minOf(k1 + 1, nz - 1)]; val dx = (x - xs[i0]) / 2; val dy = (y - ys[j0]) / 2; val dz = (z - zs[k0]) / 2; shape.focus(xs[i0] + dx, ys[j0] + dy, zs[k0] + dz, sqrt(dx * dx + dy * dy + dz * dz) + 0.0002f) }
             /** A cut across: of a carried sample it is made where the sample came from, and leans neither back nor forth. */
             fun side(i: Int, j: Int, k: Int, u: Int, w: Int, a: Boolean): Int {
-                val own = from; val i0 = if (a) i else i + u; val j0 = if (a) j else j + w; var c = own?.get(ix(i0, j0, k)) ?: k
+                val own = from; val i0 = if (a) i else i + u; val j0 = if (a) j else j + w; var c = own?.get(ix(i0, j0, k))?.toInt() ?: k
                 // Of all slices in front that fill it, the one that reaches furthest: that is the outline.
-                if (own != null && zs[k] < rooted) { val ox = ix(if (a) i + u else i, if (a) j + w else j, 0); val ix0 = ix(i0, j0, 0); var least = 1e9f; var q = c; while (q < nz && zs[q] < rooted + STEP) { if (f[ix0 + q * big] < 0f && own[ix0 + q * big] == q && f[ox + q * big] in 0f..least) { least = f[ox + q * big]; c = q }; q++ } }
+                if (own != null && zs[k] < rooted) { val ox = ix(if (a) i + u else i, if (a) j + w else j, 0); val ix0 = ix(i0, j0, 0); var least = 1e9f; var q = c; while (q < nz && zs[q] < rooted + STEP) { if (f[ix0 + q * big] < 0f && own[ix0 + q * big].toInt() == q && f[ox + q * big] in 0f..least) { least = f[ox + q * big]; c = q }; q++ } }
                 if (c == k) { tell(); return me.cross(xs[i], ys[j], zs[k], xs[i + u], ys[j + w], zs[k], a) }
                 shape.focus((xs[i] + xs[i + u]) / 2, (ys[j] + ys[j + w]) / 2, zs[c], STEP); told = false
                 val h = me.cross(xs[i], ys[j], zs[c], xs[i + u], ys[j + w], zs[c], a); val q = h * 6; val l = sqrt(me.hp[q + 3] * me.hp[q + 3] + me.hp[q + 4] * me.hp[q + 4]) + 1e-9f; me.hp[q + 2] = zs[k]; me.hp[q + 3] /= l; me.hp[q + 4] /= l; me.hp[q + 5] = 0f; return h
             }
             for (k in k0..k1) for (j in j0..j1) for (i in i0..i1) {
-                val o = ix(i, j, k); val a = f[o] < 0
-                if (i < nx - 1 && (f[o + 1] < 0) != a) ex[o] = side(i, j, k, 1, 0, a)
-                if (j < ny - 1 && (f[o + nx] < 0) != a) ey[o] = side(i, j, k, 0, 1, a)
-                if (k < nz - 1 && (f[o + big] < 0) != a) { tell(); ez[o] = me.cross(xs[i], ys[j], zs[k], xs[i], ys[j], zs[k + 1], a)
-                    if (from != null && zs[k] <= -Shape.BACK && !a) { val q = ez[o] * 6; me.hp[q + 2] = -Shape.BACK; me.hp[q + 3] = 0f; me.hp[q + 4] = 0f; me.hp[q + 5] = -1f } }
+                val o = ix(i, j, k); val own = cell[o] * 3; if (own < 0) continue; val a = f[o] < 0
+                if (i < nx - 1 && (f[o + 1] < 0) != a) cuts[own] = side(i, j, k, 1, 0, a)
+                if (j < ny - 1 && (f[o + nx] < 0) != a) cuts[own + 1] = side(i, j, k, 0, 1, a)
+                if (k < nz - 1 && (f[o + big] < 0) != a) { tell(); cuts[own + 2] = me.cross(xs[i], ys[j], zs[k], xs[i], ys[j], zs[k + 1], a)
+                    if (from != null && zs[k] <= -Shape.BACK && !a) { val q = cuts[own + 2] * 6; me.hp[q + 2] = -Shape.BACK; me.hp[q + 3] = 0f; me.hp[q + 4] = 0f; me.hp[q + 5] = -1f } }
             }
         }; found[n] = me.hp.copyOf(me.hn * 6) }
         lap("cross")
         // Each layer counted its crossings from nought: now one after the other.
         hp = FloatArray(found.sumOf { it!!.size }); var gone = 0
-        for (n in 0 until layers) { found[n]!!.copyInto(hp, gone * 6); if (gone > 0) for (e in arrayOf(ex, ey, ez)) for (o in n * b * big until minOf((n + 1) * b, nz) * big) if (e[o] >= 0) e[o] += gone; gone += found[n]!!.size / 6 }
-        lap("join"); val cell = IntArray(f.size) { -1 }; var nv = 0; var v = FloatArray(3 * 20000); val e = IntArray(12)
+        for (n in 0 until layers) { found[n]!!.copyInto(hp, gone * 6); if (gone > 0) for (o in n * b * big until minOf((n + 1) * b, nz) * big) if (cell[o] >= 0) for (e in cell[o] * 3..cell[o] * 3 + 2) if (cuts[e] >= 0) cuts[e] += gone; gone += found[n]!!.size / 6; found[n] = null }
+        lap("join"); val v = FloatArray(3 * nv); val e = IntArray(12)
+        fun cut(o: Int, way: Int): Int { val c = cell[o]; return if (c < 0) -1 else cuts[c * 3 + way] }
         for (k in 0 until nz - 1) for (j in 0 until ny - 1) for (i in 0 until nx - 1) {
-            val o = ix(i, j, k); val m = mask(o); if (m == 0 || m == 255) continue
-            e[0] = ex[o]; e[1] = ex[o + nx]; e[2] = ex[o + big]; e[3] = ex[o + nx + big]; e[4] = ey[o]; e[5] = ey[o + 1]; e[6] = ey[o + big]; e[7] = ey[o + big + 1]
-            e[8] = ez[o]; e[9] = ez[o + 1]; e[10] = ez[o + nx]; e[11] = ez[o + nx + 1]
-            if ((nv + 1) * 3 > v.size) v = v.copyOf(v.size * 2)
-            meet(e, v, nv * 3, xs[i], ys[j], zs[k], xs[i + 1], ys[j + 1], zs[k + 1]); cell[o] = nv++
+            val o = ix(i, j, k); if (cell[o] < 0) continue
+            e[0] = cut(o, 0); e[1] = cut(o + nx, 0); e[2] = cut(o + big, 0); e[3] = cut(o + nx + big, 0); e[4] = cut(o, 1); e[5] = cut(o + 1, 1); e[6] = cut(o + big, 1); e[7] = cut(o + big + 1, 1)
+            e[8] = cut(o, 2); e[9] = cut(o + 1, 2); e[10] = cut(o + nx, 2); e[11] = cut(o + nx + 1, 2)
+            meet(e, v, cell[o] * 3, xs[i], ys[j], zs[k], xs[i + 1], ys[j + 1], zs[k + 1])
         }
-        lap("points"); var t = IntArray(6 * 20000); var nt = 0
+        lap("points"); val t = IntArray(6 * gone); var nt = 0
         fun quad(a: Int, b: Int, c: Int, d: Int, flip: Boolean) {
-            if ((nt + 1) * 6 > t.size) t = t.copyOf(t.size * 2)
             val p = cell[a]; val q = if (flip) cell[d] else cell[b]; val r = cell[c]; val s = if (flip) cell[b] else cell[d]
             fun d2(i: Int, j: Int): Float { val x = v[i * 3] - v[j * 3]; val y = v[i * 3 + 1] - v[j * 3 + 1]; val z = v[i * 3 + 2] - v[j * 3 + 2]; return x * x + y * y + z * z }
             val o = nt * 6
@@ -245,12 +272,12 @@ internal class Skinner(private val shape: Field, private val threads: Int = THRE
             nt++
         }
         for (k in 0 until nz - 1) for (j in 0 until ny - 1) for (i in 0 until nx - 1) {
-            val o = ix(i, j, k); val out = f[o] >= 0
-            if (ex[o] >= 0) quad(o - nx - big, o - big, o, o - nx, out)
-            if (ey[o] >= 0) quad(o - big - 1, o - 1, o, o - big, out)
-            if (ez[o] >= 0) quad(o - 1 - nx, o - nx, o, o - 1, out)
+            val o = ix(i, j, k); val own = cell[o] * 3; if (own < 0) continue; val out = f[o] >= 0
+            if (cuts[own] >= 0) quad(o - nx - big, o - big, o, o - nx, out)
+            if (cuts[own + 1] >= 0) quad(o - big - 1, o - 1, o, o - big, out)
+            if (cuts[own + 2] >= 0) quad(o - 1 - nx, o - nx, o, o - 1, out)
         }
-        lap("facets"); return Skin(v.copyOf(nv * 3), t.copyOf(nt * 6))
+        lap("facets"); done(); return Skin(v, if (nt == gone) t else t.copyOf(nt * 6))
     }
 
     /** The point nearest to all the planes at the crossings [e], held toward their middle and inside the cell. */

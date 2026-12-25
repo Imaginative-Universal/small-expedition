@@ -29,7 +29,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
             val l = w.add(if (i == 0) AnchorKind.Camp else AnchorKind.Stone, s.at, s.out, false, 0, s.key, rock = true); l.ground = s.ground; ledges[s.key] = l
         }
         w.flags[0] = w.anchors[0]; w.coilOn = w.camp; w.coil = level.legs[0].coil
-        weather.dayLong = if (level.day > 0f) level.day else 1f; weather.blows = { Idea.Wind in level.ideas && w.phase == Phase.Climb && !(over && !now.flag) }; weather.ahead = tu.gustAhead
+        weather.dayLong = if (level.day > 0f) level.day else 1f; weather.blows = { Idea.Wind in level.ideas && w.phase == Phase.Climb && !(over && !now.flag) }; weather.ahead = tu.gustAhead; weather.turns = false; weather.prompt = level.id == WINDY
     }
     /** Where the party's body is, where it goes to wait, and the next rope a player could tie ([reckon]). */
     internal var main = w.camp; private set
@@ -75,6 +75,8 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
 
     init {
         for (p in party.all) { p.out = (p.id + 0.5f) * tu.campTime / party.all.size; p.at = w.camp.at }
+        // Whoever goes into the basket is out first, the others after him.
+        if (troop.sits) for (p in party.all) p.out = if (p.id == troop.load) FIRST else p.out + AFTER
         if (startLeg > 0) skipTo(startLeg.coerceAtMost(level.legs.size - 1))
         party.place(0f)
     }
@@ -91,6 +93,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         }
         w.events.clear(); show(n)
         for (c in party.all) party.stand(c, start, ClimberState.Wait)
+        if (troop.sits) troop.sitDown()
         w.phase = Phase.Climb; if (level.day > 0f) weather.day = 0f
         reckon()
     }
@@ -123,7 +126,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
             if (still > 0f) withHob(dt) else { frost.step(dt); waste(dt) }
             groans = frost.ticks; leave(); if (stale()) reckon()
             // Those at the goal have waited for the basket.
-            if (now.basket && !over && hoist?.done == true) party.all.firstOrNull { it.ledge === w.goal }?.let { reached(w.goal!!, it) }
+            if (now.basket && !over && hoist?.done == true) party.all.firstOrNull { it.ledge === w.goal && !hauled(it) }?.let { reached(w.goal!!, it) }
         }
         party.step(dt)
         if (w.phase == Phase.Done) return
@@ -135,9 +138,11 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         if (over && party.all.all { it.ledge === w.goal }) { if (!now.flag && carry.on) farewell = true else finish(false) } else if (level.day > 0f && weather.daylight <= 0f) finish(true)
     }
 
+    /** [c] was pulled up: that alone does not bring the others there, so it wins no flag. */
+    private fun hauled(c: Walker) = troop.hurt(c)
     /** Somebody stands at the goal: the leg is done, unless it waits for something else. */
     internal fun reached(l: Ledge, c: Walker) {
-        if (over || l !== w.goal || now.basket && hoist?.done == false) return
+        if (over || l !== w.goal || now.basket && (hoist?.done == false || hauled(c))) return
         if (now.flag) { l.planted = true; w.age++; for (o in party.all) if (o.ledge === l) o.reached[l.flag] = true /* also who stood here before it was the goal */; w.events.add(Event.FlagPlanted(l.at, l.flag, c.id)) }
         level.find?.let { if (it.ledge == l.key) w.events.add(Event.Found(l.at, it.what)) }
         planted(l, c); party.cheerAll(l)
@@ -399,6 +404,8 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     override val idling get() = w.phase == Phase.Climb && (todo?.let { can(it) } == true || pullNow) && !carry.busy && still <= 0f && w.ropes.none { it.waste }
     /** Nothing but the basket is missing. */
     internal val pullNow get() = now.basket && !over && todo == null && hoist?.open == true
+    /** On expedition 4, where the wind is new, its first gust meets one climber: the others wait on their ledges until it is over. */
+    val lone get() = level.id == WINDY && weather.teaches
     override val patience get() = if (groans) tu.iceIdle else if (home != null) tu.homeIdle else if (tied) tu.trekIdle else if (level.id == 1) tu.firstHint else tu.idleHint
 
     /** The player can do nothing more until they are over: the next rope is theirs that they still walk on. */
@@ -423,7 +430,8 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
 
     private companion object {
         /** Pace to a hand that waits; the share of their pace that slopes leave them, about; metres over a ledge; a zip line's metres a second. */
-        const val HAND = 2.2f; /** A pull at the basket's handle as the ghost hand shows it, in notches: a little more than the one it is to win. */ const val STROKE = 1.2f; const val FLAT = 0.85f; const val ACROSS = 0.09f; const val RIDE = 0.4f
+        /** Seconds until the one for the basket is out of the tent, and how much later the others are. */ const val FIRST = 0.3f; const val AFTER = 0.35f
+        const val HAND = 2.2f; /** The expedition that teaches the wind. */ const val WINDY = 4; /** A pull at the basket's handle as the ghost hand shows it, in notches: a little more than the one it is to win. */ const val STROKE = 1.2f; const val FLAT = 0.85f; const val ACROSS = 0.09f; const val RIDE = 0.4f
         /** Level, across the player's view of the mountain, to the right. */
         fun acrossTo(level: Level, eye: P3): P3 {
             var x = 0f; var z = 0f; for (l in level.ledges) { x += l.at.x; z += l.at.z }

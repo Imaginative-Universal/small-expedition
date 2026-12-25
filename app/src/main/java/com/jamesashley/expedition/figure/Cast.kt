@@ -32,7 +32,10 @@ class Cast(rigs: List<Rig>) {
     val answering: Int get() = notice.waver
     /** Seconds since Hob was found, while all stands still for him; else -1. For logs, pictures and sound. */
     val meetT: Float get() = meeting.t
-    private val tales = Tales(); private val arriving: (Int) -> Boolean = { pastime.arriving(it) }; private var side = 0f
+    private val tales = Tales(); private val offer = Offer(tales, rigs[0].toys).also { tales.offer = it }
+    /** Ada holds the first rope's end up where it can be taken (play/Grabber.raised). For logs, pictures and sound. */
+    val offers: Boolean get() = offer.raised
+    private val arriving: (Int) -> Boolean = { pastime.arriving(it) }; private var side = 0f
     /** The part [id] plays in a small story of this expedition, or null, and for how long, s; who wears the cap, -1 nobody, and whether it is in the air. For logs, pictures and sound. */
     fun tale(id: Int): Deed? = if (id < Tales.N && tales.on[id]) tales.deed[id] else null
     fun taleT(id: Int): Float = if (id < Tales.N && tales.on[id]) tales.since[id] else 0f
@@ -92,10 +95,11 @@ class Cast(rigs: List<Rig>) {
             f.friend = friend(all, c)
             f.help = if (c.id == helper || c.id == helped) meet else null
             // They keep the size of the summit for as long as this mountain is there.
-            if (fin != null && f.state == ClimberState.Wait && c.id < Finale.N) f.big = fin.size(c.id) else if (c.id < Meeting.N && meeting.inIt[c.id]) f.big = meeting.size else if (f.big != 1f) f.big += (1f - f.big) * (dt / 0.15f).coerceAtMost(1f)
+            if (fin != null && f.state == ClimberState.Wait && c.id < Finale.N) f.big = fin.size(c.id) else if (c.id < Meeting.N && meeting.inIt[c.id]) f.big = meeting.size else { val own = if (c.state == ClimberState.Ride && run.palm != null) Finale.ON_PALM else Figure.MAN; if (f.size <= 0f) f.big = own else if (f.big != own) f.big += (own - f.big) * (dt / 0.15f).coerceAtMost(1f) }
             f.step(dt, eyeX, eyeY, eyeZ)
         }
         finale?.carry(figures)
+        val ada = figures.getOrNull(Figure.ADA); if (ada != null) { ada.offer = offer; offer.strand(ada) }
         for (f in figures) { var there = false; for (i in all.indices) if (all[i].id == f.id) there = true; if (!there) { f.state = ClimberState.Tent; f.step(dt, eyeX, eyeY, eyeZ) } }
     }
 
@@ -120,7 +124,7 @@ class Cast(rigs: List<Rig>) {
     private fun middle(run: Run) { val l = run.level ?: return; rowOf = l; rowX = 0f; rowZ = 0f; for (i in l.ledges.indices) { rowX += l.ledges[i].at.x / l.ledges.size; rowZ += l.ledges[i].at.z / l.ledges.size } }
     /** Hands [f] its part in a story of [Tales], and what stays on it whatever it does: the cap, the fear, the thumb. */
     private fun tell(f: Figure, c: Climber, won: Boolean) {
-        val n = c.id; f.thumb = false; f.dread = false; f.wild = false; f.slips = tales.slips; f.softly = false; f.cap = 0; if (n >= Tales.N) return; val t = tales
+        val n = c.id; f.bandage = if (n == Figure.FITZ) tales.patient.bandage else 0f; f.thumb = false; f.dread = false; f.wild = false; f.slips = tales.slips; f.softly = false; f.cap = 0; if (n >= Tales.N) return; val t = tales
         if (t.wearer == n) if (t.air < 0f) f.cap = 1 else { f.cap = 2; f.capX = t.cap[0]; f.capY = t.cap[1]; f.capZ = t.cap[2]; f.capSpin = t.spin }
         if (t.offX[n] != 0f || t.offZ[n] != 0f || t.offY[n] != 0f) { f.shift(t.offX[n], t.offY[n], t.offZ[n]); f.walked += t.walked[n] }
         if (won) return
@@ -129,7 +133,7 @@ class Cast(rigs: List<Rig>) {
         if (t.turned[n]) { f.faceX = t.faceX[n]; f.faceZ = t.faceZ[n] }
         if (t.wearer == n && t.caught < 0.9f && (c.state == ClimberState.Wait || c.state == ClimberState.Walk)) f.cheer = 1f
         if (!t.on[n]) return
-        f.state = ClimberState.Wait; f.cheer = 0f; f.wave = 0f; f.pointing = null; f.gazing = null; f.watch = null; f.windy = false; f.crack = 0f; f.hauling = t.hauls[n]
+        f.state = ClimberState.Wait; f.cheer = 0f; f.wave = if (t.hail[n]) 1f else 0f; f.pointing = null; f.gazing = null; f.watch = null; f.windy = false; f.crack = 0f; f.hauling = t.hauls[n]; f.boxed = false
         f.deed = t.deed[n]; f.deedT = t.since[n]; f.deedN = t.role[n]; f.mateX = t.aimX[n]; f.mateZ = t.aimZ[n]
     }
     /** Those on the player's hand: from where the rules, or the summit's scene, have them. */
@@ -180,7 +184,7 @@ class Cast(rigs: List<Rig>) {
                 !f.windy && !f.hauling && f.crack <= 0f && !(hover != null && hover.target == Target.Climber && hover.id == n)
             strides[n] = c.walked; if (to == null) to = c.pointing
             // The camp's first seconds: out of the tent's door, one after the other.
-            if (run.phase == Phase.Camp && c.state == ClimberState.Wait && f.state == ClimberState.Tent) door(run, c)
+            if (run.phase == Phase.Camp && !(c.id == Figure.FITZ && run.level?.id == 7) && c.state == ClimberState.Wait && f.state == ClimberState.Tent) door(run, c)
         }
         // By the ghost hand's end if it plays: that is where the rope has to go. Else what the rules have them point at.
         val cue = run.cue; if (cue != null && cue.kind == CueKind.GhostHand && cue.to != null) to = cue.to else if (cue != null && cue.kind == CueKind.Rope) to = cue.at
@@ -191,7 +195,7 @@ class Cast(rigs: List<Rig>) {
     private fun door(run: Run, c: Climber) {
         val a = run.anchors.firstOrNull() ?: return; val o = run.level?.ledges?.firstOrNull { it.key == a.key }?.out ?: return
         val l = kotlin.math.sqrt(o.x * o.x + o.z * o.z); if (l < 0.01f) return
-        val s = o.x / l; val k = o.z / l; pastime.enter(c.id, a.at.x + k * DOOR_U + s * DOOR_V - c.at.x, a.at.z - s * DOOR_U + k * DOOR_V - c.at.z)
+        val s = o.x / l; val k = o.z / l; pastime.enter(c.id, a.at.x + k * DOOR_U + s * DOOR_V - c.at.x, a.at.z - s * DOOR_U + k * DOOR_V - c.at.z, run.level?.id == 1 && (c.id == Figure.ADA || c.id == Figure.BRAM))
     }
     /** Hands [f] its part while Hob is found, and the way back after it. */
     private fun meet(f: Figure, c: Climber, eyeX: Float, eyeZ: Float) {

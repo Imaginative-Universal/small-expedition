@@ -45,6 +45,8 @@ case ${1:-} in
   camp) run com.jamesashley.expedition.film.CampPicKt shots/view/camp.png ;;
   palm) run com.jamesashley.expedition.film.CampPicKt shots/view/palm.png palm ;;
   mood) run com.jamesashley.expedition.film.MoodKt "shots/view/mood-$2.png" "$2" ;;
+  ice) run com.jamesashley.expedition.film.IcePicKt "shots/view/ice-${2:-6}.png" "${2:-6}" ;;
+  free) run com.jamesashley.expedition.film.FreePicKt shots/view/free.png "${2:-7}" ;;
   leave) run com.jamesashley.expedition.film.ChangeKt "shots/view/leave-$2-${3:-Top}.png" leave "$2" "${3:-Top}" ;;
   gust) run com.jamesashley.expedition.film.ChangeKt "shots/view/gust-$2.png" gust "$2" ;;
   edge) run com.jamesashley.expedition.film.ChangeKt "shots/view/edge-$2.png" edge "$2" ;;

@@ -42,11 +42,12 @@ internal class Watch : Show {
     private val since = FloatArray(Tales.N)
     /** Once a frame, before the [Director] reads it. */
     fun step(dt: Float) { for (i in since.indices) if (state(i) == null) since[i] = 0f else since[i] += dt; val g = guest; out = if (g != null && g.visible && g.out > 0.9f) out + dt else 0f }
-    private fun state(who: Int): Tale? { val f = cast?.figures?.getOrNull(who) ?: return null; return if (f.wild) Tale.Wild else if (f.boxed && f.slips) Tale.Slips else null }
+    private fun state(who: Int): Tale? { val f = cast?.figures?.getOrNull(who) ?: return null; return if (f.wild) Tale.Wild else if (f.boxed && f.slips) Tale.Slips else if (f.boxed && who == Figure.FITZ && f.bandage > 0f) Tale.Patient else null }
     override fun tale(who: Int): Tale? = state(who) ?: cast?.tale(who)?.let { TALES[it.ordinal] }
     override fun taleT(who: Int) = if (state(who) != null) since[who] else cast?.taleT(who) ?: 0f
     override val capFlies get() = cast?.capFlies ?: false
     override val capOn get() = cast?.capOn ?: -1
+    override val offers get() = cast?.offers ?: false
     override val teased get() = cast?.lark == Lark.Keep
     private var out = 0f
     /** Drawn with one of the figures. */
@@ -66,6 +67,10 @@ internal class Round : Camp {
     var crew: Crew? = null
     override var held = false
     override var down = -1f
+    override var settling = 0f
+    override val aboard get() = crew?.aboard ?: false
+    override val clings get() = crew?.let { it.aboard && it.clings } ?: false
+    override val calls get() = crew?.calls ?: -1f
     override fun at(who: Int): P3? = crew?.figures?.getOrNull(who)?.let { if (it.visible) P3(it.x, it.y, it.z) else null }
     override val stays: Boolean get() = crew?.figures?.any { it.visible && it.state == ClimberState.Wait && (it.deed == Deed.Cold || it.deed == Deed.High || it.deed == Deed.Stamp || it.deed == Deed.Boo) } ?: false
     override val boo: Boolean get() = crew?.figures?.any { it.deed == Deed.Boo } ?: false

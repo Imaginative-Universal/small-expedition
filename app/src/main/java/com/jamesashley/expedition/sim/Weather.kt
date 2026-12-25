@@ -26,7 +26,16 @@ internal class Weather(private val w: World, private val party: Party, private v
     var ahead = 0f
     private var coming = -1f; private var chosen: Cord? = null
     val soon get() = if (coming >= 0f) coming else 99f
-    val soonSide get() = if (coming >= 0f) -side else 0
+    /** Whether each gust comes from the other side than the one before; else all come from one side. */
+    var turns = true
+    private val next get() = if (turns) -side else -1
+    val soonSide get() = if (coming >= 0f) next else 0
+    /** The first gust is certain, warns or blows. */
+    val teaches get() = first || count == 0 && (coming >= 0f || prompt && ready())
+    /** A rope is up that the first gust can teach on. */
+    private fun ready(): Boolean { for (r in w.ropes) if (r.climbable && !r.zip && !r.leaving && r.exposure >= tu.firstE && r.length > tu.speed * tu.trekPace * (tu.gustWarn + ahead) + tu.spacing) return true; return false }
+    /** The first gust does not wait for `gustFirst`: it is certain as soon as the first climber is on a rope that can teach. */
+    var prompt = false
     /** Holds its breath: what blows ends, what was coming does not come. */
     fun hush() { end(); coming = -1f; chosen = null; since = 0f }
     private fun decide(r: Cord?) { if (ahead <= 0f) begin(r) else { coming = ahead; chosen = r } }
@@ -53,7 +62,7 @@ internal class Weather(private val w: World, private val party: Party, private v
         calm += dt; since += dt
         when (stage) {
             GustStage.None -> if (coming >= 0f) { coming -= dt; if (coming <= 0f) { val r = chosen; coming = -1f; chosen = null; if (r == null || r in w.ropes) begin(r) } }
-                else if (count == 0) { if (calm >= tu.gustFirst - ahead) teach() } else if (since >= tu.gustGap - ahead && party.anyOut) decide(null)
+                else if (count == 0) { if (prompt || calm >= tu.gustFirst - ahead) teach() } else if (since >= tu.gustGap - ahead && party.anyOut) decide(null)
             GustStage.Warn -> { clock += dt; if (clock >= tu.gustWarn) blow() }
             GustStage.Blow -> { clock += dt; if (clock >= tu.gustBlow) end() }
         }
@@ -69,7 +78,7 @@ internal class Weather(private val w: World, private val party: Party, private v
         best?.let { decide(it) }
     }
     private fun start(r: Cord?) {
-        side = -side; count++; since = 0f; lesson = r; stage = GustStage.Warn; clock = 0f; w.events.add(Event.GustWarn(from(), side))
+        side = next; count++; since = 0f; lesson = r; stage = GustStage.Warn; clock = 0f; w.events.add(Event.GustWarn(from(), side))
     }
     private fun blow() {
         stage = GustStage.Blow; clock = 0f; w.events.add(Event.GustBlow(from(), side))

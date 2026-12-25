@@ -52,7 +52,7 @@ class CrewTest {
 
     @Test fun step_putDown_allInTheTentAndOutAgainWhenFolded() {
         val c = Crew(rigs); c.play(2f); c.play(1f, held = true); c.play(0.9f, down = 0f)
-        for (f in c.figures) { assertTrue(hypot(f.x - spot.x, f.z - spot.z) in 0.050f..0.105f); assertEquals(1f, f.big, 0.03f) }
+        for (f in c.figures) { assertTrue(hypot(f.x - spot.x, f.z - spot.z) in 0.050f..0.105f); assertEquals(Figure.MAN, f.big, 0.03f) }
         c.play(1.9f, down = 0.9f); assertTrue(c.away); c.play(1.5f); assertEquals(6, c.figures.count { it.visible && it.size > 0.9f })
     }
 

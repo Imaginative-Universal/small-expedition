@@ -72,6 +72,7 @@ internal class Cords(private val budget: Int) {
                 tones[o] = (c.r + (Paint.SNOW.r - c.r) * snow) * d; tones[o + 1] = (c.g + (Paint.SNOW.g - c.g) * snow) * d; tones[o + 2] = (c.b + (Paint.SNOW.b - c.b) * snow) * d }
         }
         tones(LAID, Paint.ROPE, DARK, 0f); tones(PALE, Paint.ROPE, 0.6f, 0f); tones(STEEP, Paint.RED, 0.75f, 0f); tones(BAR, Paint.SNOW, 0.9f, 0f)
+        for (q in 0..5) tones[HAUL * 6 + q] = (if (q < 3) Paint.SNOW else Paint.BLUE).let { when (q % 3) { 0 -> it.r; 1 -> it.g; else -> it.b } }
         tones(GHOST, Paint.ROPE, 0.85f, 0.5f); tones(GHOST_STEEP, Paint.RED, 0.85f, 0.5f)
     }
 
@@ -188,6 +189,7 @@ internal class Cords(private val budget: Int) {
             val force = ((abs(gale) - BOW) / (1f - BOW)).coerceIn(0f, 1f)
             if (force > 0f) { val high = push(r)
                 for (k in lo + 1 until hi) { val u = (k - lo).toFloat() / (hi - lo); val env = 4f * u * (1f - u); pts[k * 3] += env * high * along; pts[k * 3 + 2] += env * high; pts[k * 3 + 1] += env * high + 0.0022f * force * env * sin(t * 19f - u * 16f) } }
+            race(pen, force, r.id)
             val h = run.hover
             // Take this one back: it swells and shrinks 1.5 times a second, its knots yellow.
             val waste = r.wasted > 0f && !r.held
@@ -243,7 +245,26 @@ internal class Cords(private val budget: Int) {
     fun plain(pen: Pen, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, sag: Float = 0f, rad: Float = ROPE_R) {
         val n = 12
         for (i in 0..n) { val u = i.toFloat() / n; pts[i * 3] = ax + (bx - ax) * u; pts[i * 3 + 1] = ay + (by - ay) * u - 4f * sag * u * (1f - u); pts[i * 3 + 2] = az + (bz - az) * u }
-        tone.fill(LAID.toByte(), 0, n); cord(pen, pts, n + 1, rad * fade, SIDES, LAY, tone, tones)
+        tone.fill(HAUL.toByte(), 0, n); cord(pen, pts, n + 1, rad * fade, SIDES, LAY, tone, tones)
+    }
+
+    /**
+     * Loose snow that races along the rope in [pts] with the wind and is torn off at its end: flat scraps that jump over it, each with a tail.
+     * [force] 0..1 how hard it blows, [seed] so that no two ropes look alike.
+     */
+    private fun race(pen: Pen, force: Float, seed: Int) {
+        if (hi <= lo || force <= 0f) return
+        val way = if ((pts[hi * 3] - pts[lo * 3]) * along >= 0f) 1f else -1f; val was = pen.shade; pen.shade = false; pen.reset(); pen.paint(Paint.SNOW)
+        // As many as it is long, so that the rope is seen between them.
+        val dl = pts[hi * 3] - pts[lo * 3]; val dh = pts[hi * 3 + 1] - pts[lo * 3 + 1]; val many = (sqrt(dl * dl + dh * dh) / 0.045f).toInt().coerceIn(2, RACERS)
+        for (i in 0 until many) {
+            val h = (i * 0.618034f + seed * 0.37f) % 1f; val u = (t * (1.1f + 0.7f * h) + h * 5f + i.toFloat() / many) % 1f; val q = lo + (if (way > 0f) u else 1f - u) * (hi - lo); val a = q.toInt().coerceIn(lo, hi - 1); val f = q - a; val o = a * 3
+            val x = pts[o] + (pts[o + 3] - pts[o]) * f; val y = pts[o + 1] + (pts[o + 4] - pts[o + 1]) * f; val z = pts[o + 2] + (pts[o + 5] - pts[o + 2]) * f
+            var dx = (pts[o + 3] - pts[o]) * way; var dy = (pts[o + 4] - pts[o + 1]) * way; val l = sqrt(dx * dx + dy * dy).coerceAtLeast(1e-4f); dx /= l; dy /= l
+            val k = force * fade * (0.35f + 0.65f * sin(PI * u)); val big = (0.0035f + 0.0030f * h) * k; val tail = (0.020f + 0.020f * h) * k; val up = 0.005f + 0.007f * abs(sin(t * 9f + i * 2.1f)); val nx = -dy * big; val ny = dx * big; val py = y + up; val pz = z + 0.004f
+            pen.quad(x - dx * tail, py - dy * tail, pz, x - nx, py - ny, pz, x + dx * big * 1.3f, py + dy * big * 1.3f, pz, x + nx, py + ny, pz, 0f, 0f, 1f)
+        }
+        pen.shade = was
     }
 
     /** The first [n] pieces of what stands in [pts], thin and dashed: a rope that is only shown. */
@@ -286,7 +307,7 @@ internal class Cords(private val budget: Int) {
         const val PIECE = 0.010f; const val SIDES = 4; const val SEEN_SIDES = 2.8f; /** A quarter turn a piece with four sides: the two strands run round the rope as in a laid one. */ const val LAY = -TAU / 4
         const val MAX_PIECES = 96; const val GONE_PIECES = 16; const val GONE_TIME = 0.32f; /** The same for one that flies back to a coil elsewhere. */ const val BACK_TIME = 1.1f; private const val PI = 3.1415927f
         /** From this much wind on the ropes bow. */
-        const val BOW = 0.5f
-        const val LAID = 0; const val STEEP = 1; const val BAR = 2; const val GHOST = 3; const val GHOST_STEEP = 4; const val PALE = 5; const val TONES = 6
+        const val BOW = 0.5f; /** Scraps of snow on one rope. */ private const val RACERS = 9
+        const val LAID = 0; const val STEEP = 1; const val BAR = 2; const val GHOST = 3; const val GHOST_STEEP = 4; const val PALE = 5; /** The haul's rope, white and blue: no way for a climber. */ const val HAUL = 6; const val TONES = 7
     }
 }

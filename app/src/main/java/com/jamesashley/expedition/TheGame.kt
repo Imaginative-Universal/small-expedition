@@ -38,6 +38,7 @@ import com.jamesashley.expedition.ui.ResultPanel
 import com.jamesashley.expedition.ui.SettingsPanel
 import com.jamesashley.expedition.ui.TitlePanel
 import com.jamesashley.expedition.ui.posterPalette
+import com.jamesashley.expedition.view.Looks
 import com.jamesashley.expedition.view.Between
 import com.jamesashley.expedition.view.Snapshot
 import com.jamesashley.expedition.view.TitleView
@@ -111,7 +112,7 @@ class TheGame : Game() {
         val lost = if (!r.dusk) null else if (level?.sky == Sky.Storm) Lost.Storm else Lost.Dusk
         left = false
         result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost, trip.free)
-        Boards.settle(ctx, run.climbers.map { it.at })
+        Boards.settle(ctx, run)
         ctx.show(RESULT, Boards.result(ctx), Boards.resultScale); sounds.card()
     }
     /** One press on the card is enough: a second within the fade would skip an expedition. */
@@ -119,14 +120,14 @@ class TheGame : Game() {
     private fun leave(how: () -> Unit) { if (left) return; left = true; how() }
     /** On to the next mountain. The old one and its party stay in sight until the new one is ready. */
     private fun onward() {
-        val sky = trip.level.sky; val from = trip.id; trip.onward(); ctx.show(RESULT, null)
+        val sky = trip.level.sky; val from = Looks.key(trip.level); trip.onward(); ctx.show(RESULT, null)
         ctx.scope.launch {
             val ready = runCatching { trip.think(); mountains.prepare(trip.id, Camps.fit(trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), trip.level)).await() }
             ready.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "no next mountain", it); failed(CLIMB) } ?: change(sky, from)
         }
     }
     /** The mountain that stands sinks, in the snow of its [sky] and of expedition [from], and the next one rises. */
-    private fun change(sky: Sky = trip.level.sky, from: Int = trip.id) { trip.stand?.let { between.begin(it, sky, from); sounds.sink() }; go(CLIMB) }
+    private fun change(sky: Sky = trip.level.sky, from: Int = Looks.key(trip.level)) { trip.stand?.let { between.begin(it, sky, from); sounds.sink() }; go(CLIMB) }
     /** From the settings: the tent again, for this mountain, or for the next one if this one is won. */
     private fun moveMountain() {
         if (!climbing.value || Kit.menu != "settings") return

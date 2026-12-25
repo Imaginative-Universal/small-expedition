@@ -61,6 +61,10 @@ class Figure(val rig: Rig) {
     var cap = 0; var capX = 0f; var capY = 0f; var capZ = 0f; var capSpin = 0f
     /** Drawn with this one, wherever it is: see [Guest]. */
     internal var guest: Guest? = null
+    /** The bandage round the right boot, 0..1 of its size. */
+    internal var bandage = 0f; private val wrap = FloatArray(12)
+    /** The rope she holds up to the player, drawn with her. */
+    internal var offer: Offer? = null
     /** Swells while a pinch would grab them. */
     var hover = false
     /** A gust has been announced or blows; [windX], [windZ] its way and strength, m/s. */
@@ -191,7 +195,8 @@ class Figure(val rig: Rig) {
         for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) if (f.bone == Bone.Head.ordinal || f.bone == Bone.Tip.ordinal) b.add(f, m, f.bone * 12, hr, hg, hb) else b.add(f, m, f.bone * 12, tintR * k, tintG * k, tintB * k) }
         if (toys > 0 || box.signs > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)
-        guest?.write(b, tintR, tintG, tintB)
+        if (bandage > 0f) { val o = Bone.BootR.ordinal * 12; m.copyInto(wrap, 0, o, o + 12); val s = bandage * rig.size; mat.scale(wrap, 0, s, s, s); b.add(rig.toys.bandage, wrap, 0, tintR, tintG, tintB) }
+        guest?.write(b, tintR, tintG, tintB); offer?.write(b, tintR, tintG, tintB)
         b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, hr, hg, hb)
         if (own > 0.02f) { m.copyInto(beam, 0, Bone.Head.ordinal * 12, Bone.Head.ordinal * 12 + 12); mat.shift(beam, 0, 0f, rig.crown + 0.8f, 2.4f * rig.size); val r = LAMP_BIG * own; mat.scale(beam, 0, r, r, r); b.add(rig.toys.lamp, beam, 0, 1f, 1f, 1f) }
     }
@@ -234,7 +239,7 @@ class Figure(val rig: Rig) {
         val pace = if (fresh) 0f else gone / dt.coerceAtLeast(1e-3f)
         moving += ((if (pace > 0.002f) 1f else 0f) - moving) * (1f - exp(-dt / 0.08f))
         fast += (soft((pace - 0.05f) / 0.05f) - fast) * (1f - exp(-dt / 0.15f))
-        if (!fresh) { val was = phase; phase += min(gone, 0.05f) / (man.stride * (1f + 0.25f * fast)); if ((was * 2f).toInt() != (phase * 2f).toInt()) stepped = true; if (phase > 1000f) phase -= 1000f }
+        if (!fresh) { val was = phase; phase += min(gone, 0.05f) / (man.stride * big.coerceAtLeast(0.2f) * (1f + 0.25f * fast)); if ((was * 2f).toInt() != (phase * 2f).toInt()) stepped = true; if (phase > 1000f) phase -= 1000f }
 
         if (state == ClimberState.Fall) {
             if (clock > 0.4f && before / dt.coerceAtLeast(1e-3f) < 0.03f) { if (!down) landed = true; down = true }
@@ -392,7 +397,7 @@ class Figure(val rig: Rig) {
 
     /** Up in the basket, on the load, and not in the least ill any more. */
     private fun inBasket() {
-        deeds.plays.king(own, slips)
+        if (id == FITZ && bandage > 0f) deeds.plays.patient(own, slips) else deeds.plays.king(own, slips)
     }
 
     /** Where a foot is at [u] 0..1 of its two steps: half on the ground going back, half in the air coming forward. */
@@ -750,6 +755,8 @@ class Figure(val rig: Rig) {
         const val ROPE_R = 0.002f
         private const val MM = 0.001f
         /** The height the trunk turns about, and how far under a rope it is for one who hangs, mm. */
+        /** How many times the size of their models they are on ledges and ropes ([Cast]): what two bodies keep between them grows with it, a place on a ledge does not. */
+        const val MAN = 1.35f
         private const val HIPS = 6.2f; private const val HANG = -21f
         /** Acts a state may have; how much longer than usual an arm gets in a cheer; how far from the player's eye a face turns to a friend, radians; pulls a haul. */
         private const val ACTS = 128; private const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f

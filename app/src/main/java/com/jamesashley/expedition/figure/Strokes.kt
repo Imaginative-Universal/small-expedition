@@ -19,6 +19,8 @@ internal class Strokes(rig: Rig, private val box: Toybox) {
     fun joy(k: Float, high: Float = 0f) { if (k < 0.05f) return; for (i in -1..1) at(toys.ray, i * 10.5f, high + HEAD + 12.5f - 3.2f * i * i, 2f, 0.9f * k, -0.62f * i) }
     /** Two bows beside a mitten that waves, at ([u], [v]); [side] +1: to the player's right of it. */
     fun wave(k: Float, u: Float, v: Float, side: Float) { if (k > 0.05f) at(toys.bow, u + side * 7.5f, v, 2f, k, if (side > 0f) 0f else PI) }
+    /** Three stars that go round the head, [high] over the ground: that hurt. */
+    fun stars(k: Float, t: Float, high: Float) { if (k < 0.05f) return; for (i in 0..2) { val a = t * 5f + i * 2.0944f; at(toys.star, 13f * cos(a), high + 2.2f * sin(a), 9f * sin(a), k * (0.85f + 0.2f * sin(a))) } }
     /** Two drops, one after the other, off the head and down. */
     fun sweat(t: Float) { for (i in 0..1) { val q = (t * 1.15f + 0.5f * i) % 1f; val s = if (i == 0) 1f else -1f; at(toys.drop, s * (10f + 9f * q), HEAD + 4f + 16f * q * (1f - q) * 1.6f - 7f * q, 3f, 1f - 0.4f * q, -s * 0.5f) } }
     /** A cloud from ([u], [v]), grows and goes within a second from [t] = 0. */

@@ -172,7 +172,7 @@ internal class Spill(private val m: Massif, private val top: Tabletop) {
 
     /** Pines, stones and icicles go with the snow they stood on. */
     private val trims = m.trims
-    private fun gone(f: Int): Boolean { for (t in trims) if (f in t.first until t.last) return t.at.y < CUT + 0.004f && top.beyond(t.at.x, t.at.z) > -0.012f; return false }
+    private fun gone(f: Int): Boolean { for (t in trims) if (f in t.first until t.last) return t.at.y < CUT + 0.004f && top.beyond(t.at.x, t.at.z) > -0.012f - t.wide; return false }
 
     /** At the lowest rims of the curtain, in threes and fours. */
     private fun icicles(o: Out, s: Skin, sun: P3) {

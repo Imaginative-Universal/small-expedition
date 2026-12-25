@@ -33,16 +33,16 @@ internal class Block(val p: FloatArray, /** How deep the chisel goes: 1 as elsew
 
 /** Collects planes, each made unit. */
 internal class Cut {
-    private val a = ArrayList<Float>()
+    private var a = FloatArray(12 * Block.STEP); private var n = 0
     fun plane(nx: Float, ny: Float, nz: Float, d: Float, load: Float = 0f): Cut {
-        val l = sqrt(nx * nx + ny * ny + nz * nz); a += nx / l; a += ny / l; a += nz / l; a += d / l; a += load; return this
+        val l = sqrt(nx * nx + ny * ny + nz * nz); if (n == a.size) a = a.copyOf(n * 2); a[n++] = nx / l; a[n++] = ny / l; a[n++] = nz / l; a[n++] = d / l; a[n++] = load; return this
     }
     /** The plane through [q] with outward normal [n]. */
     fun through(n: P3, q: P3, load: Float = 0f) = plane(n.x, n.y, n.z, n dot q, load)
-    fun block(rough: Float = 1f, kind: Int = Shape.ROCK) = Block(a.toFloatArray(), rough, kind)
+    fun block(rough: Float = 1f, kind: Int = Shape.ROCK) = Block(a.copyOf(n), rough, kind)
     /** How far from [o] along the unit [n] the solid goes. */
     fun reach(o: P3, n: P3): Float {
-        var t = 1f; for (i in a.indices step Block.STEP) { val k = a[i] * n.x + a[i + 1] * n.y + a[i + 2] * n.z; if (k > 1e-3f) t = min(t, (a[i + 3] - a[i] * o.x - a[i + 1] * o.y - a[i + 2] * o.z) / k) }
+        var t = 1f; for (i in 0 until this.n step Block.STEP) { val k = a[i] * n.x + a[i + 1] * n.y + a[i + 2] * n.z; if (k > 1e-3f) t = min(t, (a[i + 3] - a[i] * o.x - a[i + 1] * o.y - a[i + 2] * o.z) / k) }
         return t
     }
 }
@@ -54,6 +54,8 @@ internal class Shelf(val spec: LedgeSpec, val halfW: Float, val front: Float, va
     var rim = FloatArray(0)
     /** How far the snow hangs down at each point of [rim]. */
     var lip = FloatArray(0)
+    /** What kind of ledge it is: [PLAIN], [SPLIT] across at [crack], a [STEP] up behind, or an [OVER]hang with roots or stones under it. */
+    var kind = PLAIN; var crack = 0f
     /** Metres to the ledge's slab, negative inside. */
     fun slab(x: Float, y: Float, z: Float): Float {
         val dx = x - c.x; val dz = z - c.z; val dy = y - c.y; val far = dx * dx + dy * dy + dz * dz; if (far > 0.09f) return sqrt(far) - 0.13f
@@ -68,7 +70,7 @@ internal class Shelf(val spec: LedgeSpec, val halfW: Float, val front: Float, va
         return if (side > 0f && tall > 0f) sqrt(side * side + tall * tall) else max(side, tall)
     }
     fun world(u: Float, v: Float, w: Float) = P3(c.x + r.x * u + o.x * v, c.y + w, c.z + r.z * u + o.z * v)
-    private companion object { const val THICK = 0.010f }
+    companion object { private const val THICK = 0.010f; const val PLAIN = 0; const val SPLIT = 1; const val STEP = 2; const val OVER = 3 }
     fun u(p: P3) = (p - c) dot r
     fun v(p: P3) = (p - c) dot o
     /** Adds to [k] the plane a u + b v + e w <= d. */
@@ -97,8 +99,8 @@ internal interface Field {
  * sizes of tilted cells, under snow where snow would lie; then the air over and before every ledge is taken away and the
  * ledges put back. [at] leaves the slope and the stuff of the surface nearest by in [gx], [gy], [gz], [stuff].
  */
-internal class Shape(val level: Level, private val ban: Set<String> = emptySet(), /** For a camp on a wall: no snow round the foot; the rock goes on below it, back and down into the wall. */ val hung: Boolean = false) : Field {
-    override fun twin() = Shape(level, ban, hung)
+internal class Shape(val level: Level, private val ban: Set<String> = emptySet(), /** For a camp on a wall: no snow round the foot; the rock goes on below it, back and down into the wall. */ val hung: Boolean = false, /** Already made the same: only what [at] and [focus] remember is new. */ like: Shape? = null) : Field {
+    override fun twin() = Shape(level, ban, hung, this)
     /** How each ledge is carried, by its key: to [ban] when it turns out not to hold. */
     val picks = HashMap<String, String>()
     private var rnd = Random(level.seed * 7919L + 17)
@@ -110,7 +112,11 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     val summit get() = max(high, marks?.tips?.maxOf { it.y } ?: 0f)
     val beaks get() = marks?.beaks.orEmpty()
     /** Whether thin rock is meant there: at a peak's tip and on a mark. */
-    fun fine(x: Float, y: Float) = level.peaks.any { y > it.tip.y - 0.07f && abs(x - it.tip.x) < 0.07f } || marks?.tips.orEmpty().any { y > it.y - 0.30f && abs(x - it.x) < 0.09f }
+    fun fine(x: Float, y: Float): Boolean {
+        val p = level.peaks; for (i in p.indices) { val q = p[i].tip; if (y > q.y - 0.07f && abs(x - q.x) < 0.07f) return true }
+        val m = marks?.tips ?: return false; for (i in m.indices) { val q = m[i]; if (y > q.y - 0.30f && abs(x - q.x) < 0.09f) return true }
+        return false
+    }
     private val high = max(level.peaks.maxOf { it.tip.y }, level.ledges.maxOf { it.at.y })
     private val body = ArrayList<Block>()
     /** What carries the ledges: [open] sky does not cut it, only the [air] of ledges and ropes does. */
@@ -140,10 +146,15 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     /** The chisel cells of the last point: where they change there is a step in the rock. */
     override var cellA = 0; override var cellB = 0
 
-    init {
+    init { if (like != null) {
+        shelves = like.shelves; marks = like.marks; body += like.body; arms += like.arms; air += like.air; open += like.open; ribs += like.ribs; tight += like.tight; under = like.under; roof = like.roof
+        x0 = like.x0; x1 = like.x1; y1 = like.y1; z0 = like.z0; z1 = like.z1; big.like(like.big); small.like(like.small)
+    } else {
         shelves = level.ledges.mapIndexed { i, l ->
             if (i == 0) Shelf(l, 0.080f, 0.050f, 0.072f) else Shelf(l, r(0.064f, 0.068f), r(0.042f, 0.045f), r(0.046f, 0.052f))
         }
+        // Of numbers of their own, each kind in turn: neighbours differ. The camp needs all its room, and ice is ice.
+        for ((i, s) in shelves.withIndex()) if (i > 0 && s.spec.ground == Ground.Rock) { s.kind = Math.floorMod(level.seed + i, 4); s.crack = 0.022f * (if (Math.floorMod(level.seed / 4 + i, 2) == 0) 1 else -1) }
         // The air first: what is built after it can keep out of it, so that no half-cut horn is left hanging over a ledge.
         for (s in shelves) clear(s)
         for (l in level.legs.indices) {
@@ -162,7 +173,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         }
         val marks = mark?.let { Marks(level, guise, shelves) { p, room -> airy(p, room) } }; this.marks = marks
         for (k in level.peaks) { val was = body.size; val top = roof; peak(k.tip, k.footX, k.footZ, k.radius); if (marks != null && marks.replaces(k.tip)) { while (body.size > was) body.removeAt(body.size - 1); roof = top } }
-        if (marks != null) { body += marks.blocks; open += marks.voids; roof = max(roof, marks.tips.maxOf { it.y } + 0.02f) }
+        if (marks != null) { body += marks.blocks; open += marks.voids; arms += marks.wedged; roof = max(roof, marks.tips.maxOf { it.y } + 0.02f) }
         // All the walls before any support, so that an arm finds the rock right behind its own ledge.
         for (s in shelves) wall(s)
         // Each from numbers of its own: another arm for one ledge changes nothing at the others.
@@ -178,7 +189,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         y1 = roof + 0.02f
         if (hung) belly()
         big.lay(x0, 0f, z0, x1, y1, z1); small.lay(x0, 0f, z0, x1, y1, z1)
-    }
+    } }
 
     /** A half bowl of slanted planes, wide enough at the foot for every ledge, that runs down to a point at the wall. */
     private fun belly() {
@@ -239,15 +250,20 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
 
     /** How many of them [b] hides from the player. */
     private fun hides(b: Block): Int {
-        val eye = P3(0f, 0.45f, 0.78f)
-        // A ledge out of sight is worse than a piece of rope.
-        fun over(p: P3): Boolean { val e = (eye - p).unit(); return (1..16).any { val q = p + e * (it * 0.02f); b.at(q.x, q.y, q.z, 0.004f) < 0.004f } }
-        return beads.count { over(it) } + 2 * heads.count { over(it) }
+        var n = 0; for (i in beads.indices) if (over(b, beads[i])) n++; for (i in heads.indices) if (over(b, heads[i])) n += 2 // a ledge out of sight is worse than a piece of rope
+        return n
+    }
+    private fun over(b: Block, p: P3): Boolean {
+        var x = 0f - p.x; var y = 0.45f - p.y; var z = 0.78f - p.z; val l = sqrt(x * x + y * y + z * z); if (l >= 1e-6f) { val k = 1f / l; x *= k; y *= k; z *= k }
+        for (i in 1..16) { val t = i * 0.02f; if (b.at(p.x + x * t, p.y + y * t, p.z + z * t, 0.004f) < 0.004f) return true }
+        return false
     }
 
     /** Whether the climb needs this place free: ropes, the air of ledges. */
-    fun needed(x: Float, y: Float, z: Float) = air.any { it.at(x, y, z, 0.010f) < 0.010f } || tight.any { it.at(x, y, z, 0.010f) < 0.010f }
-    private fun airy(p: P3, room: Float) = air.any { it.at(p.x, p.y, p.z, room) < room }
+    fun needed(x: Float, y: Float, z: Float) = hit(air, x, y, z, 0.010f) || hit(tight, x, y, z, 0.010f)
+    /** Whether one of [all] comes nearer than [room]. */
+    private fun hit(all: ArrayList<Block>, x: Float, y: Float, z: Float, room: Float): Boolean { for (i in all.indices) if (all[i].at(x, y, z, room) < room) return true; return false }
+    private fun airy(p: P3, room: Float) = hit(air, p.x, p.y, p.z, room)
 
     /** A ridge from [a] to [b], falling steeply to both sides; lower where it would run into the air of the climb. */
     private fun arete(a0: P3, b0: P3) {
@@ -261,10 +277,11 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         c.plane(0f, 0f, -1f, BACK); body += c.block()
     }
 
-    private fun solid(p: P3): Float {
-        var m = 1e9f; for (b in body) m = min(m, b.at(p.x, p.y, p.z, m)); for (b in open) m = max(m, -b.at(p.x, p.y, p.z, -m)); for (b in air) m = max(m, -b.at(p.x, p.y, p.z, -m)); return m
+    private fun solid(x: Float, y: Float, z: Float): Float {
+        var m = 1e9f; for (i in body.indices) m = min(m, body[i].at(x, y, z, m)); for (i in open.indices) m = max(m, -open[i].at(x, y, z, -m)); for (i in air.indices) m = max(m, -air[i].at(x, y, z, -m)); return m
     }
 
+    private fun ahead(c: P3, a: P3, d: Float) = solid(c.x + a.x * d, c.y + a.y * d, c.z + a.z * d)
     /**
      * What a ledge rests on: a rib of the mountain that runs down to its foot, its front just under the ledge's; where another
      * ledge lies below, a bracket that leans back into the rock. Behind the ledge the rock stands up.
@@ -300,7 +317,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             val z = if (way == 0) s else Shelf(LedgeSpec("", s.c, o), 0.050f, 0.040f, s.back)
             val a = (o * -1f + P3(0f, -t, 0f)).unit(); var d = 0.03f
             // Rock that goes on for a while, not the edge of some other horn.
-            while (d < 0.6f && (solid(s.c + a * d) > -0.030f || solid(s.c + a * (d + 0.03f)) > -0.030f || solid(s.c + a * (d + 0.06f)) > -0.025f)) d += 0.01f
+            while (d < 0.6f && (ahead(s.c, a, d) > -0.030f || ahead(s.c, a, d + 0.03f) > -0.030f || ahead(s.c, a, d + 0.06f) > -0.025f)) d += 0.01f
             if ("${s.spec.key} column" in ban || "${s.spec.key} $way $t" in ban || d >= 0.6f || s.c.y + a.y * d < 0.02f) continue
             val bad = (4..(d * 100).toInt()).count { airy(s.c + a * (it * 0.01f), 0.015f) }; val far = d + max(d - 0.24f, 0f) * 4f + bad * 0.02f + 0.07f * ((way + 1) / 2) + (if ((3..(d * 100).toInt()).any { val q = s.c + a * (it * 0.01f) + P3(0f, -0.02f, 0f); bores.any { b -> b.at(q.x, q.y, q.z) < 0.02f } }) 0.6f else 0f) + (if (marks != null && (4..(d * 100).toInt()).count { val q = s.c + a * (it * 0.01f); marks!!.voids.any { b -> b.at(q.x, q.y, q.z) < 0f } } > 8) 0.3f else 0f); if (far >= best) continue
             val c = Cut(); val g = 1f / t; val f1 = z.front - 0.016f; z.cut(c, 0f, 0f, 1f, TOP - 0.004f)
@@ -333,8 +350,10 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             val gu = u / d; val gv = v / d; val most = max(d + 0.033f, 0.0605f * abs(gu) + 0.0405f * abs(gv))
             for (i in 0 until p.size / 2) { val over = p[i * 2] * gu + p[i * 2 + 1] * gv - most; if (over > 0f) { p[i * 2] -= gu * over; p[i * 2 + 1] -= gv * over } }
         }
+        // Split across: the front gapes there.
+        if (s.kind == Shelf.SPLIT) { val i = (0 until p.size / 2).filter { p[it * 2 + 1] > 0.03f }.minBy { abs(p[it * 2] - s.crack) }; p[i * 2] = s.crack; p[i * 2 + 1] = min(p[i * 2 + 1], 0.0412f) }
         s.rim = p.toFloatArray()
-        s.lip = FloatArray(s.rim.size / 2) { if ((it % 3 == 0) == odd) r(0.0070f, 0.0105f) else r(0.0028f, 0.0055f) }
+        s.lip = FloatArray(s.rim.size / 2) { val d = if ((it % 3 == 0) == odd) r(0.0070f, 0.0105f) else r(0.0028f, 0.0055f); if (s.kind == Shelf.SPLIT) (if (s.rim[it * 2] < s.crack) 0.0100f else 0.0035f) else d }
     }
 
     /** The wall behind a ledge: a horn of its own, off the middle. */
@@ -433,13 +452,13 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         for (i in body.indices) { val v = body[i].at(x, y, z, m + 2 * rad + 0.002f); scratch[i] = v; if (v < m) m = v }
         nb = 0; for (i in body.indices) if (scratch[i] <= m + 2 * rad + 0.001f) lb[nb++] = body[i]
         var s = 1e9f; ns = 0; nr = 0
-        for (b in arms) { val v = b.at(x, y, z, max(s, rad + 0.17f)); if (v < s) s = v; if (v <= rad + (if (y - rad < 0.08f) 0.16f else 0.001f)) lr[nr++] = b }
+        for (i in arms.indices) { val b = arms[i]; val v = b.at(x, y, z, max(s, rad + 0.17f)); if (v < s) s = v; if (v <= rad + (if (y - rad < 0.08f) 0.16f else 0.001f)) lr[nr++] = b }
         for (i in ribs.indices) {
             val v = ribs[i].at(x, y, z, max(s, rad + DEEP)); if (v < s) s = v; if (v <= rad + DEEP) ls[ns++] = ribs[i]
         }
-        var a = 1e9f; no = 0; for (b in open) { val v = b.at(x, y, z, max(a, rad)); if (v < a) a = v; if (v <= rad) lo[no++] = b }
-        na = 0; for (b in air) { val v = b.at(x, y, z, max(a, rad)); if (v < a) a = v; if (v <= rad) la[na++] = b }
-        nt = 0; for (b in tight) { val v = b.at(x, y, z, max(a, rad)); if (v < a) a = v; if (v <= rad) lt[nt++] = b }
+        var a = 1e9f; no = 0; for (i in open.indices) { val b = open[i]; val v = b.at(x, y, z, max(a, rad)); if (v < a) a = v; if (v <= rad) lo[no++] = b }
+        na = 0; for (i in air.indices) { val b = air[i]; val v = b.at(x, y, z, max(a, rad)); if (v < a) a = v; if (v <= rad) la[na++] = b }
+        nt = 0; for (i in tight.indices) { val b = tight[i]; val v = b.at(x, y, z, max(a, rad)); if (v < a) a = v; if (v <= rad) lt[nt++] = b }
         // The skirt adds up to 12 cm of width low down, the chisel takes at most DEEP.
         val low = if (!hung && y - rad < 0.075f) 0.14f else 0.01f
         if (m > rad + low && s > rad + low - 0.01f) return min(m - low, s - low + 0.01f)
@@ -529,6 +548,8 @@ internal class Cells(private val seed: Int, private val cx: Float, private val c
     private var s = FloatArray(0)
     var v = 0f; var gx = 0f; var gy = 0f; var gz = 0f; var id = 0
 
+    /** The same cells as [o]'s. */
+    fun like(o: Cells) { nx = o.nx; ny = o.ny; nz = o.nz; ox = o.ox; oy = o.oy; oz = o.oz; s = o.s }
     fun lay(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float) {
         ox = x0 - 2 * cx; oy = y0 - 2 * cy; oz = z0 - 2 * cz
         nx = ((x1 - x0) / cx).toInt() + 5; ny = ((y1 - y0) / cy).toInt() + 5; nz = ((z1 - z0) / cz).toInt() + 5

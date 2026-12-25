@@ -32,7 +32,8 @@ import kotlin.math.*
  * The result card against all that is drawn (CardSpot.card): the eight expeditions and Free Climb's mountains (FREE of them, 200),
  * each climbed to its end by the careful bot, then seen from a table, a wall and a cloud, near and far, seated and standing, for
  * both hands. The ropes and the rest are judged point by point, not by the picture CardSpot decides by. `test_sheet` draws the nine
- * cards as the player sees them, before (CardSpot.find on the rock alone) and after, into shots/cards/placed.png. Not in Gradle.
+ * cards as the player sees them, before (from the ledges alone) and after, into shots/cards/placed.png. Not in Gradle: compile it as
+ * tools/studio/simtest.sh does sim, levels, terrain, figure, film and bots, with play/CardSpot.kt and ui/Places.kt added.
  */
 class CardRopesTest {
     private val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").exists() }
@@ -103,11 +104,11 @@ class CardRopesTest {
 
     private class Tally {
         val n = AtomicInteger(); val roped = AtomicInteger(); val ropes = AtomicInteger(); val other = AtomicInteger(); val rocky = AtomicInteger(); val none = AtomicInteger(); val covers = AtomicInteger()
-        val turns = ConcurrentLinkedQueue<Float>(); val far = ConcurrentHashMap<String, AtomicInteger>(); val beside = AtomicInteger(); val high = AtomicInteger(); val near = AtomicInteger()
+        val turns = ConcurrentLinkedQueue<Float>(); val far = ConcurrentHashMap<String, AtomicInteger>(); val beside = AtomicInteger(); val high = AtomicInteger(); val out = AtomicInteger(); val wide = AtomicInteger(); val near = AtomicInteger()
         fun line(name: String): String {
             val t = turns.map { Math.toDegrees(it.toDouble()) }.sorted(); fun at(k: Float) = t[((t.size - 1) * k).toInt()].toInt()
             return "$name: ${n.get()} cards, ${roped.get()} with a rope in front (${ropes.get()} ropes), ${other.get()} with a flag, climber, peg or basket in front, ${rocky.get()} with rock in front or through the table, ${covers.get()} over the party, ${none.get()} with no place; " +
-                "far corner from the summit: half ${at(.5f)}, 99 of 100 ${at(.99f)}, worst ${at(1f)} degrees; ${beside.get()} beside the mountain, ${high.get()} above the summit; distance ${far.toSortedMap().entries.joinToString { "${it.key} m ${it.value.get()}" }}"
+                "far corner from the summit: half ${at(.5f)}, 99 of 100 ${at(.99f)}, worst ${at(1f)} degrees; ${beside.get()} beside the mountain, ${high.get()} above the summit, ${wide.get()} over 40 degrees, ${out.get()} not wholly in view; distance ${far.toSortedMap().entries.joinToString { "${it.key} m ${it.value.get()}" }}"
         }
     }
 
@@ -140,44 +141,50 @@ class CardRopesTest {
         val r = ropes(e, eye, s.at); val o = others(e, eye, s.at); val k = rock(pos, eye, s.at) || underFoot(s.at)
         if (r > 0) { t.roped.incrementAndGet(); t.ropes.addAndGet(r) }; if (o > 0) t.other.incrementAndGet(); if (k) t.rocky.incrementAndGet(); if (s.covers > 0) t.covers.incrementAndGet()
         if (bad != null && (r > 0 || o > 0 || k)) bad.add("$name: $r ropes, $o others, rock $k")
+        if (!inside(eye, s.at, e.top)) t.out.incrementAndGet(); if (s.turn > 0.699f) t.wide.incrementAndGet()
         t.turns.add(s.turn); val round = atan2(-(s.at.x - eye.x), -(s.at.z - eye.z)) - atan2(-(e.top.x - eye.x), -(e.top.z - eye.z))
         if (s.over <= 0.2f && abs(round) >= 0.349f) t.beside.incrementAndGet()
         if (s.at.y - eye.y > (e.top.y - eye.y) / hypot(e.top.x - eye.x, e.top.z - eye.z) * hypot(s.at.x - eye.x, s.at.z - eye.z) + 0.001f) t.high.incrementAndGet()
         t.far.computeIfAbsent("%.2f".format(hypot(s.at.x - eye.x, s.at.z - eye.z))) { AtomicInteger() }.incrementAndGet()
     }
 
-    /** The nine cards from a chair: the eye 0.45 m over the foot and 0.75 m before it, turned to between the summit and the card. */
+    /**
+     * The nine cards from a chair, the eye 0.45 m over the foot and 0.75 m before it, looking at the party: a frame is the view
+     * assumed here, [ACROSS] degrees each side and [DOWN] up and down. Into shots/cards/placed[-SHEET].png.
+     */
     @Test fun test_sheet() {
-        val cw = 620; val ch = 520; val sheet = BufferedImage(cw * 4, (ch + 24) * 5, BufferedImage.TYPE_INT_RGB)
+        val cw = 620; val ch = 520; val sheet = BufferedImage(cw * 3 + 20, (ch + 24) * 3, BufferedImage.TYPE_INT_RGB)
         val g = sheet.createGraphics(); g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON); g.color = Color(0x222222); g.fillRect(0, 0, sheet.width, sheet.height)
         val pages = Pages.all + Free.page(1, 3)
         for ((k, page) in pages.withIndex()) {
-            val e = end(page); val eye = FOOT + P3(0f, 0.45f, 0.75f); val pos = e.rock.mesh(Base.Top).pos; val side = 1f
+            val e = end(page); val eye = FOOT + P3(0f, 0.45f, 0.75f); val pos = e.rock.mesh(Base.Top).pos
             val card = ImageIO.read(File(root, "shots/cards/card-result-${if (k < 8) "${k + 1}" else "free"}.png"))
             val cast = Cast(Models.rigs); repeat(90) { cast.step(e.run, 1f / 60, eye.x, eye.y, eye.z) }
             val scene = Scene(e.rock, e.level, Tuning(), Base.Top); e.stage.live(e.stage.bot)
             val shot = e.stage.shot(e.stage.bot).copy(flesh = scene.flesh(cast, scene.sky(e.run.leg), null), cue = null, hands = emptyList(), closed = emptyList(), open = emptyList())
-            for ((j, s) in listOf(before(e, eye, side), after(e, pos, eye, side)).withIndex()) {
-                // The head turned a third of the way to the card.
-                val to = s?.at?.let { (P3(FOOT.x, FOOT.y + 0.22f, FOOT.z) - eye).unit() * 2f + (it - eye).unit() } ?: (FOOT - eye)
-                val look = Eye(eye, eye + to, 100f); val r = Raster(cw, ch); scene.draw(r, look, shot, false)
-                val im = BufferedImage(cw, ch, BufferedImage.TYPE_INT_RGB); r.into(im, 0, 0)
-                var front = 0
-                if (s != null) {
-                    val a = atan2(eye.x - s.at.x, eye.z - s.at.z); val n = 700; val m = 534
-                    for (y in 0 until m) for (x in 0 until n) {
-                        val u = w * ((x + 0.5f) / n - 0.5f); val v = h * (0.5f - (y + 0.5f) / m); val p = s.at + P3(cos(a) * u, v, -sin(a) * u)
-                        val q = r.spot(p) ?: continue; val px = q[0].toInt(); val py = q[1].toInt(); if (px !in 0 until cw || py !in 0 until ch) continue
-                        if (r.open(p, 0f)) im.setRGB(px, py, card.getRGB(x * card.width / n, y * card.height / m)) else { front++; im.setRGB(px, py, 0xFF00FF) }
-                    }
+            val s = after(e, pos, eye, 1f)
+            val r = Raster(cw, ch); scene.draw(r, Eye(eye, e.top, 2f * ACROSS), shot, false)
+            val im = BufferedImage(cw, ch, BufferedImage.TYPE_INT_RGB); r.into(im, 0, 0)
+            if (s != null) {
+                val a = atan2(eye.x - s.at.x, eye.z - s.at.z); val n = 700; val m = 534
+                for (y in 0 until m) for (x in 0 until n) {
+                    val u = w * ((x + 0.5f) / n - 0.5f); val v = h * (0.5f - (y + 0.5f) / m); val p = s.at + P3(cos(a) * u, v, -sin(a) * u)
+                    val q = r.spot(p) ?: continue; val px = q[0].toInt(); val py = q[1].toInt(); if (px !in 0 until cw || py !in 0 until ch) continue
+                    if (r.open(p, 0f)) im.setRGB(px, py, card.getRGB(x * card.width / n, y * card.height / m)) else im.setRGB(px, py, 0xFF00FF)
                 }
-                // Two mountains a row: before and after side by side.
-                val x = (k % 2 * 2 + j) * cw; val y = k / 2 * (ch + 24)
-                g.drawImage(im, x, y + 24, null); g.color = Color.WHITE; g.font = Font("Arial", Font.BOLD, 16)
-                g.drawString("${if (k < 8) "Expedition ${k + 1}" else "Free Climb"}, ${if (j == 0) "before" else "after"}${if (s == null) ": no place" else ": %.2f m, %.0f degrees, %d ropes in front".format(hypot(s.at.x - eye.x, s.at.z - eye.z), Math.toDegrees(s.turn.toDouble()), ropes(e, eye, s.at))}", x + 8, y + 17)
-                if (j == 1) println("sheet ${k + 1}: rock or thing drawn over $front of the card's samples")
             }
+            val x = k % 3 * (cw + 10); val y = k / 3 * (ch + 24)
+            g.drawImage(im, x, y + 24, null); g.color = Color.WHITE; g.font = Font("Arial", Font.BOLD, 16)
+            g.drawString("${if (k < 8) "Expedition ${k + 1}" else "Free Climb"}${if (s == null) ": no place" else ": %.2f m, %.0f degrees, %s".format(hypot(s.at.x - eye.x, s.at.z - eye.z), Math.toDegrees(s.turn.toDouble()), if (inside(eye, s.at, e.top)) "inside the view" else "NOT inside the view")}", x + 8, y + 17)
         }
-        g.dispose(); ImageIO.write(sheet, "png", File(root, "shots/cards/placed.png"))
+        g.dispose(); ImageIO.write(sheet, "png", File(root, "shots/cards/placed${System.getenv("SHEET")?.let { "-$it" } ?: ""}.png"))
     }
+
+    /** Whether all four corners of the card at [c] are in view while the player looks at [look]. */
+    private fun inside(eye: P3, c: P3, look: P3): Boolean {
+        val f = (look - eye).unit(); val r = f.cross(P3.UP).unit(); val up = r.cross(f); val a = atan2(eye.x - c.x, eye.z - c.z)
+        return (0..3).all { k -> val p = c + P3(cos(a), 0f, -sin(a)) * (if (k < 2) -w / 2 else w / 2) + P3(0f, if (k % 2 == 0) -h / 2 else h / 2, 0f) - eye
+            val z = p dot f; z > 0f && abs(p dot r) <= z * tan(Math.toRadians(ACROSS.toDouble())).toFloat() && abs(p dot up) <= z * tan(Math.toRadians(DOWN.toDouble())).toFloat() }
+    }
+    private companion object { const val ACROSS = 45f; const val DOWN = 40f }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -289,7 +290,7 @@ private fun ResultFace(
         val alone = story.isEmpty()
         val left = if (alone) (PanelSize.RESULT_W - Face.PHOTO_W) / 2 else Face.PHOTO_X
         Box(Modifier.offset(left.dp, Face.PHOTO_Y.dp).size(Face.PHOTO_W.dp, Face.PHOTO_H.dp)) {
-            photo(Modifier.fillMaxSize())
+            CompositionLocalProvider(LocalWonCard provides signed) { photo(Modifier.fillMaxSize()) }
             Box(Modifier.fillMaxSize().border(2.dp, Ink.Text))
         }
         val who = below(there)

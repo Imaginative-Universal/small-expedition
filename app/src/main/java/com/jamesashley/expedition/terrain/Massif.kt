@@ -11,6 +11,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Flat facets, metres, in the mountain's frame. Facet f has its corners at [pos] 9f.., its outward normal at [normal] 3f..,
@@ -26,13 +27,15 @@ class RockMesh(val pos: FloatArray, val normal: FloatArray, val paint: ByteArray
 internal class Body(val skin: Skin, private val lips: List<Shelf>) {
     private val hits = ThreadLocal.withInitial { Near.Hit() }
     private val near = Near(skin)
+    /** [Near.pair]. */
+    val pair get() = near.pair
 
     /** Metres to the rock, negative inside. */
     fun depth(p: P3): Float = depth(p.x, p.y, p.z)
     /** The same without a P3 to make. */
     fun depth(x: Float, y: Float, z: Float): Float {
         var d = near.ask(x, y, z, hits.get()!!)
-        for (b in lips) { val v = b.slab(x, y, z); if (v < d) d = v }
+        for (i in lips.indices) { val v = lips[i].slab(x, y, z); if (v < d) d = v }
         return d
     }
 
@@ -108,6 +111,8 @@ class Massif(val level: Level) {
     internal var spilled = ""
     internal val trims: List<Trim.Thing>
     internal val guise get() = shape.guise
+    /** What kind of ledge [key] is: one of [Shelf]'s. */
+    internal fun kind(key: String) = shape.shelves.first { it.spec.key == key }.kind
     /** The tips of the teeth of a ridge, for the tests. */
     internal val teeth: List<P3> get() = shape.beaks.map { it.first }
     /** The same mountain with its foot in a bank of cloud, for Base.Cloud: drawn instead of [mesh]. Made when first asked for (some 0.1 s). */
@@ -127,7 +132,7 @@ class Massif(val level: Level) {
         var c = born; fun lap(s: String) { val n = clock(); log.append("$s ${(n - c) / 1000000} ms; "); c = n }
         // A ledge whose arm was cut through somewhere gets another, then the air that another ledge is seen through, then a column of its own, and if ropes cut that too, what arms are left.
         val ban = HashSet<String>(); var sh = Shape(level); lap("blocks"); var sk = Skinner(sh); var loose = sk.hanging(); var n = 0
-        while (loose.isNotEmpty() && n++ < 8) { for (k in loose) { ban += sh.picks[k]!!; if (n == 3) ban += "sight $k"; if (n == 4) ban += "$k column" else ban -= "$k column" }; sh = Shape(level, ban); sk = Skinner(sh); loose = sk.hanging() }
+        while (loose.isNotEmpty() && n++ < 8) { for (k in loose) { ban += sh.picks[k]!!; if (n == 3) ban += "sight $k"; if (n == 4) ban += "$k column" else ban -= "$k column" }; sk.done(); sh = Shape(level, ban); sk = Skinner(sh); loose = sk.hanging() }
         shape = sh; spared = ban; lap("inside, $n again")
         val fine = sk.skin(); mended = sk.mended; dropped = sk.dropped; lap("skin ${fine.tris}"); log.append("(${sk.laps}); ")
         val thin = thin(fine); lap("thin ${thin.tris}")
@@ -141,7 +146,10 @@ class Massif(val level: Level) {
      */
     fun standing(top: Tabletop?): Standing = if (top == null) Standing(mesh, this, null) else Spill(this, top).let { s -> s.make().also { spilled = s.log.toString() } }
 
-    private fun thin(s: Skin) = Thin(s) { x, y, z -> z < -Shape.BACK + 0.0005f || shape.shelves.any { abs(y - it.c.y - Shape.TOP) < 0.002f && it.c.to(P3(x, y, z)) < 0.12f } }.to(ROCK)
+    private fun thin(s: Skin): Skin {
+        val all = shape.shelves
+        return Thin(s) { x, y, z -> var near = z < -Shape.BACK + 0.0005f; if (!near) for (i in all.indices) { val c = all[i].c; if (abs(y - c.y - Shape.TOP) < 0.002f) { val dx = x - c.x; val dy = y - c.y; val dz = z - c.z; if (sqrt(dx * dx + dy * dy + dz * dz) < 0.12f) { near = true; break } } }; near }.to(ROCK)
+    }
 
     /**
      * The bands of light of [mesh] for a camp that stands [on] under another [sky], facet for facet: for a level whose light changes.

@@ -4,7 +4,7 @@ package com.jamesashley.expedition.sim
 internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Unit) : Party(w, eyeNow, planted) {
     lateinit var trek: Trek
 
-    override val pace get() = if (trek.through || trek.byHand) trek.hurry else if (trek.groans) tu.iceRun else tu.trekPace
+    override val pace get() = if (trek.lone) tu.trekPace else if (trek.through || trek.byHand) trek.hurry else if (trek.groans) tu.iceRun else tu.trekPace
     /** Whoever is still behind while others stand waiting already hurries after them. */
     override fun paceOf(c: Walker): Float {
         val p = pace; if (p >= tu.trekBehind || trek.through || c.on == null || c.state == ClimberState.Tug) return p
@@ -31,7 +31,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     private fun way(o: Walker) = o.gone - o.step
     /** Whether [c] may set out from [p] over [r] now: single file, `spacing` apart, counted from where each one stands. */
     private fun mayGo(c: Walker, r: Cord, p: Ledge): Boolean {
-        if (trek.still > 0f && p === trek.hoist?.bottom) return false // they are with Hob
+        if (trek.still > 0f && p === trek.hoist?.bottom || trek.lone && anyOut) return false // they are with Hob; one at a time in the first gust
         r.still(if (r.a === p) 0f else 1f, f); val x = f[0] - c.at.x; val z = f[2] - c.at.z; val far = kotlin.math.sqrt(x * x + z * z)
         for (o in all) if (o !== c && o.on === r && o.last === p && o.state != ClimberState.Zip && o.state != ClimberState.Tug && o.occupies && way(o) + far < tu.spacing) return false
         return true
@@ -82,7 +82,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     }
     /** Counts how long [c], at [p] or in the row before it, is cut off from [to]; true: too long, back over the tent. */
     private fun strands(c: Walker, p: Ledge, to: Ledge, dt: Float): Boolean {
-        c.stray = if (to === p || w.connected(p, to) || c.id == HOB && p === trek.hoist?.top && !trek.over) 0f else c.stray + dt
+        c.stray = if (to === p || w.connected(p, to) || c.id == load && p === trek.hoist?.top && !trek.over) 0f else c.stray + dt
         if (trek.carry.busy) c.stray = minOf(c.stray, tu.strayPulse)
         if (c.stray < (if (trek.carry.on && !trek.over) tu.palmStrand else tu.trekStrand)) return false
         c.ledge = null; c.on = null; c.state = ClimberState.Tent; c.out = tu.respawn; return true
@@ -161,12 +161,18 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
             }
             ClimberState.Held -> { f[0] = c.fell.x + c.held.x; f[1] = c.fell.y + c.held.y; f[2] = c.fell.z + c.held.z }
             ClimberState.Tent -> { val l = c.back ?: return false; f[0] = l.at.x; f[1] = l.at.y; f[2] = l.at.z }
-            ClimberState.Ride -> if (c.id == HOB && loaded) { val b = trek.hoist!!.at; f[0] = b.x; f[1] = b.y + ON_LOAD; f[2] = b.z; face(c, eye) } else trek.carry.seat(c, f)
+            ClimberState.Ride -> if (c.id == load && loaded) { val b = trek.hoist!!.at; f[0] = b.x; f[1] = b.y + ON_LOAD; f[2] = b.z; face(c, eye) } else trek.carry.seat(c, f)
             else -> return false
         }
         return true
     }
-    override fun comeOut(c: Walker) { val l = c.back?.takeIf { it in w.anchors }; c.back = null; if (l != null) comeTo(c, l) else super.comeOut(c) }
+    /** Who the basket is for: hurt Fitz on expedition 7, from the first moment; else Hob, once he is found. */
+    val load get() = if (trek.level.id == HURT) FITZ else HOB
+    fun hurt(c: Walker) = load == FITZ && c.id == FITZ
+    /** Fitz sits in the basket until it is up. */
+    val sits get() = load == FITZ && trek.hoist?.done == false
+    fun sitDown() { val c = all[FITZ]; c.back = null; c.last = trek.hoist!!.bottom; c.ledge = null; c.on = null; c.state = ClimberState.Ride; loaded = true }
+    override fun comeOut(c: Walker) { if (c.id == FITZ && sits) { sitDown(); return }; val l = c.back?.takeIf { it in w.anchors }; c.back = null; if (l != null) comeTo(c, l) else super.comeOut(c) }
     // ---- Hob ----
 
     /** Hob sits in the basket. */
@@ -179,7 +185,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     /** The six are at [l], with him. */
     fun allWith(l: Ledge): Boolean { for (c in all) if (c.id != HOB && c.ledge !== l) return false; return true }
     /** The basket is up: he climbs out at [l]. */
-    fun unload(l: Ledge) { if (loaded) { loaded = false; comeTo(all[HOB], l) } }
+    fun unload(l: Ledge) { if (loaded) { loaded = false; comeTo(all[load], l) } }
     /** Off a ledge that is gone. */
     fun tumble(c: Walker) { c.last = null; c.ledge = null; fall(c) }
     /** The end: nobody stays on a rope, in the air, in the basket or in the tent. */
@@ -213,7 +219,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
          * the right at the back; between the ring in the middle and the eye nobody stands, nor where a basket waits.
          */
         val CAMP = arrayOf(floatArrayOf(0.0301f, -0.0137f), floatArrayOf(-0.0434f, 0.0341f), floatArrayOf(0.0018f, -0.0171f), floatArrayOf(0.0614f, -0.0087f), floatArrayOf(-0.0592f, 0.0393f), floatArrayOf(0.0375f, -0.0442f), floatArrayOf(-0.0136f, 0.0165f))
-        const val NO_WAY = 100f; const val BEHIND = 0.01f; const val EVAN = 4; const val HOB = 6; /** Metres over the basket's floor. */ const val ON_LOAD = 0.012f
+        const val NO_WAY = 100f; const val BEHIND = 0.01f; const val EVAN = 4; const val FITZ = 5; const val HOB = 6; /** The expedition Fitz is hurt on. */ const val HURT = 7; /** Metres over the basket's floor. */ const val ON_LOAD = 0.012f
         /** The longest walk from a rim to a place on the ledge, metres; how near those who set out come to each other, of `spacing`. */
         const val HOP = 0.2f; const val CROWD = 0.6f; /** How far behind the next one those who hurry stay, of `spacing`. */ const val ROOM = 1.3f
         /** How softly a rider comes to a halt in the row, 1 / seconds. */

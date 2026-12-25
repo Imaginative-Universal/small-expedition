@@ -123,6 +123,15 @@ internal object CardSpot {
 
     /** The most from the summit to the far corner of the result card, radians (47 degrees). */
     const val CARD_TURN = 0.82f
+    /** As far as the far corner goes while there is a clear place nearer to the summit, radians (40 degrees). */
+    private const val EASY_TURN = 0.70f
+    /**
+     * The view assumed of the headset while the player looks at the party: 45 degrees to each side, 40 up and down, as tangents.
+     * Not measured; well inside the lenses' field as it is published.
+     */
+    private const val VIEW_ACROSS = 1f; private const val VIEW_UP = 0.839f
+    /** [CARD_TURN] again, but with no regard to the view. */
+    private const val ANY_TURN = CARD_TURN + 0.001f
     /** And the most when there is no place within that, radians (66 degrees). */
     private const val LAST_TURN = 1.15f
     /** Beside: its middle at least so far round from the summit, radians (20 degrees); and the highest a last resort goes over the eye, metres. */
@@ -138,20 +147,26 @@ internal object CardSpot {
     /**
      * The result card, upright and turned to the eye, with nothing that [sight] knows before it and nobody of [keep] behind it:
      * beside the mountain, on the side with more room ([side] only breaks a tie); where neither side has room, before the mountain
-     * and low, under the party on the [summit]. All of it within [CARD_TURN] of the summit, and none of it below [floor], the height
+     * and low, under the party on the [summit]. Its far corner within 40 degrees of the summit where a clear place is that near, else
+     * within [CARD_TURN] and still wholly [inView], and none of it below [floor], the height
      * of the mountain's foot, where the table is.
      */
     fun card(sight: Sight, w: Float, h: Float, summit: P3, keep: List<Ball>, side: Float, floor: Float): Spot? {
         val e = sight.eye; val dx = summit.x - e.x; val dz = summit.z - e.z; val rise = (summit.y - e.y) / max(0.1f, hypot(dx, dz))
         for (d in CARD_AWAY) {
-            // Its top just under the party as the eye sees them.
             // Its top just under the party as the eye sees them; its middle never over the summit, neither beside it nor before it.
             val low = (rise * d - h / 2 - 0.03f).coerceIn(-0.55f, -0.16f); val level = rise * d
-            search(sight, d, w, h, summit, keep, floor, level, BESIDE_FROM, CARD_TURN, BESIDE) { i, y, turn, over -> over + 0.3f * turn + 0.4f * abs(y - max(low, -0.22f)) + if (i * side < 0f) 0.02f else 0f }?.let { return it }
-            search(sight, d, w, h, summit, keep, floor, level, 0f, CARD_TURN, 1f) { i, y, turn, over -> abs(y - low) + 0.25f * over + 0.15f * turn + if (i * side < 0f) 0.02f else 0f }?.let { return it }
+            val beside = { i: Int, y: Float, turn: Float, over: Float -> over + 0.3f * turn + 0.4f * abs(y - max(low, -0.22f)) + if (i * side < 0f) 0.02f else 0f }
+            val before = { i: Int, y: Float, turn: Float, over: Float -> abs(y - low) + 0.25f * over + 0.15f * turn + if (i * side < 0f) 0.02f else 0f }
+            // With the head hardly turned, beside or else low before it; further round only where neither is clear, and then wholly in view.
+            for (most in floatArrayOf(EASY_TURN, CARD_TURN)) {
+                search(sight, d, w, h, summit, keep, floor, level, BESIDE_FROM, most, BESIDE, beside)?.let { return it }
+                search(sight, d, w, h, summit, keep, floor, level, 0f, most, 1f, before)?.let { return it }
+            }
         }
-        // A table so high that nothing above holds: a longer turn of the head rather than anything in front of the card.
-        for (d in CARD_AWAY) search(sight, d, w, h, summit, keep, floor, ABOVE, 0f, LAST_TURN, 1f) { _, y, turn, _ -> turn + 0.2f * abs(y + 0.2f) }?.let { return it }
+        // Nothing clear and in view beside or before (a high table): over the summit, and only then a longer turn, rather than
+        // anything in front of the card.
+        for (most in floatArrayOf(ANY_TURN, LAST_TURN)) for (d in CARD_AWAY) search(sight, d, w, h, summit, keep, floor, ABOVE, 0f, most, 1f, { _, y, turn, _ -> turn + 0.2f * abs(y + 0.2f) })?.let { return it }
         return null
     }
 
@@ -166,6 +181,7 @@ internal object CardSpot {
                 val c = P3(e.x - sin(a) * d, e.y + y, e.z - cos(a) * d)
                 val turn = turn(e, c, w, h, look); val limit = best?.cost ?: 1e9f
                 if (turn > most || price(i, y, turn, 0f) >= limit || covers(e, c, w, h, keep) > 0) continue
+                if (most == CARD_TURN && turn > EASY_TURN && !inView(e, c, w, h, look)) continue
                 val over = over(sight, c, w, h); if (over < 0f || over > behind) continue
                 val cost = price(i, y, turn, over); if (cost < limit) best = Spot(c, turn, over, 0, cost)
             }
@@ -220,6 +236,16 @@ internal object CardSpot {
         for (k in 0..3) { val u = if (k < 2) -w / 2 else w / 2; val v = if (k % 2 == 0) -h / 2 else h / 2; val x = c.x + rx * u - e.x; val y = c.y + v - e.y; val z = c.z + rz * u - e.z
             turn = max(turn, acos(((x * lx + y * ly + z * lz) / (ll * hypot(hypot(x, y), z))).coerceIn(-1f, 1f))) }
         return turn
+    }
+
+    /** Whether the whole card at [c] is in that view of an eye that looks at [look], its head level. */
+    fun inView(e: P3, c: P3, w: Float, h: Float, look: P3): Boolean {
+        val f = (look - e).unit(); val right = f.cross(P3.UP).unit(); val up = right.cross(f); val a = atan2(e.x - c.x, e.z - c.z); val rx = cos(a); val rz = -sin(a)
+        for (k in 0..3) {
+            val u = if (k < 2) -w / 2 else w / 2; val v = if (k % 2 == 0) -h / 2 else h / 2; val p = P3(c.x + rx * u - e.x, c.y + v - e.y, c.z + rz * u - e.z); val z = p dot f
+            if (z <= 0f || abs(p dot right) > z * VIEW_ACROSS || abs(p dot up) > z * VIEW_UP) return false
+        }
+        return true
     }
 
     /** How many balls of [keep] the card at [c] hides. */

@@ -47,11 +47,25 @@ no wind, no storm, no horn, no cheer. While the others come up (4 s at most) he 
 and at 1.75 s, as he is held, it finds the fourth, A. At 1.85 s he speaks for the first time, a mumble. At 2.4 s he flies into the basket, a bell, and
 Ada and Dot are glad. At 3 s the storm comes back, softer: from then on the zither and the waltz play over its pulse.
 
+### The player's open hand: the first quarter of a minute
+What is heard first of all. A hand comes near: **hither**, Dot, Cora and Fitz across each other, "over here!", and Bram a little later, every 9 s at most. The
+hand under them: six **skin** landings 0.05 s apart, each at the frame in which the boots come down (0.34 s and on), the light ones higher; a low, short thud that gives, without
+wood and without ring; the rolled tent among them, soft. Then a cheer from Dot, a hello from Fitz. Carried: Dot and Cora **giggle**, Fitz and Evan **titter**, Ada
+is glad, Bram is not, one small voice every 5 s. Too fast: "oh!", a squeal from Dot, and when it is over, laughter. The hand keeps still over its place: six
+breaths drawn in (**breath**, 0.5 s), not a word, and the music stands back to a third with them; moved on, the air goes out again. Set down: six
+light pushes off the skin, six steps, the tent's flop, two pegs, the **poles** into one another and a knock, the **canvas** is taut, the music is back, and all cheer.
+`production/listen/hand.m4a`.
+
+### The rope's end is held up
+Expedition 1, 2.5 s after the mountain stands, elsewhere after 7 s of nothing: Ada on Bram's shoulders. The moment the end is up (`Cast.offers`) she calls, **here**: two short
+notes and a long one that goes higher than anybody has spoken so far, the loudest voice of the first minute; the band goes down to a third for 1.3 s, no pastime and
+no worry beside it, and Bram does not groan. Not taken: again after 8 s, 11, 14. Taken: never.
+
 ### The six at the folded tent
 
 The first voices of the game (audio/Tentside.kt, the moments of figure/Crew.kt). Cora, Dot and Ada greet. Bram strains, up it goes and Dot whoops,
 it flops, Evan laughs; every second try has no voices, only the flop, and later a greeting from another one. Taken: a click, Dot whoops, Evan worries, Cora is
-glad; carried on, one small voice every 5 s. Put down: a flop, two pegs, the cloth, a cheer from each, small steps into the tent.
+glad; carried on, one small voice every 5 s. Put down: a flop, two pegs, the poles, the cloth, a cheer from each, small steps into the tent.
 
 ### On the open palm
 
@@ -73,7 +87,9 @@ blows, somebody hangs or a scene's bars play. Only the clap is always heard: the
 Each moment once, when it is seen, from whoever does it; nothing while somebody hangs, all stands still or the last bars sound. **2** Dot at the edge:
 glad; Bram pushes (**heave**), Evan's heels slide (**scuff**), he is afraid at the brink, round the pole his teeth **chatter**; down there, joy. **4** the
 wind takes the cap (**flit**), it is caught (a pat, a thank-you). **6** the boot (**stamp**), what the ear on the ice hears (its groan, small and
-high), up in alarm; the ledge gone: one "oh" for all, one **phew** for all. **7** Fitz drinks (**slurp**); Bram heaves twice, phew; it slips: "oh".
+high), up in alarm; the ledge gone: one "oh" for all, one **phew** for all. **7** Fitz, waving, goes over the lantern: a
+**clatter** that takes its time to lie still, flat into the snow, and then his "oh" (**miffed**), to the lantern; the bandage; three hops between the two; in the
+basket a sip of tea (**slurp**), and one more far up; lifted out at the top he is glad.
 **8** the basket goes down under Hob: his whoop.
 
 Any mountain: two mittens over a rim (a pat); two with one map (one frets, one sits down). Free Climb: the cap in the air (flit, a pat for each

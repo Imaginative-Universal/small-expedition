@@ -5,6 +5,7 @@ import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Sky
 import com.jamesashley.expedition.sim.Spot
+import com.jamesashley.expedition.sim.rope
 import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
@@ -19,28 +20,31 @@ internal class Trim(private val level: Level, private val m: Body, private val s
     private val rnd = Random(level.seed * 101L + 5)
     private fun r(a: Float, b: Float) = a + (b - a) * rnd.nextFloat()
     private val sun = Tones.toward(sky)
-    private var pos = FloatArray(9 * 14000); private var nor = FloatArray(3 * 14000); private var paint = ByteArray(14000); private var band = ByteArray(14000); private var shade = FloatArray(3 * 14000); private var n = 0
+    private var pos = FloatArray(9 * MANY); private var nor = FloatArray(3 * MANY); private var paint = ByteArray(MANY); private var band = ByteArray(MANY); private var shade = FloatArray(3 * MANY); private var n = 0
     var solid = 0; private set
     private var bare = 0
     /** Where in the mesh each pine and stone lies, and where it stands. */
     internal val things = ArrayList<Thing>()
-    internal class Thing(val first: Int, val last: Int, val at: P3)
+    /** [wide]: how far it reaches from there. */
+    internal class Thing(val first: Int, val last: Int, val at: P3, val wide: Float = 0f)
     private val top = max(level.peaks.maxOf { it.tip.y }, level.ledges.maxOf { it.at.y })
 
     /** A facet a, b, c, counter-clockwise from outside. [tone] -1: by the light. */
     private fun face(a: P3, b: P3, c: P3, p: Int, tone: Int = -1, sh: Float = 1f, slim: P3? = null) {
         // A sliver is left out, unless it has a [slim] slope given: one of the skin, where its neighbours would show a hairline.
-        val q = (b - a).cross(c - a); val u = if (q.len() < 1e-10f) slim ?: return else q.unit()
-        if (n == paint.size) { pos = pos.copyOf(n * 18); nor = nor.copyOf(n * 6); paint = paint.copyOf(n * 2); band = band.copyOf(n * 2); shade = shade.copyOf(n * 6) }
-        var o = n * 9; for (v in arrayOf(a, b, c)) { pos[o++] = v.x; pos[o++] = v.y; pos[o++] = v.z }
-        nor[n * 3] = u.x; nor[n * 3 + 1] = u.y; nor[n * 3 + 2] = u.z; paint[n] = p.toByte(); band[n] = (if (tone >= 0) tone else Tones.band(u dot sun)).toByte()
+        val ux = b.x - a.x; val uy = b.y - a.y; val uz = b.z - a.z; val wx = c.x - a.x; val wy = c.y - a.y; val wz = c.z - a.z
+        var qx = uy * wz - uz * wy; var qy = uz * wx - ux * wz; var qz = ux * wy - uy * wx; val l = sqrt(qx * qx + qy * qy + qz * qz)
+        if (l < 1e-10f) { val s = slim ?: return; qx = s.x; qy = s.y; qz = s.z } else if (l >= 1e-6f) { val k = 1f / l; qx *= k; qy *= k; qz *= k }
+        if (n == paint.size) { pos = pos.copyOf(n * 27 / 2); nor = nor.copyOf(n * 9 / 2); paint = paint.copyOf(n * 3 / 2); band = band.copyOf(n * 3 / 2); shade = shade.copyOf(n * 9 / 2) }
+        val o = n * 9; pos[o] = a.x; pos[o + 1] = a.y; pos[o + 2] = a.z; pos[o + 3] = b.x; pos[o + 4] = b.y; pos[o + 5] = b.z; pos[o + 6] = c.x; pos[o + 7] = c.y; pos[o + 8] = c.z
+        nor[n * 3] = qx; nor[n * 3 + 1] = qy; nor[n * 3 + 2] = qz; paint[n] = p.toByte(); band[n] = (if (tone >= 0) tone else Tones.band(qx * sun.x + qy * sun.y + qz * sun.z)).toByte()
         shade[n * 3] = sh; shade[n * 3 + 1] = sh; shade[n * 3 + 2] = sh; n++
     }
     private fun quad(a: P3, b: P3, c: P3, d: P3, p: Int, tone: Int = -1) { face(a, b, c, p, tone); face(a, c, d, p, tone) }
     private fun done() = RockMesh(pos.copyOf(n * 9), nor.copyOf(n * 3), paint.copyOf(n), band.copyOf(n), shade.copyOf(n * 3), bare)
 
     fun mesh(): RockMesh {
-        build(false); return done()
+        build(false); loose(); return done()
     }
     private fun build(sunk: Boolean) {
         rock(sunk); bare = n; for (s in shape.shelves) ledge(s); solid = n
@@ -54,9 +58,10 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         for (f in 0 until nt) {
             val a = p(t[f * 3]); val b = p(t[f * 3 + 1]); val c = p(t[f * 3 + 2]); val x = (b - a).cross(c - a); area[f] = x.len() / 2; val q = x.unit(); val mid = (a + b + c) * (1f / 3)
             shape.focus(mid.x, mid.y, mid.z, 0.01f); shape.at(mid.x, mid.y, mid.z)
-            icy[f] = shape.stuff == Shape.ICE
-            for (s in shape.shelves) {
-                val u = abs(s.u(mid)); val w = s.v(mid); val h = mid.y - s.c.y
+            // Level with a ledge of ice only the ledge itself is ice: what else lay there would hang on when it falls.
+            icy[f] = shape.stuff == Shape.ICE && shape.shelves.none { s -> s.spec.ground == Ground.Ice && beside(a, s.c) && beside(b, s.c) && beside(c, s.c) }
+            val all = shape.shelves; for (i in all.indices) { val s = all[i]
+                val dx = mid.x - s.c.x; val dy = mid.y - s.c.y; val dz = mid.z - s.c.z; val u = abs(dx * s.r.x + dy * s.r.y + dz * s.r.z); val w = dx * s.o.x + dy * s.o.y + dz * s.o.z; val h = mid.y - s.c.y
                 if (abs(h - Shape.TOP) < 0.004f && u < s.halfW + 0.012f && w in -s.back - 0.015f..s.front + 0.012f) { dark[f] = true; pin[f] = true }
                 // The wall behind a ledge is bare rock, never in full light: climbers show against it.
                 if (h > -0.004f && h < 0.058f && u < s.halfW + 0.02f && w in -s.back - 0.10f..0f) { calm[f] = true; pin[f] = true }
@@ -65,28 +70,29 @@ internal class Trim(private val level: Level, private val m: Body, private val s
             white[f] = !pin[f] && q.y > -0.1f && (q.y >= 0.72f || shape.stuff == Shape.SNOW || q.y >= 0.45f && mid.y / top > 0.55f || !shape.hung && mid.y < 0.024f && q.y > -0.3f && m.depth(mid + P3(0f, 0.045f, 0f)) > 0.02f)
         }
         // Specks go: a patch smaller than a thumbnail takes the colour round it.
-        val next = IntArray(nt * 3) { -1 }; val edge = HashMap<Long, Int>(nt * 3)
-        for (f in 0 until nt) for (k in 0..2) { val a = t[f * 3 + k].toLong(); val b = t[f * 3 + (k + 1) % 3].toLong(); val o = edge.remove(b shl 32 or a); if (o != null) { next[f * 3 + k] = o / 3; next[o] = f } else edge[a shl 32 or b] = f * 3 + k }
+        val next = IntArray(nt * 3) { m.pair[it].let { o -> if (o < 0) -1 else o / 3 } }; val stack = IntArray(nt); val all = IntArray(nt)
         for (turn in 0..1) {
-            val of = IntArray(nt) { -1 }; val stack = IntArray(nt); val white0 = white.copyOf()
+            val of = IntArray(nt) { -1 }; val white0 = white.copyOf()
             for (s in 0 until nt) if (of[s] < 0) {
-                var n = 0; var top = 0; var sum = 0f; var held = false; stack[top++] = s; of[s] = s; val all = ArrayList<Int>()
-                while (top > 0) { val f = stack[--top]; n++; all += f; sum += area[f]; if (pin[f]) held = true; for (k in 0..2) { val g = next[f * 3 + k]; if (g >= 0 && of[g] < 0 && white0[g] == white0[s]) { of[g] = s; stack[top++] = g } } }
-                if (sum < (if (white0[s]) SPECK else SPECK * 0.6f) && !held) for (f in all) white[f] = !white0[s]
+                var n = 0; var top = 0; var sum = 0f; var held = false; stack[top++] = s; of[s] = s
+                while (top > 0) { val f = stack[--top]; all[n++] = f; sum += area[f]; if (pin[f]) held = true; for (k in 0..2) { val g = next[f * 3 + k]; if (g >= 0 && of[g] < 0 && white0[g] == white0[s]) { of[g] = s; stack[top++] = g } } }
+                if (sum < (if (white0[s]) SPECK else SPECK * 0.6f) && !held) for (i in 0 until n) white[all[i]] = !white0[s]
             }
         }
         val tones = IntArray(nt); val free = FloatArray(nt); val ups = Array(nt) { f -> val a = p(t[f * 3]); (p(t[f * 3 + 1]) - a).cross(p(t[f * 3 + 2]) - a).unit() }
         // Faces: neighbours that look nearly the same way take one band, by their mean direction, so that light and dark part only at a real crease.
-        val mean = arrayOfNulls<P3>(nt); val pile = IntArray(nt)
-        for (s in (0 until nt).sortedByDescending { area[it] }) if (mean[s] == null) {
-            var top = 0; var sum = P3.ZERO; val all = ArrayList<Int>(); pile[top++] = s; mean[s] = ups[s]
-            while (top > 0) { val f = pile[--top]; all += f; sum += ups[f] * area[f]; for (k in 0..2) { val g = next[f * 3 + k]; if (g >= 0 && mean[g] == null && white[g] == white[s] && (ups[g] dot ups[s]) > 0.88f && (ups[g] dot ups[f]) > 0.88f) { mean[g] = ups[s]; pile[top++] = g } } }
-            val way = if (sum.len() > 1e-12f) sum.unit() else ups[s]; for (f in all) mean[f] = way
+        val mean = arrayOfNulls<P3>(nt)
+        // Biggest first, of the same size the first first.
+        val order = LongArray(nt) { (Int.MAX_VALUE - area[it].toRawBits()).toLong() shl 32 or it.toLong() }; order.sort()
+        for (e in order) { val s = e.toInt(); if (mean[s] != null) continue
+            var top = 0; var n = 0; var sx = 0f; var sy = 0f; var sz = 0f; stack[top++] = s; mean[s] = ups[s]
+            while (top > 0) { val f = stack[--top]; all[n++] = f; sx += ups[f].x * area[f]; sy += ups[f].y * area[f]; sz += ups[f].z * area[f]; for (k in 0..2) { val g = next[f * 3 + k]; if (g >= 0 && mean[g] == null && white[g] == white[s] && (ups[g] dot ups[s]) > 0.88f && (ups[g] dot ups[f]) > 0.88f) { mean[g] = ups[s]; stack[top++] = g } } }
+            val sum = P3(sx, sy, sz); val way = if (sum.len() > 1e-12f) sum.unit() else ups[s]; for (i in 0 until n) mean[all[i]] = way
         }
         // How free each facet lies: five times three questions a facet, by far the most of this step, so all hands help.
         Skinner.hands(nt, 256) { f ->
-            val a = p(t[f * 3]); val b = p(t[f * 3 + 1]); val c = p(t[f * 3 + 2]); val q = ups[f]
-            free[f] = (open(a, q) + open(b, q) + open(c, q) + 2 * open((a + b + c) * (1f / 3), q)) / 5
+            val a = t[f * 3] * 3; val b = t[f * 3 + 1] * 3; val c = t[f * 3 + 2] * 3; val q = ups[f]; val e = 1f / 3
+            free[f] = (open(v[a], v[a + 1], v[a + 2], q) + open(v[b], v[b + 1], v[b + 2], q) + open(v[c], v[c + 1], v[c + 2], q) + 2 * open((v[a] + v[b] + v[c]) * e, (v[a + 1] + v[b + 1] + v[c + 1]) * e, (v[a + 2] + v[b + 2] + v[c + 2]) * e, q)) / 5
         }
         for (f in 0 until nt) {
             var tone = Tones.band(mean[f]!! dot sun); if (calm[f]) tone = max(tone, Tones.MID); if (free[f] < NOOK && !white[f]) tone = min(tone + 1, Tones.DEEP); if (dark[f]) tone = Tones.DEEP
@@ -94,11 +100,11 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         }
         // Calm faces: a small patch of one band takes the band it borders most, unless a real edge lies between.
         for (turn in 0..2) {
-            val was = tones.copyOf(); val seen = BooleanArray(nt); val stack = IntArray(nt)
+            val was = tones.copyOf(); val seen = BooleanArray(nt); val edge4 = FloatArray(4)
             for (s in 0 until nt) if (!seen[s]) {
-                var top = 0; var sum = 0f; val all = ArrayList<Int>(); stack[top++] = s; seen[s] = true; val edge4 = FloatArray(4)
-                while (top > 0) { val f = stack[--top]; all += f; sum += area[f]; for (k in 0..2) { val g = next[f * 3 + k]; if (g < 0 || white[g] != white[s]) continue; if (was[g] == was[s]) { if (!seen[g]) { seen[g] = true; stack[top++] = g } } else if ((ups[f] dot ups[g]) > 0.70f) edge4[was[g]] += p(t[f * 3 + k]).to(p(t[f * 3 + (k + 1) % 3])) } }
-                if (sum < 0.0002f * (turn + 1) * 1.4f && !all.any { dark[it] }) { val b = (0..3).maxByOrNull { edge4[it] }!!; if (edge4[b] > 0f && !(b == Tones.LIGHT && calm[s])) for (f in all) tones[f] = b }
+                var top = 0; var n = 0; var sum = 0f; var held = false; stack[top++] = s; seen[s] = true; edge4.fill(0f)
+                while (top > 0) { val f = stack[--top]; all[n++] = f; if (dark[f]) held = true; sum += area[f]; for (k in 0..2) { val g = next[f * 3 + k]; if (g < 0 || white[g] != white[s]) continue; if (was[g] == was[s]) { if (!seen[g]) { seen[g] = true; stack[top++] = g } } else if ((ups[f] dot ups[g]) > 0.70f) { val a = t[f * 3 + k] * 3; val b = t[f * 3 + (k + 1) % 3] * 3; val dx = v[b] - v[a]; val dy = v[b + 1] - v[a + 1]; val dz = v[b + 2] - v[a + 2]; edge4[was[g]] += sqrt(dx * dx + dy * dy + dz * dz) } } }
+                if (sum < 0.0002f * (turn + 1) * 1.4f && !held) { val b = (0..3).maxByOrNull { edge4[it] }!!; if (edge4[b] > 0f && !(b == Tones.LIGHT && calm[s])) for (i in 0 until n) tones[all[i]] = b }
             }
         }
         // On cloud the thin skirt is left out: the lobes lie where it was.
@@ -109,10 +115,12 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         if (sunk) { for (f in 0 until nt) if (stays(f)) { whole[root(t[f * 3])] = root(t[f * 3 + 1]); whole[root(t[f * 3 + 1])] = root(t[f * 3 + 2]) }; for (i in high.indices) { val o = root(i); high[o] = max(high[o], v[i * 3 + 1]) } }
         for (f in 0 until nt) if (stays(f) && (!sunk || high[root(t[f * 3])] > 0.06f)) face(p(t[f * 3]), p(t[f * 3 + 1]), p(t[f * 3 + 2]), if (white[f]) RockMesh.SNOW else if (icy[f]) RockMesh.ICE else RockMesh.STONE, tones[f], free[f], mean[f]!!.let { if (it.len() > 0.5f) it else P3.UP })
     }
+    private fun beside(p: P3, c: P3) = abs(p.y - c.y) < 0.0125f && (p.x - c.x) * (p.x - c.x) + (p.z - c.z) * (p.z - c.z) < 0.0125f
     /** How free a place is, 0..1: how much nearer the rock is, going out from it, than it would be over a plain. */
-    private fun open(p: P3, q: P3): Float {
-        var s = 0f; val d = (q + P3(0f, 0.35f, 0f)).unit()
-        for (t in floatArrayOf(0.012f, 0.035f, 0.08f)) s += (m.depth(p + d * t) / (t * (d dot q).coerceAtLeast(0.3f))).coerceIn(0f, 1f)
+    private fun open(x: Float, y: Float, z: Float, q: P3): Float {
+        var s = 0f; var dx = q.x + 0f; var dy = q.y + 0.35f; var dz = q.z + 0f; val l = sqrt(dx * dx + dy * dy + dz * dz); if (l >= 1e-6f) { val k = 1f / l; dx *= k; dy *= k; dz *= k }
+        val up = (dx * q.x + dy * q.y + dz * q.z).coerceAtLeast(0.3f)
+        for (i in 0..2) { val t = if (i == 0) 0.012f else if (i == 1) 0.035f else 0.08f; s += (m.depth(x + dx * t, y + dy * t, z + dz * t) / (t * up)).coerceIn(0f, 1f) }
         return s / 3
     }
 
@@ -134,6 +142,19 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         // Trodden round the ring; and snow blown into the corners at the back, clear of the 12 x 8 cm.
         val q = 7; val t = r(0f, 1f); val a = Array(q) { val b = t - 2 * PI.toFloat() * it / q; val g = r(0.85f, 1.15f); s.world(cos(b) * 0.030f * g, sin(b) * 0.0175f * g, 0.0004f) }
         for (i in 1 until q - 1) face(a[0], a[i], a[i + 1], p, Tones.MID)
+        if (s.kind == Shelf.SPLIT) {
+            // Cracked right across, from the wall to where the front gapes.
+            val k2 = 6; val us = FloatArray(k2 + 1) { s.crack + (if (it == k2) 0f else r(-0.0065f, 0.0065f)) }
+            fun at(i: Int, e: Float) = s.world(us[i] + e * (0.0011f + 0.0016f * i / k2), -s.back + 0.002f + (0.0385f + s.back) * i / k2, 0.0006f)
+            for (i in 0 until k2) quad(at(i, -1f), at(i + 1, -1f), at(i + 1, 1f), at(i, 1f), p, Tones.DEEP)
+        }
+        if (s.kind == Shelf.STEP) {
+            // Two steps of rock up to the wall, behind the room to stand.
+            val e = if (s.crack > 0) 1f else -1f; val far = -s.back - 0.014f; val w = s.halfW - 0.003f
+            fun step(a: Float, b: Float, v: Float, h: Float) = box(s, min(e * a, e * b), max(e * a, e * b), far, v, h)
+            step(-0.012f, w, -0.0415f, r(0.008f, 0.011f)); step(0.018f, w - 0.002f, -0.0470f, r(0.018f, 0.022f)); return
+        }
+        if (s.kind == Shelf.OVER) under(s)
         for (e in -1..1 step 2) {
             // A low mound with a foot 4 mm high all round, its back in the wall.
             val w = s.halfW - 0.003f; val h = r(0.009f, 0.014f); val x = r(0.030f, 0.046f); val back = -s.back - 0.014f
@@ -145,14 +166,39 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         }
     }
 
+    /** A block on a ledge from ([a], [v0]) to ([b], [v1]), [h] high, snow on it. */
+    private fun box(s: Shelf, a: Float, b: Float, v0: Float, v1: Float, h: Float) {
+        fun at(u: Float, v: Float, w: Float) = s.world(u, v, w)
+        val k = 0.0015f
+        quad(at(a, v1, 0f), at(b, v1, 0f), at(b - k, v1 - k, h), at(a + k, v1 - k, h), RockMesh.STONE); quad(at(b, v0, 0f), at(a, v0, 0f), at(a + k, v0, h), at(b - k, v0, h), RockMesh.STONE)
+        quad(at(b, v1, 0f), at(b, v0, 0f), at(b - k, v0, h), at(b - k, v1 - k, h), RockMesh.STONE); quad(at(a, v0, 0f), at(a, v1, 0f), at(a + k, v1 - k, h), at(a + k, v0, h), RockMesh.STONE)
+        quad(at(a + k, v1 - k, h), at(b - k, v1 - k, h), at(b - k, v0, h), at(a + k, v0, h), RockMesh.SNOW, Tones.LIGHT); quad(at(a, v0, 0f), at(b, v0, 0f), at(b, v1, 0f), at(a, v1, 0f), RockMesh.STONE, Tones.DEEP)
+    }
+
+    private val ropes: List<P3> by lazy { level.legs.indices.flatMap { i -> val from = if (i == 0) level.camp.key else level.legs[i - 1].goal; (listOf(from) + level.legs[i].way).zipWithNext { a, b -> val c = level.rope(a, b); List(61) { c.at(it / 60f) } }.flatten() } }
+
+    /** What hangs from under an overhang: roots, or stones about to fall. Never where a rope passes. */
+    private fun under(s: Shelf) {
+        val roots = Math.floorMod(level.seed / 3 + s.spec.key.length, 2) == 0; val k = if (roots) 7 else 5
+        for (i in 0 until k) {
+            val u = (s.halfW - 0.012f) * (-1f + 2f * (i + r(0.25f, 0.75f)) / k); val v = s.front - r(0.009f, 0.016f); val l = if (roots) r(0.014f, 0.034f) else r(0.009f, 0.017f); val w = if (roots) r(0.0014f, 0.0022f) else r(0.005f, 0.008f)
+            val top = s.world(u, v, -0.0135f); val tip = s.world(u + r(-0.006f, 0.006f), v - r(0f, 0.008f), -0.0135f - l)
+            if (ropes.any { it.to(top) < 0.016f + w || it.to(tip) < 0.016f + w || it.to((top + tip) * 0.5f) < 0.016f + w }) continue
+            // A root has a knee.
+            if (roots) { val knee = top + (tip - top) * 0.5f + s.o * r(0.002f, 0.005f); cone(top, knee, w, 4, r(0f, 1.5f), Tones.DEEP) { RockMesh.STONE }; cone(knee + (top - knee) * 0.35f, tip, w * 0.7f, 4, r(0f, 1.5f), Tones.DEEP) { RockMesh.STONE } }
+            else cone(top, tip, w, 5, r(0f, 1.5f)) { RockMesh.STONE }
+        }
+    }
+
     /** Is the place clear of every ledge, of the ropes of the way and of the sight of a ledge from the front, for a thing [h] high and [w] wide? */
     private fun free(p: P3, h: Float, w: Float): Boolean {
         for (s in shape.shelves) {
-            val u = abs(s.u(p)) - w; val v = s.v(p); if (u < s.halfW + 0.01f && v > -s.back - 0.02f && v < s.front + 0.04f + w && p.y + h > s.c.y - 0.03f && p.y < s.c.y + 0.09f) return false
+            val ax = p.x - s.c.x; val ay = p.y - s.c.y; val az = p.z - s.c.z; val u = abs(ax * s.r.x + ay * s.r.y + az * s.r.z) - w; val v = ax * s.o.x + ay * s.o.y + az * s.o.z; if (u < s.halfW + 0.01f && v > -s.back - 0.02f && v < s.front + 0.04f + w && p.y + h > s.c.y - 0.03f && p.y < s.c.y + 0.09f) return false
             // Between the eye and a ledge?
-            val eye = P3(0f, 0.45f, 0.75f); val top = p + P3(0f, h, 0f); val far = eye.to(s.c); val near = eye.to(top); if (near < far) { val x = eye + (s.c - eye) * (near / far); if (abs(x.x - top.x) < s.halfW + w && top.y > x.y - 0.02f) return false }
+            val top = p.y + h; val bx = s.c.x - 0f; val by = s.c.y - 0.45f; val bz = s.c.z - 0.75f; val tx = p.x - 0f; val ty = top - 0.45f; val tz = p.z - 0.75f; val far = sqrt(bx * bx + by * by + bz * bz); val near = sqrt(tx * tx + ty * ty + tz * tz)
+            if (near < far) { val k = near / far; if (abs(0f + bx * k - p.x) < s.halfW + w && top > 0.45f + by * k - 0.02f) return false }
         }
-        for ((a, b) in ways) { val d = b - a; val k = ((p - a) dot d) / (d dot d); val c = a + d * k.coerceIn(0f, 1f); val x = c.x - p.x; val z = c.z - p.z; if (sqrt(x * x + z * z) < 0.03f + w && p.y + h > c.y - (d dot d) * 0.25f - 0.03f && p.y < c.y + 0.05f) return false }
+        for (i in ways.indices) { val (a, b) = ways[i]; val dx = b.x - a.x; val dy = b.y - a.y; val dz = b.z - a.z; val dd = dx * dx + dy * dy + dz * dz; val k = (((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / dd).coerceIn(0f, 1f); val cy = a.y + dy * k; val x = a.x + dx * k - p.x; val z = a.z + dz * k - p.z; if (sqrt(x * x + z * z) < 0.03f + w && p.y + h > cy - dd * 0.25f - 0.03f && p.y < cy + 0.05f) return false }
         return true
     }
     private val ways: List<Pair<P3, P3>> = level.legs.indices.flatMap { i -> val from = if (i == 0) level.camp.key else level.legs[i - 1].goal; (listOf(from) + level.legs[i].way).zipWithNext { a, b -> level.ledge(a).at to level.ledge(b).at } }
@@ -185,12 +231,11 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         }
     }
 
-    /** Edges of the bare rock: the two facets at each and its ends, once. */
-    private val edges: List<IntArray> by lazy {
-        val t = m.skin.t; val e = HashMap<Long, Int>(); val out = ArrayList<IntArray>()
-        for (f in 0 until m.skin.tris) for (k in 0..2) { val a = t[f * 3 + k]; val b = t[f * 3 + (k + 1) % 3]; val o = e.remove(b.toLong() shl 32 or a.toLong()); if (o != null) out += intArrayOf(o, f, a, b) else e[a.toLong() shl 32 or b.toLong()] = f }
-        out
-    }
+    /** Edges of the bare rock, each once, as the corner where it begins: it goes [from] a point [to] another, between facet [one] and the corner's own. */
+    private val edges: IntArray by lazy { val q = m.pair; var k = 0; for (c in q.indices) if (q[c] in 0 until c) k++; val out = IntArray(k); k = 0; for (c in q.indices) if (q[c] in 0 until c) out[k++] = c; out }
+    private fun one(c: Int) = m.pair[c] / 3
+    private fun from(c: Int) = m.skin.t[c]
+    private fun to(c: Int) = m.skin.t[if (c % 3 == 2) c - 2 else c + 1]
     private fun point(i: Int) = P3(m.skin.v[i * 3], m.skin.v[i * 3 + 1], m.skin.v[i * 3 + 2])
     private fun up(f: Int) = P3(nor[f * 3], nor[f * 3 + 1], nor[f * 3 + 2])
 
@@ -199,7 +244,9 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         val used = ArrayList<P3>()
         for (e in edges) {
             if (used.size >= (if (shape.hung) 9 else 6)) break
-            val a = point(e[2]); val b = point(e[3]); val mid = (a + b) * 0.5f; val d = b - a; val u = up(e[0]); val w = up(e[1]); val under = if (u.y < w.y) u else w; val front = if (u.y < w.y) w else u
+            // Seldom enough does one side look down.
+            if (nor[one(e) * 3 + 1] > -0.40f && nor[e / 3 * 3 + 1] > -0.40f) continue
+            val a = point(from(e)); val b = point(to(e)); val mid = (a + b) * 0.5f; val d = b - a; val u = up(one(e)); val w = up(e / 3); val under = if (u.y < w.y) u else w; val front = if (u.y < w.y) w else u
             if (under.y > -0.40f || front.y < -0.32f || front.z < 0.2f || d.len() < 0.018f || abs(d.y) > 0.6f * d.len() || mid.z < (if (shape.hung && mid.y < 0.05f) -0.20f else 0f) || (if (shape.hung) mid.y in 0.05f..0.18f else mid.y < 0.18f) || used.any { it.to(mid) < 0.12f }) continue
             if (shape.shelves.any { abs(it.u(mid)) < it.halfW + 0.05f && it.v(mid) > -it.back && abs(mid.y - it.c.y) < 0.055f } || !free(mid - P3(0f, 0.045f, 0f), 0.045f, 0.01f)) continue
             if (m.depth(mid - P3(0f, 0.03f, 0f)) < 0.004f) continue
@@ -224,7 +271,7 @@ internal class Trim(private val level: Level, private val m: Body, private val s
 
     /** One lip of blown snow along the best high ridge, hanging out to the lee side, +x. */
     private fun cornice() {
-        val ridge = edges.filter { e -> val u = up(e[0]); val w = up(e[1]); val a = point(e[2]); val b = point(e[3]); val d = b - a; min(u.x, w.x) < -0.15f && max(u.x, w.x) > 0.15f && u.y > -0.05f && w.y > -0.05f && min(a.y, b.y) > 0.5f * top && abs(d.y) < 0.75f * d.len() &&
+        val ridge = edges.filter { e -> val ux = nor[one(e) * 3]; val wx = nor[e / 3 * 3]; min(ux, wx) < -0.15f && max(ux, wx) > 0.15f }.map { intArrayOf(one(it), it / 3, from(it), to(it)) }.filter { e -> val u = up(e[0]); val w = up(e[1]); val a = point(e[2]); val b = point(e[3]); val d = b - a; min(u.x, w.x) < -0.15f && max(u.x, w.x) > 0.15f && u.y > -0.05f && w.y > -0.05f && min(a.y, b.y) > 0.5f * top && abs(d.y) < 0.75f * d.len() &&
             m.depth((a + b) * 0.5f + P3(0f, 0.02f, 0f)) > 0.012f && (u + w).y > 0.3f }
         var best: List<Int> = emptyList(); var long = 0f
         for (s in ridge) {
@@ -248,13 +295,31 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         for (e in 0..1) { val a = ring(if (e == 0) 0 else line.size - 1); for (j in 1..3) if ((e == 0) == turned) face(a[0], a[j], a[j + 1], RockMesh.SNOW, Tones.MID) else face(a[0], a[j + 1], a[j], RockMesh.SNOW, Tones.MID) }
     }
 
+    /** What grows here: a forest, a few firs, firs bent by the wind, nothing at all, spikes of ice, low bushes, dead trunks. */
+    private enum class Wood(val most: Int) { Firs(16), Few(7), Bent(12), None(0), Spikes(12), Bushes(14), Dead(11) }
+    private val wood = when (level.id) { 1 -> Wood.Firs; 2 -> Wood.Few; 3 -> Wood.Firs; 4 -> Wood.Bent; 5 -> Wood.None; 6 -> Wood.Spikes; 7 -> Wood.Bushes; 8 -> Wood.Dead; else -> Wood.entries[Math.floorMod(level.seed * 3 + 1, Wood.entries.size)] }
     private fun pine(p: P3, h: Float) {
-        val w = h * r(0.40f, 0.46f) / 2; val turn = r(0f, 1f); val snowy = rnd.nextInt(6); val lean = P3(r(-0.04f, 0.04f) * h, 0f, r(-0.04f, 0.04f) * h)
-        cone(p - P3(0f, 0.003f, 0f), p + P3(0f, h * 0.4f, 0f), h * 0.05f, 4, 0f) { RockMesh.WOOD }
-        for (i in 0..2) { val b = p + P3(0f, h * (0.14f + 0.25f * i), 0f) + lean * (i / 3f); cone(b, b + P3(0f, h * (0.44f - 0.04f * i), 0f), w * (1f - 0.24f * i), 6, turn + i * 0.4f) { k -> if (i == 2 && k % 2 == 0 || k == snowy) RockMesh.SNOW else RockMesh.PINE } }
+        val turn = r(0f, 1f)
+        when (wood) {
+            Wood.Spikes -> { for (i in 0..2) { val a = turn * 6f + i * 2.1f; val l = h * floatArrayOf(0.95f, 0.6f, 0.45f)[i]; val o = P3(cos(a), 0f, sin(a)) * (h * 0.13f * min(i, 1)); cone(p + o - P3(0f, 0.003f, 0f), p + o * 1.9f + P3(0f, l, 0f), l * 0.15f, 5, turn + i) { RockMesh.ICE } }; return }
+            Wood.Dead -> {
+                // Bare, broken off, with the stumps of two branches.
+                val top = p + P3(r(-0.10f, 0.10f) * h, h * 0.95f, r(-0.06f, 0.06f) * h); cone(p - P3(0f, 0.003f, 0f), top, h * 0.075f, 5, turn) { RockMesh.WOOD }
+                for (i in 0..1) { val a = turn * 6f + i * 2.6f; val at = p + (top - p) * (0.38f + 0.18f * i); cone(at, at + P3(cos(a) * 0.20f, 0.13f, sin(a) * 0.20f) * h, h * 0.032f, 3, turn) { RockMesh.WOOD } }; return
+            }
+            Wood.Bushes -> {
+                cone(p - P3(0f, 0.003f, 0f), p + P3(0f, h * 0.3f, 0f), h * 0.05f, 4, 0f) { RockMesh.WOOD }
+                for (i in 0..1) { val o = P3(cos(turn * 6f), 0f, sin(turn * 6f)) * (h * 0.20f * i); cone(p + o + P3(0f, h * 0.04f, 0f), p + o + P3(0f, h * (0.52f - 0.16f * i), 0f), h * (0.30f - 0.06f * i), 6, turn + i) { k -> if (k == 1) RockMesh.SNOW else RockMesh.PINE } }; return
+            }
+            else -> {}
+        }
+        val bent = if (wood == Wood.Bent) 0.42f * h else 0f
+        val w = h * r(0.40f, 0.46f) / 2; val snowy = rnd.nextInt(6); val lean = P3(r(-0.04f, 0.04f) * h + bent, 0f, r(-0.04f, 0.04f) * h)
+        cone(p - P3(0f, 0.003f, 0f), p + P3(0f, h * 0.4f, 0f) + lean * 0.3f, h * 0.05f, 4, 0f) { RockMesh.WOOD }
+        for (i in 0..2) { val b = p + P3(0f, h * (0.14f + 0.25f * i), 0f) + lean * (0.4f * i * i / 4f + 0.1f * i); cone(b, b + P3(0f, h * (0.44f - 0.04f * i), 0f) + lean * (0.14f + 0.16f * i), w * (1f - 0.24f * i), 6, turn + i * 0.4f) { k -> if (i == 2 && k % 2 == 0 || k == snowy) RockMesh.SNOW else RockMesh.PINE } }
     }
     private fun pines() {
-        var left = 16; var tries = 0; val all = ArrayList<P3>()
+        var left = wood.most; var tries = 0; val all = ArrayList<P3>()
         while (left > 0 && tries++ < 500) {
             val cx = r(shape.x0 + 0.08f, shape.x1 - 0.08f); val cz = r(-0.05f, shape.z1 - 0.05f); val group = intArrayOf(5, 3, 3, 1)[tries % 4]; var n = 0
             for (i in 0 until group * 4) {
@@ -270,18 +335,47 @@ internal class Trim(private val level: Level, private val m: Body, private val s
 
     /** Stones that lie on the foot's snow, sunk in a little. None beside it: the foot may stand out over a table's edge or hang on a wall. */
     private fun stones() {
-        var left = 11; var tries = 0
+        var left = if (wood == Wood.None) 20 else 11; var tries = 0
         while (left > 0 && tries++ < 600) {
             val at = m.along(P3(r(shape.x0, shape.x1), 0.12f, r(-0.10f, shape.z1)), P3(0f, -1f, 0f), 0.2f) ?: continue
             val s = r(0.003f, 0.011f); if (at.at.y > 0.030f || at.at.y < 0.001f || at.normal.y < 0.80f || !free(at.at, s * 1.5f, s)) continue
             val k = 5; val turn = r(0f, 6f); val dirs = Array(k) { val a = turn - 2 * PI.toFloat() * it / k; P3(cos(a), 0f, sin(a)) * (s * r(0.75f, 1.2f)) }
             // Its whole foot in the snow, or it would show air under one side.
             if (dirs.any { m.depth(at.at + it + P3(0f, -0.0005f, 0f)) > 0f }) continue
-            val low = at.at.y - max(0.0005f, min(0.002f, at.at.y)); val p = P3(at.at.x, low, at.at.z); val h = at.at.y - low + s * r(0.8f, 1.3f); val lid = P3(r(-0.2f, 0.2f) * s, h, r(-0.2f, 0.2f) * s)
+            val low = at.at.y - max(0.0005f, min(0.002f, at.at.y)); val p = P3(at.at.x, low, at.at.z); val h = at.at.y - low + s * r(0.8f, 1.3f) * tall; val lid = P3(r(-0.2f, 0.2f) * s, h, r(-0.2f, 0.2f) * s)
             val ring = Array(k) { p + dirs[it] }; val up = Array(k) { p + dirs[it] * 0.6f + lid + P3(0f, -h * r(0f, 0.35f), 0f) }
             val was = n
             for (i in 0 until k) { val j = (i + 1) % k; quad(ring[i], ring[j], up[j], up[i], RockMesh.STONE); face(p + lid, up[i], up[j], RockMesh.STONE); face(p, ring[j], ring[i], RockMesh.STONE, Tones.DEEP) }
             things += Thing(was, n, at.at); left--
+        }
+    }
+    /** How the stones here break: 1 as thick as wide; plates on 2 and 3, splinters on 8. */
+    private val tall = when (level.id) { 2, 3 -> 0.45f; 8 -> 2.1f; 5 -> 1.3f; 0 -> floatArrayOf(0.45f, 1f, 1.3f, 2.1f)[Math.floorMod(level.seed, 4)]; else -> 1f }
+
+    /**
+     * Beyond the snow's edge, on the bare table: some stones, then three or four scraps of snow. The scraps come last in the mesh.
+     * Not for a wall or a cloud; what would lie past a table's edge goes with the snow there ([Spill]).
+     */
+    private fun loose() {
+        val mid = P3((shape.x0 + shape.x1) / 2, 0f, 0.05f); val all = ArrayList<P3>()
+        /** Where the snow ends that way, and as far beyond it as [out]. */
+        fun beyond(a: Float, out: Float): P3 { val d = P3(cos(a), 0f, sin(a)); var t = 0.62f; while (t > 0.1f && m.depth(mid.x + d.x * t + 0f, mid.y + d.y * t + 0.002f, mid.z + d.z * t + 0f) > 0.0015f) t -= 0.004f; return mid + d * (t + out) }
+        fun clear(p: P3, w: Float) = p.z > -0.12f && m.depth(p + P3(0f, 0.003f, 0f)) in w + 0.002f..0.030f && all.none { it.to(p) < w + 0.022f } && free(p, 0.012f, w)
+        var tries = 0; var left = 9
+        while (left > 0 && tries++ < 160) {
+            val s = r(0.0030f, 0.0070f); val p = beyond(r(-0.5f, 3.6f), r(0.008f, 0.030f)); if (!clear(p, s)) continue
+            val k = 5; val turn = r(0f, 6f); val was = n; val h = s * r(0.9f, 1.4f) * tall; val lid = P3(r(-0.2f, 0.2f) * s, h, r(-0.2f, 0.2f) * s)
+            val ring = Array(k) { val a = turn - 2 * PI.toFloat() * it / k; p + P3(cos(a), 0f, sin(a)) * (s * r(0.75f, 1.2f)) }; val up = Array(k) { p + (ring[it] - p) * 0.6f + lid + P3(0f, -h * r(0f, 0.35f), 0f) }
+            for (i in 0 until k) { val j = (i + 1) % k; quad(ring[i], ring[j], up[j], up[i], RockMesh.STONE); face(p + lid, up[i], up[j], RockMesh.STONE); face(p, ring[j], ring[i], RockMesh.STONE, Tones.DEEP) }
+            things += Thing(was, n, p, s); all += p; left--
+        }
+        tries = 0; left = 4
+        while (left > 0 && tries++ < 160) {
+            val w = r(0.011f, 0.024f); val p = beyond(r(-0.5f, 3.6f), w + r(0.004f, 0.014f)); if (!clear(p, w * 0.8f)) continue
+            val k = 7; val turn = r(0f, 6f); val long = r(0f, 3f); val was = n; val h = r(0.0018f, 0.0032f)
+            val ring = Array(k) { val a = turn - 2 * PI.toFloat() * it / k; p + P3(cos(a), 0f, sin(a)) * (w * r(0.55f, 1f) * (0.75f + 0.25f * abs(cos(a - long)))) }; val up = Array(k) { p + (ring[it] - p) * 0.86f + P3(0f, h, 0f) }; val top = p + P3(0f, h * 1.25f, 0f)
+            for (i in 0 until k) { val j = (i + 1) % k; quad(ring[i], ring[j], up[j], up[i], RockMesh.SNOW, Tones.MID); face(top, up[i], up[j], RockMesh.SNOW, Tones.LIGHT); face(p, ring[j], ring[i], RockMesh.SNOW, Tones.SHADE) }
+            things += Thing(was, n, p, w); all += p; left--
         }
     }
 
@@ -341,5 +435,5 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         for (i in rim.indices step 2) { val p = rim[i]; val w = r(0.045f, 0.07f); val c = mid + p * (1f + r(0.06f, 0.09f) / p.len()) + P3(0f, -0.014f, 0f); lobe(c, w, w * 0.85f, fit(c, w, r(0.030f, 0.045f)), r(0f, 1f)) }
         return done()
     }
-    private companion object { /** Snow blown onto a ledge is at least this thick at its edge. */ const val DRIFT = 0.004f; /** Square metres under which a patch of colour is a speck; how closed a nook is a band darker. */ const val SPECK = 0.0006f; const val NOOK = 0.40f; const val SINK = 0.030f }
+    private companion object { /** Room for so many facets at first. */ const val MANY = 9000; /** Snow blown onto a ledge is at least this thick at its edge. */ const val DRIFT = 0.004f; /** Square metres under which a patch of colour is a speck; how closed a nook is a band darker. */ const val SPECK = 0.0006f; const val NOOK = 0.40f; const val SINK = 0.030f }
 }

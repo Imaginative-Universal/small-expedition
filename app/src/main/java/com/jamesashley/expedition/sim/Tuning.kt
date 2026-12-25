@@ -260,8 +260,8 @@ data class Tuning(
     val hangHint: Float = 4f,
     /** By gaze: degrees a rope must be nearer to the look than a ledge to be taken. Safe: 0.5-2. */
     val gazeRing: Float = 1f,
-    /** Ice: seconds from the first boot until it cracks and falls, and until it has frozen back. Safe: 6-12, 12-22, 5-10. */
-    val iceCrack: Float = 11f,
+    /** Ice: seconds from the first boot until it cracks and falls, and until it has frozen back. Safe: 3-8, 12-22, 5-10. */
+    val iceCrack: Float = 4f,
     val iceFall: Float = 20f,
     val iceBack: Float = 8f,
     /** Seconds with idle hands until the ghost hand shows the next rope, on ice. Safe: 1.5-5. */

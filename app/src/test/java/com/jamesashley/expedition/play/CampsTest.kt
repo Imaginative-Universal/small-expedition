@@ -2,7 +2,9 @@ package com.jamesashley.expedition.play
 
 import com.jamesashley.expedition.kit.platform.Ground
 import com.jamesashley.expedition.kit.platform.Soup
+import com.jamesashley.expedition.levels.Bounds
 import com.jamesashley.expedition.levels.Levels
+import com.jamesashley.expedition.levels.summit
 import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Stand
@@ -48,6 +50,10 @@ class CampsTest {
         val fx = sin(s.yaw); val fz = cos(s.yaw); val face = ((eye.x - s.foot.x) * fx + (eye.z - s.foot.z) * fz) / d
         assertTrue("$what: turned away, cosine $face", face > 0.74f)
     }
+
+    /** Where the tent stands for what is offered at [p]; the mark of a mountain nobody has named unless [a] says. */
+    private fun camp(p: Camps.Pick?, a: Camps.Asks = Camps.Asks()) = Camps.mark(a, p!!.stand)
+    private fun aside(m: P3, p: P3) = hypot(m.x - p.x, m.z - p.z)
 
     @Test fun test_suggest_seated_at_a_table_stands_on_it() {
         val g = ground(seated, room { box(0f, 0f, -0.75f, 0.6f, 0.72f, 0.35f) })
@@ -133,62 +139,102 @@ class CampsTest {
         assertEquals(Base.Top, s.on); assertEquals(0.72f, s.foot.y, 0.01f)
     }
 
-    @Test fun test_near_the_tent_over_a_table_goes_down_on_it() {
+    @Test fun test_near_the_tent_over_a_table_goes_down_right_there() {
         val g = ground(seated, room { box(0f, 0f, -0.85f, 0.7f, 0.72f, 0.4f) })
-        val s = Camps.near(g, seated, P3(0.3f, 0.85f, -0.75f), true).stand
-        assertEquals(Base.Top, s.on); assertEquals(0.72f, s.foot.y, 0.01f); assertEquals(0.3f, s.foot.x, 0.06f); assertEquals(-0.75f, s.foot.z, 0.06f)
+        for (x in floatArrayOf(-0.2f, 0f, 0.2f)) for (z in floatArrayOf(-0.5f, -0.6f, -0.7f)) {
+            val p = Camps.near(g, seated, P3(x, 0.85f, z), true)!!; check("$x $z", seated, p.stand)
+            assertEquals(Base.Top, p.stand.on); assertEquals(0.72f, p.stand.foot.y, 0.01f); assertTrue("$x $z: $p", aside(camp(p), P3(x, 0f, z)) < 0.051f)
+        }
     }
 
-    @Test fun test_near_the_edge_slides_onto_the_table() {
-        val g = ground(seated, room { box(0f, 0f, -0.95f, 0.5f, 0.72f, 0.3f) })
-        val s = Camps.near(g, seated, P3(0f, 0.80f, -0.58f), true).stand
-        assertEquals(Base.Top, s.on); assertTrue("${CampPlacer.say(s)}", s.foot.z < -0.68f)
+    @Test fun test_near_rather_turned_than_over_the_edge() {
+        // The table ends 12 cm to the right of the hand; not turned, half the mountain would be off it to the right. Two tables wide enough only one way.
+        val g = ground(seated, room { box(-0.35f, 0f, -0.75f, 0.55f, 0.72f, 0.4f) }); val hand = P3(0.02f, 0.82f, -0.52f)
+        val p = Camps.near(g, seated, hand, true)!!; val s = p.stand; check("$p", seated, s); assertEquals(Base.Top, s.on)
+        val on = g.cover(s.foot.x, s.foot.z, s.foot.y, s.yaw, 0.84f, 0.44f); assertTrue("$p: hop ${aside(camp(p), hand)}", aside(camp(p), hand) <= Camps.HOP + 0.001f)
+        val far = Camps.near(ground(seated, room { box(0f, 0f, -0.75f, 1.2f, 0.72f, 0.4f) }), seated, hand, true)!!
+        println("by the edge: $p, ${(on * 100).toInt()} in 100 on it, hop ${aside(camp(p), hand)}; on a wide one: $far, hop ${aside(camp(far), hand)}")
+        assertTrue("turned to where the table is: ${facingOff(seated, s)} and ${facingOff(seated, far.stand)}, $p", facingOff(seated, s) < facingOff(seated, far.stand) - 0.05f)
     }
+    /** How far the front is turned from the player, radians, positive to their left. */
+    private fun facingOff(eye: P3, s: Stand): Float { val w = kotlin.math.atan2(eye.x - s.foot.x, eye.z - s.foot.z); return kotlin.math.atan2(sin(s.yaw - w), cos(s.yaw - w)) }
 
-    @Test fun test_near_in_the_air_is_a_cloud_right_there_at_a_good_height() {
+    @Test fun test_near_in_the_air_the_camp_is_right_there_on_a_cloud() {
         val g = ground(seated, room())
-        val s = Camps.near(g, seated, P3(-0.4f, 0.8f, -0.6f), true).stand
-        assertEquals(Base.Cloud, s.on); assertEquals(-0.4f, s.foot.x, 0.02f); assertEquals("the height is not the hand's to choose", seated.y - Camps.IDEAL, s.foot.y, 0.001f); check("air", seated, s)
-        check("held low", seated, Camps.near(g, seated, P3(0f, 0.2f, -0.3f), true).stand)
+        for (y in floatArrayOf(0.8f, 0.62f, 0.56f)) { val hand = P3(-0.3f, y, -0.5f); val p = Camps.near(g, seated, hand, true)!!; check("air", seated, p.stand)
+            assertEquals(Base.Cloud, p.stand.on); assertTrue("$p", aside(camp(p), hand) < 0.03f)
+            assertTrue("it comes down to the hand by ${Camps.LOWER} at most: $p", seated.y - p.stand.foot.y in Camps.IDEAL - 0.001f..Camps.IDEAL + Camps.LOWER + 0.001f) }
+    }
+
+    @Test fun test_near_nothing_is_offered_where_no_hop_leads_to_a_place() {
+        val g = ground(seated, room())
+        assertEquals("in the lap", null, Camps.near(g, seated, P3(0f, 0.5f, -0.18f), true)); assertEquals("as far as nobody reaches", null, Camps.near(g, seated, P3(0f, 0.7f, -1.4f), true, null, Camps.Asks(Levels.of(1))))
+        assertTrue("only looked at, there is always one", Camps.near(g, seated, P3(0f, 0.5f, -0.18f), false) != null && Camps.near(g, seated, P3(0f, 0.7f, -1.6f), false) != null)
     }
 
     @Test fun test_near_a_wall_backs_onto_it() {
-        val g = ground(seated, room { wall(1.1f) })
-        val s = Camps.near(g, seated, P3(0.2f, 0.7f, -0.9f), true).stand
-        assertEquals(Base.Wall, s.on); assertEquals(-1.1f + Camps.BACK, s.foot.z, 0.03f); assertEquals(0.2f, s.foot.x, 0.03f)
+        val g = ground(seated, room { wall(1.1f) }); val hand = P3(-0.1f, 0.62f, -0.70f); val p = Camps.near(g, seated, hand, true)!!; val s = p.stand
+        assertEquals("$p", Base.Wall, s.on); assertEquals(-1.1f + Camps.BACK, s.foot.z, 0.03f); assertTrue("$p", aside(camp(p), hand) < 0.05f)
     }
 
     @Test fun test_near_a_table_by_a_standing_player_needs_the_hand() {
-        val r = room { box(0f, 0f, -0.75f, 0.6f, 0.75f, 0.35f) }; val g = ground(standing, r); val t = P3(0f, 0.85f, -0.7f)
-        assertEquals("the hand has come down to it", Base.Top, Camps.near(g, standing, t, true).stand.on)
-        assertEquals("only looked at: its ledges would be out of reach", Base.Cloud, Camps.near(g, standing, t, false).stand.on)
+        val r = room { box(0f, 0f, -0.75f, 0.6f, 0.75f, 0.35f) }; val g = ground(standing, r); val t = P3(-0.1f, 0.85f, -0.6f)
+        assertEquals("the hand has come down to it", Base.Top, Camps.near(g, standing, t, true)!!.stand.on)
+        assertEquals("only looked at: its ledges would be out of reach", Base.Cloud, Camps.near(g, standing, t, false)!!.stand.on)
     }
 
-    @Test fun test_near_an_arm_held_out_means_the_table_beyond_it() {
-        // Its edge is 0.95 m away, further than an arm and a tent's look aside; the emulator's shelf was such a one.
-        val g = ground(seated, room { box(0f, 0f, -1.2f, 0.5f, 0.72f, 0.25f) })
-        val out = Camps.near(g, seated, P3(0f, 0.85f, -0.6f), true).stand
-        assertEquals("${CampPlacer.say(out)}", Base.Top, out.on); check("beyond the hand", seated, out)
-        assertEquals("the arm drawn in: right there", Base.Cloud, Camps.near(g, seated, P3(0f, 0.85f, -0.4f), true).stand.on)
-        assertEquals("aside of it", Base.Cloud, Camps.near(g, seated, P3(-0.6f, 0.85f, 0f), true).stand.on)
-    }
-
-    @Test fun test_a_cloud_and_a_wall_put_every_summit_just_under_the_eye() {
-        for (level in Levels.all) {
-            val goals = level.legs.map { it.goal }; val top = level.ledges.filter { it.key in goals }.maxOf { it.at.y }; val under = Camps.under(level)
-            for (eye in listOf(seated, standing)) for (s in listOf(
-                Camps.suggest(null, eye, 0f, under).stand, Camps.near(null, eye, P3(0f, eye.y - 0.2f, -0.6f), true, null, under).stand,
-                Camps.suggest(ground(eye, room { wall(1.05f) }), eye, 0f, under).stand, Camps.near(ground(eye, room { wall(1.1f) }), eye, P3(0.2f, eye.y - 0.2f, -0.9f), true, null, under).stand)) {
-                val seen = eye.y - (s.foot.y + top); check("expedition ${level.id}", eye, s)
-                assertTrue("expedition ${level.id} on ${s.on}: summit $seen under the eye", if (top + Camps.SEEN < Camps.IDEAL) seen >= Camps.SEEN else abs(seen - Camps.SEEN) < 0.001f)
+    /** The promise: all eight, two eyes, wherever an arm gets to, on tables, at walls and in the air: the camp is at the hand, or a hop away, or nothing is offered. */
+    @Test fun test_the_camp_of_all_eight_is_where_the_hand_is() {
+        val over = ArrayList<Float>(); val hops = List(3) { ArrayList<Float>() }; var none = 0; var asked = 0; val reach = IntArray(3); val shoulder = 0.25f
+        for (level in Levels.all) { val a = Camps.Asks(level); var some = 0
+            for (seed in 0 until 60) { val rnd = Random(seed); fun f(x: Float, y: Float) = x + rnd.nextFloat() * (y - x)
+                val eye = if (seed % 2 == 0) seated else standing; val high = eye.y - f(0.45f, 0.70f); val kind = seed % 3
+                val g = ground(eye, room { if (kind == 0) box(f(-0.3f, 0.3f), 0f, -f(0.65f, 0.95f), f(0.35f, 0.8f), high, f(0.25f, 0.4f)) else if (kind == 1) wall(f(0.95f, 1.2f)) })
+                repeat(20) {
+                    val side = f(-0.5f, 0.5f); val d = f(0.42f, 0.70f); val hand = P3(-sin(side) * d, (if (kind == 0) high else eye.y - f(0.5f, 0.68f)) + f(0.02f, 0.10f), -cos(side) * d); asked++
+                    val p = Camps.near(g, eye, hand, true, null, a)
+                    if (p == null) none++ else { check("expedition ${level.id}, $hand", eye, p.stand); val h = aside(camp(p, a), hand); hops[p.stand.on.ordinal] += h; some++; if (kind == 0 && !g.level(hand.x, hand.z, high, 0.03f).isNaN()) over += if (p.stand.on == Base.Top) h else 1f
+                        assertTrue("expedition ${level.id}: $p is $h m from the hand", h <= Camps.HOP + 0.001f)
+                        val q = level.placed(p.stand.foot, p.stand.yaw); val w = kotlin.math.atan2(eye.x - p.stand.foot.x, eye.z - p.stand.foot.z)
+                        if (level.legs.flatMap { it.way + it.goal }.distinct().all { k -> listOf(0.18f, -0.18f).minOf { q.ledge(k).at.to(P3(eye.x + cos(w) * it, eye.y - shoulder, eye.z - sin(w) * it)) } <= 0.80f }) reach[p.stand.on.ordinal]++ }
+                }
             }
-            println("expedition ${level.id}: highest goal %.2f, foot %.2f under the eye".format(top, under))
+            assertTrue("expedition ${level.id}: $some of 1200", some > 1100)
         }
+        println("$asked hands, $none of them offered nothing; ${over.size} of them over a table: %.1f%% go down on it within 5 cm, %.1f%% within 15".format(over.count { it <= 0.05f } * 100f / over.size, over.count { it < 0.2f } * 100f / over.size))
+        for (on in Base.entries) { val h = hops[on.ordinal].sorted(); if (h.isNotEmpty()) println("$on, ${h.size} hands: hop half %.3f, 90 of 100 %.3f, 95 of 100 %.3f, within 5 cm %.1f%%; every ledge of the ways within 0.80 m of a shoulder: %.1f%%".format(h[h.size / 2], h[h.size * 9 / 10], h[h.size * 95 / 100], h.count { it <= 0.05f } * 100f / h.size, reach[on.ordinal] * 100f / h.size)) }
+    }
+
+    /** The eight and forty of Free Climb, seated and standing, on a cloud and on a wall: the last flag 8 to 15 cm under the eye, no goal over it, the camp in reach. */
+    @Test fun test_a_cloud_and_a_wall_put_every_last_flag_well_under_the_eye() {
+        val b = Bounds(); assertEquals(Camps.IDEAL, b.foot.start, 0f); assertEquals(Camps.DEEPEST, b.foot.endInclusive, 0f); assertEquals(Camps.SEEN, b.below.start, 0f)
+        val arm = 0.60f; val zone = Tuning().handZone; var ways = 0; var high = 0; var farCamp = 0f; var farAll = 0f; var most = 9f; var least = 0f; var hand = 9f
+        val levels = Levels.all.map { "expedition ${it.id}" to it } + (0 until 40).map { "Free Climb $it" to Levels.free(it, 1 + it % 10) }
+        for ((name, level) in levels) {
+            val asks = Camps.Asks(level); val under = asks.under; val last = level.summit.at.y
+            for (eye in listOf(seated, standing)) for (s in listOf(
+                Camps.suggest(null, eye, 0f, asks).stand, Camps.near(null, eye, P3(0f, eye.y - 0.2f, -0.6f), true, null, asks)!!.stand,
+                Camps.suggest(ground(eye, room { wall(1.05f) }), eye, 0f, asks).stand, Camps.near(ground(eye, room { wall(1.1f) }), eye, P3(-0.1f, eye.y - 0.2f, -0.7f), true, null, asks)!!.stand)) {
+                val what = "$name on ${s.on}, eye ${eye.y}"; check(what, eye, s); assertTrue("$what: no cloud and no wall", s.on != Base.Top)
+                val seen = eye.y - (s.foot.y + last); assertTrue("$what: the last flag $seen under the eye", seen >= Camps.SEEN - 0.001f && (seen <= b.below.endInclusive + 0.001f || under == Camps.IDEAL))
+                val p = level.placed(s.foot, s.yaw)
+                for (k in level.legs.map { it.goal }) assertTrue("$what: goal $k is over the eye", p.ledge(k).at.y < eye.y)
+                // From the nearer shoulder, 25 cm under the eye and 18 cm to the side; only where the mountain stands ahead at the distance it is meant to.
+                val shoulders = listOf(0.18f, -0.18f).map { P3(eye.x + it * cos(s.yaw), eye.y - 0.25f, eye.z - it * sin(s.yaw)) }
+                if (kotlin.math.hypot(s.foot.x - eye.x, s.foot.z - eye.z) <= Camps.WELL + 0.02f) {
+                    val camp = shoulders.minOf { it.to(p.camp.at) }; farCamp = maxOf(farCamp, camp); assertTrue("$what: the camp is $camp m from the shoulder", camp <= arm + zone)
+                    for (k in p.legs.flatMap { it.way + it.goal }.distinct()) { val at = p.ledge(k).at; farAll = maxOf(farAll, shoulders.minOf { it.to(at) }); ways++; if (at.y > eye.y - 0.25f) high++; hand = minOf(hand, eye.y - at.y) }
+                }
+                most = minOf(most, seen); least = maxOf(least, seen)
+            }
+            if (name.startsWith("exp")) println("$name: last flag %.2f over the foot, foot %.2f under the eye; over the shoulder: ${level.legs.flatMap { it.way + it.goal }.distinct().filter { under - level.ledge(it).at.y < 0.25f }}".format(last, under))
+        }
+        println("${levels.size} mountains: the last flag %.3f to %.3f under the eye; camp at most %.2f m from the shoulder, any ledge of a way %.2f; %.0f%% of the ledges of the ways are over the shoulder, the highest %.2f under the eye".format(most, least, farCamp, farAll, high * 100f / ways, hand))
     }
 
     @Test fun test_a_real_top_keeps_its_height_whatever_the_level() {
         val g = ground(seated, room { box(0f, 0f, -0.75f, 0.6f, 0.72f, 0.35f) })
-        val s = Camps.suggest(g, seated, 0f, 0.65f).stand
+        val s = Camps.suggest(g, seated, 0f, Camps.Asks(Levels.of(1))).stand
         assertEquals(0.72f, s.foot.y, 0.01f); assertEquals(s, Camps.fit(s, seated, Levels.all.last()))
         val c = Camps.fit(Stand(P3(0f, 0.9f, -0.7f), 0f, Base.Cloud), seated, Levels.all.last()); assertEquals(seated.y - Camps.under(Levels.all.last()), c.foot.y, 0.001f)
     }
@@ -214,7 +260,7 @@ class CampsTest {
         val g = ground(seated, room { box(0f, 0f, -0.85f, 0.7f, 0.72f, 0.4f) }); val rnd = Random(5)
         var was: Stand? = null; var hops = 0
         for (i in 0 until 200) {
-            val s = Camps.near(g, seated, P3(0.1f + rnd.nextFloat() * 0.006f, 0.8f + rnd.nextFloat() * 0.006f, -0.75f + rnd.nextFloat() * 0.006f), true, was).stand
+            val s = Camps.near(g, seated, P3(0.1f + rnd.nextFloat() * 0.006f, 0.8f + rnd.nextFloat() * 0.006f, -0.6f + rnd.nextFloat() * 0.006f), true, was)!!.stand
             if (was != null && s !== was) hops++; was = s
         }
         assertTrue("$hops hops in 200 trembles of 6 mm", hops <= 2)
@@ -222,7 +268,7 @@ class CampsTest {
 
     /** Two hundred furnished rooms, each asked from both heights, ahead and by the hand: always an answer, always in reach. */
     @Test fun test_any_room_gives_a_place_in_reach() {
-        val n = IntArray(3); var made = 0L; var asked = 0L; var offers = 0L; var worst = 0L
+        val n = IntArray(3); var made = 0L; var asked = 0L; var offers = 0L; var worst = 0L; var none = 0
         for (seed in 0 until 200) {
             val rnd = Random(seed); fun r(a: Float, b: Float) = a + rnd.nextFloat() * (b - a)
             val tris = room(r(1f, 3f)) { repeat(6) { box(r(-1.8f, 1.8f), 0f, r(-1.8f, 1.8f).let { z -> if (abs(z) < 0.5f) z + 1f else z }, r(0.1f, 0.6f), r(0.3f, 1.4f), r(0.1f, 0.5f)) } }
@@ -234,13 +280,13 @@ class CampsTest {
                 var was: Stand? = null
                 repeat(20) {
                     val a = yaw + r(-1f, 1f); val d = r(0.2f, 1.5f); val t = P3(eye.x - sin(a) * d, eye.y - r(0.1f, 0.9f), eye.z - cos(a) * d)
-                    val t3 = System.nanoTime(); val o = Camps.near(g, eye, t, true, was); val t4 = System.nanoTime() - t3
-                    offers += t4; if (seed > 50) worst = maxOf(worst, t4); was = o.stand; check("room $seed, tent $t: $o", eye, o.stand)
+                    val t3 = System.nanoTime(); val o = Camps.near(g, eye, t, it % 2 == 0, was); val t4 = System.nanoTime() - t3
+                    offers += t4; if (seed > 50) worst = maxOf(worst, t4); if (o == null) none++ else check("room $seed, tent $t: $o", eye, o.stand); if (it % 2 == 1) assertTrue("room $seed, looked at $t: nothing", o != null); was = o?.stand
                 }
                 made += t1 - t0; asked += t2 - t1
             }
         }
-        println("400 rooms: ${n[0]} tops, ${n[1]} walls, ${n[2]} clouds; map %.1f ms, suggest %.2f ms, offer %.3f ms, worst %.2f".format(made / 4e8, asked / 4e8, offers / 8e9, worst / 1e6))
+        println("400 rooms: ${n[0]} tops, ${n[1]} walls, ${n[2]} clouds; map %.1f ms, suggest %.2f ms, offer %.3f ms, worst %.2f; nothing offered to $none of 4000 hands anywhere".format(made / 4e8, asked / 4e8, offers / 8e9, worst / 1e6))
     }
 
     @Test fun test_tent_waits_in_the_middle_of_the_first_view() {
@@ -294,7 +340,7 @@ class CampsTest {
 
     @Test fun test_a_wall_camp_keeps_its_hanging_rock_out_of_a_sideboard() {
         val eye = P3(0f, 1.60f, 0f); val foot = 1.60f - Camps.IDEAL
-        fun on(high: Float) = Camps.near(ground(eye, room { wall(1.0f); if (high > 0f) box(0f, 0f, -0.82f, 1.2f, high, 0.18f) }), eye, P3(0f, 1.2f, -0.85f), true).stand
+        fun on(high: Float) = Camps.near(ground(eye, room { wall(1.0f); if (high > 0f) box(0f, 0f, -0.82f, 1.2f, high, 0.18f) }), eye, P3(-0.25f, 1.1f, -0.6f), true)!!.stand
         assertEquals(Base.Wall, on(0f).on); assertEquals("well under it", Base.Wall, on(foot - 0.45f).on)
         val s = on(foot - 0.08f); assertTrue("${s.on}: 8 cm under its foot", s.on != Base.Wall)
     }
@@ -305,7 +351,7 @@ class CampsTest {
             val rnd = Random(seed); fun r(a: Float, b: Float) = a + rnd.nextFloat() * (b - a)
             // A full room: twenty boxes, most of them at table height and near.
             val g = ground(seated, room(2f) { repeat(20) { box(r(-1.3f, 1.3f), 0f, r(-1.5f, -0.4f), r(0.1f, 0.4f), r(0.4f, 0.8f), r(0.1f, 0.3f)) } })
-            repeat(25) { val t = P3(r(-0.6f, 0.6f), r(0.5f, 1.0f), r(-0.9f, -0.3f)); val t0 = System.nanoTime(); Camps.near(g, seated, t, true); if (pass == 2) all += (System.nanoTime() - t0) / 1e6f }
+            repeat(25) { val t = P3(r(-0.6f, 0.6f), r(0.5f, 1.0f), r(-0.9f, -0.3f)); val a = Camps.Asks(Levels.all[seed % 8]); val t0 = System.nanoTime(); Camps.near(g, seated, t, true, null, a); if (pass == 2) all += (System.nanoTime() - t0) / 1e6f }
         }
         all.sort(); println("near, a full room: mean %.2f ms, 99 of 100 %.2f, worst %.2f".format(all.average(), all[all.size * 99 / 100], all.last()))
     }

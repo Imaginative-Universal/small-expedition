@@ -31,7 +31,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
     val deed = arrayOfNulls<Deed>(N); val role = IntArray(N)
     /** The parts' common clock, s; below 0 they grow, run to their places and cheer. */
     var t = -LEAD; private set
-    /** How far each is from where the rules have them, metres, and where that is; walked on the way, in strides of someone of size 1; which way they face; where their part's object lies. */
+    /** How far each is from where the rules have them, metres, and where that is; walked on the way, metres; which way they face; where their part's object lies. */
     val offX = FloatArray(N); val offZ = FloatArray(N); val x = FloatArray(N); val z = FloatArray(N); val walked = FloatArray(N); val faceX = FloatArray(N); val faceZ = FloatArray(N); val aimX = FloatArray(N); val aimZ = FloatArray(N)
     val held = Held(); /** The same place for whoever looks at it; a new one only when it has moved. */ var sight: P3? = null; private set
     /** Seconds since all of it was played or broken off, 0 before. */
@@ -83,7 +83,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
     }
 
     /** How big [i] is at this moment: one after the other they shoot up, a little too far. */
-    fun size(i: Int): Float { val k = ((clock - 0.08f - 0.045f * i) / GROW).coerceIn(0f, 1f); val q = k - 1f; return 1f + (big - 1f) * (1f + 2.4f * q * q * q + 1.4f * q * q) }
+    fun size(i: Int): Float { val k = ((clock - 0.08f - 0.045f * i) / GROW).coerceIn(0f, 1f); val q = k - 1f; val own = if (palm) ON_PALM else min(big, Figure.MAN); return own + (big - own) * (1f + 2.4f * q * q * q + 1.4f * q * q) }
     /** At their place, before the parts begin: arms up. */
     fun cheers(i: Int) = !broken && t < -0.1f && clock > need[i]
 
@@ -178,7 +178,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
                 if (t > home) { val h = soft((t - home) / 0.45f); u[i] += (homeU[i] - u[i]) * h; v[i] += (homeV[i] - v[i]) * h }
                 if (t > long || t > (deed[i]?.long ?: 0f)) deed[i] = null
             }
-            val du = u[i] - bu; val dv = v[i] - bv; if (way) walked[i] += sqrt(du * du + dv * dv) * 0.001f / size(i)
+            val du = u[i] - bu; val dv = v[i] - bv; if (way) walked[i] += sqrt(du * du + dv * dv) * 0.001f
             x[i] = ox + (c * u[i] + s * v[i]) * 0.001f; z[i] = oz + (-s * u[i] + c * v[i]) * 0.001f
             val fu = (u[i] - fromU[i]) * 0.001f; val fv = (v[i] - fromV[i]) * 0.001f; offX[i] = c * fu + s * fv; offZ[i] = -s * fu + c * fv
             aimX[i] = ox + (c * aimU[i] + s * aimV[i]) * 0.001f; aimZ[i] = oz + (-s * aimU[i] + c * aimV[i]) * 0.001f

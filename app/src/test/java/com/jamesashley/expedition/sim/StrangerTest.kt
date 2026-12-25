@@ -162,6 +162,29 @@ class StrangerTest {
         println("wind when it ended: $stages, about to come $told"); assertTrue("$stages", GustStage.Warn in stages || GustStage.Blow in stages)
     }
 
+    // ---- one thing at a time ----
+
+    /** On 4 the first gust met three to five on the rope. */
+    @Test fun onExpedition4_theFirstGustMeetsOneClimber_theOthersWaitUntilItIsOver() {
+        for (id in listOf(4, 8)) for (holds in listOf(false, true)) {
+            val p = trek(level(ledges("camp -36 11 19", "gap 16 15 17"), listOf(Leg("gap", .75f, listOf("gap"))), setOf(Idea.Wind), id = id)); val r = p.hand("camp", "gap")!!; assertTrue(p.until(8f) { p.run.gustIn < 99f }); var most = 0
+            while (p.all<Event.GustEnd>().isEmpty()) { if (holds && p.run.gust.stage == GustStage.Warn && !r.held) { p.at[1] = r.at(.5f); p.frame(); assertEquals(Grab.Hold, p.grab(1)) }; p.frame(); most = maxOf(most, p.trek.party.all.count { it.occupies }) }
+            if (id == 8) { assertTrue("$most", most > 1); continue }
+            assertEquals(1, most); assertEquals(if (holds) 0 else 1, p.all<Event.Slipped>().size); if (holds) p.release(1)
+            assertTrue("then they come", p.until(2f) { p.trek.party.all.count { it.occupies } > 1 })
+        }
+    }
+    @Test fun theWindOfAMountain_comesFromOneSide() {
+        val p = trek(level(ledges("camp -38 11 19", "gap 38 19 17"), listOf(Leg("gap", .2f, listOf("gap"))), setOf(Idea.Wind))); p.trek.w.coil = 1f; assertNotNull(p.hand("camp", "gap")); val told = HashSet<Int>()
+        while (p.run.time < 60f && p.run.result == null) { if (p.run.gustSide != 0) told += p.run.gustSide; p.frame() }
+        val s = p.all<Event.GustWarn>().map { it.side }; assertTrue("$s", s.size >= 2); assertEquals(setOf(-1), s.toSet()); assertEquals(setOf(-1), told)
+    }
+    /** On 6 a quick player had all six over the first ice before it ever cracked. */
+    @Test fun theFirstCrack_comesSoonAfterTheGroan_andTheIceFallsNoEarlier() {
+        val p = icy(.7f); p.hand("camp", "floe"); assertTrue(p.until(30f) { p.all<Event.Ice>().size == 4 }); val at = p.events.filter { it.second is Event.Ice }.map { it.first }
+        assertTrue("$at", at[1] - at[0] <= 5f); assertEquals(20f, at[3] - at[0], .2f)
+    }
+
     // ---- where to begin ----
 
     /** Two reviewers and the owner did not know where to begin on 1. */
@@ -174,6 +197,29 @@ class StrangerTest {
             if (gaze) p.lookAt(p.on("camp").at) else p.at[1] = p.on("camp").at; p.frame(); assertEquals(Grab.Pull, p.grab(1)); p.frame(); assertNull(p.run.cue); p.wait(1f); assertNull(p.run.cue)
             p.look = p.away; p.slide(1, p.on("camp").at + P3(.12f, .16f, .10f)); p.release(1); p.wait(.2f); assertTrue(p.run.ropes.isEmpty()); assertEquals(CueKind.GhostHand, p.run.cue?.kind)
             assertNotNull(if (gaze) p.gaze("camp", "porch") else p.hand("camp", "porch")); assertTrue(p.until(20f) { p.trek.leg == 1 && p.allAt("porch") }); val t = p.run.time; assertTrue(p.until(tu.trekIdle + 1f) { p.run.cue?.kind == CueKind.GhostHand }); assertTrue(p.run.time - t > 2f)
+        }
+    }
+
+    /** On 7 of 2026-12-24, 18:24, the handle hung 2 degrees from the ring of the ledge it belongs to. */
+    @Test fun theBasketsHandle_standsClearOfTheRing_fromTheSeat() {
+        assumeTrue(try { Class.forName("com.jamesashley.expedition.levels.Levels"); Class.forName("com.jamesashley.expedition.terrain.Massif"); true } catch (_: ClassNotFoundException) { false }); var n = 0
+        for (l in Real.levels.filter { it.haul != null }) { val p = trek(l.placed(FOOT, 0f), Real.rock(l, Stand(FOOT, 0f, Base.Top))); val h = p.run.basket!!.handle; val t = p.on(l.haul!!.top); n++
+            for (x in listOf(-.1f, 0f, .1f)) for (y in listOf(-.1f, 0f, .1f)) { val e = p.eye + P3(x, y, 0f); val a = angle(e, (h - e).unit(), t.at); assertTrue("level ${l.id} from $x $y: $a", a > 4f) }
+            assertTrue("in the rock", p.trek.surfaces.depth(h) > .015f) }
+        assertTrue(n >= 2)
+    }
+
+    // ---- Fitz in the basket ----
+
+    /** On 7 hurt Fitz is the load. Pulled up at once, before a rope is there, he is up alone: that wins no flag, and the climb goes on as ever. */
+    @Test fun onExpedition7_FitzIsPulledUp_andWinsNoFlagAlone() {
+        for (id in listOf(7, 5)) for (early in listOf(true, false)) {
+            val p = trek(level(ledges("camp -31 9 20", "porch 29 28 12", "lip -18 41 12", "crown 3 58 4"), listOf(Leg("porch", .8f, listOf("porch")), Leg("lip", .8f, listOf("lip"), basket = true), Leg("crown", .8f, listOf("crown"))), setOf(Idea.Haul), haul = Haul("lip", "camp"), id = id))
+            val fitz = p.run.climbers[5]; assertEquals("$id", if (id == 7) ClimberState.Ride else ClimberState.Wait, fitz.state); if (id == 7) assertTrue(fitz.at.to(p.run.basket!!.at) < .03f)
+            fun haul() { repeat(12) { if (!p.trek.hoist!!.done) { p.look = p.away; p.at[1] = p.run.basket!!.handle; p.frame(); assertEquals(Grab.Hold, p.grab(1)); p.slide(1, p.at[1] + P3(0f, -.2f, 0f)); p.release(1); p.rest(1) } }; assertTrue(p.trek.hoist!!.done); p.wait(.2f) }
+            if (early) haul(); if (early && id == 7) assertEquals("lip", (fitz as Walker).ledge?.key)
+            assertNotNull(p.hand("camp", "porch")); assertTrue(p.until(30f) { p.trek.leg == 1 }); if (!early) { haul(); p.wait(1f) }; p.wait(3f); assertEquals("no flag without a rope", 1, p.trek.leg)
+            assertNotNull(p.hand("porch", "lip")); assertTrue("$id $early", p.until(30f) { p.trek.leg == 2 }); assertNotNull("$id $early to the top", p.hand("lip", "crown")); assertTrue("$id $early ${p.trek.party.all.map { "${it.state}@${it.ledge?.key}" }}", p.until(40f) { p.run.result != null }); assertEquals(6, p.run.result!!.count)
         }
     }
 

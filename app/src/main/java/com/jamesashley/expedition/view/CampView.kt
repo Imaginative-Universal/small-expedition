@@ -2,6 +2,7 @@ package com.jamesashley.expedition.view
 
 import android.util.Log
 import com.jamesashley.expedition.figure.Crew
+import com.jamesashley.expedition.figure.Perch
 import com.jamesashley.expedition.figure.sdk.Models
 import com.jamesashley.expedition.figure.sdk.OneMesh
 import com.jamesashley.expedition.kit.Kit
@@ -63,8 +64,8 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         half = Prop(meshes.keep(bake("tent half") { it.model(shed["tent_half"]) }), mat, root); delay(12)
         tentOpen = Prop(meshes.keep(bake("tent open") { it.model(shed["tent_open"]) }), mat, root); delay(12)
         lamp = Prop(meshes.keep(bake("tent lamp") { it.model(shed["lantern"]) }), mat, root); delay(12)
-        bank = Prop(meshes.keep(bake("cloud bank") { Bank.draw(it, sky, level?.id ?: 0) }), mat, root); delay(12)
-        val tone = Looks.snow(level?.id ?: 0, sky); val ru = Crew.RAFT_U; val rv = Crew.RAFT_V
+        bank = Prop(meshes.keep(bake("cloud bank") { Bank.draw(it, sky, level?.let { Looks.key(it) } ?: 0) }), mat, root); delay(12)
+        val tone = Looks.snow(level?.let { Looks.key(it) } ?: 0, sky); val ru = Crew.RAFT_U; val rv = Crew.RAFT_V
         raft = Prop(meshes.keep(bake("raft") { it.shade = false; it.reset(); it.frame(0f, 0f, 0f, 0f, 1f, 1f); Bank.lobe(it, tone, sky, 0f, 0f, ru, rv, 0f, 0.2f, 0.016f)
             for (i in 0 until 7) { val u = (i - 3) / 3.4f; Bank.lobe(it, tone, sky, u * ru, rv * (if (i % 2 == 0) 0.55f else 0.35f), 0.040f + 0.008f * (i * 0.6f % 1f), 0.026f, -0.004f, i * 0.9f, 0.026f) } }), mat, root); delay(12)
         shade = Prop(meshes.keep(bake("tent shadow") { Contact.oval(it, ru, rv, 0.040f, sky) }), meshes.keep(Contact.material()), root); delay(12)
@@ -80,13 +81,17 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
 
     /** Once a frame: [tent] where the tent is, [held] in a hand, [hot]: a pinch now would take it; [offer] where the mountain would stand; [fade] 0..1 the chapter coming in or going.
      * [palm]: the middle of the player's open palm while they ride on it: no cloud under them then; [showPalm]: where a ghost hand lies open, palm up, to show that; [settling] 0..1:
-     * how nearly the palm has been still long enough, the outline under it grows firmer with it.
+     * how nearly the palm has been still long enough, the outline under it grows firmer with it. [normal], [ahead], [right]: the way out of that palm, the way its fingers point
+     * (none: away from the player), whether it is the right one; [near]: the middle of the hand that is nearest to the waiting tent, whatever it does.
      * [placed]: where it was put down, from then on; [camp]: the camp's ledge as its level has it, to stand where it will be lifted from. */
-    fun draw(tent: P3, held: Boolean, hot: Boolean, offer: Stand?, dt: Float, fade: Float, placed: Stand? = null, camp: LedgeSpec? = null, palm: P3? = null, showPalm: P3? = null, settling: Float = 0f) {
+    fun draw(tent: P3, held: Boolean, hot: Boolean, offer: Stand?, dt: Float, fade: Float, placed: Stand? = null, camp: LedgeSpec? = null, palm: P3? = null, showPalm: P3? = null, settling: Float = 0f,
+        normal: P3 = P3.UP, ahead: P3? = null, right: Boolean = true, near: P3? = null) {
         if (meshes.gone) return
         riding = (riding + (if (palm != null) dt else if (placed == null) -dt else 0f) / 0.15f).coerceIn(0f, 1f); firm += ((if (palm != null) settling else 0f) - firm) * (dt / 0.08f).coerceAtMost(1f)
         t += dt; val k = smooth(fade); gloves?.draw()
         swell += ((if (hot && !held) 1.16f else 1f) - swell) * (dt / 0.07f).coerceAtMost(1f)
+        if (palm != null) { perch.at = palm; perch.normal = normal; perch.right = right; if (ahead != null) perch.ahead = ahead else { val dx = palm.x - ctx.eye.x; val dz = palm.z - ctx.eye.z; val l = hypot(dx, dz).coerceAtLeast(1e-3f); perch.ahead = P3(dx / l, 0f, dz / l) } }
+        aboard = if (palm != null) perch else null; crew?.near(near)
         // On a palm the tent stays folded and they stand round it, as where they waited.
         val hangs = held && palm == null
         open = (open + (if (hangs) dt else -dt) / 0.18f).coerceIn(0f, 1f)
@@ -99,11 +104,13 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         follow(offer, dt); spot(camp, size); val low = tent.y - (if (open < 0.5f) 0.014f else 0.020f) + bob; six(P3(tent.x, low, tent.z), hangs, hot && !held, if (size > 0.3f) ground else null, -1f, dt, k)
         val up = Crew.TILT * (crew?.heave ?: 0f)
         folded.put(tent.x, tent.y - 0.014f + bob + 0.068f * sin(up), tent.z, if (open < 0.5f) (1f - 0.3f * open) * swell * BIG * k else 0f, if (up > 0f) tilted(atan2(ctx.eye.x - tent.x, ctx.eye.z - tent.z), -up) else face)
+        // The crew rolls it along the hand it lies on.
+        crew?.let { c -> if (c.pack > 0f) folded.put(c.packX, c.packY, c.packZ, c.packBig * k, yawQuat(c.packTurn)) }
         raft.put(tent.x, low, tent.z, under() * k, face)
         shade?.put(tent.x, low - UNDER, tent.z, under() * k, face)
         half.put(tent.x, tent.y - 0.020f, tent.z, if (open >= 0.5f) (0.7f + 0.3f * open) * BIG * k else 0f, face)
         lines.begin(); val pen = lines.pen; pen.reset(); pen.eye(ctx.eye); pen.shade = false
-        if (!held) call(pen, tent, bob, hot, k)
+        if (!held && (hot || shows <= 0f)) call(pen, tent.x, tent.y + bob, tent.z, hot, k); pen.reset()
         ghost(pen, showPalm, dt, k); pen.reset()
         if (size > 0.01f) {
             if (on != Base.Cloud) foot(pen, k, on == Base.Wall)
@@ -114,14 +121,17 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     }
 
     /** How far the cloud under them has gone, for they ride on the player's palm, 0..1; how firm the outline is under it. */
+    private val perch = Perch(); private var aboard: Perch? = null
     private var riding = 0f; private var firm = 0f
     /** How much of their cloud is there. */
     private fun under() = smooth(crew?.raft ?: 0f) * (1f - smooth(riding))
-    /** The hand that shows how: it lies open before them, palm up, slides in under them, and goes; then once more. */
+    /** The hand that shows how: it comes up from below and stays, open, palm up, under them and a little nearer, where their cloud hides none of it; the ring closes on it. Then once more. */
     private fun ghost(pen: Pen, at: P3?, dt: Float, k: Float) {
         shows = (shows + (if (at != null) dt / 0.3f else -dt / 0.15f)).coerceIn(0f, 1f); if (at != null) { gx = at.x; gy = at.y; gz = at.z } else if (shows <= 0f) { beat = 0f; return }
-        beat += dt; val c = beat % SHOW; val come = smooth((c - 0.8f) / 1.0f); val s = smooth(shows) * smooth(c / 0.3f) * (1f - smooth((c - SHOW + 0.4f) / 0.3f)) * k; if (s < 0.02f) return
-        val a = atan2(ctx.eye.x - gx, ctx.eye.z - gz); val out = 0.15f * (1f - come); pen.frame(gx + sin(a) * out, gy - 0.02f * (1f - come), gz + cos(a) * out, sin(a), cos(a), 0.001f * s); pen.shade = true; Mitts.open(pen); pen.shade = false
+        beat += dt; val c = beat % SHOW; val s = smooth(shows) * smooth(c / 0.3f) * (1f - smooth((c - SHOW + 0.3f) / 0.3f)) * k; if (s < 0.02f) return
+        val a = atan2(ctx.eye.x - gx, ctx.eye.z - gz); val low = 0.050f + 0.10f * (1f - smooth(c / 0.9f)); val x = gx + sin(a) * NEARER; val z = gz + cos(a) * NEARER; val y = gy - low
+        pen.frame(x, y, z, sin(a), cos(a), 0.001f * s); Mitts.open(pen); pen.reset(); pen.shade = false
+        if (c > 0.8f) call(pen, x, y + 0.02f, z, false, s)
     }
     private var gloves: Gloves? = null
     private var shows = 0f; private var beat = 0f; private var gx = 0f; private var gy = 0f; private var gz = 0f
@@ -167,7 +177,7 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         val c = crew ?: return; val d = people ?: return; val e = ctx.eye
         // Put down, they wait outside until it comes, looking up at where the summit will be, and leap into the tent then (figure/Crew.kt).
         if (abs(there.x - x) + abs(there.y - y - LOOK) + abs(there.z - z) > 0.001f) there = P3(x, y + LOOK, z)
-        c.step(dt, tent, held, hot, spot, groundTurn, down, e.x, e.y, e.z, k, if (last == null) Float.NaN else if (left > 0f) left else -1f, there)
+        c.step(dt, tent, held, hot, spot, groundTurn, down, e.x, e.y, e.z, k, if (last == null) Float.NaN else if (left > 0f) left else -1f, there, if (down < 0f) aboard else null)
         if (send) { d.begin(e); for (f in c.figures) if (f.visible) { f.tintR = tint[0]; f.tintG = tint[1]; f.tintB = tint[2]; d.add(f) }; d.end() }
         heard?.invoke(dt, c, held, down)
     }
@@ -175,10 +185,14 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     private var there = P3.ZERO
 
     /** Seconds since it was put down, and where from. */
+    private var rollX = 0f; private var rollY = 0f; private var rollZ = 0f; private var rollBig = BIG; private var rollTurn = 0f
     private var down = 0f; private var fromX = 0f; private var fromY = 0f; private var fromZ = 0f
     /** Down, open, and then a little life for as long as it takes: the cloth breathes, now and then a gust shakes it and throws up snow. */
     private fun stand(tent: P3, s: Stand, camp: LedgeSpec?, dt: Float, k: Float) {
-        if (down == 0f) { fromX = tent.x; fromY = tent.y - 0.014f; fromZ = tent.z }
+        if (down == 0f) { fromX = tent.x; fromY = tent.y - 0.014f; fromZ = tent.z
+            // It leaves from just where it was drawn last: from a palm as small and turned as it lay there (the crew forgets that in [six], further down).
+            val p = crew; val lay = p != null && p.pack > 0f
+            rollX = if (lay) p!!.packX else fromX; rollY = if (lay) p!!.packY else fromY; rollZ = if (lay) p!!.packZ else fromZ; rollBig = if (lay) p!!.packBig else BIG; rollTurn = if (lay) p!!.packTurn else atan2(ctx.eye.x - tent.x, ctx.eye.z - tent.z) }
         val before = down; down += dt; follow(s, dt)
         val c = cos(s.yaw); val n = sin(s.yaw); val turn = s.yaw + if (camp != null) atan2(camp.out.x, camp.out.z) else 0f; val tc = cos(turn); val tn = sin(turn)
         val mx = camp?.at?.x ?: -0.30f; val mz = camp?.at?.z ?: 0.19f; val u = PeakView.TENT_U; val v = PeakView.TENT_V
@@ -192,7 +206,8 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         if (here > 0.02f && lands < 0.02f) shade?.put(fromX, fromY - UNDER, fromZ, here, yawQuat(atan2(ctx.eye.x - fromX, ctx.eye.z - fromZ))) else if (lands > 0f) shade?.put(gx, ay, gz, 0.48f * lands * k, yawQuat(turn)) else shade?.hide()
         val face = yawQuat(turn); raft.put(fromX, fromY, fromZ, under(), yawQuat(atan2(ctx.eye.x - fromX, ctx.eye.z - fromZ)))
         ground = P3(gx, ay, gz); groundTurn = turn; six(P3(x, y, z), false, false, ground, down, dt, k)
-        folded.put(x, y, z, if (down < HOP) (BIG + (1f - BIG) * h) * k else 0f, face)
+        var round = (turn - rollTurn) % TAU; if (round > PI) round -= TAU else if (round < -PI) round += TAU
+        folded.put(rollX + (gx - rollX) * h, rollY + (ay - rollY) * h + 0.05f * sin(PI.toFloat() * h), rollZ + (gz - rollZ) * h, if (down < HOP) (rollBig + (1f - rollBig) * h) * k else 0f, yawQuat(rollTurn + round * h))
         half.put(gx, ay, gz, if (down >= HOP && down < UP) (0.75f + 0.25f * smooth((down - HOP) / (UP - HOP))) * k else 0f, face)
         if (down >= UP) {
             val pop = 0.85f + 0.15f * Rise.pop((down - UP) / 0.35f, 0.5f); val breath = 0.012f * sin(down * 2.4f) + 0.022f * gust * sin(down * 31f)
@@ -228,8 +243,8 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     }
 
     /** "Take this": a snow ring with an ink edge closes on the tent; yellow and still when a pinch would take it. */
-    private fun call(pen: Pen, a: P3, bob: Float, hot: Boolean, k: Float) {
-        pen.face(ctx.eye, a.x, a.y + bob, a.z); pen.shift(0f, 0f, -0.03f)
+    private fun call(pen: Pen, x: Float, y: Float, z: Float, hot: Boolean, k: Float) {
+        pen.face(ctx.eye, x, y, z); pen.shift(0f, 0f, -0.03f)
         val u = (t / 1.3f) % 1f; val r = (if (hot) 0.075f else 0.115f - 0.040f * smooth(u)) * k; val w = (if (hot) 0.006f else 0.0045f * sin(PI.toFloat() * u)) * k
         pen.paint(if (hot) Paint.YELLOW else Paint.SNOW); pen.band(0f, 0f, 0f, r - w, r, 28); pen.paint(Paint.INK); pen.band(0f, 0f, 0f, r, r + w * 0.45f, 28)
     }
@@ -299,7 +314,7 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     fun dispose() { val first = !meshes.gone; meshes.close(root); if (first) people?.close(); people = null; crew = null }
 
     private companion object {
-        /** Once up and down of the hand that shows how, seconds. */ const val SHOW = 3.2f
+        /** Once up of the hand that shows how and its stay, seconds; how much nearer than the tent it lies, metres. */ const val SHOW = 4.2f; const val NEARER = 0.075f
         /** The waiting cloud's shadow lies this far under it, metres. */ const val UNDER = 0.028f
         const val CAP = 800; const val PEOPLE = 2800; const val OFFER = 0.72f; const val BIG = 1.55f; const val GONE = 2.6f
         /** Put down: when it has landed, and when the poles are up, seconds. */

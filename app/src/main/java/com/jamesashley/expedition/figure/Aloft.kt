@@ -118,7 +118,7 @@ internal class Aloft {
         var gx = 0f; var gy = 0f; var gz = 0f
         if (own) { val m = 0.001f * big; gx = at.x + (u[0] * a + v[0] * b) * m - bx; gy = at.y + (u[1] * a + v[1] * b) * m - c.at.y; gz = at.z + (u[2] * a + v[2] * b) * m - bz }
         val dx = gx - offX[k]; val dy = gy - offY[k]; val dz = gz - offZ[k]; val l = sqrt(dx * dx + dy * dy + dz * dz); var there = true
-        if (l > 1e-5f) { val m = min(1f, pace * dt / l); offX[k] += dx * m; offY[k] += dy * m; offZ[k] += dz * m; if (m < 1f) walked[k] += l * m / big; there = l * (1f - m) < 0.004f }
+        if (l > 1e-5f) { val m = min(1f, pace * dt / l); offX[k] += dx * m; offY[k] += dy * m; offZ[k] += dz * m; if (m < 1f) walked[k] += l * m; there = l * (1f - m) < 0.004f }
         faceX[k] = d[0]; faceZ[k] = d[2]
         when {
             // Out over the little finger, but so that the face is seen; or at each other, or at the thumb.

@@ -25,6 +25,8 @@ class Mountain(private val the: TheGame, val which: String, val stand: Stand) {
     private val root = Entity()
     lateinit var run: Trek; private set
     lateinit var view: PeakView; private set
+    /** The triangles that are drawn of the rock, in its own frame: the panels are placed by them. */
+    lateinit var drawn: FloatArray; private set
     private var gone = false
     private lateinit var again: () -> Trek
 
@@ -36,8 +38,9 @@ class Mountain(private val the: TheGame, val which: String, val stand: Stand) {
         // What is drawn on a cloud or a wall is cut when first asked for: not on the main thread.
         withContext(Dispatchers.Default) { rock.mesh(stand.on) }
         // On a real table the snow of the foot spills over its edge. Whatever goes wrong there, the mountain stands as it was built.
+        var table: com.jamesashley.expedition.terrain.Tabletop? = null
         val standing = if (stand.on != Base.Top) null else withContext(Dispatchers.Default) {
-            try { val a = System.nanoTime(); val top = the.surfaces.tabletop(stand); rock.standing(top).also { Log.i(Kit.TAG, "mountain: ${if (top == null) "no edge known" else "the table's edge"}, %.0f ms".format((System.nanoTime() - a) / 1e6)) } }
+            try { val a = System.nanoTime(); val top = the.surfaces.tabletop(stand); table = top; rock.standing(top).also { Log.i(Kit.TAG, "mountain: ${if (top == null) "no edge known" else "the table's edge"}, %.0f ms".format((System.nanoTime() - a) / 1e6)) } }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { Log.w(Kit.TAG, "mountain: no snow over the edge, drawn as built", e); null }
         }
@@ -47,7 +50,8 @@ class Mountain(private val the: TheGame, val which: String, val stand: Stand) {
         again = { Trek(level, placed, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), startLeg = leg) }
         run = again()
         view = PeakView(ctx, root); view.quick = quick
-        view.build(run, rock, stand, standing)
+        view.build(run, rock, stand, standing, table)
+        drawn = (standing?.mesh ?: rock.mesh(stand.on)).pos
         Log.i(Kit.TAG, "mountain: expedition $id ready ${Place.said(stand)}, from leg $leg, eye %.2f %.2f %.2f, room from ${the.surfaces.source}, waited %.0f ms for the rock, %.0f ms in all".format(e.x, e.y, e.z, waited, (System.nanoTime() - t0) / 1e6))
     }
 

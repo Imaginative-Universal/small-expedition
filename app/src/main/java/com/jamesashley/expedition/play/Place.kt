@@ -5,13 +5,14 @@ import com.jamesashley.expedition.TheGame
 import com.jamesashley.expedition.kit.Chapter
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.sim.Base
+import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Stand
 import com.jamesashley.expedition.view.CampView
 import com.pico.spatial.core.ecs.Entity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** The folded tent in front of the player: carried to a real surface and let go, it says where the mountain stands. */
+/** The six and their folded tent in front of the player: carried to a real surface, on the open hand or by a pinch, they say where the mountain stands. */
 class Place(private val the: TheGame) : Chapter() {
     override val name get() = "place"
     private lateinit var placer: CampPlacer
@@ -38,7 +39,9 @@ class Place(private val the: TheGame) : Chapter() {
 
     override fun update(dt: Float) {
         placer.update(dt)
-        view.draw(placer.tent, placer.held, placer.hot, placer.offer, dt, game.fade, placed = placer.placed, camp = the.trip.level.camp)
+        view.draw(placer.tent, placer.held, placer.hot, placer.offer, dt, game.fade, placed = placer.placed, camp = the.trip.level.camp,
+            palm = placer.palm?.at, showPalm = placer.showPalm, settling = placer.settling,
+            normal = placer.palm?.normal ?: P3.UP, ahead = placer.palm?.ahead, right = placer.palm?.hand != 0, near = near())
         the.sounds.title(dt)
         if (!walled && placer.offer?.on == Base.Wall) {
             // A wall wants a rock of its own, up to a second's work: begun as soon as one is aimed at.
@@ -58,6 +61,9 @@ class Place(private val the: TheGame) : Chapter() {
             }
         }
     }
+
+    /** The hand nearest the waiting tent: they call it over. */
+    private fun near(): P3? { var best: P3? = null; for (p in ctx.poses) if (p.tracked) { val at = P3(p.palm.x, p.palm.y, p.palm.z); if (best == null || at.to(placer.tent) < best.to(placer.tent)) best = at }; return best }
 
     override fun dispose() { if (::view.isInitialized) { if (rising) the.between.take(view) else view.dispose() }; ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
 

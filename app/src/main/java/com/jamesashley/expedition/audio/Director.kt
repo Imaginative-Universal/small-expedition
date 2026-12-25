@@ -114,7 +114,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         val hanging = run.result == null && calls(run)
         val wasted = ticks(run, dt)
         air(dt, run.daylight, run.gust.stage == GustStage.None)
-        if (show != null) { idle(run, show, dt, hanging || wasted); scene(run, show)
+        if (show != null) { offer(run, show, hanging); idle(run, show, dt, hanging || wasted); scene(run, show)
             taleside.step(dt, show, hanging || clock < stillTill || clock < barsTill)
             palmside.step(dt, show, hanging || wasted || run.gust.stage != GustStage.None || clock < stillTill || clock < barsTill || idleStream != 0) }
         if (upAt > 0f && clock >= upAt) { upAt = 0f; if (found == 0 && run.result != null) music.strike(Piece.UP, UP_AT) }
@@ -171,7 +171,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         ridge.feed(dt, 0f, glide = 0.5f)
         mood.title(); scene = Scene.Title
         if (!titled) { titled = true; music.strike(null, 0f); music.cue(0f) }
-        music.feed(mood.gains, Mix.music)
+        music.feed(mood.gains, Mix.music * (1f - HOLDS * tentside.hush))
     }
 
     /** The climb ends or the scene goes: loops stop. The music goes on into whatever comes next, and stops by itself if nothing does. */
@@ -184,7 +184,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     }
 
     private fun begin(run: Run) {
-        seen = run; clock = 0f; cry = 0f; baseYaw = 0f; whirling = false; whirled = 0f; stillTill = 0f; barsTill = 0f; upAt = 0f; whistleIn = WHISTLE_FIRST; strained = null; met = true; palmside.reset(); taleside.reset()
+        seen = run; clock = 0f; cry = 0f; offers = false; offerAt = 0f; offered = 0; baseYaw = 0f; whirling = false; whirled = 0f; stillTill = 0f; barsTill = 0f; upAt = 0f; whistleIn = WHISTLE_FIRST; strained = null; met = true; palmside.reset(); taleside.reset()
         rising = emit(Snd.RISE, Snd.RISE.level, 0f, 1f); risen = false
         pulling = false; wasTaut = false; speed = 0f; creakIn = 0f; stepIn = 0f
         trodden.fill(0f); roped.fill(false); callAt.fill(0f); was.fill(null); from.fill(null); greeted.fill(false)
@@ -291,6 +291,17 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         val legs = run.level?.legs ?: return false; if (run.leg < 1 || legs.getOrNull(run.leg)?.sky != Sky.Dawn) return false
         for (i in run.leg - 1 downTo 0) legs[i].sky?.let { return it == Sky.Storm }
         return run.level?.sky == Sky.Storm
+    }
+
+    /** Ada holds the first rope's end up: she calls the moment it is there, the band steps back for her and nobody else talks. Not taken, she calls again, later each time. */
+    private var offers = false; private var offerAt = 0f; private var offered = 0
+    private fun offer(run: Run, show: Show, trouble: Boolean) {
+        val now = show.offers && run.pull == null && run.result == null
+        if (now && !offers && clock > offerAt) { offered = 0; offerAt = clock }
+        offers = now; if (!now || trouble || clock < offerAt) return
+        val p = run.climbers.getOrNull(0)?.at ?: return
+        if (play(Snd.HERE, p) != 0) { duck(0.35f, 1.3f); idleAt = maxOf(idleAt, clock + IDLE_GAP); worryAt = maxOf(worryAt, clock + 1.5f) }
+        offered++; offerAt = clock + 5f + 3f * offered
     }
 
     /** The summit's scene has its own few bars, and the theme after them; without any of its own the theme begins with it. */
@@ -727,6 +738,8 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         const val CARD_WAITS = 3f
         const val CARD_THEME = 1.2f
         const val NEVER = 9999f
+        /** How far the music stands back while the six hold their breath on the player's hand. */
+        const val HOLDS = 0.65f
         /** Hob's whistle: seconds until the first, between two; how loud in the first expedition against the last; where he is found. */
         const val WHISTLE_FIRST = 14f
         const val WHISTLE_GAP = 38f

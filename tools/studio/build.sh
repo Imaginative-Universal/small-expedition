@@ -18,7 +18,7 @@ while n=$(others); [ -n "$n" ] && [ "$n" != "0" ]; do
 WAIT=$(( $(date +%s) - W0 ))
 pwsh -NoProfile -File tools/gradle/unsuspend.ps1 -Seconds 600 >/dev/null 2>&1 & UN=$!
 T0=$(date +%s); mkdir -p build
-JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" ./gradlew.bat --no-daemon --no-watch-fs "-Pkotlin.compiler.execution.strategy=in-process" $TASKS > build/last-gradle.log 2>&1; RC=$?
+JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" ./gradlew.bat --no-daemon --no-watch-fs --configuration-cache --configuration-cache-problems=warn "-Pkotlin.compiler.execution.strategy=in-process" $TASKS > build/last-gradle.log 2>&1; RC=$?
 kill $UN 2>/dev/null
 R=OK; [ $RC -ne 0 ] && R=FAILED
 echo "- $(date +%H:%M) Gradle $TASKS: $R, $(( $(date +%s) - T0 )) s (waited $WAIT s for other builds) - $WHY" >> $LOG

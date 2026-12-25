@@ -241,7 +241,7 @@ class DirectorTest {
         book.turn(); wait(4f); run.gust = Gust(GustStage.Warn, 0f, 1, 0f); h.mode(OnHand.Hold); wait(1f); assertEquals("the wind comes first", null, book[Snd.OH])
     }
 
-    private class Tent : Camp { override var lift = -1f; override var held = false; override var down = -1f; var seen = true; override fun at(who: Int) = if (seen) P3(0.1f * who - 0.3f, 0f, -0.5f) else null }
+    private class Tent : Camp { override var lift = -1f; override var held = false; override var down = -1f; override var aboard = false; override var clings = false; override var calls = -1f; override var settling = 0f; var seen = true; override fun at(who: Int) = if (seen) P3(0.1f * who - 0.3f, 0f, -0.5f) else null }
 
     /** The first voices of the game: they greet, Bram strains and it flops; carried they whoop; put down, all six cheer and go in. */
     @Test fun the_six_at_the_folded_tent_are_heard() {
@@ -252,6 +252,41 @@ class DirectorTest {
         wait(18f); book.turn(); c.held = true; wait(1.5f); assertNotNull(book[Snd.GRAB]); assertNotNull(book[Word.WHOOP.by(3)]); assertNotNull(book[Word.WORRY.by(4)])
         book.turn(); c.held = false; c.down = 0f; wait(3f); assertTrue("all who have not just called", (0..5).count { book[Word.JOY.by(it)] != null } >= 5); assertEquals(2, book.all.count { it.sound === Snd.KNOCK })
         book.turn(); wait(5f); assertEquals("in the tent", emptySet<String>(), book.names - Snd.BELL.label)
+    }
+
+    /** The open hand: they call it over, land on it one by one, squeal when it goes too fast, hold their breath and the music with them, hop off, and the poles go up. */
+    @Test fun the_six_ride_on_the_open_hand() {
+        val band = Desk(); val b = Book(); val d = Director(b, Head, band) {}; val c = Tent(); fun wait(seconds: Float) { repeat((seconds * 60).toInt()) { if (c.calls >= 0f) c.calls += DT; if (c.down >= 0f) c.down += DT; if (c.settling > 0f) c.settling = (c.settling + DT / 0.5f).coerceAtMost(1f); d.title(DT); d.camp(DT, c, false) } }
+        wait(3f); b.turn(); c.calls = 0f; wait(3.5f); assertNotNull(b[Snd.HITHER]); assertNotNull(b[Word.HELLO.by(1)]); assertEquals("they do not go on and on", 1, b.all.count { it.sound === Snd.HITHER })
+        c.calls = -1f; b.turn(); c.aboard = true; wait(2f); assertEquals(6, b.all.count { it.sound.of === Snd.SKIN }); assertEquals("nothing is grabbed, no wood", null, b[Snd.KNOCK] ?: b[Snd.GRAB]); assertNotNull(b[Word.JOY.by(3)])
+        b.turn(); wait(1.5f); assertTrue("somebody giggles", b[Snd.GIGGLE] != null || b[Snd.TITTER] != null); b.turn(); c.clings = true; wait(0.5f); assertNotNull(b[Snd.OH]); c.clings = false; wait(0.6f); assertTrue(b[Snd.GIGGLE] != null || b[Snd.TITTER] != null)
+        val loud = band.level; b.turn(); c.settling = 0.1f; wait(0.4f); assertNotNull(b[Snd.BREATH]); assertTrue("the music waits too", band.level < 0.5f * loud); assertEquals("not a word", setOf(Snd.BREATH.label), b.names - Snd.BELL.label)
+        c.settling = 0f; wait(0.2f); assertNotNull("not yet", b[Snd.PHEW]); assertEquals(loud, band.level, 0.01f); c.settling = 0.1f; wait(0.5f)
+        b.turn(); c.settling = 0f; c.aboard = false; c.down = 0f; wait(3f); assertEquals("six on, six off", 12, b.all.count { it.sound.of === Snd.SKIN }); assertTrue(b.all.count { it.sound.of === Snd.STEP } >= 6); assertNotNull(b[Snd.POLES]); assertNotNull(b[Snd.CANVAS]); assertEquals(null, b[Snd.PHEW]); assertEquals(loud, band.level, 0.01f)
+    }
+
+    /** A hand that comes fast does not cost them their landing. */
+    @Test fun all_six_land_on_a_hurried_hand() {
+        val b = Book(); val d = Director(b, Head, Still) {}; val c = Tent(); c.aboard = true; c.clings = true; repeat(60) { d.title(DT); d.camp(DT, c, false) }
+        assertEquals(6, b.all.count { it.sound.of === Snd.SKIN }); assertNotNull(b[Snd.OH])
+    }
+
+    /** The rope's end is up: Ada calls at once and over a quieter band, again after a while, never on and on, and not once it is taken. */
+    @Test fun ada_calls_for_the_rope() {
+        val band = Desk(); val b = Book(); val d = Director(b, Head, band) {}; val r = Fake(); r.time = 1f; val s = Teller(); fun step(x: Float) = repeat((x * 60).toInt()) { d.climb(r, emptyList(), DT, s) }
+        step(2.5f); val loud = band.level; assertEquals(null, b[Snd.HERE]); s.offers = true; step(0.1f); assertNotNull(b[Snd.HERE]); assertTrue(band.level < 0.5f * loud)
+        step(5f); assertEquals(1, b.all.count { it.sound === Snd.HERE }); step(35f); assertTrue(b.all.count { it.sound === Snd.HERE } in 3..4); s.offers = false; b.turn(); step(20f); assertEquals(null, b[Snd.HERE])
+        val top = SOUNDS.filter { it is Snd && it.seam == 0f && it.priority >= 5 }; assertTrue(Snd.HERE in top)
+    }
+
+    /** What the log says is what was played, and it does not say it sixty times a second. */
+    @Test fun the_log_tells_every_sound() {
+        val b = Book(); var ms = 0L; val said = ArrayList<String>(); val w = Wire(b, { ms }) { said += it }
+        val id = w.play(Snd.BED, 0.1f, -0.25f, 1f, 0, true, 5); assertEquals("mix: + $id bed 0.1000 -0.250 1.000 1 5", said.single()); said.clear()
+        repeat(60) { ms += 16; w.volume(id, 0.1f + 0.01f * it, 0f); w.rate(id, 1f) }; assertTrue("${said.size}", said.size in 5..11); assertTrue(said.all { it.startsWith("mix: = $id ") })
+        said.clear(); w.volume(id, 0f, 0f); w.stop(id); w.stop(id); assertEquals(listOf("mix: = $id 0.0000 0.000 1.000", "mix: - $id"), said)
+        val m = Desk(); said.clear(); val p = WiredPlayer(m) { said += it }; val g = FloatArray(Part.values().size) { 0.5f }; repeat(9) { p.feed(g, 0.4f) }; p.strike(null, 0f); p.strike(Piece.UP, 1.35f); p.cue(2f, 0.5f)
+        assertEquals(listOf("mix: feed 0.400" + " 0.500".repeat(g.size), "mix: strike none 0.000", "mix: strike UP 1.350", "mix: cue 2.000 0.500"), said)
     }
 
     @Test fun hob_whistles_nearer_with_each_expedition_until_he_is_found() {
@@ -324,7 +359,7 @@ class DirectorTest {
         repeat(40) { go(0.2f, Event.Grabbed(P3.ZERO, Target.Rope)) }; val g = book.takes.filter { it.of === Snd.GRAB }; assertEquals(40, g.size); assertEquals(3, g.toSet().size); assertTrue(g.zipWithNext().all { (a, b) -> a !== b })
     }
 
-    private class Teller : Show { override val scene = 0; override val sceneT = 0f; override fun idle(who: Int): Idle? = null; override fun idleT(who: Int) = 0f; val tales = HashMap<Int, Tale>(); var t = 0f; override fun tale(who: Int) = tales[who]; override fun taleT(who: Int) = t; override var capFlies = false; override var capOn = -1; override var guestAt: P3? = null; override var spotted = 99f; override var alone = -1f }
+    private class Teller : Show { override val scene = 0; override var offers = false; override val sceneT = 0f; override fun idle(who: Int): Idle? = null; override fun idleT(who: Int) = 0f; val tales = HashMap<Int, Tale>(); var t = 0f; override fun tale(who: Int) = tales[who]; override fun taleT(who: Int) = t; override var capFlies = false; override var capOn = -1; override var guestAt: P3? = null; override var spotted = 99f; override var alone = -1f }
 
     /** One note when it is seen, two when it waves; not oftener than all else, and not while somebody hangs. */
     @Test fun somebody_is_at_the_tent() {
@@ -346,7 +381,7 @@ class DirectorTest {
         for (x in Tale.values()) {
             val b = Book(); val d = Director(b, Head, Still) {}; val r = Fake(); val s = Teller(); fun step(seconds: Float) = repeat((seconds * 60).toInt()) { d.climb(r, emptyList(), DT, s); s.t += DT }
             step(1f); b.turn(); s.t = 0f; for (i in if (x.beats[0].one) 0..5 else 2..2) s.tales[i] = x; val first = x.beats[0]; step((first.at - 0.03f).coerceAtLeast(0f)); val own = { p: Played -> x.beats.any { it.snd === p.sound || it.word?.by(if (it.one) 0 else 2) === p.sound } }; if (first.at > 0.04f) assertEquals("$x too early", 0, b.all.count(own))
-            step(4f); assertEquals("$x", x.beats.size, b.all.count(own))
+            step(maxOf(4f, x.beats.last().at + 1f)); assertEquals("$x", x.beats.size, b.all.count(own))
         }
         val s = Teller(); fun step() { repeat(60) { director.climb(run, emptyList(), DT, s) } }; s.capOn = 1; step(); assertEquals(null, book[Snd.FLIT]); s.capFlies = true; step(); assertNotNull(book[Snd.FLIT]); s.capFlies = false; s.capOn = 4; step(); assertNotNull(book[Snd.PAT]); assertNotNull(book[Word.THANKS.by(4)])
         s.tales[1] = Tale.Heft; s.t = 0f; run.soul(3).state = ClimberState.Dangle; repeat(180) { director.climb(run, emptyList(), DT, s); s.t += DT }; assertEquals("who hangs comes first", null, book[Snd.HEAVE])

@@ -242,6 +242,40 @@ internal enum class Snd(
     GIGGLE(0.95f, 0.14f, gapMs = 1000, make = {
         for ((p, y) in listOf(3 to "i 7 5 .07|_ 0 0 .05|i 6 4 .07|_ 0 0 .05|i 7 5 .07|_ 0 0 .06|i 4 2 .07|_ 0 0 .06|i 2 0 .12", 2 to "_ 0 0 .16|e 7 5 .08|_ 0 0 .06|e 6 4 .08|_ 0 0 .07|e 4 2 .08|_ 0 0 .07|e 2 -1 .13")) utter(FOLK[p], y.split("|").map { Syllable(it) })
     }),
+    // The first minute: the six and the player's open hand (Tentside).
+    /** "Over here!", three of them, across each other. */
+    HITHER(1.05f, 0.23f, gapMs = 2000, priority = 3, make = {
+        for ((p, y) in listOf(3 to "i 2 8 .11|_ 0 0 .05|i 5 10 .20|_ 0 0 .16|i 4 9 .11|_ 0 0 .04|i 7 11 .22", 2 to "_ 0 0 .17|e-i 1 7 .16|_ 0 0 .06|a-i 5 9 .30", 5 to "_ 0 0 .40|o 0 7 .15|_ 0 0 .05|o-a 5 9 .32")) utter(FOLK[p], y.split("|").map { Syllable(it) })
+    }),
+    /** A boot of nothing at all on a warm palm: flesh gives, and does not ring. */
+    SKIN(0.16f, 0.24f, gapMs = 25, priority = 2, wobble = 0.12f, make = { bend(0f, 0.12f * near(0.1f), 172f, 96f, 0.75f) { x -> (1f - x) * (1f - x) * (if (x < 0.06f) x / 0.06f else 1f) }; noise(0f, 0.045f, 0.32f, 140f, 720f) { x -> (1f - x) * (1f - x) } }),
+    /** Two more who should not laugh now, and do. */
+    TITTER(0.85f, 0.13f, gapMs = 1000, make = {
+        for ((p, y) in listOf(5 to "o 7 9 .06|_ 0 0 .06|o 5 7 .06|_ 0 0 .05|o 7 9 .06|_ 0 0 .07|o 4 5 .07|_ 0 0 .06|o 2 0 .14", 4 to "_ 0 0 .22|u 5 7 .07|_ 0 0 .07|u 3 5 .07|_ 0 0 .06|u 5 3 .08|_ 0 0 .06|u 1 -2 .15")) utter(FOLK[p], y.split("|").map { Syllable(it) })
+    }),
+    /** Six breaths drawn in, and kept. */
+    BREATH(0.50f, 0.17f, gapMs = 800, priority = 3, make = {
+        noise(0f, 0.46f, 0.7f, 900f, 3000f) { x -> x * sqrt(x) * (if (x > 0.9f) (1f - x) / 0.1f else 1f) }; noise(0.05f, 0.40f, 0.4f, 1800f, 5200f) { x -> x * x * (if (x > 0.88f) (1f - x) / 0.12f else 1f) }
+        bend(0.06f, 0.38f, 500f, 900f, 0.07f) { x -> x * (1f - x) * 4f }
+    }),
+    /** The poles go into one another, piece by piece, and stand. */
+    POLES(0.55f, 0.24f, make = { for ((i, t) in floatArrayOf(0f, 0.085f, 0.16f, 0.225f).withIndex()) { wood(t, 560f + 95f * i, 0.45f + 0.08f * i); tone(t, 300f + 40f * i, 0.2f, 0.02f) }; wood(0.33f, 392f, 0.9f); tone(0.33f, 196f, 0.4f, 0.05f, 0.003f) }),
+    /** The cloth fills and is taut. */
+    CANVAS(0.45f, 0.26f, make = { noise(0f, 0.10f, 0.5f, 300f, 2400f) { x -> x * x }; noise(0.09f, 0.26f, 0.9f, 160f, 1700f) { x -> (1f - x) * (1f - x) * (1f - x) }; tone(0.09f, 118f, 0.8f, 0.06f, 0.004f) }),
+
+    /** "Here! Here! Take it!" Ada, on Bram's shoulders, with the rope's end over her head: the one call of the first minute that nobody may miss. */
+    HERE(1.12f, 0.36f, gapMs = 2000, priority = 5, wobble = 0.02f, make = { utter(FOLK[0], "i 7 12 .15|_ 0 0 .07|i 7 12 .15|_ 0 0 .08|e-a 9 16 .22|a-i 16 12 .34".split("|").map { Syllable(it) }) }),
+
+    // 7: Fitz and the lantern.
+    /** It goes over, and round, and round, and lies. */
+    CLATTER(1.05f, 0.22f, gapMs = 1000, priority = 3, make = {
+        val hz = floatArrayOf(1480f, 1130f, 1720f, 1290f, 1560f, 1210f, 1430f); var t = 0f
+        for (i in hz.indices) { val k = 1f - 0.12f * i; brass(t, hz[i], 0.5f * k, 0.05f); wood(t, 420f + 70f * (i % 3), 0.5f * k); t += 0.17f - 0.012f * i }
+        noise(0f, 0.09f, 0.4f, 300f, 2600f) { x -> (1f - x) * (1f - x) }
+    }),
+    /** "Oh." Fitz, to a lantern. */
+    MIFFED(0.55f, 0.24f, gapMs = 1000, priority = 3, make = { utter(FOLK[5], "o 3 9 .12|o 9 6 .08|o 6 -3 .32".split("|").map { Syllable(it) }) }),
+
     /** Somebody else. */
     SHY(0.24f, 0.10f, gapMs = 1000, wobble = 0.03f, make = { utter(SOMEBODY, listOf(Syllable("u 1 3 .20"))) }),
     SHY_WAVES(0.72f, 0.11f, gapMs = 1000, wobble = 0.03f, make = { utter(SOMEBODY, "m-u 3 3 .20|_ 0 0 .05|u 0 0 .42".split("|").map { Syllable(it) }) }),
@@ -291,7 +325,7 @@ internal enum class Snd(
     override fun render(): FloatArray = take(0)
     /** The [n]th take: from 1 on every layer is struck a little differently. */
     fun take(n: Int): FloatArray = Tape(seconds + seam, name.hashCode() + n, if (n == 0) 0f else 1f).also(make).close(seam, peak)
-    override val rest get() = when (this) { HORN, FLIT, OH, STAMP, PHEW, CHATTER, GIGGLE, SHY, SHY_WAVES -> REST; else -> 0f }
+    override val rest get() = when (this) { HORN, FLIT, OH, STAMP, PHEW, CHATTER, GIGGLE, TITTER, CLATTER, MIFFED, SHY, SHY_WAVES -> REST; else -> 0f }
 
     override val label = name.lowercase()
 }

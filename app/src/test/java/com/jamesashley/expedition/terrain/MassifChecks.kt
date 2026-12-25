@@ -56,7 +56,7 @@ abstract class MassifChecks(private val all: List<Massif>, private val long: Boo
         }
     }
 
-    /** Nothing beside the cloud or the foot: every piece of either mesh reaches into the rest. */
+    /** Nothing beside the cloud or the foot: every piece of either mesh reaches into the rest. But for the stones and scraps beyond the snow's edge: they lie on the table itself, small, low, and at most 9 cm out. */
     @Test fun test_nothing_floats() = each { m ->
         for (q in listOfNotNull(m.mesh, m.cloud, if (long) m.wall else null)) {
             val ids = HashMap<P3, Int>(); val at = ArrayList<P3>(); val id = IntArray(q.count * 3) { val p = P3(q.pos[it * 3], q.pos[it * 3 + 1], q.pos[it * 3 + 2]); ids.getOrPut(p) { at += p; at.size - 1 } }
@@ -66,6 +66,7 @@ abstract class MassifChecks(private val all: List<Massif>, private val long: Boo
             for ((i, p) in at.withIndex()) { val b = box.getOrPut(root(i)) { floatArrayOf(9f, 9f, 9f, -9f, -9f, -9f) }; val c = floatArrayOf(p.x, p.y, p.z); for (k in 0..2) { b[k] = minOf(b[k], c[k]); b[k + 3] = maxOf(b[k + 3], c[k]) } }
             val all = box.values.toList(); val seen = BooleanArray(all.size); val stack = ArrayList<Int>(); val big = all.indices.maxByOrNull { all[it][4] - all[it][1] }!!; stack += big; seen[big] = true
             while (stack.isNotEmpty()) { val a = all[stack.removeAt(stack.size - 1)]; for (i in all.indices) if (!seen[i] && (0..2).all { all[i][it] <= a[it + 3] + 0.002f && all[i][it + 3] >= a[it] - 0.002f }) { seen[i] = true; stack += i } }
+            if (q === m.mesh) { val rest = all.indices.filter { seen[it] }; for (i in all.indices) if (!seen[i]) { val b = all[i]; if (b[1] == 0f && b[4] < 0.022f && b[3] - b[0] < 0.06f && b[5] - b[2] < 0.06f && rest.any { r -> (intArrayOf(0, 2)).all { b[it] <= all[r][it + 3] + 0.09f && b[it + 3] >= all[r][it] - 0.09f } }) seen[i] = true } }
             assertEquals(m.name((if (q === m.cloud) "cloud, loose " else if (q === m.wall) "wall, loose " else "loose ") + all.indices.filter { !seen[it] }.map { all[it].toList() }), 0, seen.count { !it })
         }
     }
@@ -77,12 +78,25 @@ abstract class MassifChecks(private val all: List<Massif>, private val long: Boo
         assertEquals(m.name("open edges"), 0, e.values.count { it != 0 })
     }
 
+    /** Whoever stands at the goal stands under the mountain's highest point, not beside something higher. On 1, 5 and 6 the peak is the mark itself. */
+    @Test fun test_highest_point_is_over_the_goal() = each { m ->
+        if (m.level.id in listOf(2, 3, 4, 7, 8)) {
+            val key = if (m.level.id == 8) "summit" else m.level.legs.last().goal; val g = m.level.ledges.first { it.key == key }.at; var top = P3(0f, 0f, 0f); for (i in 0 until m.mesh.count * 3) if (m.mesh.pos[i * 3 + 1] > top.y) top = P3(m.mesh.pos[i * 3], m.mesh.pos[i * 3 + 1], m.mesh.pos[i * 3 + 2])
+            println("level ${m.level.id}: the highest point is %.0f mm beside the goal and %.0f mm over it".format((top.x - g.x) * 1000, (top.y - g.y) * 1000)); assertTrue(m.name("the goal is at ${g.x}, the highest point at ${top.x}"), abs(top.x - g.x) < 0.10f && top.y > g.y + 0.05f)
+        }
+    }
+
+    /** No mountain of Free Climb wears what one of the eight wears. */
+    @Test fun test_free_climb_is_none_of_the_eight() {
+        val eight = com.jamesashley.expedition.levels.Levels.all.map { Guise.of(it).toString() }; for (g in Guise.ROUND) assertFalse("$g", g.toString() in eight); assertEquals(Guise.ROUND.size, Guise.ROUND.map { "$it" }.toSet().size)
+    }
+
     /** Snow blown into a ledge's corners is a solid with a thick foot: its sides at least 4 mm high, its top turned up. */
     @Test fun test_drifts_are_thick_and_turned_up() = each { m ->
         val q = m.mesh; fun p(i: Int) = P3(q.pos[i * 3], q.pos[i * 3 + 1], q.pos[i * 3 + 2])
         for (l in m.level.ledges) if (l.ground != Ground.Ice) { val s = Shelf(l, 0f, 0f, 0f); val top = s.world(0f, 0f, 0f).y; var up = 0
             for (f in q.rock until m.solid) { val a = List(3) { p(f * 3 + it) }; if (a.any { it.y < top + 0.0035f || it.y > top + 0.03f || abs(s.u(it)) > 0.10f || s.v(it) > 0f || s.v(it) < -0.09f }) continue; up++; assertTrue(m.name("${l.key} a drift's top looks down"), q.normal[f * 3 + 1] > 0.3f) }
-            assertEquals(m.name("${l.key} facets of drifts"), 10, up) }
+            assertEquals(m.name("${l.key} facets of drifts or steps"), if (m.kind(l.key) == Shelf.STEP) 4 else 10, up) }
     }
 
 

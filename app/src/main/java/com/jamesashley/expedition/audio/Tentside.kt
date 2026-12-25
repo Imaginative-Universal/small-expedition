@@ -13,6 +13,13 @@ internal interface Camp {
     /** They stand about and wait for the mountain, instead of going in; [boo]: it comes, and they jump. */
     val stays: Boolean get() = false
     val boo: Boolean get() = false
+    /** They ride on the player's open hand; they hold on there, for it goes too fast. */
+    val aboard: Boolean get() = false
+    val clings: Boolean get() = false
+    /** Seconds since a hand came near that does not carry them yet, and they call it; below 0 while there is none. */
+    val calls: Float get() = -1f
+    /** 0..1: how nearly the hand has been still for long enough to be stepped off. */
+    val settling: Float get() = 0f
     /** Seconds since it was put down where the mountain will stand; below 0 before. */
     val down: Float
 }
@@ -20,15 +27,19 @@ internal interface Camp {
 /**
  * What is heard of them, the first voices of the game: three greet; Bram strains, up it goes with Dot on it, and down it flops; taken, Dot whoops,
  * Evan worries and Cora runs along glad; put down, two pegs, the cloth, a cheer from each, and in they go. While they wait only every second try has
- * voices, so that nobody tires of it. [say]: a sound, where, how fast, how loud. Allocates nothing but the places. Main thread only.
+ * voices, so that nobody tires of it. An open hand they call over; onto it they jump, six soft landings; carried, they giggle, and squeal when it goes too fast; where it comes
+ * to rest they hold their breath, and the music with them ([hush]), until they hop off and the poles go up. [say]: a sound, where, how fast, how loud. Allocates nothing but the places. Main thread only.
  */
 internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
     private class Due { var at = -1f; var snd: Sound = Snd.PUFF; var who = 0; var rate = 1f; var gain = 1f }
-    private val due = Array(24) { Due() }
+    private val due = Array(32) { Due() }
     private var clock = 0f; private var there = false; private var held = false; private var set = false; private var lift = -1f; private var tries = 0; private var voicesAt = 0f; private var carriedAt = 0f; private var turn = 0; private var inside = false; private var cold = 0f
+    private var rides = false; private var clings = false; private var calledAt = 0f; private var holds = false; private var squealed = 0f; private var laughs = 0; private var landing = 0f
+    /** 0..1: how far the music should stand back. */
+    var hush = 0f; private set
 
     /** Another tent, or the same folded once more: they will greet again. */
-    fun reset() { forget(); there = false; held = false; set = false; lift = -1f; tries = 0; clock = 0f; voicesAt = 0f }
+    fun reset() { forget(); there = false; held = false; set = false; lift = -1f; tries = 0; clock = 0f; voicesAt = 0f; rides = false; clings = false; calledAt = 0f; holds = false; squealed = 0f; landing = 0f; hush = 0f }
 
     fun step(dt: Float, c: Camp) {
         clock += dt
@@ -36,16 +47,22 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
             if ((0 until 6).none { c.at(it) != null }) return
             there = true; soon(0.40f, Word.HELLO.by(CORA), CORA, 1f, 0.9f); soon(1.00f, Word.HELLO.by(DOT), DOT, 1f, 0.8f); soon(1.55f, Word.HELLO.by(ADA), ADA, 1f, 0.8f)
         }
-        val down = c.down >= 0f
-        if (down && !set) putDown() else if (c.held && !held) taken() else if (held && !c.held && !down) { forget(); soon(0f, Snd.PUFF, DOT, 1f, 0.7f) }
-        if (c.held && clock >= carriedAt) { carriedAt = clock + CARRIED; when (turn++ % 3) { 0 -> soon(0f, Word.WORRY.by(BRAM), BRAM, 1f, 0.7f); 1 -> soon(0f, Word.WHOOP.by(DOT), DOT, 1f, 0.5f); else -> soon(0f, Word.JOY.by(FITZ), FITZ, 1f, 0.7f) } }
-        if (!c.held && !down && c.lift >= 0f && lift < 0f) heave()
+        val down = c.down >= 0f; val carried = c.held || c.aboard
+        if (down && !set) putDown(rides) else if (carried && !held) { if (c.aboard) landed() else taken() } else if (held && !carried && !down) { forget(); holds = false; soon(0f, Snd.PUFF, DOT, 1f, 0.7f) }
+        // Taken by the fingers first, and then set on a palm.
+        else if (carried && c.aboard && !rides) landed()
+        if (!down) rides = c.aboard
+        if (!carried && !down && c.calls >= 0f && clock >= calledAt) { calledAt = clock + CALLS; forget(); soon(0.12f, Snd.HITHER, DOT, 1f, 1f); soon(2.9f, Word.HELLO.by(BRAM), BRAM, 1f, 0.7f) }
+        if (c.aboard && !down) aboard(c)
+        else if (carried && clock >= carriedAt) { carriedAt = clock + CARRIED; when (turn++ % 3) { 0 -> soon(0f, Word.WORRY.by(BRAM), BRAM, 1f, 0.7f); 1 -> soon(0f, Word.WHOOP.by(DOT), DOT, 1f, 0.5f); else -> soon(0f, Word.JOY.by(FITZ), FITZ, 1f, 0.7f) } }
+        hush = if (holds || down && c.down < STANDS) 1f else 0f
+        if (!carried && !down && c.calls < 0f && c.lift >= 0f && lift < 0f) heave()
         if (down && !inside) {
             if (c.boo) { inside = true; soon(0f, Snd.GASP, DOT, 1f, 1f); for (i in 0 until 6) soon(LEAPT + 0.05f * i, Snd.STEP, IN[i], 1.1f, 1f) }
             else if (c.stays) { cold += dt; if (cold - dt < SHIVERS && cold >= SHIVERS) soon(0f, Snd.CHATTER, EVAN, 1f, 0.8f) }
             else if (c.down >= GO_IN) { inside = true; for (i in 0 until 6) soon(0.05f + 0.10f * i, Snd.STEP, IN[i], 1f, 1f) }
         }
-        held = c.held; set = down; lift = c.lift
+        held = carried; set = down; lift = c.lift
         for (d in due) if (d.at >= 0f && clock >= d.at) { d.at = -1f; val p = c.at(d.who) ?: continue; say(d.snd, p, d.rate, d.gain) }
     }
 
@@ -61,9 +78,34 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
         forget(); carriedAt = clock + CARRIED; soon(0f, Snd.GRAB, DOT, 1f, 1f); if (clock < voicesAt) return
         voicesAt = clock + 3f; soon(0.10f, Word.WHOOP.by(DOT), DOT, 1f, 0.7f); soon(0.40f, Word.WORRY.by(EVAN), EVAN, 1f, 0.8f); soon(0.75f, Word.JOY.by(CORA), CORA, 1f, 0.8f)
     }
-    /** Up are the poles at 0.75 s (Crew.UP). */
-    private fun putDown() {
-        forget(); inside = false; cold = 0f; soon(0f, Snd.PUFF, DOT, 1f, 1f); soon(0.38f, Snd.KNOCK, BRAM, 1f, 0.7f); soon(0.58f, Snd.KNOCK, FITZ, 1.12f, 0.7f); soon(0.72f, Snd.PUFF, ADA, 1.5f, 0.5f)
+    /** One after another they come down on the palm (the times of Crew's leap onto it), and the rolled tent among them. */
+    private fun landed() {
+        forget(); holds = false; clings = false; landing = clock + LANDED; carriedAt = clock + 2.5f; voicesAt = clock + 3f; soon(0.35f, Snd.PUFF, DOT, 1.35f, 0.35f)
+        for (i in 0 until 6) soon(0.34f + 0.05f * LEAPS[i], Snd.SKIN, i, SMALL[i], 1f)
+        soon(0.95f, Word.JOY.by(DOT), DOT, 1f, 0.7f); soon(1.45f, Word.HELLO.by(FITZ), FITZ, 1f, 0.7f)
+    }
+
+    /** By turns: Dot and Cora, Fitz and Evan. */
+    private fun laugh(wait: Float) { if (laughs++ % 2 == 0) soon(wait, Snd.GIGGLE, CORA, 1f, 1f) else soon(wait, Snd.TITTER, FITZ, 1f, 1f) }
+
+    private fun aboard(c: Camp) {
+        // Too fast! And when it is over, that was funny.
+        if (clock < landing) return // first of all they land, however the hand goes
+        if (c.clings && !clings && clock >= squealed) { squealed = clock + SQUEALS; forget(); soon(0f, Snd.OH, ADA, 1.12f, 1f); soon(0.12f, Word.WHOOP.by(DOT), DOT, 1f, 0.5f) }
+        if (!c.clings && clings) { laugh(0.30f); carriedAt = clock + CARRIED }
+        clings = c.clings
+        if (!holds && c.settling > 0.08f) { holds = true; forget(); soon(0f, Snd.BREATH, ADA, 1f, 1f) }
+        else if (holds && c.settling <= 0f) { holds = false; soon(0f, Snd.PHEW, BRAM, 1f, 0.6f); carriedAt = clock + 2.5f }
+        if (holds || c.clings || clock < carriedAt) return
+        carriedAt = clock + CARRIED
+        when (turn++ % 4) { 0 -> laugh(0f); 1 -> soon(0f, Word.JOY.by(ADA), ADA, 1f, 0.7f); 2 -> laugh(0f); else -> soon(0f, Word.WORRY.by(BRAM), BRAM, 1f, 0.6f) }
+    }
+
+    /** Up are the poles at 0.75 s (Crew.UP). [hops]: off a hand. */
+    private fun putDown(hops: Boolean) {
+        forget(); inside = false; cold = 0f; holds = false
+        if (hops) for (i in 0 until 6) { soon(0.035f * i, Snd.SKIN, i, 1.2f * SMALL[i], 0.5f); soon(0.42f + 0.03f * i, Snd.STEP, i, SMALL[i], 1f) }
+        soon(if (hops) 0.36f else 0f, Snd.PUFF, DOT, 1f, 1f); soon(0.38f, Snd.KNOCK, BRAM, 1f, 0.7f); soon(0.58f, Snd.KNOCK, FITZ, 1.12f, 0.7f); soon(0.44f, Snd.POLES, CORA, 1f, 0.9f); soon(0.68f, Snd.CANVAS, ADA, 1f, 1f)
         for (i in 0 until 6) { soon(0.80f + 0.09f * i, Word.JOY.by(IN[i]), IN[i], 1f, 0.9f) }
     }
 
@@ -76,6 +118,10 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
         const val DROPS = 2.07f; const val CARRIED = 5f
         /** They go in (Crew.IN_AT); the leap before they run (Crew.BOO); so long out there, and teeth begin to chatter. */
         const val GO_IN = 1.55f; const val LEAPT = 0.27f; const val SHIVERS = 1.6f
+        /** Between two calls for the hand; two squeals; the tent stands, and the music may come back. */
+        const val CALLS = 9f; const val SQUEALS = 3f; const val STANDS = 0.68f; /** All six are on the hand. */ const val LANDED = 0.75f
+        /** By climber: the turn in which they jump (Crew.ORDER), and how light they are. */
+        val LEAPS = intArrayOf(2, 1, 3, 0, 5, 4); val SMALL = floatArrayOf(1f, 0.82f, 1.06f, 1.28f, 0.95f, 1.02f)
         val GREETS = intArrayOf(5, 0, 4, 2); val IN = intArrayOf(3, 1, 0, 2, 5, 4)
     }
 }

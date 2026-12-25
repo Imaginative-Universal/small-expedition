@@ -63,6 +63,13 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
         for (i in seen.indices) for (j in 0 until i) { val d = far(seen[i], seen[j]); assertTrue("${all[i].id} and ${all[j].id}: $d", d > 0.03f) }
     }
 
+    @Test fun looks_freeClimb_keepTheLightOfTheirSky_andNeverTwiceRunning() {
+        fun light(c: FloatArray, o: Int) = 0.2126f * c[o] + 0.7152f * c[o + 1] + 0.0722f * c[o + 2]
+        for (k in Looks.FREE until Looks.FREE + Looks.families) for (sky in Sky.values()) { val own = Tint().set(sky, k).rgb; val plain = Tint().set(sky).rgb
+            for (p in listOf(Paint.STONE, Paint.SNOW)) for (b in 0..3) { val o = (p.ordinal * 4 + b) * 3; val want = light(plain, o) * Looks.dim(k, sky, p.ordinal, b); assertEquals("$k $sky $p $b", want, light(own, o), want * 0.06f) } }
+        for (seed in 1..40) for (stage in 1..12) { val a = com.jamesashley.expedition.levels.Free.standIn(seed + stage).level; val b = com.jamesashley.expedition.levels.Free.standIn(seed + stage + 1).level; assertTrue("$seed $stage", Looks.key(a) != Looks.key(b)) }
+    }
+
     @Test fun pieces_everyLevel_holdEveryFacetOnce_andStayUnderTheUpload() {
         for ((l, r) in rocks) for (m in listOf(r.mesh, r.cloud)) {
             val all = Cutter.cut(m, l); val seen = IntArray(m.count); for (p in all) for (f in p.facets) seen[f]++

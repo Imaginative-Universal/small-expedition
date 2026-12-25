@@ -1,5 +1,7 @@
 package com.jamesashley.expedition.audio
 
+import android.content.pm.ApplicationInfo
+import android.os.SystemClock
 import android.util.Log
 import com.jamesashley.expedition.figure.Cast
 import com.jamesashley.expedition.figure.Crew
@@ -20,7 +22,10 @@ class Sounds(private val ctx: SceneContext) {
         override val z get() = ctx.eye.z
         override val yaw get() = ctx.yaw
     }
-    private val director = Director(Box, ear, music) { Log.i(Kit.TAG, it) }
+    /** In a build made for testing every sound is also written to the log: tools/studio/soundtrack.sh makes the sound to a run's film from that. */
+    private val wired = ctx.context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    private val out: Speaker = if (wired) Wire(Box, SystemClock::uptimeMillis) { Log.i(Kit.TAG, it) } else Box
+    private val director = Director(out, ear, if (wired) WiredPlayer(music) { Log.i(Kit.TAG, it) } else music) { Log.i(Kit.TAG, it) }
 
     /** Gets the sounds and starts the music, at the title; off the main thread. */
     fun load() { music.start(); Box.load(ctx.context.cacheDir) }
@@ -49,6 +54,9 @@ class Sounds(private val ctx: SceneContext) {
 
     private val round = Round()
 
+    /** 0..1: how nearly the open hand that carries them has been still for long enough; they hold their breath, and the music waits. Once a frame before the figures are drawn: `the.sounds.settling = placer.settling`. */
+    var settling: Float by round::settling
+
     /**
      * What the six at the folded tent say and do. Once a frame after `Crew.step`, for as long as it is called (also while the mountain rises
      * already and the last run in), with the [held] and [down] given to it.
@@ -69,11 +77,11 @@ class Sounds(private val ctx: SceneContext) {
      */
     fun sample(music: Boolean) {
         if (Kit.away) return
-        Box.stop(sampled); sampled = 0
+        out.stop(sampled); sampled = 0
         if (music && !Kit.paused) return
         val s: Sound = if (music) Taste else Snd.CLINK
         val volume = s.level * (if (music) Mix.music else Mix.sound)
-        if (volume > 0f) sampled = Box.play(s, volume, 0f, 1f, 0, false, Taste.priority)
+        if (volume > 0f) sampled = out.play(s, volume, 0f, 1f, 0, false, Taste.priority)
         Log.i(Kit.TAG, "sound: sample ${s.label} at %.3f".format(volume) + if (volume > 0f && sampled == 0) ", not ready" else "")
     }
 

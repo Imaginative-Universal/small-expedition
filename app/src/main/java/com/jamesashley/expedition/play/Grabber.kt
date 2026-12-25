@@ -297,18 +297,20 @@ internal object Boards {
         if (top == null) top = run.level?.let { l -> l.ledges.firstOrNull { it.key == l.legs.lastOrNull()?.goal }?.at }
         val e = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val r = run.result; val party = if (r == null || card != null) emptyList() else run.climbers.map { it.at }
         val old = thought
-        val ropes = run.ropes.size
+        val ropes = strungBy(run)
         if (old != null && old.fits(m, e, 0.06f) && old.ropes == ropes && old.party.size == party.size && party.indices.all { party[it].to(old.party[it]) < 0.04f }) return
         busy = true; asked = ctx.time; val per = ctx.mPerDp; val summit = if (r?.dusk == true) null else top
         val way = (run.level?.let { way(it) } ?: emptyList()) + run.ropes.flatMap { hangs(it.a.at, it.b.at) }
+        // The run is read here, on its own thread: the worker gets a copy.
+        val things = if (party.isEmpty()) emptyList() else CardSpot.strung(run, e)
         Thread {
-            try { val t = think(m, e, per, party, summit, way, ropes); if (mountain === m) thought = t }
+            try { val t = think(m, e, per, party, summit, way, ropes, things); if (mountain === m) thought = t }
             catch (t: Throwable) { Log.w(Kit.TAG, "panels: no place thought out ($t)") } finally { busy = false }
         }.apply { priority = Thread.MIN_PRIORITY; name = "panels" }.start()
     }
-    private fun think(m: P3, e: P3, per: Float, party: List<P3>, summit: P3?, way: List<CardSpot.Ball>, ropes: Int): Thought {
+    private fun think(m: P3, e: P3, per: Float, party: List<P3>, summit: P3?, way: List<CardSpot.Ball>, ropes: Int, things: List<CardSpot.Ball>): Thought {
         val sight = Sight(drawn ?: FloatArray(0), m, turned, e, outline); val s = side; val middle = P3(m.x, e.y - 0.2f, m.z)
-        return Thought(m, e, s, CardSpot.find(sight, MENU_W, MENU_H, middle, emptyList(), s), CardSpot.find(sight, PanelSize.HINT_W * per * HINT, PanelSize.HINT_H * per * HINT, middle, way, -s), if (party.isEmpty()) null else result(sight, per, party, summit, s), party, ropes)
+        return Thought(m, e, s, CardSpot.find(sight, MENU_W, MENU_H, middle, emptyList(), s), CardSpot.find(sight, PanelSize.HINT_W * per * HINT, PanelSize.HINT_H * per * HINT, middle, way, -s), if (party.isEmpty()) null else result(seen(m, e, things), per, party, summit, s, m.y), party, ropes)
     }
     /** What a card shown during the climb may not cover: every ledge with who stands there, and the ropes of the level's own way. */
     internal fun way(level: Level): List<CardSpot.Ball> {
@@ -317,9 +319,13 @@ internal object Boards {
     }
     /** Along a rope from [a] to [b]: where it hangs and who walks on it. */
     private fun hangs(a: P3, b: P3) = (1..7).map { k -> val f = k / 8f; CardSpot.Ball(a + (b - a) * f + P3(0f, -0.12f * f * (1f - f), 0f), 0.03f) }
-    private fun result(sight: Sight, per: Float, party: List<P3>, summit: P3?, s: Float): CardSpot.Spot? {
+    /** Which ropes are up, as one number. */
+    private fun strungBy(run: Run) = run.ropes.fold(run.ropes.size) { h, r -> h * 31 + r.id }
+    /** The mountain with all that is drawn on it, for the result card: nothing of it may be before the card. */
+    private fun seen(m: P3, e: P3, things: List<CardSpot.Ball>) = Sight(drawn ?: FloatArray(0), m, turned, e, outline, things)
+    private fun result(sight: Sight, per: Float, party: List<P3>, summit: P3?, s: Float, floor: Float): CardSpot.Spot? {
         val size = resultSize(per); val n = party.size
-        return CardSpot.find(sight, size.first, size.second, summit ?: P3(party.sumOf { it.x.toDouble() }.toFloat() / n, party.sumOf { it.y.toDouble() }.toFloat() / n, party.sumOf { it.z.toDouble() }.toFloat() / n), guard(party, summit), s)
+        return CardSpot.card(sight, size.first, size.second, summit ?: P3(party.sumOf { it.x.toDouble() }.toFloat() / n, party.sumOf { it.y.toDouble() }.toFloat() / n, party.sumOf { it.z.toDouble() }.toFloat() / n), guard(party, summit), s, floor)
     }
     /** The largest card of the menu, Settings, at the 0.8 mm per dp both devices report; the menu itself is lower. */
     internal const val MENU_W = 0.336f; internal const val MENU_H = 0.288f
@@ -337,23 +343,22 @@ internal object Boards {
     fun journal(ctx: SceneContext) = ctx.ahead(0.75f, ctx.eyeHeight - 0.14f)
     /** The result card's width and height in metres. */
     internal fun resultSize(mPerDp: Float) = (PanelSize.RESULT_W * mPerDp * resultScale) to (PanelSize.RESULT_H * mPerDp * resultScale)
-    /** What the result card may not cover: the [party], half as big again as on the way, the ledge of the last flag [top] and its flag. */
-    internal fun guard(party: List<P3>, top: P3?): List<CardSpot.Ball> = party.map { CardSpot.Ball(it + P3(0f, 0.025f, 0f), 0.035f) } +
-        (top?.let { listOf(CardSpot.Ball(it + P3(0f, 0.03f, 0f), 0.08f), CardSpot.Ball(it + P3(0f, 0.09f, 0f), 0.05f)) } ?: emptyList())
+    /** [CardSpot.guard]. */
+    internal fun guard(party: List<P3>, top: P3?): List<CardSpot.Ball> = CardSpot.guard(party, top)
     /** Where the result card stands since [settle]. */
     @Volatile private var card: Vector3? = null
     const val resultScale = PanelSize.RESULT_SCALE
     fun result(ctx: SceneContext): Vector3 = card ?: ctx.ahead(0.50f, ctx.eyeHeight - 0.15f, -0.35f * side)
 
     /**
-     * The climb is over: the card stands beside the mountain, before any rock in its way, over nobody of the [party] nor the flag, and all of
-     * it within a comfortable turn of the head from them ([CardSpot]).
+     * The climb is over: the card stands beside the mountain, or low before it, with no rock, rope, flag or climber between it and the eye,
+     * over nobody of the party nor the flag, and all of it within a comfortable turn of the head from them ([CardSpot.card]).
      */
-    fun settle(ctx: SceneContext, party: List<P3>) {
+    fun settle(ctx: SceneContext, run: Run) {
         val e = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); card = null
-        val m = mountain ?: return; if (party.isEmpty()) return
-        val ready = thought?.takeIf { it.fits(m, e, 0.12f) }?.card; val t0 = System.nanoTime()
-        val s = ready ?: result(Sight(drawn ?: FloatArray(0), m, turned, e, outline), ctx.mPerDp, party, top, side) ?: return
+        val m = mountain ?: return; val party = run.climbers.map { it.at }; if (party.isEmpty()) return
+        val ready = thought?.takeIf { it.fits(m, e, 0.12f) && it.ropes == strungBy(run) }?.card; val t0 = System.nanoTime()
+        val s = ready ?: result(seen(m, e, CardSpot.strung(run, e)), ctx.mPerDp, party, if (run.result?.dusk == true) null else top, side, m.y) ?: return
         card = Vector3(s.at.x, s.at.y, s.at.z)
         Log.i(Kit.TAG, "card: %.2f %.2f %.2f, %.2f m from the eye, far corner %.0f degrees from the summit, rock behind %.0f%% of it, hides ${s.covers} of what must be seen, ${if (ready != null) "thought out before" else "found in %.1f ms".format((System.nanoTime() - t0) / 1e6)}, ${if (drawn == null) "from the ledges alone" else "from the rock as drawn"}"
             .format(s.at.x, s.at.y, s.at.z, s.at.to(e), Math.toDegrees(s.turn.toDouble()), s.over * 100))

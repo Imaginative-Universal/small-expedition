@@ -9,8 +9,10 @@ class StrayTest {
     private val tu = Tuning()
     private fun at(level: Int, leg: Int): Player {
         assumeTrue(try { Class.forName("com.jamesashley.expedition.levels.Levels"); Class.forName("com.jamesashley.expedition.terrain.Massif"); true } catch (_: ClassNotFoundException) { false })
+        if (level == 0) return trek(crowded, ROCK, leg)
         val l = Real.levels.first { it.id == level }; return trek(l.placed(FOOT, 0f), Real.rock(l, Stand(FOOT, 0f, Base.Top)), leg)
     }
+    private val crowded = level(ledges("camp -30 7 19", "porch 7 15 22", "lip -12 31 13", "nail -2 33 24", "nob -22 33 24", "crown 3 58 4"), listOf(Leg("porch", .8f, listOf("porch")), Leg("lip", .8f, listOf("lip"), basket = true), Leg("crown", .6f, listOf("crown"))), setOf(Idea.Haul), haul = Haul("lip", "camp"), id = 0)
     private fun cm(x: Int, y: Int, z: Int, footX: Int, footZ: Int, radius: Int) = Peak(P3(x / 100f, y / 100f, z / 100f), footX / 100f, footZ / 100f, radius / 100f)
     /** The way home as expedition 8 had it on 2026-12-24 at 14:33: kept here, for the page is drawn anew and this is about the rules. */
     private val old = Level(8, "test", setOf(*Idea.values()), Sky.Storm, 206, ledges("camp -30 6 20", "rib -4 19 10", "hut 22 28 13", "ice -7 35 24 Ice", "nook -32 25 11", "ridge 5 48 14", "cornice 34 44 19 Snow", "summit 21 56 4"), listOf(cm(-1, 52, -14, -1, -10, 38), cm(-26, 62, -10, -24, -8, 18), cm(36, 68, -10, 30, -8, 22)),
@@ -63,7 +65,8 @@ class StrayTest {
 
     @Test fun byTheHandle_theNearerThingIsTaken_byHandAndByGaze() {
         var close = 0
-        for ((level, leg) in listOf(7 to 0, 7 to 1, 7 to 2, 7 to 3, 7 to 4, 8 to 0, 8 to 1, 8 to 2)) for (gaze in listOf(false, true)) {
+        // 0: a mountain of the test's own, with a ledge close by the handle; on the real ones it hangs clear of them all.
+        for ((level, leg) in listOf(7 to 0, 7 to 1, 7 to 2, 8 to 0, 8 to 1, 8 to 2, 0 to 0, 0 to 1)) for (gaze in listOf(false, true)) {
             val q = at(level, leg); val b = q.run.basket ?: continue; if (q.trek.hoist?.open != true) continue
             for (l in q.trek.w.anchors.filter { it.crack < 1f && it.ground != Ground.Snow }.map { it.key }) {
                 val p = at(level, leg); val a = p.on(l); val name = "level $level leg ${leg + 1} gaze $gaze $l"

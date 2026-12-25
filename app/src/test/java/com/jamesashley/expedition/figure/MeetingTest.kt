@@ -47,5 +47,5 @@ class MeetingTest {
         println("Hob: at most $most m/s, at least ${near * 1000} mm"); assertTrue("$most m/s", most < 0.6f); assertTrue("$near", near > 0.0125f)
     }
 
-    @Test fun step_afterwards_backWhereTheRulesHaveThem() { val c = Cast(Kit.rigs); val r = found(); c.play(r, 0f, 5f); for (i in 0..5) assertTrue(hypot(c.figures[i].x - r.climbers[i].at.x, c.figures[i].z - r.climbers[i].at.z) < 0.001f); assertEquals(1f, c.figures[0].big, 0.01f) }
+    @Test fun step_afterwards_backWhereTheRulesHaveThem() { val c = Cast(Kit.rigs); val r = found(); c.play(r, 0f, 5f); for (i in 0..5) assertTrue(hypot(c.figures[i].x - r.climbers[i].at.x, c.figures[i].z - r.climbers[i].at.z) < 0.001f); assertEquals(Figure.MAN, c.figures[0].big, 0.01f) }
 }

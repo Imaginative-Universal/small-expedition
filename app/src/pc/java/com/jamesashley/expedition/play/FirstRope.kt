@@ -60,9 +60,20 @@ class Person(seed: Int, /** The people the first figures were taken with (produc
     }
 }
 
+/** A pose's fingertip, thumb tip and palm with the wrist at the origin, worked out again only when the pose has changed: a hand is asked for three times a frame. */
+private class Shape(private val left: Boolean) {
+    private val buf = arrayOfNulls<Vector3>(Joint.N); private val was = FloatArray(11) { Float.NaN }; private val here = FloatArray(11)
+    val tip get() = buf[Joint.tip(0)]!!; val thumb get() = buf[Joint.THUMB_TIP]!!; val palm get() = buf[Joint.PALM]!!
+    fun of(p: FakePose): Shape {
+        for (i in 0..3) here[i] = p.curl[i]; here[4] = p.thumb; here[5] = p.pitch; here[6] = p.roll; here[7] = p.yaw; here[8] = p.spread; here[9] = p.touch.toFloat(); here[10] = p.touchK
+        if (!here.contentEquals(was)) { here.copyInto(was); val w = p.wrist; p.wrist = Vector3(0f, 0f, 0f); FakeHand.write(p, buf, 0, left); p.wrist = w }
+        return this
+    }
+}
+
 /** What the tracker makes of a true hand: noise that wanders, and moments without the hand. */
 private class Tracker(private val p: Person, private val left: Boolean) {
-    private val e = Array(3) { FloatArray(3) }; private var out = 0f; private val buf = arrayOfNulls<Vector3>(Joint.N)
+    private val e = Array(3) { FloatArray(3) }; private var out = 0f; private val shape = Shape(left)
     val reader = PinchReader(TipLesson(p.before, System.getenv("NOLESSON") == null)); var lost = false; private set
     /** The same joints without any lesson: what a resting hand may read as. */
     private val plain = PinchReader()
@@ -75,9 +86,9 @@ private class Tracker(private val p: Person, private val left: Boolean) {
         val s = p.noise / sqrt(3f); val a = exp(-dt / p.lasts); val b = s * sqrt(1 - a * a)
         for (j in e) for (k in 0..2) j[k] = j[k] * a + (p.r.nextGaussian() * b).toFloat()
         lost = out > 0f; if (lost) { plain.read(dt, null, null, null); return reader.read(dt, null, null, null) }
-        FakeHand.write(pose, buf, 0, left)
-        fun at(j: Int, n: Int) = buf[j]!!.let { Vector3(it.x + e[n][0], it.y + e[n][1], it.z + e[n][2]) }
-        val i = at(Joint.tip(0), 0); val t = at(Joint.THUMB_TIP, 1); val m = at(Joint.PALM, 2); plain.read(dt, i, t, m)
+        val h = shape.of(pose); val w = pose.wrist
+        fun at(j: Vector3, n: Int) = Vector3(j.x + w.x + e[n][0], j.y + w.y + e[n][1], j.z + w.z + e[n][2])
+        val i = at(h.tip, 0); val t = at(h.thumb, 1); val m = at(h.palm, 2); plain.read(dt, i, t, m)
         return reader.read(dt, i, t, m, thing = thing, system = system).also { if (rests && reader.closed && !plain.closed) { wrong++; if (wrong == 1) first = reader.lesson.let { l -> "rest reads closed: gap %.0f touch %.0f rest %.0f closes %.0f opens %.0f mm, at a thing $thing, left $left".format(reader.gap * 1000, l.touch * 1000, l.rest * 1000, l.closes * 1000, l.opens * 1000) } } }
     }
 }
@@ -140,12 +151,12 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     // ---- the true hands
     val pose = FakePose(); pose.pitch = p.f(-0.2f, 0.5f); pose.yaw = hx * p.f(-0.1f, 0.5f); pose.roll = hx * p.f(-0.5f, 0.3f)
     pose.curl[0] = 0.42f; for (i in 1..3) pose.curl[i] = p.f(0.10f, 0.45f); pose.thumb = 0.2f; pose.touch = 0
-    val buf = arrayOfNulls<Vector3>(Joint.N); pose.wrist = Vector3(0f, 0f, 0f); pose.touchK = 0f; FakeHand.write(pose, buf, 0, !p.right)
-    val wide = buf[Joint.tip(0)]!!.let { a -> val b = buf[Joint.THUMB_TIP]!!; P3(a.x, a.y, a.z).to(P3(b.x, b.y, b.z)) }
+    val shape = Shape(!p.right); pose.wrist = Vector3(0f, 0f, 0f); pose.touchK = 0f; shape.of(pose)
+    val wide = shape.tip.let { a -> val b = shape.thumb; P3(a.x, a.y, a.z).to(P3(b.x, b.y, b.z)) }
     /** Puts the hand so that the middle between its tips is at [at], the tips [gap] apart. */
     fun put(at: P3, gap: Float) {
-        pose.touchK = 1f - gap / wide; pose.wrist = Vector3(0f, 0f, 0f); FakeHand.write(pose, buf, 0, !p.right)
-        val a = buf[Joint.tip(0)]!!; val b = buf[Joint.THUMB_TIP]!!; pose.wrist = Vector3(at.x - (a.x + b.x) / 2, at.y - (a.y + b.y) / 2, at.z - (a.z + b.z) / 2)
+        pose.touchK = 1f - gap / wide; shape.of(pose)
+        val a = shape.tip; val b = shape.thumb; pose.wrist = Vector3(at.x - (a.x + b.x) / 2, at.y - (a.y + b.y) / 2, at.z - (a.z + b.z) / 2)
     }
     // The other one lies in the lap as a loose fist, the thumb somewhere on it.
     val rest = FakePose().set(p.f(0.45f, 0.9f), p.f(0.4f, 0.9f)); rest.touch = 0; rest.touchK = p.f(0f, 0.8f); rest.pitch = p.f(-0.6f, 0.2f); rest.wrist = Vector3(-hx * p.f(0.08f, 0.25f), eye0.y - p.f(0.48f, 0.60f), -p.f(0.15f, 0.30f))

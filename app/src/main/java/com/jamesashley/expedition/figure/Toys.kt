@@ -52,8 +52,10 @@ class Toys(private val paints: Paints) {
                 val z = lay * 0.9f; var i = 1; while (i < n - 1) { val j = minOf(i + 2, n - 1); quad(if (lay == 0) INK else paint, floatArrayOf(x(0), y(0), z, x(i), y(i), z, x(i + 1), y(i + 1), z, x(j), y(j), z)); i += 2 } }
             return this
         }
-        /** [bright]: takes no shade, as a lamp's glass. */
-        fun done(bright: Boolean = false) = Flesh(0, name, pts.toFloatArray(), idx.toIntArray(), plane.toFloatArray(), rgb.toFloatArray(), BooleanArray(idx.size / 4) { bright })
+        /** All of it so far, further to the front. */
+        fun moved(dz: Float): Shape { for (i in 2 until pts.size step 3) pts[i] += dz; for (i in 0 until plane.size step 4) plane[i + 3] += plane[i + 2] * dz; return this }
+        /** [bright]: takes no shade, as a lamp's glass; [least]: the light it gets at least. */
+        fun done(bright: Boolean = false, least: Float = 0f) = Flesh(0, name, pts.toFloatArray(), idx.toIntArray(), plane.toFloatArray(), rgb.toFloatArray(), BooleanArray(idx.size / 4) { bright }, least)
     }
 
     /** Of radius 1. */
@@ -78,6 +80,14 @@ class Toys(private val paints: Paints) {
     val drop = Shape("drop").flat(ICE, floatArrayOf(-2.6f, -1.6f, -1.2f, -3.8f, 1.2f, -3.8f, 2.6f, -1.6f, 0f, 4.6f)).done(true)
     val puff = Shape("puff").flat(SNOW, floatArrayOf(-7f, -1f, -4f, -4.5f, 4f, -4.5f, 7f, -1f, 5f, 3.5f, 0f, 5.5f, -5f, 3.5f)).done(true)
     val jag = Shape("jag").flat(ICE, floatArrayOf(-1.2f, 4f, 1.2f, 4f, 2.8f, 9f, 0.4f, 9f), 1.1f).flat(ICE, floatArrayOf(0.4f, -1f, 2.8f, -1f, 1.2f, 4f, -1.2f, 4f), 1.1f).flat(ICE, floatArrayOf(-1.2f, -6f, 1.2f, -6f, 2.8f, -1f, 0.4f, -1f), 1.1f).done(true)
+    /** Round a boot, twice as big as it: turn on turn, a bow on top, and a heart under the sole, for that is what is seen of a foot held up. No red cross: that sign is protected. */
+    val bandage = Shape("bandage").drum(SNOW, -3.2f, 5.6f, -1.2f, 6.6f).drum(CANVAS, -1.2f, 6.9f, 0.4f, 6.9f).drum(SNOW, 0.4f, 6.6f, 3.6f, 5.2f).moved(1.6f).box(RED, -3.4f, -3.8f, 2.6f, -0.5f, -3.1f, 5.0f).box(RED, 0.5f, -3.8f, 2.6f, 3.4f, -3.1f, 5.0f).box(RED, -3.4f, -3.8f, 1.0f, 3.4f, -3.1f, 2.6f).box(RED, -2.2f, -3.8f, -0.4f, 2.2f, -3.1f, 1.0f).box(RED, -1.0f, -3.8f, -1.8f, 1.0f, -3.1f, -0.4f)
+        .box(SNOW, -6.0f, 3.4f, 0.6f, -1.0f, 7.6f, 2.6f).box(SNOW, 1.0f, 3.4f, 0.6f, 6.0f, 7.6f, 2.6f).box(RED, -1.3f, 3.6f, 0.3f, 1.3f, 6.2f, 2.9f).done(least = 0.72f)
+    /** Seen after a fall: four points. */
+    val star = Shape("star").flat(YELLOW, floatArrayOf(0f, -5.2f, 1.9f, 0f, 0f, 5.2f, -1.9f, 0f)).flat(YELLOW, floatArrayOf(-5.2f, 0f, 0f, -1.9f, 5.2f, 0f, 0f, 1.9f)).done(true)
+    /** A piece of rope as thick as the real ones, one long, upward ([Offer]); and its bound end. */
+    val strand = Shape("strand").box(ROPE, -1.8f, 0f, -1.8f, 1.8f, 0.7f, 1.8f).box(WOOD, -1.6f, 0.7f, -1.6f, 1.6f, 1f, 1.6f).done()
+    val whip = Shape("whip").box(ROPE, -2.0f, 0f, -2.0f, 2.0f, 0.45f, 2.0f).box(INK, -2.4f, 0.45f, -2.4f, 2.4f, 0.85f, 2.4f).box(YELLOW, -2.0f, 0.85f, -2.0f, 2.0f, 1.3f, 2.0f).done()
     /** The spout goes to +x. */
     val kettle = Shape("kettle").drum(BRASS, -2.6f, 3.9f, 1.6f, 3.1f).drum(INK, 1.6f, 1.4f, 2.8f, 1.0f).box(BRASS, 3.2f, -0.6f, -0.8f, 6.6f, 1.2f, 0.8f).box(INK, -3.2f, 4.2f, -0.7f, 3.2f, 5.6f, 0.7f).box(INK, -3.4f, 1.2f, -0.7f, -2.0f, 5.6f, 0.7f).box(INK, 2.0f, 1.2f, -0.7f, 3.4f, 5.6f, 0.7f).done()
     val cup = Shape("cup").drum(RED, -2.0f, 1.7f, 2.0f, 2.5f, WOOD).done()

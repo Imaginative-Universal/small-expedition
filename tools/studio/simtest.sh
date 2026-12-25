@@ -23,6 +23,14 @@ find $OUT/classes -name '*.class' -delete
 if [ $# -gt 0 ]; then T=; for t in "$@"; do case $t in *.*) T="$T com.jamesashley.expedition.$t";; *) T="$T com.jamesashley.expedition.sim.$t";; esac; done
 else T=$(for k in test pc; do [ -d app/src/$k/java ] && (cd app/src/$k/java && for d in $DIRS; do find com/jamesashley/expedition/$d -name '*Test.kt' -not -path '*/sdk/*' 2>/dev/null; done); done | sed 's/\.kt$//; s#/#.#g'); fi
 [ -z "$T" ] && { echo "SIM: compiles; NO TESTS FOUND"; exit 0; }
-"$J" -Xmx512m -cp "$OUT/classes;$K/kotlin-stdlib.jar;$JU;$HA" org.junit.runner.JUnitCore $T > $OUT/result.txt 2>&1; RC=$?
-grep -vE "^\s+at (org.junit|java.base|jdk.internal)" $OUT/result.txt | head -${LINES_MAX:-80}
+# In PARTS processes at once (3 unless given; 1 for one class): each test class runs whole in one of them. All must finish and pass.
+N=${PARTS:-3}; set -- $T; [ $# -lt $N ] && N=$#
+big() { for c in "$@"; do p=${c//./\/}; echo "$(cat app/src/test/java/$p.kt app/src/pc/java/$p.kt 2>/dev/null | wc -c) $c"; done | sort -rn | cut -d' ' -f2; }
+rm -f $OUT/result-*.txt $OUT/rc-*; k=0; for c in $(big "$@"); do L[$k]="${L[$k]:-} $c"; k=$(( (k + 1) % N )); done
+for ((k = 0; k < N; k++)); do ( "$J" -Xmx512m -cp "$OUT/classes;$K/kotlin-stdlib.jar;$JU;$HA" org.junit.runner.JUnitCore ${L[$k]} > $OUT/result-$k.txt 2>&1; echo $? > $OUT/rc-$k ) & done; wait
+RC=0; for ((k = 0; k < N; k++)); do [ "$(cat $OUT/rc-$k 2>/dev/null)" = 0 ] && grep -q '^OK (' $OUT/result-$k.txt || RC=1; done
+cat $OUT/result-*.txt > $OUT/result.txt
+grep -vE "^\s+at (org.junit|java.base|jdk.internal)" $OUT/result.txt | grep -vE "^(OK \(|Tests run)" | head -${LINES_MAX:-80}
+# Last, so that no list of lines can hide them.
+grep -hE "^[0-9]+\) " $OUT/result-*.txt; grep -hE "^(OK \(|Tests run)" $OUT/result-*.txt | sed -E 's/^OK \(([0-9]+) tests?\)/\1 0/; s/^Tests run: ([0-9]+), +Failures: ([0-9]+)/\1 \2/' | awk -v n=$N -v rc=$RC '{t += $1; f += $2; p++} END {print "SIM: " t+0 " tests, " f+0 " failed, " p+0 " of " n " parts finished" (rc == 0 ? ", OK" : ", NOT OK")}'
 exit $RC

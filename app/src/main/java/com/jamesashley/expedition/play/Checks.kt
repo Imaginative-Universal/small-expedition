@@ -57,7 +57,7 @@ internal suspend fun Actor.tentBySystemPinch(p: CampPlacer): Boolean {
     if (key != CampPlacer.KEY) { stuck(40, "$what: the target at the tent is $key"); return false }
     ctx.pinch.press(key, "fake")
     if (!await(0.5f) { p.held }) { ctx.pinch.lift(); stuck(40, "$what: not taken"); return false }
-    val to = p.suggest().foot + P3(0f, HAND_OVER, 0f)
+    val to = p.campOf(p.suggest()) + P3(0f, HAND_OVER, 0f)
     look = { to }; drag(to - start, 1.2f); pause(0.5f)
     val off = p.tent.to(to)
     ctx.pinch.lift()
@@ -96,14 +96,14 @@ internal suspend fun Actor.ropeBySystemPinch(from: Anchor, to: Anchor): Boolean 
 internal suspend fun Actor.offersOnTopAndWall(p: CampPlacer): Boolean {
     await(20f) { game.surfaces.source.startsWith("scan mesh") }; pause(1f)
     if (!takeTent(p)) { stuck(42, "the offers: the tent was not taken"); return false }
-    val eye = eye(); val best = HashMap<Base, Pair<P3, Camps.Pick>>()
+    val eye = eye(); val best = HashMap<Base, Pair<P3, Camps.Pick>>(); val asks = Camps.Asks(game.trip.level)
     for (a in -90..90 step 15) {
         val g = game.surfaces.ground ?: break
         val t = ctx.yaw + a * PI.toFloat() / 180f
         for (d in floatArrayOf(0.45f, 0.6f, 0.75f)) for (y in floatArrayOf(-0.25f, -0.4f, -0.55f, -0.7f)) {
             val at = P3(eye.x - sin(t) * d, eye.y + y, eye.z - cos(t) * d)
             if (!inReach(at)) continue
-            val o = Camps.near(g, eye, at, true)
+            val o = Camps.near(g, eye, at, true, null, asks) ?: continue
             if (o.cost < (best[o.stand.on]?.second?.cost ?: 99f)) best[o.stand.on] = at to o
         }
         frame()
@@ -117,7 +117,7 @@ internal suspend fun Actor.offersOnTopAndWall(p: CampPlacer): Boolean {
         if (ok) { pass(n, said); Log.i(Kit.TAG, "check: offer $on") } else stuck(n, said)
         pause(2.5f)
     }
-    return letTentGo(p, p.suggest().foot + P3(0f, HAND_OVER, 0f)).also { if (it) pass(1, "the camp put down by hand after the offers ${Place.said(p.placed!!)}") else stuck(1, "the camp put down after the offers") }
+    return letTentGo(p, p.campOf(p.suggest()) + P3(0f, HAND_OVER, 0f)).also { if (it) pass(1, "the camp put down by hand after the offers ${Place.said(p.placed!!)}") else stuck(1, "the camp put down after the offers") }
 }
 
 /**
@@ -131,12 +131,12 @@ internal suspend fun Actor.moveCamp(placer: () -> CampPlacer?): Boolean {
     if (from == null || !await(8f) { placer().let { it != null && it !== old } }) { stuck(44, "$what: no tent came"); return false }
     val p = placer()!!; pause(1f)
     if (!takeTent(p)) { stuck(44, "$what: the tent was not taken"); return false }
-    val e = eye(); val f = from.foot
+    val e = eye(); val f = p.campOf(from)
     // To the side the arm reaches further on: right, unless it already stands there.
     val turn = if ((f.x - e.x) * cos(ctx.yaw) - (f.z - e.z) * sin(ctx.yaw) > 0.15f) 0.6f else -0.6f
     val x = f.x - e.x; val z = f.z - e.z; val c = cos(turn); val s = sin(turn)
     if (!letTentGo(p, P3(e.x + x * c + z * s, f.y + HAND_OVER, e.z - x * s + z * c))) { stuck(44, "$what: not put down"); return false }
-    val to = p.placed!!; val far = to.foot.to(f)
+    val to = p.placed!!; val far = p.campOf(to).to(f)
     val ok = await(20f) { now !== was } && far > 0.15f
     val said = "$what, %.2f m away: ${Place.said(to)}".format(far)
     if (ok) pass(44, said) else stuck(44, said)

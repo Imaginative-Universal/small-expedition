@@ -70,7 +70,11 @@ enum class Deed(val who: Int, val long: Float) {
     /** Waiting for the mountain ([Crew]): cold feet; how high it will be; and there it is. */
     Cold(-1, 3600f), High(-1, 3600f), Boo(-1, 3600f),
     /** Calls the player's hand ([Crew]): over here! */
-    Come(-1, 3600f);
+    Come(-1, 3600f),
+    /** The rope's end up to the player, and waves it ([Offer]). */
+    Offer(-1, 3600f),
+    /** Expedition 7 ([Patient]): over the lantern; the foot; on one leg between two; an arm for him; in the basket with his tea; nothing wrong with it. */
+    Sprawl(-1, 3600f), Ouch(-1, 3600f), Limp(-1, 3600f), Aid(-1, 3600f), Patient(-1, 3600f), Cured(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

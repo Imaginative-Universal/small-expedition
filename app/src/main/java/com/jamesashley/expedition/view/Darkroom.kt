@@ -39,7 +39,7 @@ internal object Darkroom {
      * model, for its pole; [find]: what was found, or null. [level] 1..8: they stand as in that summit's scene, at [at]
      * seconds of it; 0 (Free Climb): they cheer.
      */
-    fun develop(rigs: List<Rig>, there: BooleanArray, sky: Sky, flag: Sxm, find: Sxm?, level: Int = 0, at: Float = SHUTTER[level.coerceIn(0, 8)]): IntArray {
+    fun develop(rigs: List<Rig>, there: BooleanArray, sky: Sky, flag: Sxm, find: Sxm?, level: Int = 0, at: Float = SHUTTER[if (level in 0..8) level else 0]): IntArray {
         val film = Film(W * FINE, H * FINE)
         val night = sky == Sky.Night; val far = Tint().set(sky, level).rgb; val near = if (night) Tint().lamp().rgb else far
         backdrop(film, sky, far)

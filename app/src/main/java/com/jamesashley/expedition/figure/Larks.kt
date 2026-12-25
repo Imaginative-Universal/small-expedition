@@ -57,7 +57,7 @@ internal class Larks(private val t: Tales) {
         if (!t.free(a) || !t.free(b)) return // still on the way to their places
         val dx = b.at.x - a.at.x; val dz = b.at.z - a.at.z; val l = sqrt(dx * dx + dz * dz); if (l < 0.012f || l > 0.12f || abs(a.at.y - b.at.y) > 0.01f) { helper = -1; return }
         // Side by side for the player, not one behind the other: across the look, on the side the helper comes from.
-        val lx = t.eyeX - b.at.x; val lz = t.eyeZ - b.at.z; val e = sqrt(lx * lx + lz * lz).coerceAtLeast(0.01f); val s = if (dx * lz - dz * lx > 0f) -0.021f else 0.021f; val gx = b.at.x + lz / e * s; val gz = b.at.z - lx / e * s
+        val lx = t.eyeX - b.at.x; val lz = t.eyeZ - b.at.z; val e = sqrt(lx * lx + lz * lz).coerceAtLeast(0.01f); val s = (if (dx * lz - dz * lx > 0f) -0.021f else 0.021f) * Figure.MAN; val gx = b.at.x + lz / e * s; val gz = b.at.z - lx / e * s
         val there = t.go(a, gx, a.at.y, gz, 0.16f, dt); t.toward(b, gx, gz, 0.45f)
         if (!there) { t.play(a.id, null, dt); t.play(b.id, Deed.Await, dt); return }
         t.toward(a, b.at.x, b.at.z, 0.45f); t.play(a.id, Deed.Clasp, dt); t.play(b.id, Deed.Clasp, dt); if (t.since[a.id] > 1.0f) helper = -1
@@ -120,11 +120,11 @@ internal class Larks(private val t: Tales) {
         // The first three are out of the tent first: they stand and hold up their hands until the others are there.
         if (count < 6 && clock >= 0.6f) { var n = 0; for (i in 3 until 6) { val c = t.find(all, TOWER[i]); if (c != null && !t.arrives(c.id) && (t.on[c.id] || t.free(c))) n++ }; if (n == 3) { for (i in 3 until 6) cast[i] = TOWER[i]; count = 6 } else { held += dt; clock = 0.6f; if (held > 4f) { drop(); return } } }
         val q = clock; val sway = 0.0035f * sin(q * 5.2f) * soft((q - 1.8f) / 1.4f) + 0.012f * soft((q - FALLS + 0.35f) / 0.5f); val falls = soft((q - FALLS) / 0.42f)
-        for (i in 0 until count) { val k = TOWER[i]; val c = t.find(all, k) ?: continue; val row = if (i < 3) 0 else if (i < 5) 1 else 2; val u = midU + (if (row == 0) (i - 1) * 0.0195f else if (row == 1) (i - 3.5f) * 0.0195f else 0f)
+        for (i in 0 until count) { val k = TOWER[i]; val c = t.find(all, k) ?: continue; val row = if (i < 3) 0 else if (i < 5) 1 else 2; val u = midU + (if (row == 0) (i - 1) * WIDTH else if (row == 1) (i - 3.5f) * WIDTH else 0f)
             if (row == 0 && q < FALLS || row > 0 && q < LEAP[row]) { val there = if (row == 0) t.go(c, t.atX(u, 0.020f), c.at.y, t.atZ(u, 0.020f), 0.13f, dt) else t.go(c, t.atX(u + (if (i == 3) -0.030f else if (i == 4) 0.030f else 0f), 0.036f), c.at.y, t.atZ(u + (if (i == 3) -0.030f else if (i == 4) 0.030f else 0f), 0.036f), 0.13f, dt); t.toward(c, t.eyeX, t.eyeZ, 0f); t.play(k, if (there && row == 0) Deed.Base else null, dt, i) }
             else if (q < FALLS || row > 0 && q < FALLS + 0.45f) {
                 // Up in one leap, and with whatever the tower does.
-                val up = soft((q - LEAP[row]) / 0.32f); val hop = 0.020f * 4f * up * (1f - up); val fu = u + (if (i == 3) -0.030f else if (i == 4) 0.030f else 0f); val du = if (i == 3) -0.030f else if (i == 4) 0.030f else 0f
+                val up = soft((q - LEAP[row]) / 0.32f); val hop = 0.020f * Figure.MAN * 4f * up * (1f - up); val fu = u + (if (i == 3) -0.030f else if (i == 4) 0.030f else 0f); val du = if (i == 3) -0.030f else if (i == 4) 0.030f else 0f
                 val x = (fu + (u - fu) * up + sway * row) * (1f - falls) + (midU + du + (if (i == 5) 0.004f else 0f)) * falls; val v = (0.036f - 0.016f * up) * (1f - falls) + 0.041f * falls; t.put(c, t.atX(x, v), c.at.y + (STOREY * row * up + hop) * (1f - falls * falls) + 0.012f * 4f * falls * (1f - falls), t.atZ(x, v))
                 t.toward(c, t.eyeX, t.eyeZ, 0f); t.play(k, if (falls > 0f) Deed.Leap else if (row == 1) Deed.Mid else Deed.Top, dt, i)
             } else { t.toward(c, t.eyeX, t.eyeZ, 0f); t.play(k, Deed.Heap, dt, i) } }
@@ -134,11 +134,11 @@ internal class Larks(private val t: Tales) {
     private fun argue(all: List<Climber>, dt: Float) {
         val a = t.find(all, cast[0]) ?: return; val b = t.find(all, cast[1]) ?: return; val r = t.find(all, cast[2]) ?: return
         val s = if ((a.at.x - b.at.x) * (t.atX(1f, 0f) - t.atX(0f, 0f)) + (a.at.z - b.at.z) * (t.atZ(1f, 0f) - t.atZ(0f, 0f)) < 0f) -1f else 1f; val v = 0.026f
-        val one = t.go(a, t.atX(midU + s * 0.018f, v), a.at.y, t.atZ(midU + s * 0.018f, v), 0.10f, dt); val two = t.go(b, t.atX(midU - s * 0.018f, v), b.at.y, t.atZ(midU - s * 0.018f, v), 0.10f, dt)
+        val one = t.go(a, t.atX(midU + s * 0.018f * Figure.MAN, v), a.at.y, t.atZ(midU + s * 0.018f * Figure.MAN, v), 0.10f, dt); val two = t.go(b, t.atX(midU - s * 0.018f * Figure.MAN, v), b.at.y, t.atZ(midU - s * 0.018f * Figure.MAN, v), 0.10f, dt)
         // Whoever stands between them and the player steps behind.
         t.go(r, t.atX(midU, 0.001f), r.at.y, t.atZ(midU, 0.001f), 0.12f, dt); t.toward(r, t.eyeX, t.eyeZ, 0f)
         if (!one || !two) { if (clock > 2.5f) { drop(); return }; t.play(a.id, null, dt); t.play(b.id, null, dt); t.play(r.id, null, dt); clock -= dt * 0.5f; return }
-        t.toward(a, t.atX(midU - s * 0.018f, v), t.atZ(midU - s * 0.018f, v), 0.22f); t.toward(b, t.atX(midU + s * 0.018f, v), t.atZ(midU + s * 0.018f, v), 0.22f)
+        t.toward(a, t.atX(midU - s * 0.018f * Figure.MAN, v), t.atZ(midU - s * 0.018f * Figure.MAN, v), 0.22f); t.toward(b, t.atX(midU + s * 0.018f * Figure.MAN, v), t.atZ(midU + s * 0.018f * Figure.MAN, v), 0.22f)
         t.play(a.id, Deed.Mine, dt, 0); t.play(b.id, Deed.Mine, dt, 1); t.play(r.id, Deed.Between, dt); if (t.since[a.id] > 4.4f) clock = 99f
     }
 
@@ -157,7 +157,7 @@ internal class Larks(private val t: Tales) {
         lamp += dt; if (lamp > 6f) { lamp = -1f; dim = 7f; return }
         t.toward(f, t.eyeX, t.eyeZ, 0f); t.play(f.id, Deed.Lamp, dt)
         for (q in 0..1) { val c = t.find(all, near[q]) ?: continue; if (!t.free(c) || t.on[c.id]) { near[q] = -1; if (q == 0) { lamp = -1f; dim = 3f; return }; continue }
-            val dx = c.at.x - f.at.x; val dz = c.at.z - f.at.z; val l = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f); val r = if (l < 0.020f) l else 0.020f
+            val dx = c.at.x - f.at.x; val dz = c.at.z - f.at.z; val l = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f); val r = kotlin.math.min(l, 0.020f * Figure.MAN)
             if (t.go(c, f.at.x + dx / l * r, c.at.y, f.at.z + dz / l * r, 0.06f, dt)) { t.toward(c, f.at.x, f.at.z, 0.7f); t.play(c.id, Deed.Warmth, dt, q) } else t.play(c.id, null, dt) }
     }
 
@@ -167,7 +167,7 @@ internal class Larks(private val t: Tales) {
         private val KEEP_AT = floatArrayOf(0f, 0.024f, -0.030f, 0.034f, 0.030f, 0.036f, 0.002f, 0.001f)
         private val TOWER = intArrayOf(Figure.BRAM, Figure.ADA, Figure.CORA, Figure.EVAN, Figure.FITZ, Figure.DOT)
         /** When each storey leaps up, seconds; how high it is, metres. */
-        private val LEAP = floatArrayOf(0f, 0.95f, 1.35f); private const val STOREY = 0.0245f; private const val FALLS = 3.7f
+        private val LEAP = floatArrayOf(0f, 0.95f, 1.35f); private const val STOREY = 0.0245f * Figure.MAN; /** Shoulder to shoulder in it. */ private const val WIDTH = 0.0195f * Figure.MAN; private const val FALLS = 3.7f
         private const val BEAT = 0.95f; private const val FAR = 0.34f; private const val STEEP = 1.0f
         /** One mountain in [RARE] has a [Guest]: which one of them. */
         const val RARE = 9; private const val LUCKY = 2

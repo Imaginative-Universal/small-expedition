@@ -16,10 +16,12 @@ internal class Near(private val s: Skin) {
     private val v = s.v; private val t = s.t; private val nt = s.tris
     val fn = FloatArray(nt * 3); private val vn = FloatArray(s.points * 3); private val en = FloatArray(nt * 9)
     private val ox: Float; private val oy: Float; private val oz: Float; private val nx: Int; private val ny: Int; private val nz: Int
-    private val near: IntArray; private val dist: FloatArray; private val inside: BooleanArray; private val first: IntArray; private val list: IntArray
+    private val near: IntArray; private val dist: FloatArray; private val inside: ByteArray; private val first: IntArray; private val list: IntArray
+
+    /** For each corner of a facet, the edge from it to the next: the corner where the facet on the other side begins the same edge; -1: none. */
+    val pair = IntArray(nt * 3) { -1 }
 
     init {
-        val edge = HashMap<Long, Int>(nt * 3)
         for (f in 0 until nt) {
             val a = t[f * 3] * 3; val b = t[f * 3 + 1] * 3; val c = t[f * 3 + 2] * 3
             val ux = v[b] - v[a]; val uy = v[b + 1] - v[a + 1]; val uz = v[b + 2] - v[a + 2]; val wx = v[c] - v[a]; val wy = v[c + 1] - v[a + 1]; val wz = v[c + 2] - v[a + 2]
@@ -30,27 +32,24 @@ internal class Near(private val s: Skin) {
                 val ex = v[q] - v[p]; val ey = v[q + 1] - v[p + 1]; val ez = v[q + 2] - v[p + 2]; val gx = v[r] - v[p]; val gy = v[r + 1] - v[p + 1]; val gz = v[r + 2] - v[p + 2]
                 val cs = (ex * gx + ey * gy + ez * gz) / (sqrt((ex * ex + ey * ey + ez * ez) * (gx * gx + gy * gy + gz * gz)) + 1e-20f)
                 val an = kotlin.math.acos(cs.coerceIn(-1f, 1f)); vn[p] += x * an; vn[p + 1] += y * an; vn[p + 2] += z * an
-                edge[p.toLong() shl 32 or q.toLong()] = f * 3 + k
             }
         }
+        // The corners at each point, in chains.
+        val head = IntArray(s.points) { -1 }; val next = IntArray(nt * 3); for (c in t.indices) { next[c] = head[t[c]]; head[t[c]] = c }
+        for (c in t.indices) { val a = t[c]; val b = t[if (c % 3 == 2) c - 2 else c + 1]; var o = head[b]; while (o >= 0) { if (t[if (o % 3 == 2) o - 2 else o + 1] == a) { pair[c] = o; break }; o = next[o] } }
         for (f in 0 until nt) for (k in 0..2) {
-            val p = t[f * 3 + k] * 3; val q = t[f * 3 + (k + 1) % 3] * 3; val g = (edge[q.toLong() shl 32 or p.toLong()] ?: (f * 3)) / 3
+            val g = pair[f * 3 + k].let { if (it < 0) f else it / 3 }
             for (i in 0..2) en[(f * 3 + k) * 3 + i] = fn[f * 3 + i] + fn[g * 3 + i]
         }
         var x0 = 1e9f; var y0 = 1e9f; var z0 = 1e9f; var x1 = -1e9f; var y1 = -1e9f; var z1 = -1e9f
         for (i in v.indices step 3) { x0 = min(x0, v[i]); x1 = max(x1, v[i]); y0 = min(y0, v[i + 1]); y1 = max(y1, v[i + 1]); z0 = min(z0, v[i + 2]); z1 = max(z1, v[i + 2]) }
         ox = x0 - EDGE; oy = y0 - EDGE; oz = z0 - EDGE; nx = ((x1 + EDGE - ox) / H).toInt() + 2; ny = ((y1 + EDGE - oy) / H).toInt() + 2; nz = ((z1 + EDGE - oz) / H).toInt() + 2
-        val n = nx * ny * nz; near = IntArray(n) { -1 }; dist = FloatArray(n) { 1e9f }; inside = BooleanArray(n)
+        val n = nx * ny * nz; near = IntArray(n) { -1 }; dist = FloatArray(n) { 1e9f }; inside = ByteArray(n)
         // Facets by the cells their boxes touch.
-        val cnt = IntArray(n + 1)
-        fun cells(f: Int, go: (Int) -> Unit) {
-            fun lo(k: Int) = min(v[t[f * 3] * 3 + k], min(v[t[f * 3 + 1] * 3 + k], v[t[f * 3 + 2] * 3 + k]))
-            fun hi(k: Int) = max(v[t[f * 3] * 3 + k], max(v[t[f * 3 + 1] * 3 + k], v[t[f * 3 + 2] * 3 + k]))
-            for (k in ((lo(2) - oz) / H).toInt()..((hi(2) - oz) / H).toInt()) for (j in ((lo(1) - oy) / H).toInt()..((hi(1) - oy) / H).toInt()) for (i in ((lo(0) - ox) / H).toInt()..((hi(0) - ox) / H).toInt()) go((k * ny + j) * nx + i)
-        }
-        for (f in 0 until nt) cells(f) { cnt[it + 1]++ }
-        for (i in 0 until n) cnt[i + 1] += cnt[i]
-        first = cnt; list = IntArray(cnt[n]); val at = cnt.copyOf(); for (f in 0 until nt) cells(f) { list[at[it]++] = f }
+        val cnt = IntArray(n + 2)
+        for (f in 0 until nt) cells(f) { cnt[it + 2]++ }
+        for (i in 0..n) cnt[i + 1] += cnt[i]
+        list = IntArray(cnt[n + 1]); for (f in 0 until nt) cells(f) { list[cnt[it + 1]++] = f }; first = cnt
         // Every corner of a touched cell measures the facets there; then nearness spreads both ways through the grid.
         val h = Hit()
         fun tell(o: Int, f: Int) { if (near[o] == f) return; h.q = dist[o]; if (closer(f, ox + (o % nx) * H, oy + (o / nx % ny) * H, oz + (o / (nx * ny)) * H, h)) { dist[o] = h.q; near[o] = f } }
@@ -66,7 +65,7 @@ internal class Near(private val s: Skin) {
         }
         spread(false); spread(true)
         // In or out, for each corner: how often a line along x has gone through the skin before it. (Rows are set off a hair, so none runs along an edge.)
-        val turn = IntArray(n)
+        val turn = inside
         for (f in 0 until nt) {
             val a = t[f * 3] * 3; val b = t[f * 3 + 1] * 3; val c = t[f * 3 + 2] * 3
             val ay = v[a + 1].toDouble(); val az = v[a + 2].toDouble(); val by = v[b + 1].toDouble(); val bz = v[b + 2].toDouble(); val cy = v[c + 1].toDouble(); val cz = v[c + 2].toDouble()
@@ -75,10 +74,17 @@ internal class Near(private val s: Skin) {
                 val y = oy + j * H + 1.37e-5; val z = oz + k * H + 2.11e-5
                 val wa = ((by - y) * (cz - z) - (bz - z) * (cy - y)) / area; val wb = ((cy - y) * (az - z) - (cz - z) * (ay - y)) / area; val wc = 1 - wa - wb
                 if (wa < 0 || wb < 0 || wc < 0) continue
-                val i = kotlin.math.ceil((v[a] * wa + v[b] * wb + v[c] * wc - ox) / H).toInt(); if (i < nx) turn[(k * ny + j) * nx + max(i, 0)] += if (area > 0) 1 else -1
+                val i = kotlin.math.ceil((v[a] * wa + v[b] * wb + v[c] * wc - ox) / H).toInt(); if (i < nx) { val o = (k * ny + j) * nx + max(i, 0); turn[o] = (turn[o] + if (area > 0) 1 else -1).toByte() }
             }
         }
-        for (o in 0 until n) { if (o % nx > 0) turn[o] += turn[o - 1]; inside[o] = turn[o] != 0 }
+        for (o in 0 until n) { if (o % nx > 0) turn[o] = (turn[o] + turn[o - 1]).toByte() }
+    }
+
+    private fun lo(f: Int, k: Int) = min(v[t[f * 3] * 3 + k], min(v[t[f * 3 + 1] * 3 + k], v[t[f * 3 + 2] * 3 + k]))
+    private fun hi(f: Int, k: Int) = max(v[t[f * 3] * 3 + k], max(v[t[f * 3 + 1] * 3 + k], v[t[f * 3 + 2] * 3 + k]))
+    /** The cells the box of facet [f] touches. */
+    private inline fun cells(f: Int, go: (Int) -> Unit) {
+        for (k in ((lo(f, 2) - oz) / H).toInt()..((hi(f, 2) - oz) / H).toInt()) for (j in ((lo(f, 1) - oy) / H).toInt()..((hi(f, 1) - oy) / H).toInt()) for (i in ((lo(f, 0) - ox) / H).toInt()..((hi(f, 0) - ox) / H).toInt()) go((k * ny + j) * nx + i)
     }
 
     /** Is facet [f] nearer to the point than h.q (squared)? Then h holds its nearest place. (After Ericson, closest point on a triangle.) */
@@ -131,7 +137,7 @@ internal class Near(private val s: Skin) {
         val side = (px - h.x) * h.ax + (py - h.y) * h.ay + (pz - h.z) * h.az
         h.nx = fn[f * 3]; h.ny = fn[f * 3 + 1]; h.nz = fn[f * 3 + 2]
         // A corner farther from the skin than from the point is on the same side as the point; only close to the skin its slope must tell.
-        h.d = if (if (far > 0.002f) inside[sure] else side < 0f) -sqrt(h.q) else sqrt(h.q)
+        h.d = if (if (far > 0.002f) inside[sure] != 0.toByte() else side < 0f) -sqrt(h.q) else sqrt(h.q)
         return h.d
     }
     private companion object { const val H = 0.02f; const val EDGE = 0.10f }

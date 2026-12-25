@@ -20,9 +20,9 @@ class TalesTest {
         override val length = 0.4f; override val steepest = 0f; override val climbable = true; override fun slope(t: Float) = 0f
         override fun point(t: Float, out: FloatArray, o: Int) { val p = a.at + (b.at - a.at) * t; out[o] = p.x; out[o + 1] = p.y; out[o + 2] = p.z } }
 
-    private inner class Party(level: Int, camp: Boolean = true) {
+    private inner class Party(level: Int, camp: Boolean = true, seed: Int = 1, ideas: Set<Idea> = emptySet()) {
         val men = List(6) { val s = (if (camp) slots else others)[it]; Man(it, at = P3(s.first * 0.001f, 0f, s.second * 0.001f)) }; val r = Fake(men); val c = Cast(Kit.rigs); val seen = Array(7) { LinkedHashSet<Deed>() }; var worst = 0f; private val was = arrayOfNulls<P3>(7); var t = 0f
-        init { r.level = Level(level, "", emptySet(), Sky.Dawn, 1, listOf(LedgeSpec("camp", P3.ZERO, P3(0f, 0f, 1f))), emptyList(), listOf(Leg("camp", 1f, emptyList()))); r.anchors = listOf(ledge(0)) }
+        init { r.level = Level(level, "", ideas, Sky.Dawn, seed, listOf(LedgeSpec("camp", P3.ZERO, P3(0f, 0f, 1f))), emptyList(), listOf(Leg("camp", 1f, emptyList()))); r.anchors = listOf(ledge(0)) }
         fun tick() { t += dt; c.step(r, dt, 0.1f, 0.35f, 0.6f); for (f in c.figures) if (f.id < 6) { c.tale(f.id)?.let { seen[f.id] += it }; val p = P3(f.x, f.y, f.z); was[f.id]?.let { worst = max(worst, it.to(p) / dt) }; was[f.id] = p } }
         fun run(s: Float) { for (i in 0 until (s / dt).toInt().coerceAtLeast(1)) tick() }
         fun until(limit: Float, what: () -> Boolean): Boolean { var s = 0f; while (s < limit) { if (what()) return true; tick(); s += dt }; return what() }
@@ -37,7 +37,7 @@ class TalesTest {
 
     @Test fun step_zipLine_oneLooksDownOneIsPushedAndEndsAtThePole() {
         val p = zip(); p.run(7f); assertTrue(Deed.Down in p.seen[Figure.DOT]); assertEquals(setOf(Deed.Push, Deed.Shrug), p.seen[Figure.BRAM]); assertEquals(listOf(Deed.Pushed, Deed.Brink, Deed.Post), p.seen[Figure.EVAN].toList())
-        val e = p.c.figures[Figure.EVAN]; val away = hypot(e.x - Tales.POLE_U, e.z - Tales.POLE_V); assertTrue("${away * 1000} mm from the pole", away in 0.005f..0.012f); assertTrue("${p.worst} m/s", p.worst < 0.6f)
+        val e = p.c.figures[Figure.EVAN]; val away = hypot(e.x - Tales.POLE_U, e.z - Tales.POLE_V); assertTrue("${away * 1000} mm from the pole", away in 0.005f..0.0095f * Figure.MAN); assertTrue("${p.worst} m/s", p.worst < 0.6f)
         // He stays there while the others go; they do not.
         p.men[0].state = ClimberState.Walk; p.men[0].rope = 1; p.run(3f); assertEquals(Deed.Post, p.c.tale(Figure.EVAN)); assertNull(p.c.tale(Figure.BRAM)); assertNull(p.c.tale(Figure.DOT))
     }
@@ -73,10 +73,22 @@ class TalesTest {
         val p = Party(6, false); val gone = P3(0.3f, 0f, 0f); p.r.anchors = listOf(ledge(0), ledge(1, 0.9f, gone, "ice")); p.run(0.5f); p.r.anchors = listOf(ledge(0), ledge(1, 1f, gone, "ice")); p.run(0.8f); assertTrue(p.c.figures.take(6).all { it.deed == Deed.Gape }); for (f in p.c.figures.take(6)) assertTrue(f.mateX > 0.2f); p.run(1.6f); assertTrue(p.c.figures.take(6).all { it.deed == Deed.Phew }); p.run(2f); assertTrue(p.c.figures.take(6).none { it.deed == Deed.Phew || it.deed == Deed.Gape })
     }
 
-    @Test fun step_loadInCamp_fitzReignsAndBramCannotLiftIt() {
-        val p = load(); p.run(4f); val f = p.c.figures[Figure.FITZ]; assertEquals(Deed.King, f.deed); assertTrue(hypot(f.x, f.z - 0.036f) < 0.003f); assertTrue(f.y > 0.01f); assertTrue(Deed.Heft in p.seen[Figure.BRAM]); assertTrue("${p.worst} m/s", p.worst < 0.6f)
-        // Up it goes: without him.
-        p.r.basket = basket(0.02f); p.tick(); assertNotEquals(Deed.King, f.deed); p.run(0.5f); assertTrue("still ${f.y * 1000} mm up", f.y < 0.002f)
+    /** The rules have him standing in the camp, or in the basket as its load: the player sees the same. */
+    @Test fun step_loadInCamp_fitzHurtsHisFootAndIsLiftedIn() {
+        for (rides in listOf(false, true)) { val p = load(); val m = p.men[Figure.FITZ]; if (rides) { m.state = ClimberState.Ride; m.at = p.r.basket!!.at + P3(0f, 0.012f, 0f) }
+            val f = p.c.figures[Figure.FITZ]; p.run(0.1f); assertTrue("out of the door", hypot(f.x + 0.040f, f.z - 0.014f) < 0.010f); p.run(2.5f); assertEquals(Deed.Ouch, f.deed); assertTrue(f.y < 0.004f)
+            assertTrue("$rides", p.until(8f) { p.c.tale(Figure.FITZ) == Deed.Patient }); assertEquals(listOf(Deed.Sprawl, Deed.Ouch, Deed.Limp, Deed.Patient), p.seen[Figure.FITZ].toList()); assertEquals(2, p.seen.count { Deed.Aid in it }); assertEquals(1f, f.bandage, 0f)
+            p.run(0.3f); assertTrue("${f.x} ${f.z}", hypot(f.x, f.z - 0.036f) < 0.003f); assertTrue("${f.y}", f.y > 0.01f); assertTrue("${p.worst} m/s", p.worst < 0.8f); p.run(3f)
+            // Up it goes, and with it who rides in it.
+            p.r.basket = basket(0.02f); if (rides) m.at = p.r.basket!!.at + P3(0f, 0.012f, 0f); p.run(0.5f); assertNull(p.c.tale(Figure.FITZ)); if (rides) assertTrue(f.boxed) else assertTrue("still ${f.y * 1000} mm up", f.y < 0.002f) }
+    }
+    @Test fun step_basketPulledDuringTheStory_heSitsInItAtOnce() {
+        for (after in listOf(0.4f, 1.1f, 2.5f, 5f)) { val p = load(); val m = p.men[Figure.FITZ]; m.state = ClimberState.Ride; m.at = p.r.basket!!.at + P3(0f, 0.012f, 0f); p.run(after); val b = p.r.basket!!; p.r.basket = Basket(0f, b.at, b.pulley, b.handle, 0f, true); p.run(dt); assertNull("$after", p.c.tale(Figure.FITZ)); p.run(0.5f)
+            val f = p.c.figures[Figure.FITZ]; assertTrue("$after", P3(f.x, f.y, f.z).to(m.at) < 0.003f); assertEquals(1f, f.bandage, 0f); for (o in p.c.figures) if (o.id < 5) assertNull(p.c.tale(o.id)?.takeIf { it == Deed.Aid || it == Deed.Shove }) }
+    }
+    @Test fun step_atTheTop_heIsLiftedOutAndCured() {
+        val p = load(); val m = p.men[Figure.FITZ]; m.state = ClimberState.Ride; m.at = p.r.basket!!.at; p.run(6f); val b = p.r.basket!!; p.r.basket = Basket(1f, b.at, b.pulley, b.handle, 1f, false); m.state = ClimberState.Cheer; m.at = P3(0.036f, 0f, -0.043f); p.run(3.5f)
+        assertTrue("${p.seen[5]}", p.seen[5].containsAll(listOf(Deed.Limp, Deed.Cured))); assertNull(p.c.tale(5)); assertEquals(1f, p.c.figures[5].bandage, 0f); p.run(3f); assertNull("once", p.c.tale(5)); assertTrue("${p.worst} m/s", p.worst < 0.8f)
     }
 
     @Test fun step_haul_someReachSomePull_andNobodyCanLookWhenItSlips() {
@@ -94,7 +106,7 @@ class TalesTest {
     /** Whatever part they are at: wanted, in that very frame nothing of it is left. Called by the rules, they are where those have them in under half a second; else they walk back, for nobody waits for them. */
     @Test fun step_wantedInTheMiddle_leavesItInThatFrame() {
         val calls: List<Pair<String, (Party, Man) -> Unit>> = listOf("walk" to { _, m -> m.state = ClimberState.Walk; m.rope = 9 }, "fall" to { _, m -> m.state = ClimberState.Fall }, "ride" to { _, m -> m.state = ClimberState.Ride; m.clock = 1f }, "freeze" to { _, m -> m.state = ClimberState.Freeze }, "gust" to { p, _ -> p.gust(GustStage.Warn, 0f) }, "summit" to { p, _ -> p.r.result = Result(1, BooleanArray(7) { true }, 0f, 9f, false) }, "still" to { p, _ -> p.r.still = 2f; p.r.basket = null })
-        val parts: List<Triple<Int, Deed, () -> Party>> = listOf(Triple(3, Deed.Down, ::zip), Triple(1, Deed.Push, ::zip), Triple(4, Deed.Pushed, ::zip), Triple(4, Deed.Brink, ::zip), Triple(4, Deed.Post, ::zip), Triple(1, Deed.Shrug, ::zip), Triple(-1, Deed.Stamp, ::ice), Triple(-1, Deed.Ear, ::ice), Triple(-1, Deed.Alarm, ::ice), Triple(5, Deed.King) { load() }, Triple(1, Deed.Heft) { load() }, Triple(-1, Deed.Reach) { load(0.3f) })
+        val parts: List<Triple<Int, Deed, () -> Party>> = listOf(Triple(3, Deed.Down, ::zip), Triple(1, Deed.Push, ::zip), Triple(4, Deed.Pushed, ::zip), Triple(4, Deed.Brink, ::zip), Triple(4, Deed.Post, ::zip), Triple(1, Deed.Shrug, ::zip), Triple(-1, Deed.Stamp, ::ice), Triple(-1, Deed.Ear, ::ice), Triple(-1, Deed.Alarm, ::ice), Triple(5, Deed.Sprawl) { load() }, Triple(5, Deed.Ouch) { load() }, Triple(5, Deed.Limp) { load() }, Triple(5, Deed.Patient) { load() }, Triple(1, Deed.Aid) { load() }, Triple(-1, Deed.Reach) { load(0.3f) })
         for ((what, call) in calls) for ((n, d, make) in parts) {
             val p = make(); assertTrue("$d is never played", p.until(9f) { p.c.figures.any { it.deed == d && it.deedT > 0.3f && (n < 0 || it.id == n) } }); val f = p.c.figures.first { it.deed == d }; val m = p.men[f.id]; p.worst = 0f; call(p, m); p.tick()
             assertTrue("$d, $what: goes on", f.deed == null || !f.deed!!.tale); assertNull("$d, $what", p.c.tale(f.id)); if (!f.boxed) assertEquals("$d, $what: still in hand", 0, f.toys); if (what == "walk" || what == "fall") assertEquals("$d, $what", m.state, f.state)
@@ -105,7 +117,7 @@ class TalesTest {
     /** Only drawing: the rules' own people are not touched. */
     @Test fun step_stories_leaveTheRulesAlone() { for (p in listOf(zip(), ice(), load(), load(0.3f))) { val at = p.men.map { it.at }; p.run(6f); for ((i, m) in p.men.withIndex()) { assertSame(at[i], m.at); assertEquals(ClimberState.Wait, m.state); assertEquals(0f, m.walked, 0f); assertEquals(-1, m.rope) } } }
 
-    @Test fun step_otherExpeditions_noCapNoKingNoPole() { for (level in listOf(1, 3, 5, 8)) { val p = Party(level); p.run(8f); p.gust(GustStage.Warn, 1f); p.run(1f); assertEquals(-1, p.c.capOn); assertTrue("$level: ${p.seen.toList()}", p.seen.all { it.isEmpty() }) } }
+    @Test fun step_otherExpeditions_noCapNoKingNoPole() { for (level in listOf(1, 3, 5, 8)) { val p = Party(level); p.run(8f); p.gust(GustStage.Warn, 1f); p.run(1f); assertEquals(-1, p.c.capOn); assertTrue("$level: ${p.seen.toList()}", p.seen.all { s -> s.all { it == Deed.Offer || it == Deed.Base } }) } }
 
     /** Every part, begun and broken off in the middle: no hand and no head jumps. */
     @Test fun poses_begunAndBrokenOff_nothingJumps() {

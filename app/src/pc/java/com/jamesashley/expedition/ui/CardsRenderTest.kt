@@ -127,12 +127,14 @@ class CardsRenderTest {
     private val names = listOf("First Rope", "The Long Way Down", "A Helping Hand", "The Windy Ridge",
         "The Night Climb", "The Icefall", "The Heavy Load", "The Seventh Climber")
 
-    private fun result(name: String, card: ResultCard) = Sheet(name, PanelSize.RESULT_W, PanelSize.RESULT_H).run {
+    /** [stand]: what stands in the photograph's place, for a card drawn without one. */
+    private fun result(name: String, card: ResultCard, stand: List<Cut>? = null) = Sheet(name, PanelSize.RESULT_W, PanelSize.RESULT_H).run {
         val words = cardWords(card)
         val long = words.heading.length > 18
         title(words.heading, if (long) Type.HEADING_LONG else Type.HEADING, if (long) 2 else 3)
         // A lost run has no photograph: the wood-cut.
-        if (card.lost == null) photo(card.level, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
+        if (stand != null) cuts(stand, Art.W, Art.H, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
+        else if (card.lost == null) photo(card.level, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
         else cuts(Art.picture(card.level), Art.W, Art.H, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
         g.color = ink; g.stroke = BasicStroke(2f); g.drawRect(Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
         val signed = card.lost == null
@@ -177,6 +179,18 @@ class CardsRenderTest {
     @Test fun everyResultCard_fits() {
         for (id in 1..7) result("result-$id", won(id))
         result("result-8", won(8, 7, 7))
+        // Without the photograph: the wood-cut that was there, and what Hob left.
+        val found = (1..8).map { id ->
+            val card = if (id == 8) won(8, 7, 7) else won(id)
+            result("nophoto-$id", card, Art.picture(id)); result("find-$id", card, FindArt.picture(id))
+            ImageIO.read(File(dir, "card-nophoto-$id.png")) to ImageIO.read(File(dir, "card-find-$id.png"))
+        }
+        val cw = PanelSize.RESULT_W; val ch = PanelSize.RESULT_H
+        val sheet = BufferedImage(cw * 4 + 30, ch * 4 + 30, BufferedImage.TYPE_INT_RGB); val s = sheet.createGraphics()
+        s.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        found.forEachIndexed { i, (was, now) -> val x = i % 2 * (cw * 2 + 30); val y = i / 2 * (ch + 10)
+            s.drawImage(was, x, y, cw, ch, null); s.drawImage(now, x + cw, y, cw, ch, null) }
+        s.dispose(); ImageIO.write(sheet, "png", File(dir, "sheet-finds.png"))
         result("result-some", won(4, up = 4))
         result("result-few", won(3, up = 2))
         result("result-free", won(0).copy(free = FreeClimb(3, 61, 58, 2)))

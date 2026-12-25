@@ -64,7 +64,7 @@ class PastimeTest {
     }
 
     @Test fun step_camp_theyComeOutOfTheDoorOneByOne() {
-        val men = List(6) { Man(it, ClimberState.Tent, men()[it].at) }; val r = Fake(men); r.level = CastTest.camp(); r.anchors = listOf(Crack(P3.ZERO).let { a -> object : Anchor by a { override val key = "camp"; override val crack = 0f } }); r.phase = Phase.Camp
+        val men = List(6) { Man(it, ClimberState.Tent, men()[it].at) }; val r = Fake(men); r.level = CastTest.camp(3); r.anchors = listOf(Crack(P3.ZERO).let { a -> object : Anchor by a { override val key = "camp"; override val crack = 0f } }); r.phase = Phase.Camp
         val c = Cast(Kit.rigs); var t = 0f; var most = 0; val did = HashSet<Deed>(); var waved = false; val from = arrayOfNulls<P3>(6)
         while (t < 9f) { t += dt; for (m in men) if (t > (m.id + 0.5f) * 4f / 6f) m.state = ClimberState.Wait; if (t > 4f) r.phase = Phase.Climb; c.tick(r); most = max(most, c.figures.count { it.deed != null || it.wave > 0f })
             for (f in c.figures.take(6)) { f.deed?.let { if (it.ordinal >= Deed.Stretch.ordinal) did += it }; if (f.id == Figure.CORA && f.wave > 0f) waved = true; if (from[f.id] == null && f.size > 0f) from[f.id] = P3(f.x, f.y, f.z) } }

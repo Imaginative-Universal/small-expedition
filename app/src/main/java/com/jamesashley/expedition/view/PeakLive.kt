@@ -55,7 +55,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
     private val v = FloatArray(3)
     private val waist: (Int, FloatArray, Int) -> Unit = { id, to, o -> cast.figures[id].waist(to, o) }
     /** Everything as before the first frame, with the climbers of [fresh]. */
-    fun reset(fresh: Cast) { cast = fresh; cords.clear(); scraps.clear(); raised.fill(0f); flown.fill(0f); gale = 0f; lift = 0f; side = 1; leaving = false }
+    fun reset(fresh: Cast) { cast = fresh; cords.clear(); scraps.clear(); rifts.clear(); raised.fill(0f); flown.fill(0f); gale = 0f; lift = 0f; side = 1; leaving = false }
 
     /** The sky's tint for the climbers, and the dark they have outside the lantern's light. */
     val tint = floatArrayOf(1f, 1f, 1f)
@@ -88,7 +88,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
             if (k.state == ClimberState.Dangle) signs.ring(pen, eye, f.x, f.y - 0.013f, f.z, k.left, t, fade)
         }
         pen.reset(); cords.line(pen, run, waist)
-        for (i in run.anchors.indices) { val a = run.anchors[i]; val f = flagOf(a); if (f > 0) pennant(pen, a, f, dt, Rise.flag(rise)); if (a.crack > 0f && a.crack < 1f) cracks(pen, a) }
+        for (i in run.anchors.indices) { val a = run.anchors[i]; val f = flagOf(a); if (f > 0) pennant(pen, a, f, dt, Rise.flag(rise)); cracks(pen, a, dt) }
         home(pen, run, dt, Rise.flag(rise))
         if (rise >= Rise.LONG) { places(pen, run); val q = run.cue; val wait = glove(run, dt); signs.cue(pen, eye, if (q != null && q.kind == com.jamesashley.expedition.sim.CueKind.GhostHand && !Signs.free(cast.aboard, wait)) null else q, dt, fade, cast.aboard >= Aboard.Greet) }
         pen.reset(); palm(pen, run); if (rise >= HAUL) haul(pen, run, smooth((rise - HAUL) / 0.3f))
@@ -124,7 +124,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
             is Event.FlagShown -> puff(5, 0.10f, Paint.RED, 0.05f)
             is Event.FlagPlanted -> { puff(6, 0.16f, Paint.YELLOW, 0.08f); puff(6, 0.20f, Paint.RED, 0.08f) }
             is Event.Found -> puff(6, 0.12f, Paint.SNOW, 0.01f)
-            is Event.Ice -> puff(if (e.stage == 2) 10 else 4, if (e.stage == 2) 0.14f else 0.06f, Paint.ICE)
+            is Event.Ice -> { puff(if (e.stage == 2) 12 else if (e.stage == 1) 9 else 4, if (e.stage == 0) 0.06f else 0.15f, Paint.ICE); if (e.stage > 0) puff(5, 0.10f, Paint.SNOW) }
             is Event.Hauled -> if (e.up) puff(3, 0.05f, Paint.BRASS)
             else -> {}
         }
@@ -181,21 +181,59 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         pen.shade = true
     }
 
-    /** Ice giving way: three ink cracks run out from the middle and reach the rim at half way. */
-    private fun cracks(pen: Pen, a: Anchor) {
-        val r = rims[a.key] ?: return; val n = r.size / 2; val k = smooth(a.crack * 2f); val y = a.at.y + 0.0012f; val w = 0.0007f
-        pen.shade = false; pen.paint(Paint.INK)
-        for (i in 0..2) {
-            val e = (i * n / 3 + 1) % n; var x0 = 0f; var z0 = 0f
-            for (q in 1..3) {
-                val u = q / 3f * k; val bend = (if (q == 2) -0.010f else 0.007f) * (if (q == 3) 0f else 1f) * (if (i == 1) -1f else 1f); val l = 1f / sqrt(r[e * 2] * r[e * 2] + r[e * 2 + 1] * r[e * 2 + 1]).coerceAtLeast(1e-3f)
-                val x1 = r[e * 2] * u - r[e * 2 + 1] * l * bend * k; val z1 = r[e * 2 + 1] * u + r[e * 2] * l * bend * k
-                val dx = x1 - x0; val dz = z1 - z0; val m = w / sqrt(dx * dx + dz * dz).coerceAtLeast(1e-4f)
-                pen.quad(a.at.x + x0 - dz * m, y, a.at.z + z0 + dx * m, a.at.x + x1 - dz * m, y, a.at.z + z1 + dx * m, a.at.x + x1 + dz * m, y, a.at.z + z1 - dx * m, a.at.x + x0 + dz * m, y, a.at.z + z0 - dx * m, 0f, 1f, 0f)
-                x0 = x1; z0 = z1
-            }
+    /** What is drawn of a ledge's ice: how far it has cracked, which jumps after the rules' steps, and since when it falls. */
+    private class Rift { var shown = 0f; var fell = 9f }
+    private val rifts = HashMap<String, Rift>()
+    /**
+     * Ice giving way in three jumps, as the rules have them: two short cracks, then five to the rim and down over its edge, then all of them wide with a ring
+     * between, so that one sees the pieces it will go in. Dark blue wedges, widest at the middle. Then it goes: [shards].
+     */
+    private fun cracks(pen: Pen, a: Anchor, dt: Float) {
+        val r = rims[a.key] ?: return; val f = rifts[a.key] ?: (if (a.crack > 0f) Rift().also { rifts[a.key] = it } else return)
+        if (a.crack >= 1f) { if (f.shown > 0f) { f.shown = 0f; f.fell = 0f }; if (f.fell < FALL) { f.fell += dt; shards(pen, a, r, f.fell) }; return }
+        f.fell = 9f; val to = if (a.crack <= 0f) 0f else if (a.crack < 0.3f) 1f else if (a.crack < 0.7f) 2f else 3f
+        // A jump takes a tenth of a second; frozen back it is whole at once.
+        f.shown = if (to < f.shown) to else min(to, f.shown + dt * 10f); if (f.shown <= 0f) return
+        // As the plate tips ([PeakView]), or its back would rise over them.
+        tip = 0.07f * smooth((a.crack - 0.5f) * 4f)
+        val n = r.size / 2; val y = a.at.y + 0.0014f; val two = (f.shown - 1f).coerceIn(0f, 1f); val three = (f.shown - 2f).coerceIn(0f, 1f); pen.shade = false; pen.paint(Paint.BLUE, 0.22f)
+        for (i in 0 until PLATES) {
+            val out = if (i % 3 == 0) 0.45f * min(1f, f.shown) + 0.55f * two else two; if (out <= 0.02f) continue
+            val e = edge(i, n); val rx = r[e * 2]; val rz = r[e * 2 + 1]; val l = 1f / sqrt(rx * rx + rz * rz).coerceAtLeast(1e-3f); val w = 0.0013f + 0.0010f * two + 0.0016f * three; val side = if (i % 2 == 0) 0.008f else -0.008f
+            // Bent once on its way out.
+            val mx = rx * 0.5f * out - rz * l * side * out; val mz = rz * 0.5f * out + rx * l * side * out; val ex = rx * out; val ez = rz * out
+            slit(pen, a, y, 0f, 0f, mx, mz, w * 1.25f, w); slit(pen, a, y, mx, mz, ex, ez, w, w * (if (two >= 1f) 0.9f else 0.15f))
+            // Over the edge and down its front, on the side the player sees.
+            if (two > 0f && rz > 0f) { val h = (0.010f + 0.012f * three) * two; val px = -rz * l * w; val pz = rx * l * w; val y = y - tip * (s * rx + c * rz); val gx = a.at.x + rx * 1.02f; val gz = a.at.z + rz * 1.02f + 0.001f
+                pen.quad(gx - px, y, gz - pz, gx - px * 0.2f, y - h, gz - pz * 0.2f, gx + px * 0.2f, y - h, gz + pz * 0.2f, gx + px, y, gz + pz, rx * l, 0f, rz * l) }
+            if (three > 0f) { val o = edge((i + 1) % PLATES, n); val q = if (i % 2 == 0) 0.52f else 0.66f; val q1 = if (i % 2 == 0) 0.66f else 0.52f; slit(pen, a, y, rx * q, rz * q, rx * q + (r[o * 2] * q1 - rx * q) * three, rz * q + (r[o * 2 + 1] * q1 - rz * q) * three, w * 0.8f, w * 0.5f) }
         }
         pen.shade = true
+    }
+    private var tip = 0f
+    private fun edge(i: Int, n: Int) = (i * n / PLATES + 1) % n
+    /** A wedge on the ice from one place to another beside the ledge's middle, its half widths there. */
+    private fun slit(pen: Pen, a: Anchor, y: Float, x0: Float, z0: Float, x1: Float, z1: Float, w0: Float, w1: Float) {
+        val dx = x1 - x0; val dz = z1 - z0; val l = 1f / sqrt(dx * dx + dz * dz).coerceAtLeast(1e-4f); val nx = -dz * l; val nz = dx * l
+        val y0 = y - tip * (s * x0 + c * z0); val y1 = y - tip * (s * x1 + c * z1)
+        pen.quad(a.at.x + x0 + nx * w0, y0, a.at.z + z0 + nz * w0, a.at.x + x1 + nx * w1, y1, a.at.z + z1 + nz * w1, a.at.x + x1 - nx * w1, y1, a.at.z + z1 - nz * w1, a.at.x + x0 - nx * w0, y0, a.at.z + z0 - nz * w0, 0f, 1f, 0f)
+    }
+    /** The plate gone to pieces along its cracks, [since] seconds ago: each falls, turns outward and shrinks away at last. */
+    private fun shards(pen: Pen, a: Anchor, r: FloatArray, since: Float) {
+        val n = r.size / 2; pen.shade = true
+        for (i in 0 until PLATES) {
+            val e0 = edge(i, n); val e1 = edge((i + 1) % PLATES, n); val em = (e0 + ((e1 - e0 + n) % n) / 2) % n; val cx = (r[e0 * 2] + r[e1 * 2] + r[em * 2]) / 4; val cz = (r[e0 * 2 + 1] + r[e1 * 2 + 1] + r[em * 2 + 1]) / 4
+            val late = (since - 0.05f * ((i * 2) % PLATES)).coerceAtLeast(0f); val drop = 0.9f * late * late; val away = 1f + 1.1f * late; val k = (1f - smooth((since - FALL + 0.3f) / 0.3f)) * fade; if (k <= 0.01f) continue
+            pen.reset(); pen.shift(a.at.x + cx * away, a.at.y - drop, a.at.z + cz * away); pen.turnX(late * (1.6f + 0.5f * i) * (if (cz >= 0f) 1f else -1f)); pen.turnZ(late * (if (cx >= 0f) -1.8f else 1.8f))
+            fun x(o: Int) = (if (o < 0) 0f else r[o * 2]) * k - cx * k
+            fun z(o: Int) = (if (o < 0) 0f else r[o * 2 + 1]) * k - cz * k
+            val d = -0.022f * k
+            pen.paint(Paint.ICE); pen.quad(x(-1), 0f, z(-1), x(e1), 0f, z(e1), x(em), 0f, z(em), x(e0), 0f, z(e0), 0f, 1f, 0f)
+            pen.paint(Paint.ICE, 0.62f)
+            fun wall(p: Int, q: Int) { val ux = x(q) - x(p); val uz = z(q) - z(p); val l = 1f / sqrt(ux * ux + uz * uz).coerceAtLeast(1e-4f); pen.quad(x(p), 0f, z(p), x(q), 0f, z(q), x(q) * 0.7f, d, z(q) * 0.7f, x(p) * 0.7f, d, z(p) * 0.7f, uz * l, 0f, -ux * l) }
+            wall(-1, e0); wall(e0, em); wall(em, e1); wall(e1, -1)
+        }
+        pen.reset()
     }
 
     // ---- pennants
@@ -272,17 +310,18 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         pen.shade = true; pen.reset()
     }
 
-    /** From the basket up over the pulley and down to the handle, which has a red knob to pinch. The rest are props. */
+    /** From the basket up over the pulley and down to the handle, which has a big red knob with a white band to pinch; its size is only for the eye. The rest are props. */
     private fun haul(pen: Pen, run: Run, k: Float) {
         val b = run.basket ?: return; val y = b.pulley.y - 0.024f; fun d(to: Float, at: Float) = at + (to - at) * k
         cords.plain(pen, d(b.at.x, b.pulley.x), d(b.at.y + 0.052f * fade, y), d(b.at.z, b.pulley.z), b.pulley.x - 0.010f * c, y, b.pulley.z + 0.010f * s)
         cords.plain(pen, b.pulley.x + 0.010f * c, y, b.pulley.z - 0.010f * s, d(b.handle.x, b.pulley.x), d(b.handle.y, y), d(b.handle.z, b.pulley.z))
         if (k < 1f) { pen.reset(); return }
         val hot = !b.held && run.hover.let { it != null && it.target == Target.Basket }
-        val r = 0.0085f * fade * if (b.held) 1.2f else if (hot) 1.4f else 1f + 0.08f * sin(t * 5f)
+        val r = KNOB * fade * if (b.held) 1.2f else if (hot) 1.4f else 1f + 0.08f * sin(t * 5f)
         // Within reach it lights up as a ledge does: yellow with an ink edge.
         if (hot) { pen.face(eyeNow, b.handle.x, b.handle.y, b.handle.z); pen.shade = false; val o = r + 0.0045f + 0.001f * sin(t * 6f); pen.paint(Paint.YELLOW); pen.band(0f, 0f, 0f, o, o + 0.0045f, 18); pen.paint(Paint.INK); pen.band(0f, 0f, 0f, o + 0.0045f, o + 0.0065f, 18); pen.shade = true; pen.reset() }
-        pen.paint(if (hot) Paint.YELLOW else Paint.WOOD); pen.ball(b.handle.x, b.handle.y, b.handle.z, r, r, r, 8, 3); pen.reset()
+        pen.paint(if (hot) Paint.YELLOW else Paint.RED); pen.ball(b.handle.x, b.handle.y, b.handle.z, r, r, r, 12, 5)
+        pen.paint(Paint.SNOW); pen.tube(b.handle.x, b.handle.y - 0.18f * r, b.handle.z, b.handle.x, b.handle.y + 0.18f * r, b.handle.z, 1.03f * r, 1.03f * r, 12); pen.reset()
     }
 
     // ---- wind and snow
@@ -319,7 +358,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         private const val STIR = 0.02f
         /** The goal's flag is this much bigger than the others, pole and all. */
         const val GOAL = 1.9f
-        private const val FLAKES = 130; /** The haul's ropes come when their ledge and pulley stand, seconds after the start. */ private const val HAUL = 2.45f
+        private const val FLAKES = 130; /** The pieces an ice ledge goes in, and how long they fall, seconds. */ private const val PLATES = 6; private const val FALL = 0.95f; /** The haul's knob, metres. */ private const val KNOB = 0.024f; /** The haul's ropes come when their ledge and pulley stand, seconds after the start. */ private const val HAUL = 2.45f
         /** A peg's small ledge, 7 x 5 cm. */
         private val PEG_RIM = FloatArray(20) { i -> val a = TAU * (i / 2) / 10; if (i % 2 == 0) cos(a) * 0.035f else sin(a) * 0.025f }
         /** The cloth in the pole's frame, millimetres. [up] 0 waiting .. 1 planted; [way] 1 to the right; [t] and [f] move it. */

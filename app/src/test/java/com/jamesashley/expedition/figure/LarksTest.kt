@@ -51,7 +51,7 @@ class LarksTest {
     }
 
     @Test fun step_tower_threeStoreysThenAHeap() {
-        val p = lark(Lark.Tower); assertTrue(p.until(6f) { p.c.figures[Figure.DOT].let { it.deed == Deed.Top && it.y > 0.045f } }); p.run(0.8f); val f = p.c.figures; assertEquals(2, f.count { it.id < 6 && it.y in 0.020f..0.030f }); assertEquals(3, f.count { it.id < 6 && it.y < 0.004f })
+        val p = lark(Lark.Tower); assertTrue(p.until(6f) { p.c.figures[Figure.DOT].let { it.deed == Deed.Top && it.y > 0.045f * Figure.MAN } }); p.run(0.8f); val f = p.c.figures; assertEquals(2, f.count { it.id < 6 && it.y in 0.020f * Figure.MAN..0.030f * Figure.MAN }); assertEquals(3, f.count { it.id < 6 && it.y < 0.004f })
         assertTrue("no heap", p.until(5f) { f[Figure.DOT].deed == Deed.Heap }); p.run(0.3f); assertTrue("${f.map { it.y * 1000 }}", f.all { it.id >= 6 || it.y < 0.004f }); assertTrue("${p.worst} m/s", p.worst < 1.2f); p.run(4f); for (m in p.men) assertTrue(P3(f[m.id].x, f[m.id].y, f[m.id].z).to(m.at) < 0.0035f)
     }
 
@@ -72,7 +72,7 @@ class LarksTest {
 
     @Test fun step_windAndBasket_theOldTalesComeAgain() {
         val p = Party(mountain(0, 4, setOf(Idea.Wind))); assertEquals(Lark.Cap, Larks.of(p.r.level!!)); p.run(1f); assertEquals(Figure.BRAM, p.c.capOn); var flown = false; for (i in 0 until 180) { p.r.gust = Gust(GustStage.Warn, i * dt, -1, 1f); p.tick(); flown = flown || p.c.capFlies }; assertTrue(flown); assertNotEquals(Figure.BRAM, p.c.capOn)
-        val q = Party(mountain(0, 4, setOf(Idea.Haul))); assertEquals(Lark.King, Larks.of(q.r.level!!)); q.r.basket = Basket(0f, P3(0f, 0.005f, 0.036f), P3(0f, 0.13f, 0.085f), P3.ZERO, 0f, false); q.run(5f); assertTrue(Deed.King in q.seen[Figure.FITZ])
+        val q = Party(mountain(0, 4, setOf(Idea.Haul))); assertEquals(Lark.King, Larks.of(q.r.level!!)); q.r.basket = Basket(0f, P3(0f, 0.005f, 0.036f), P3(0f, 0.13f, 0.085f), P3.ZERO, 0f, false); q.run(5f); assertTrue(Deed.King in q.seen[Figure.FITZ]); assertTrue(Deed.Heft in q.seen[Figure.BRAM]); assertEquals(0f, q.c.figures[Figure.FITZ].bandage, 0f)
     }
 
     @Test fun step_guest_hidesFromThemAndSitsOutsideOnceTheyAreGone() {

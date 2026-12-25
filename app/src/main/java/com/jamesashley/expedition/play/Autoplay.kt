@@ -157,8 +157,10 @@ class Autoplay(game: TheGame) : Actor(game) {
         right.send { under + P3(0.10f, -0.16f, 0.08f) }; arrive(right); right.send(0.8f) { p.showPalm ?: under }; arrive(right)
         if (!await(3f) { p.palm != null }) { note("nobody steps on the open hand: tent at ${p.tent}, hand at ${right.at}"); right.flat = false; return false }
         look = { right.at }; right.send(1.6f) { local(-0.03f, -0.15f, -0.30f) }; arrive(right); pause(2.5f)
-        val to = p.suggest().foot; val down = { reach((p.offer?.foot ?: to) + P3(0f, 0.07f, 0f)) }
-        look = { to }; right.send(1.8f) { reach(to + P3(0f, 0.16f, 0f)) }; arrive(right); right.send(0.8f, down); arrive(right)
+        val to = p.suggest().foot
+        look = { to }; right.send(1.8f) { reach(to + P3(0f, 0.16f, 0f)) }; arrive(right)
+        // Straight down from here: the offer moves with the hand, so a hand that followed it would run away with it.
+        val over = right.at; right.send(0.8f) { reach(P3(over.x, to.y + 0.07f, over.z)) }; arrive(right)
         val ok = await(4f) { p.placed != null }
         if (ok) { val s = p.placed!!; pass(1, "the camp put down from the open hand ${Place.said(s)}, %.2f m from where the game would put it".format(s.foot.to(to))) }
         else note("not set down from the open hand: hand at ${right.at}, offer ${p.offer?.foot}, settling ${p.settling}")

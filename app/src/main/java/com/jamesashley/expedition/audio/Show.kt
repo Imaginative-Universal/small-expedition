@@ -22,6 +22,8 @@ internal interface Show {
     fun taleT(who: Int): Float = 0f
     val capFlies: Boolean get() = false
     val capOn: Int get() = -1
+    /** The first rope's end is held up to the player, now ([Snd.HERE]). */
+    val offers: Boolean get() = false
     /** The cap is not the wind's but thrown about. */
     val teased: Boolean get() = false
     /** Somebody at the tent: where, null if nobody; seconds since one of the six saw them; seconds since they came out, when all had left, below 0 before. */

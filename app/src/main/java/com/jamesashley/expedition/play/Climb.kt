@@ -46,8 +46,7 @@ class Climb(private val the: TheGame) : Chapter() {
         val which = the.trip.nameOf(the.trip.id)
         val m = the.mountains.take(the.trip.id, stand, the.trip.seen == which).also { mountain = it; the.trip.stand = it.stand }
         run = m.run; view = m.view
-        Boards.mountain = stand.foot
-        Boards.outline = run.level?.let { l -> l.ledges.map { it.at } + l.peaks.map { it.tip } } ?: emptyList()
+        Boards.stands(m.stand, m.drawn, run.level!!)
         grabber = Grabber(ctx); palms = Palms(ctx)
         the.trip.seen = which
         m.appear(); the.climbing.value = true

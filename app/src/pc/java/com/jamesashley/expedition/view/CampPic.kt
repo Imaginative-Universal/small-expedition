@@ -16,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 /** The place where the tent would go, for levels 1, 5, 7 and 8 on nothing and 1 on a table; and the whirl between two mountains at five moments. */
 fun main(a: Array<String>) {
     if (a.size > 1 && a[1] == "palm") { palms(a); return }
+    if (a.size > 1 && a[1] == "leave") { leaves(a); return }
     if (a.size > 1) { over(a); return }
     val w = 796; val h = 700; val r = Raster(w, h); val im = BufferedImage(w * 5, h * 2, 1); val eye = FOOT + P3(0f, .45f, .75f); val e = Eye(eye, FOOT + P3(0f, .30f, 0f), 72f); var n = 0
     fun shot(root: Entity) { r.start(e, 0x8A8078); paintAll(root, r); r.into(im, n % 5 * w, n / 5 * h); n++ }
@@ -51,6 +52,15 @@ private fun palms(a: Array<String>) {
     val v = CampView(ctx, root); runBlocking { v.build(l.sky, l) }; var tent = FOOT + P3(-.1f, .2f, .3f); val s = Stand(FOOT, 0f, Base.Top); com.pico.spatial.core.ecs.resource.sentBytes = 0; var most = 0
     fun shot() { for ((k, e) in listOf(Eye(eye, tent, 32f), Eye(eye, FOOT + P3(0f, .30f, 0f), 72f)).withIndex()) { r.start(e, 0x8A8078); paintAll(root, r); r.into(im, n * w, k * h) }; n++ }
     fun go(frames: Int, palm: Boolean, firm: Float = 0f, placed: Stand? = null) = repeat(frames) { com.pico.spatial.core.ecs.resource.sentBytes = 0; v.draw(tent, palm, false, s, 1 / 60f, 1f, placed, l.camp, if (palm) tent - P3(0f, .03f, 0f) else null, if (!palm && placed == null) tent - P3(0f, .055f, 0f) else null, firm); most = maxOf(most, com.pico.spatial.core.ecs.resource.sentBytes) }
-    go(60, false); shot(); go(40, false); shot(); go(40, true); shot(); tent = FOOT + P3(-.12f, .12f, .15f); go(60, true, .4f); shot(); go(30, true, 1f); shot(); go(80, false, 0f, s); shot()
+    go(130, false); shot(); go(100, false); shot(); go(40, true); shot(); tent = FOOT + P3(-.12f, .12f, .15f); go(60, true, .4f); shot(); go(30, true, 1f); shot(); go(80, false, 0f, s); shot()
     javax.imageio.ImageIO.write(im, "png", File(a[0])); println("palm: at most ${most / 1024} KB a frame")
+}
+
+/** The rolled tent leaves the palm: the last frame on it and the five after, 60 a second; near. */
+private fun leaves(a: Array<String>) {
+    val w = 520; val h = 460; val r = Raster(w, h); val im = BufferedImage(w * 6, h, 1); val eye = FOOT + P3(0f, .45f, .75f); val l = Pages.all[0].level; val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = Vector3(eye.x, eye.y, eye.z)
+    val v = CampView(ctx, root); runBlocking { v.build(l.sky, l) }; val tent = FOOT + P3(-.12f, .12f, .15f); val s = Stand(FOOT, -.6f, Base.Top)
+    repeat(120) { v.draw(tent, false, false, s, 1 / 60f, 1f, null, l.camp) }; repeat(150) { v.draw(tent, true, false, s, 1 / 60f, 1f, null, l.camp, tent - P3(0f, .03f, 0f), settling = 1f, ahead = P3(.5f, 0f, -.866f)) }
+    for (n in 0..5) { if (n > 0) v.draw(tent, false, false, s, 1 / 60f, 1f, s, l.camp); r.start(Eye(eye, tent, 20f), 0x8A8078); paintAll(root, r); r.into(im, n * w, 0) }
+    javax.imageio.ImageIO.write(im, "png", File(a[0]))
 }

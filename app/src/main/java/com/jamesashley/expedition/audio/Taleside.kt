@@ -20,6 +20,12 @@ internal enum class Tale(vararg val beats: Beat) {
     Alarm(Beat(0.08f, word = Word.WORRY)),
     Gape(Beat(0.12f, Snd.OH, one = true)),
     Phew(Beat(0.45f, Snd.PHEW, one = true)),
+    /** 7: over the lantern, and flat; "oh", to it; the bandage is there; hop, hop, between the two; tea, in the basket and on the way up; and at the top it has never been better. */
+    Sprawl(Beat(0.02f, Snd.CLATTER), Beat(0.24f, Snd.PUFF, 1.1f, 0.6f)),
+    Ouch(Beat(0.45f, Snd.MIFFED), Beat(0.86f, Snd.FLIT, 1.35f, 0.35f)),
+    Limp(Beat(0.36f, Snd.STEP), Beat(0.73f, Snd.STEP), Beat(1.10f, Snd.STEP)),
+    Patient(Beat(2.45f, Snd.SLURP), Beat(18.05f, Snd.SLURP, 1.06f, 0.8f)),
+    Cured(Beat(0.70f, word = Word.JOY)),
     /** 7: Fitz on the load drinks his tea; Bram tries to lift it, twice, and wipes his brow; it slips, and nobody can look. */
     King(Beat(3.35f, Snd.SLURP)),
     Heft(Beat(0.68f, Snd.HEAVE), Beat(1.48f, Snd.HEAVE, 0.92f), Beat(2.25f, Snd.PHEW, 0.9f)),
@@ -56,7 +62,7 @@ internal class Taleside(private val there: (Sound, P3) -> Unit, private val say:
         clock += dt
         for (i in 0 until MOST) {
             val d = show.tale(i); val t = if (d == null) 0f else show.taleT(i); val from = if (d == was[i] && t >= wasT[i]) wasT[i] else -1f; was[i] = d; wasT[i] = t
-            if (d == null || busy) continue
+            if (d == null || busy || d == Tale.Base && show.offers) continue // under Ada he does not groan: it is she who is to be heard
             for ((k, b) in d.beats.withIndex()) if (from < b.at && t >= b.at && t < b.at + 0.3f) {
                 if (b.one) { val n = d.ordinal * BEATS + k; if (clock - last[n] < TOGETHER) continue; last[n] = clock }
                 say(b.snd ?: b.word!!.by(i), i, b.rate, b.gain)

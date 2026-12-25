@@ -29,7 +29,7 @@ internal class Meeting {
     var y = 0f; private set
     var z = 0f; private set
     /** How big those in it are. */
-    var size = 1f; private set
+    var size = Figure.MAN; private set
     /** Somebody is in it, or still on the way back from it. */
     val away: Boolean get() { if (t >= 0f) return true; for (i in 0 until N) if (offX[i] != 0f || offZ[i] != 0f) return true; return false }
     private var wait = 0f; private var whole = 0f; private var topX = 0f; private var topY = 0f; private var topZ = 0f; private var rightX = 1f; private var rightZ = 0f; private var nearX = 0f; private var nearZ = 1f; private var homeX = 0f; private var homeZ = 0f
@@ -42,7 +42,7 @@ internal class Meeting {
             if (t < 0f) begin(run, eyeX, eyeZ)
             t = whole - run.still; if (t <= 0f) { clock -= dt; wait = -clock } else clock = t
         } else t = -1f
-        val on = t >= 0f && load != null; size = if (!on) 1f else 1f + (BIG - 1f) * soft((if (t > 0f) wait + t else -clock) / 0.35f) * soft((whole - t) / 0.35f)
+        val on = t >= 0f && load != null; size = if (!on) Figure.MAN else Figure.MAN + (BIG - Figure.MAN) * soft((if (t > 0f) wait + t else -clock) / 0.35f) * soft((whole - t) / 0.35f)
         if (on) { val k = soft((t - LIFT) / (whole - 0.05f - LIFT)); x = homeX + (load!!.at.x - homeX) * k; z = homeZ + (load.at.z - homeZ) * k; y = topY + (load.at.y - topY) * k + 0.030f * sin(PI.toFloat() * k) }
         for (i in all.indices) { val c = all[i]; val n = c.id; if (n >= N) continue
             val free = c.rope < 0 && (c.state == ClimberState.Wait || c.state == ClimberState.Cheer); deed[n] = null; inIt[n] = false
@@ -76,7 +76,7 @@ internal class Meeting {
         const val N = 7; private const val HOB = 6
         /** Seconds: he looks up, he is held, he goes into the basket. */
         const val LOOKS = 0.55f; const val HUGS = 1.75f; const val LIFT = 2.4f
-        private const val BIG = 1.4f; private const val PACE = 0.13f
+        private const val BIG = 1.5f; private const val PACE = 0.13f
         /** As far from the middle of a ledge as anyone stands, m. */
         private const val ON_IT = 0.075f
     }

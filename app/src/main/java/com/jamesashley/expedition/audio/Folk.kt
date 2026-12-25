@@ -79,7 +79,7 @@ private val SPOKEN = Array(FOLK.size * Word.values().size) { Spoken(it / Word.va
 internal const val REST = 20f
 
 /** How many more takes there are of what is heard more than 25 times in a game (`tools/studio/audio.sh game` counts). */
-private val OFTEN = mapOf(Snd.STEP to 5, Snd.SNAP to 3, Snd.CREAK to 3, Snd.ICESTEP to 3, Snd.GRAB to 2, Snd.CLINK to 2, Snd.PAT to 2, Snd.TICK to 1, Snd.RECOIL to 1, Snd.KNOCK to 1, Snd.FLUTTER to 2)
+private val OFTEN = mapOf(Snd.STEP to 5, Snd.SNAP to 3, Snd.CREAK to 3, Snd.ICESTEP to 3, Snd.GRAB to 2, Snd.CLINK to 2, Snd.PAT to 2, Snd.SKIN to 3, Snd.TICK to 1, Snd.RECOIL to 1, Snd.KNOCK to 1, Snd.FLUTTER to 2)
 
 /** Another take of a sound: the same thing done once more, never quite the same. */
 internal class Again(override val of: Sound, private val take: Int, override val slot: Int, private val made: (Int) -> FloatArray) : Sound by of {
@@ -99,8 +99,8 @@ internal val SOUNDS: List<Sound> = Snd.values().toList<Sound>() + SPOKEN + AGAIN
 internal val TAKES: Array<Array<Sound>?> = Array(SOUNDS.size) { i -> val s = SOUNDS[i]; val more = AGAIN.filter { it.of === s }; if (more.isEmpty()) null else (listOf(s) + more).toTypedArray() }
 
 /** Those of the first minute: the title's air, the six at the tent ([Tentside]), the first ropes, the first steps, the first flag. */
-private val EARLY: List<Sound> = listOf<Sound>(Snd.BED, Snd.GRAB, Snd.PAYOUT, Snd.CLINK, Snd.RECOIL, Snd.DRY, Snd.STEP, Snd.SNAP, Snd.CRUNCH) +
-    (0..5).map { Word.HELLO.by(it) } + Snd.PUFF + Snd.KNOCK + Snd.STRAIN + Word.WORRY.by(1) + Word.WHOOP.by(3) + Word.WORRY.by(4) + Snd.FLUTTER + Snd.HORN + (0..5).map { Word.JOY.by(it) }
+private val EARLY: List<Sound> = listOf<Sound>(Snd.BED, Snd.HITHER, Snd.SKIN, Snd.GRAB, Snd.PAYOUT, Snd.CLINK, Snd.RECOIL, Snd.DRY, Snd.STEP, Snd.SNAP, Snd.CRUNCH) +
+    (0..5).map { Word.HELLO.by(it) } + Snd.PUFF + Snd.GIGGLE + Snd.BREATH + Snd.POLES + Snd.CANVAS + Snd.TITTER + Snd.HERE + Snd.KNOCK + Snd.STRAIN + Word.WORRY.by(1) + Word.WHOOP.by(3) + Word.WORRY.by(4) + Snd.FLUTTER + Snd.HORN + (0..5).map { Word.JOY.by(it) }
 
 /** [SOUNDS] in the order they are made; the first [FIRST] are the first minute's. */
 internal val ORDER: List<Sound> = EARLY + SOUNDS.filter { it !in EARLY }

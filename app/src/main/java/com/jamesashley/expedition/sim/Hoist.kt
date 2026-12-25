@@ -15,7 +15,10 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
     private val pulley = top.at + out * AWAY + P3(0f, HIGH, 0f)
     private val from = P3(bottom.normal.x, 0f, bottom.normal.z).unit().let { bottom.at + it * STANDS + P3(0f, tu.rimUp, 0f) }
     private val to = top.at + out * STANDS + P3(0f, LANDS, 0f)
-    private val rest = pulley + w.across * ASIDE + P3(trek.eye.x - pulley.x, 0f, trek.eye.z - pulley.z).unit() * FRONT + P3(0f, -HANGS, 0f)
+    /** The handle's place: to the right of the pulley, unless it stands clearer of the ledge's ring on the left, as the player sees it. */
+    private val rest = hung(1f).let { r -> val l = hung(-1f); if (apart(r) >= APART || apart(r) >= apart(l)) r else l }
+    private fun hung(side: Float) = pulley + w.across * (side * ASIDE) + P3(trek.eye.x - pulley.x, 0f, trek.eye.z - pulley.z).unit() * FRONT + P3(0f, -HANGS, 0f)
+    private fun apart(p: P3) = angle(trek.eye, (p - trek.eye).unit(), top.at)
     private var handle = rest
     /** How far the way up swings out from the rock, metres: no more than it takes to stay clear. */
     private val swing: Float
@@ -77,7 +80,7 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
 
     private companion object {
         /** Metres: the pulley before and over the ledge; the basket before the middle of its ledges, and over the upper one; the handle beside, before and under the pulley. */
-        /** Degrees the handle may be further from the look, while it is all that is missing. */ const val FAVOUR = 2f; const val AWAY = 0.085f; const val HIGH = 0.13f; const val STANDS = 0.036f; const val LANDS = 0.005f; const val ASIDE = 0.05f; const val FRONT = 0.035f; const val HANGS = 0.14f
+        /** Degrees the handle may be further from the look, while it is all that is missing. */ const val FAVOUR = 2f; /** Far enough from the ring, degrees. */ const val APART = 5f; const val AWAY = 0.085f; const val HIGH = 0.13f; const val STANDS = 0.036f; const val LANDS = 0.005f; const val ASIDE = 0.05f; const val FRONT = 0.035f; const val HANGS = 0.14f
         /** Most of a swing out, and what the basket keeps from the rock, metres; how quickly the handle runs back; the part of a notch that is worth a sound. */
         const val MOST = 0.16f; const val CLEAR = 0.03f; const val BACK = 14f; /** The knob goes no lower under its place, metres; the rope above it can be pulled on. */ const val LOWEST = 0.30f; const val SLIPS = 0.25f
     }

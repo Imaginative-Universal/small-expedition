@@ -28,15 +28,15 @@ internal class Pastime {
     /** When each last began something alone, and something for two: whoever has waited longest for it is next. */
     private val last = FloatArray(N) { it * -3f % 7f }; private val both = FloatArray(N) { it * -4f % 7f }; private var clock = 0f
     private var lull = 0f; private var hush = 0f; private var left = FEW; private var turn = 0; private var pair = 0
-    private val entry = FloatArray(N) { -1f }
+    private val entry = FloatArray(N) { -1f }; private val brisk = BooleanArray(N)
 
     fun busy(id: Int) = deed[id] != null || entry[id] >= 0f
     /** Still on the way out of the tent. */
     fun arriving(id: Int) = entry[id] >= 0f
     fun stood(id: Int) = stood[id]
 
-    /** [id] comes out of the tent, whose door is ([dx], [dz]) metres from their place. */
-    fun enter(id: Int, dx: Float, dz: Float) { entry[id] = 0f; goX[id] = dx; goZ[id] = dz; offX[id] = dx; offZ[id] = dz }
+    /** [id] comes out of the tent, whose door is ([dx], [dz]) metres from their place; [quick]: there is work to do, no show, straight to it. */
+    fun enter(id: Int, dx: Float, dz: Float, quick: Boolean = false) { brisk[id] = quick; entry[id] = 0f; goX[id] = dx; goZ[id] = dz; offX[id] = dx; offZ[id] = dz }
 
     /** Drops whatever [id] is at, and lets the partner go. */
     fun drop(id: Int) { val m = mate[id]; end(id, SOON); if (m >= 0) end(m, SOON) }
@@ -71,7 +71,7 @@ internal class Pastime {
     private fun two(a: Int, b: Int) {
         val first = Deed.Throw.ordinal + (pair % 3) * 2; for (i in 0 until N) if (deed[i]?.ordinal == first) return
         pair++; deed[a] = Deed.all[first]; deed[b] = Deed.all[first + 1]; mate[a] = b; mate[b] = a; both[a] = clock; both[b] = clock; began()
-        val close = if (deed[a] == Deed.Throw) 0f else if (deed[a] == Deed.Lean) 0.0135f else 0.0185f
+        val close = if (deed[a] == Deed.Throw) 0f else if (deed[a] == Deed.Lean) 0.0135f * Figure.MAN else 0.0185f * Figure.MAN
         goX[a] = 0f; goZ[a] = 0f; goX[b] = 0f; goZ[b] = 0f; way[a] = 0f; way[b] = 0f
         if (close > 0f) {
             // Side by side as the player sees them, each on the side they are on.
@@ -100,6 +100,7 @@ internal class Pastime {
 
     /** Out of the door and to their place: Ada, chin up, falls over the guy rope, Bram stretches, Cora waves, Dot runs, Evan looks out first. */
     private fun come(i: Int, dt: Float, ex: Float, ez: Float) {
+        if (brisk[i]) { entry[i] += dt; val l = sqrt(goX[i] * goX[i] + goZ[i] * goZ[i]); val u = entry[i] * QUICK / max(0.001f, l); if (u >= 1f) end(i, SOON) else { move(i, 1f - u); look(i, -goX[i], -goZ[i]) }; return }
         entry[i] += dt; val far = sqrt(goX[i] * goX[i] + goZ[i] * goZ[i]); val t = entry[i] - (if (i == Figure.EVAN) 0.7f else 0f); val need = max(0.2f, far / (if (i == Figure.DOT) 0.11f else if (i == Figure.BRAM) 0.05f else 0.065f))
         val fall = i == Figure.ADA; val at = need * 0.55f; val lie = Deed.Trip.long
         val u = if (!fall) t / need else if (t < at) t / need else if (t < at + lie) 0.55f + 0.10f * min(1f, (t - at) / 0.2f) else 0.65f + (t - at - lie) / need
@@ -120,7 +121,7 @@ internal class Pastime {
         /** At it at once: the others stand, or nothing would stand out. How many pieces follow each other, and the quiet after them, s. The camp's show has [SHOW]. */
         const val BUSY = 2; const val FEW = 2; const val QUIET = 3.0f; const val SHOW = 4
         /** How near two must stand for a piece together, m; how fast they go to each other, m/s. */
-        const val NEAR = 0.055f; const val STROLL = 0.045f
+        const val NEAR = 0.055f; const val STROLL = 0.045f; const val QUICK = 0.12f
     }
 }
 

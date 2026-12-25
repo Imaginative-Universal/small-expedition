@@ -51,7 +51,7 @@ The full game's rules where they differ from `rope-and-party.md`; everything not
 4. A pinch (near, or by gaze within `gazeWide`) catches him: he goes with the hand and stands on the end's ledge when it opens. An open palm within 0.10 m catches him too, where the palm is in play. Else he lands in snow and is back on that ledge after `flyBack`.
 
 ### Wind (levels with `Idea.Wind`)
-Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` after the climb begins, on a rope that can teach. Whoever falls comes out at the last flag. A gust is certain `gustAhead` before it warns, and says so with its side (`Run.gustIn`, `Run.gustSide`), so that it can be heard before it is seen. On a last stretch without a flag, the way home, the wind is over once somebody is there: what blows or was coming dies away, and nothing comes after it. With a flag it blows on for those still on the rope.
+Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` after the climb begins, on a rope that can teach. Whoever falls comes out at the last flag. A gust is certain `gustAhead` before it warns, and says so with its side (`Run.gustIn`, `Run.gustSide`), so that it can be heard before it is seen. On a last stretch without a flag, the way home, the wind is over once somebody is there: what blows or was coming dies away, and nothing comes after it. With a flag it blows on for those still on the rope. All gusts of a mountain come from one side. On expedition 4, which teaches the wind, the first gust is certain as soon as somebody is on a rope that can teach, and meets that one climber: the others wait on their ledges until it is over.
 
 ### Palm (levels with `Idea.Palm`)
 1. An open palm whose middle is within `palmTouch` of a ledge for `palmDwell`, steady and slower than half `palmCalm`, is beside it. Those who wait there step on, one every `palmOn`, seven at most; not from the goal, nor where a rope leads on already.
@@ -82,7 +82,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 6. On ice that has groaned they go at `iceRun`, and the ghost hand comes after `iceIdle`.
 
 ### Haul (levels with a `haul`)
-1. A basket hangs from a pulley over `top`, its load at `bottom`. The handle, or the rope above it, is taken within `haulGrab`, or by gaze within `gazeWide`, when no ledge, rope or hanging climber is nearer to the fingers or the look. When only the basket is missing it is favoured: by hand over ledges and ropes, by gaze by 2 degrees.
+1. A basket hangs from a pulley over `top`, its load at `bottom`. The handle hangs to the right of the pulley, or to the left where that stands clearer of the ring from the seat. The handle, or the rope above it, is taken within `haulGrab`, or by gaze within `gazeWide`, when no ledge, rope or hanging climber is nearer to the fingers or the look. When only the basket is missing it is favoured: by hand over ledges and ropes, by gaze by 2 degrees.
 2. Pulling down raises it: `haulPull` metres of rope for the whole way, `haulNotches` notches. Let go, it slips back by `haulSlip` a second to the last notch, never further. The other hand can take hold before the first lets go.
 3. It can be pulled from the start where it stands in the camp, else in the leg with `basket`. That leg is done when somebody is at the goal and the basket is up; when only the basket is missing the ghost hand pulls down from the handle, 1.2 notches far, so that a pull copied from it holds.
 
@@ -120,7 +120,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 | `rimW`, `rimD`, `campW`, `campD`, `rimUp` | 0.072, 0.050, 0.086, 0.055, 0.0045 | as the rock is drawn | where ropes leave a ledge |
 | `pegW`, `pegD`, `pegRoom`, `pegDwell`, `pegNear` | 0.037, 0.027, 3, 0.4, 0.06 | as drawn, 2-4, 0.3-0.6, 0.04-0.08 | a peg's little ledge; how sure a peg has to be |
 | `lampWide`, `lampFace`, `lampPool`, `lampGrace`, `lampHint`, `lampFirst` | 6, 12, 0.11, 0.3, 3, 1 | 5-8, 9-14, 0.08-0.15, 0.2-0.6, 2-6, 0.5-2 | the lantern |
-| `iceCrack`, `iceFall`, `iceBack` | 11, 20, 8 | 6-12, 12-22, 5-10 | how long ice holds. The page's 6 and 10 left no time: six climbers need 5 s to cross and 5 s to leave |
+| `iceCrack`, `iceFall`, `iceBack` | 4, 20, 8 | 3-8, 12-22, 5-10 | how long ice holds. The crack is early so that a quick player sees it too; it falls no earlier. The page's 6 and 10 left no time: six climbers need 5 s to cross and 5 s to leave |
 | `iceIdle`, `iceWaste`, `iceRun` | 3, 5, 2.4 | 1.5-5, 3-7, 1.5-3 | help and pace on ice |
 | `haulPull`, `haulNotches`, `haulSlip`, `haulGrab` | 1.3, 6, 0.10, 0.08 | 1-1.8, 4-8, 0.05-0.2, 0.06-0.10 | five to seven strokes; what letting go costs |
 | `zipFall` | 0.2 | 0.15-0.3 | which ropes are zip lines |

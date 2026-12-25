@@ -46,7 +46,8 @@ internal class Tales {
     val near get() = air > flight - 0.45f
 
     /** The stories that need no certain expedition, and Free Climb's own. */
-    val larks = Larks(this); private var arrivals: (Int) -> Boolean = { false }
+    val larks = Larks(this); /** 7: Fitz and his foot. */ val patient = Patient(this); /** Waves at the player on the way. */ val hail = BooleanArray(N)
+    /** The rope held up to the player, before the first is tied. */ var offer: Offer? = null; private var arrivals: (Int) -> Boolean = { false }
     internal val eyeX get() = ex; internal val eyeZ get() = ez
     internal fun arrives(id: Int) = arrivals(id)
     /** The cap is on [id]'s head from now on. */
@@ -66,14 +67,16 @@ internal class Tales {
     /** [elsewhere]: Hob's [Meeting] has them. [arriving]: still on the way out of the tent. [figures] as they stood in the last frame. The eye is over ([ex], [ez]); [player]: whose closed hand holds a rope. */
     fun step(run: Run, dt: Float, ex: Float, ez: Float, figures: List<Figure>, player: Player, elsewhere: Boolean, helper: Int, helped: Int, arriving: (Int) -> Boolean) {
         this.ex = ex; this.ez = ez; arrivals = arriving; val all = run.climbers; val level = run.level?.id ?: 0
-        for (i in all.indices) { val n = all[i].id; if (n < N) { on[n] = false; dread[n] = false; thumb[n] = false; hauls[n] = false; walked[n] = 0f; turned[n] = false } }
+        for (i in all.indices) { val n = all[i].id; if (n < N) { on[n] = false; dread[n] = false; thumb[n] = false; hauls[n] = false; hail[n] = false; walked[n] = 0f; turned[n] = false } }
         fear(run, dt, all)
         val quiet = !elsewhere && run.result == null && run.still <= 0f && run.phase != Phase.Done; val still = quiet && run.gust.stage == GustStage.None && run.gustIn > 1f; val calm = still && run.phase != Phase.Camp
         larks.step(run, dt, all, still, helper, helped, figures); val lark = larks.kind
         if (calm && (level == 2 || lark == Lark.Brink) && (run.leg == 0 || clock[Figure.EVAN] >= 0f)) brink(run, dt, all, arriving)
-        load(run, dt, all, calm, level == 7 || lark == Lark.King, arriving)
+        val b = run.basket; if (level == 7 && b != null && run.result == null) patient.step(run, dt, all, b, still, run.gust.stage != GustStage.None)
+        load(run, dt, all, calm, lark == Lark.King, arriving)
         if (calm) { listen(run, dt, all); gape(run, dt, all) }
         wind(run, dt, all, figures, player, level == 4 || lark == Lark.Cap, lark == Lark.Keep)
+        offer?.step(run, dt, all, still, ex, ez)
         for (i in all.indices) { val c = all[i]; val n = c.id; if (n >= N) continue
             if (!on[n]) { deed[n] = null; clock[n] = -1f; home(c, n, dt, run.result == null) }
             if (relief[n] > 0f) relief[n] -= dt; lastWalked[n] = c.walked }
@@ -140,13 +143,13 @@ internal class Tales {
         val b = bram?.id ?: -1; val pushes = bram != null && !done[b] && bram.state == ClimberState.Wait && bram.rope < 0
         if (clock[e] < 0f) { if (done[e] || !free(evan) || arriving(e) || !pushes || !free(bram!!) || arriving(b)) return; clock[e] = 0f }
         val was = clock[e]; if (was < SHOVED && !pushes) clock[e] = SCARED else clock[e] += dt; val t = clock[e]
-        if (pushes && t < SHRUGGED) { val q = ((t - MEET) / (SHOVED - MEET)).coerceIn(0f, 1f); val v = 0.022f + 0.012f * q
+        if (pushes && t < SHRUGGED) { val q = ((t - MEET) / (SHOVED - MEET)).coerceIn(0f, 1f); val v = 0.019f + 0.011f * q
             val there = go(bram!!, atX(-0.016f, v), ay, atZ(-0.016f, v), if (t < MEET) 0.09f else 0.2f, dt)
             if (t < MEET || !there && t < SHOVED) play(b, null, dt) else if (t < SHOVED) { face(b, ox, oz); play(b, Deed.Push, dt) } else { toward(bram, ex, ez, 1f); play(b, if (t < SCARED) null else Deed.Shrug, dt) } }
         else if (pushes && t >= SHRUGGED) done[b] = true
-        if (t < SHOVED) { val q = ((t - MEET) / (SHOVED - MEET)).coerceIn(0f, 1f); val v = 0.036f + 0.012f * q; go(evan, atX(-0.016f, v), ay, atZ(-0.016f, v), if (t < MEET) 0.11f else 0.2f, dt); if (t >= MEET) face(e, ox + 0.35f * oz, oz - 0.35f * ox); play(e, if (t < MEET) null else Deed.Pushed, dt) }
+        if (t < SHOVED) { val q = ((t - MEET) / (SHOVED - MEET)).coerceIn(0f, 1f); val v = 0.019f + 0.014f * Figure.MAN + 0.011f * q; go(evan, atX(-0.016f, v), ay, atZ(-0.016f, v), if (t < MEET) 0.11f else 0.2f, dt); if (t >= MEET) face(e, ox + 0.35f * oz, oz - 0.35f * ox); play(e, if (t < MEET) null else Deed.Pushed, dt) }
         else if (t < SCARED) { face(e, ox + 0.35f * oz, oz - 0.35f * ox); play(e, Deed.Brink, dt) }
-        else { val x = atX(POLE_U - 0.0045f, POLE_V + 0.0080f); val z = atZ(POLE_U - 0.0045f, POLE_V + 0.0080f); if (go(evan, x, ay, z, 0.16f, dt)) { face(e, atX(POLE_U, POLE_V) - x, atZ(POLE_U, POLE_V) - z); aimX[e] = ex; aimZ[e] = ez; play(e, Deed.Post, dt) } else play(e, null, dt) }
+        else { val x = atX(POLE_U - 0.0045f * Figure.MAN, POLE_V + 0.0080f * Figure.MAN); val z = atZ(POLE_U - 0.0045f * Figure.MAN, POLE_V + 0.0080f * Figure.MAN); if (go(evan, x, ay, z, 0.16f, dt)) { face(e, atX(POLE_U, POLE_V) - x, atZ(POLE_U, POLE_V) - z); aimX[e] = ex; aimZ[e] = ez; play(e, Deed.Post, dt) } else play(e, null, dt) }
     }
 
     // ---- 7: the basket
@@ -171,7 +174,7 @@ internal class Tales {
             else if (b.at.y - c.at.y > -0.02f && abs(c.at.x - b.at.x) + abs(c.at.z - b.at.z) < 0.30f && high > 0.2f) {
                 val bx = c.at.x - b.at.x; val bz = c.at.z - b.at.z; val d = sqrt(bx * bx + bz * bz).coerceAtLeast(0.001f)
                 if (slips) { toward(c, b.at.x, b.at.z, 0.8f); play(k, Deed.Eek, dt, k) }
-                else if (b.at.y - c.at.y < 0.045f && d < 0.09f) { if (go(c, b.at.x + bx / d * 0.027f, c.at.y, b.at.z + bz / d * 0.027f, RUNS, dt)) { toward(c, b.at.x, b.at.z, 0.4f); play(k, Deed.Shove, dt, k) } else play(k, null, dt) }
+                else if (b.at.y - c.at.y < 0.045f && d < 0.09f) { if (go(c, b.at.x + bx / d * 0.030f, c.at.y, b.at.z + bz / d * 0.030f, RUNS, dt)) { toward(c, b.at.x, b.at.z, 0.4f); play(k, Deed.Shove, dt, k) } else play(k, null, dt) }
                 else { toward(c, b.at.x, b.at.z, 0.7f); play(k, Deed.Shade, dt, k) } } }
     }
     private fun stageAt(run: Run, c: Climber): Boolean { var best: Anchor? = null; var least = 0.12f; val l = run.anchors; for (i in l.indices) { val d = far(l[i].at, c.at); if (d < least) { least = d; best = l[i] } }; if (best != null) stage(run, best); return best != null }
@@ -186,7 +189,7 @@ internal class Tales {
         val bram = find(all, Figure.BRAM) ?: return; val b = bram.id; if (done[b] || bram.state != ClimberState.Wait || bram.rope >= 0 || arriving(b) || since[f] < 0.4f) return
         val vx = ex - at.x; val vz = ez - at.z; val v = sqrt(vx * vx + vz * vz).coerceAtLeast(0.01f)
         // On the side away from the player, so that his face is over the rim.
-        if (go(bram, at.x - oz * 0.031f, ay, at.z + ox * 0.031f, 0.08f, dt)) { face(b, oz + 0.3f * vx / v, -ox + 0.3f * vz / v); play(b, Deed.Heft, dt); if (since[b] > 3.0f) { done[b] = true; on[b] = false } } else play(b, null, dt)
+        if (go(bram, at.x - oz * 0.034f, ay, at.z + ox * 0.034f, 0.08f, dt)) { face(b, oz + 0.3f * vx / v, -ox + 0.3f * vz / v); play(b, Deed.Heft, dt); if (since[b] > 3.0f) { done[b] = true; on[b] = false } } else play(b, null, dt)
     }
 
     // ---- 6: the ice

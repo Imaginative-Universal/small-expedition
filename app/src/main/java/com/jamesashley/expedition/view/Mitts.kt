@@ -34,10 +34,11 @@ internal object Mitts {
      * a little bent up at their ends, the thumb to the right.
      */
     fun open(pen: Pen) {
-        pen.paint(Paint.SNOW); pen.ball(0f, -14f, 4f, 43f, 14f, 46f, 10, 4)
-        for (i in 0..3) { val x = -30f + 20f * i; val out = (i - 1.5f) * 6f; val long = if (i == 0) 0.78f else if (i == 3) 0.92f else 1f
+        // Flat white as paper, or it would pass for the player's own glove.
+        val was = pen.shade; pen.shade = false; pen.paint(Paint.SNOW, 0.93f); pen.ball(0f, -14f, 4f, 43f, 14f, 46f, 10, 4)
+        for (i in 0..3) { pen.paint(Paint.SNOW, if (i % 2 == 0) 1f else 0.86f); val x = -30f + 20f * i; val out = (i - 1.5f) * 6f; val long = if (i == 0) 0.78f else if (i == 3) 0.92f else 1f
             pen.tube(x, -13f, -30f, x + out, -11f, -30f - 44f * long, 11.5f, 10.5f, 8, 0); pen.tube(x + out, -11f, -30f - 44f * long, x + 1.5f * out, -2f, -30f - 76f * long, 10.5f, 8f, 8, 2) }
-        pen.paint(Paint.SNOW, 0.86f); pen.tube(30f, -13f, 22f, 62f, -7f, -6f, 13f, 11f, 8, 0); pen.tube(62f, -7f, -6f, 72f, 0f, -28f, 11f, 8f, 8, 2)
+        pen.paint(Paint.SNOW, 0.86f); pen.tube(30f, -13f, 22f, 62f, -7f, -6f, 13f, 11f, 8, 0); pen.tube(62f, -7f, -6f, 72f, 0f, -28f, 11f, 8f, 8, 2); pen.shade = was
         cuff(pen, 0f, -14f, 56f, 0f, 0f, 1f, 27f)
     }
 

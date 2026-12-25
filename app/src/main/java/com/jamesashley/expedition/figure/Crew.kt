@@ -73,17 +73,17 @@ class Crew(rigs: List<Rig>) {
      * it were let go, on the ground that is drawn there, null while there is none; [turn]: which way its door would look, radians. [down]: seconds since it was put
      * down on [spot], below 0 before. The player's eye; [fade] 0..1. [rising]: seconds since the mountain began to come, below 0 while they wait for it: until then they stay out, stamp their
      * feet and look up at [peak], where its summit will be. NaN, whoever calls does not say: they go in after [IN_AT] seconds.
-     * [perch]: the open hand they ride on, null while there is none; counts only while [held].
+     * [perch]: the open hand they ride on, null while there is none; wins over [held].
      */
     fun step(dt: Float, tent: P3, held: Boolean, hot: Boolean, spot: P3?, turn: Float, down: Float, ex: Float, ey: Float, ez: Float, fade: Float = 1f, rising: Float = Float.NaN, peak: P3? = null, perch: Perch? = null) {
-        palmed = perch != null && held; if (perch != null && held) { right = perch.right; palm = perch.at; out = perch.normal; lay(perch.ahead) }
+        palmed = perch != null && down < 0f; if (perch != null && palmed) { right = perch.right; palm = perch.at; out = perch.normal; lay(perch.ahead) }
         t += dt; if (abs(eye.x - ex) + abs(eye.y - ey) + abs(eye.z - ez) > 0.01f) eye = P3(ex, ey, ez); if (goods.to(tent) > 0.01f) goods = tent
-        val set = down >= 0f && spot != null; val free = !held && !set
-        wait = if (free) wait + dt else 0f; carried = if (held) carried + dt else 0f; warm = if (hot && free) warm + dt else 0f
+        val set = down >= 0f && spot != null; val free = !held && !set && !palmed
+        wait = if (free) wait + dt else 0f; carried = if (held && !palmed) carried + dt else 0f; warm = if (hot && free) warm + dt else 0f
         raft = (raft + if (free) dt / 0.25f else -dt / 0.15f).coerceIn(0f, 1f)
         val rides = palmed; ride(dt, rides, tent)
         val h = hand; val far = if (h == null || !free) 9f else h.to(tent); calls = if (far < (if (calls >= 0f) LEAVES else COMES)) max(0f, calls) + dt else -1f
-        big += ((if (set) 1f else if (rides) ON_HAND else BIG) - big) * min(1f, dt / 0.15f)
+        big += ((if (set) Figure.MAN else if (rides) ON_HAND else BIG) - big) * min(1f, dt / 0.15f)
         // The player's frame about the tent: right, and nearer.
         var nx = ex - tent.x; var nz = ez - tent.z; val l = sqrt(nx * nx + nz * nz).coerceAtLeast(1e-3f); nx /= l; nz /= l
         val lift = if (free) (wait - LIFT_AT).let { if (it < 0f) -1f else it % LIFT_EVERY } else -1f
