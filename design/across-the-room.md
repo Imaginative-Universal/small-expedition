@@ -10,7 +10,7 @@ pieces of furniture at once is the larger version. It comes later, if this one w
 
 ## 1. The guided scan (at the start, 6 to 20 s)
 
-1. The six stand in front of the player and look out into the room. One line of text: "Look around the room."
+1. The six stand in front of the player and look out into the room. One line of text: "Look for places to climb." Its button says "Skip" until two places are found, then "Start".
 2. Where the player looks, map contour lines run over the real surfaces the headset knows, floor first.
 3. Every piece of furniture that can carry a mountain gets a small flag, a sound, and a cheer. A line counts them:
    "3 places to climb."
@@ -36,7 +36,7 @@ place found means the game plays as it does today, on one place, or on a cloud.
 - **Order of places.** Furniture first, for everybody: what is in reach by turning, then what the player walks over to; a top
   well under the eye before a higher one. Bare floor only when no furniture fits at all, about 1 m away, so that the whole
   mountain is in view. Never straight back while there is another piece of furniture; from the chair, while there is one in reach.
-- **Out of reach.** The mountain is fitted to somebody who stands before that furniture. Once it has risen, "Walk over to them."
+- **Out of reach.** The mountain is fitted to somebody who stands before that furniture. Once it has risen, "Walk over, or bring it here."
   stands on that side with the button "Bring it here". It goes when the player is near or takes a rope from afar. The button sets the
   same mountain where the last one stood, or at the best place in reach. The dusk waits until one of these happens.
 - **Where to.** The next flag is mostly out of view. From the first second dots of light run to it from the end of the rope, the six turn and point, and the flag calls every 3 s, all until it has been in view for 1 s.
