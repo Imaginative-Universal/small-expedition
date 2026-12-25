@@ -68,6 +68,8 @@ class Figure(val rig: Rig) {
     internal var bandage = 0f; private val wrap = FloatArray(12)
     /** The rope she holds up to the player, drawn with her. */
     internal var offer: Offer? = null
+    /** What her mittens throw on the tent, drawn with her. */
+    internal var shadow: Shadows? = null
     /** Swells while a pinch would grab them. */
     var hover = false
     /** A gust has been announced or blows; [windX], [windZ] its way and strength, m/s. */
@@ -203,7 +205,7 @@ class Figure(val rig: Rig) {
         if (toys > 0 || box.signs > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)
         if (bandage > 0f) { val o = Bone.BootR.ordinal * 12; m.copyInto(wrap, 0, o, o + 12); val s = 1.3f * bandage * rig.size; mat.scale(wrap, 0, s, s, s); b.add(rig.toys.bandage, wrap, 0, tintR, tintG, tintB) }
-        guest?.write(b, tintR, tintG, tintB); offer?.write(b, tintR, tintG, tintB); cord?.write(b, tintR, tintG, tintB)
+        guest?.write(b, tintR, tintG, tintB); offer?.write(b, tintR, tintG, tintB); shadow?.write(b, tintR, tintG, tintB); cord?.write(b, tintR, tintG, tintB)
         b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, sr, sg, sb)
         if (own > 0.02f) { m.copyInto(beam, 0, Bone.Head.ordinal * 12, Bone.Head.ordinal * 12 + 12); mat.shift(beam, 0, 0f, rig.crown + 0.8f, 2.4f * rig.size); val r = LAMP_BIG * own; mat.scale(beam, 0, r, r, r); b.add(rig.toys.lamp, beam, 0, 1f, 1f, 1f) }
     }

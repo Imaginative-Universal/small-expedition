@@ -35,6 +35,7 @@ class Cast(rigs: List<Rig>) {
     /** Seconds since Hob jumped up on his ledge, for the player's rope has reached it, else -1; he is [figures]' last. For a light on him, and for sound. */
     val hailT: Float get() = meeting.hail
     private val tales = Tales(); private val offer = Offer(tales, rigs[0].toys).also { tales.offer = it }
+    private val shadows = Shadows(tales, rigs[0].toys).also { tales.shadows = it }
     /** Ada holds the first rope's end up where it can be taken (play/Grabber.raised). For logs, pictures and sound. */
     val offers: Boolean get() = offer.raised
     private val arriving: (Int) -> Boolean = { pastime.arriving(it) }; private var side = 0f
@@ -104,6 +105,7 @@ class Cast(rigs: List<Rig>) {
         }
         finale?.carry(figures); rope()
         val ada = figures.getOrNull(Figure.ADA); if (ada != null) { ada.offer = offer; offer.strand(ada) }
+        figures.getOrNull(Figure.DOT)?.shadow = shadows
         for (f in figures) { var there = false; for (i in all.indices) if (all[i].id == f.id) there = true; if (!there) {
             if (f.id == Figure.HOB && meeting.hail >= 0f) hails(f, fade, eyeX, eyeZ) else f.state = ClimberState.Tent; f.step(dt, eyeX, eyeY, eyeZ) } }
     }

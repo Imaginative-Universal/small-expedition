@@ -8,7 +8,6 @@ import com.jamesashley.expedition.sim.Hands
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Run
 import kotlin.math.exp
-import kotlin.math.sqrt
 
 /**
  * The open palms the party can walk on (rule Palm): read from the hands' skeletons ([PalmRead]; `ctx.skeleton` must be on).
@@ -36,8 +35,8 @@ class Palms(private val ctx: SceneContext, /** False: no hand is met halfway, to
 
     /** The ghost palm shows this hand where to be, and it is there. */
     private fun asked(k: Int, to: Hands): Boolean {
-        val r = read[k]; if (!kind || r.on || !ctx.poses[k].tracked || ctx.poses[k].normal.y < PalmRead.LEANS || ctx.pinches[k]?.closed == true) return false
-        val c = (to as? Run)?.hint() ?: return false
+        val r = read[k]; if (!kind || r.on || !ctx.poses[k].tracked || r.normal.y < PalmRead.LEANS || ctx.pinches[k]?.closed == true) return false
+        val c = (to as? Run)?.cue ?: return false
         return c.flat && c.at.to(r.at) <= UNDER
     }
 
@@ -70,9 +69,10 @@ class PalmRead {
     var level = 0f
         private set
     val flat get() = open * level
-    /** Metres a second, smoothed. */
+    /** Metres a second it gets on: smoothed as a way, so that a hand that only trembles stands still. */
     var speed = 0f
         private set
+    private var way = P3.ZERO
     private var clock = 0f
     private var lost = 0f
     private var fresh = true
@@ -94,12 +94,12 @@ class PalmRead {
         var a = 0f; var b = 0f; for (c in p.curl) { if (c > a) { b = a; a = c } else if (c > b) b = c }
         // The two most bent fingers: one that sags a little is not a hand that closes.
         val bent = (a + b) / 2; var met = false
-        asks = if (asked && !on && bent <= BENDS && n.y >= LEANS && p.pinch[0] < TOGETHER) asks + dt else maxOf(0f, asks - 2 * dt)
-        if (asks >= ASKED) { asks = 0f; met = true; p.bends = maxOf(p.bends, bent - STRAIGHT); p.leans = maxOf(p.leans, LEVEL - 0.05f - n.y) }
+        asks = if (asked && !on && bent <= BENDS && normal.y >= LEANS && p.pinch[0] < TOGETHER) asks + dt else maxOf(0f, asks - 2 * dt)
+        if (asks >= ASKED) { asks = 0f; met = true; p.bends = maxOf(p.bends, bent - STRAIGHT); p.leans = maxOf(p.leans, LEVEL - 0.05f - normal.y) }
         val straight = ((BENT + p.bends - bent) / (BENT - STRAIGHT)).coerceIn(0f, 1f) * ((TOGETHER - p.pinch[0]) / 0.2f).coerceIn(0f, 1f)
         open += (straight - open) * ease
         level += (((n.y + p.leans - STEEP) / (LEVEL - STEEP)).coerceIn(0f, 1f) - level) * ease
-        speed += (sqrt(v.x * v.x + v.y * v.y + v.z * v.z) - speed) * ease
+        way = way + (P3(v.x, v.y, v.z) - way) * (if (fresh) 1f else 1f - exp(-dt / WAY)); speed = way.len()
         // A resting hand is smoothed more than a moving one, which must not lag behind the player's own.
         val follow = if (fresh) 1f else 1f - exp(-dt / (EASE / (1f + speed / 0.10f)))
         normal = (normal + (n - normal) * ease).unit()
@@ -124,10 +124,10 @@ class PalmRead {
         const val STEEP = 0.55f; const val LEVEL = 0.92f
         /** How level and how open ([ENOUGH]) to begin, and to go on; for how long. */
         const val START = 0.55f; const val ENOUGH = 0.50f; const val KEEP = 0.20f; const val KEEP_LEVEL = 0.05f; const val RISES = 0.15f; const val FALLS = 0.20f
-        /** Held out for so long where it is asked for, s, with the two most bent fingers and the palm's up part no worse than this (50 degrees tilted), it counts. A loose fist reads
+        /** Held out for so long where it is asked for, s, with the two most bent fingers and the palm's up part no worse than this (53 degrees tilted), it counts. A loose fist reads
          *  0.75 to 0.95. Out of sight for [AWAY] s, that is forgotten. */
-        const val ASKED = 1.5f; const val BENDS = 0.60f; const val LEANS = 0.64f; const val AWAY = 30f
+        const val ASKED = 1.5f; const val BENDS = 0.66f; const val LEANS = 0.60f; const val AWAY = 30f
         /** Smoothing, s; from the palm's joint to its skin, m; a loss it bridges, s. */
-        const val EASE = 0.06f; const val SKIN = 0.015f; const val BLINK = 0.15f
+        const val EASE = 0.06f; const val WAY = 0.12f; const val SKIN = 0.015f; const val BLINK = 0.15f
     }
 }

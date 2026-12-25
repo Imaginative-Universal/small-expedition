@@ -60,6 +60,8 @@ class Toys(private val paints: Paints) {
                 val z = lay * 0.9f; var i = 1; while (i < n - 1) { val j = minOf(i + 2, n - 1); quad(if (lay == 0) INK else paint, floatArrayOf(x(0), y(0), z, x(i), y(i), z, x(i + 1), y(i + 1), z, x(j), y(j), z)); i += 2 } }
             return this
         }
+        /** One layer that looks to +z, its corners in a round, counter-clockwise, no hollows; [z] in front. */
+        fun sheet(paint: Int, z: Float, vararg v: Float): Shape { val n = v.size / 2; var i = 1; while (i < n - 1) { val j = minOf(i + 2, n - 1); quad(paint, floatArrayOf(v[0], v[1], z, v[i * 2], v[i * 2 + 1], z, v[i * 2 + 2], v[i * 2 + 3], z, v[j * 2], v[j * 2 + 1], z)); i += 2 }; return this }
         /** All of it so far, [k] times as thick. */
         fun thin(k: Float): Shape {
             for (i in 2 until pts.size step 3) pts[i] *= k
@@ -119,6 +121,12 @@ class Toys(private val paints: Paints) {
         return Shape(if (s > 0f) "palmL" else "palmR").flat(SNOW, f(2.4f, -1.8f, 2.4f, -5.8f, 5.6f, -8.4f, 7.6f, -8.2f, 8.0f, -6.2f, 5.4f, -2.8f), 0.7f)
             .flat(SNOW, f(-2.2f, -1.2f, -3.7f, -3.6f, -4.1f, -6.6f, -3.3f, -9.4f, -1.3f, -11.0f, 1.3f, -11.0f, 3.3f, -9.4f, 4.1f, -6.6f, 3.7f, -3.6f, 2.2f, -1.2f), 0.75f).moved(-0.6f)
             .drum(paints.parkas[id], -2.2f, 3.3f, 2.6f, 2.8f).done(first = 12) }
+    /** Shadows on cloth ([Shadows]), standing on the origin, looking to the right: a hare without its ears, an ear up from the origin, a wolf's head and neck, its lower jaw from the hinge. */
+    val hare = Shape("hare").sheet(INK, 0f, -5f, 9f, -3f, 4.5f, 3f, 3f, 10f, 4.5f, 13f, 9f, 11f, 14f, 5f, 17f, -2f, 15f).sheet(INK, 0f, -20f, 5f, -17f, 0f, 3f, 0f, 4f, 6f, -1f, 12f, -9f, 14f, -17f, 11.5f).sheet(INK, 0f, -24.5f, 6f, -22f, 3f, -19f, 4f, -18.5f, 8f, -21.5f, 9.5f).sheet(CANVAS, 0.5f, 6f, 10.2f, 8.4f, 10.2f, 8.4f, 12.8f, 6f, 12.8f).done()
+    val ear = Shape("ear").sheet(INK, 0f, -2f, 0f, 2f, 0f, 3.2f, 8f, 2.2f, 16f, 0f, 18.5f, -2.2f, 16f, -3.2f, 8f).done()
+    val wolf = Shape("wolf").sheet(INK, 0f, -27f, -3f, -7f, -3f, 0f, 11f, -8f, 27f, -18f, 25f, -24f, 12f).sheet(INK, 0f, -3f, 11f, 22f, 13.5f, 24.5f, 16f, 23f, 19f, 4f, 24.5f, -8f, 27f).sheet(INK, 0f, -18f, 23f, -9f, 26f, -17f, 38f).sheet(INK, 0f, -7f, 25f, 2f, 23f, -3f, 37f)
+        .sheet(INK, 0f, 11f, 13f, 13f, 8f, 15f, 13f).sheet(INK, 0f, 17.5f, 13.5f, 19.5f, 9f, 21.5f, 14f).sheet(CANVAS, 0.5f, 1f, 18.5f, 8f, 17f, 7f, 20f).done()
+    val jaw = Shape("jaw").sheet(INK, 0f, -6f, 1f, -3f, -7f, 12f, -6f, 20f, -2.5f, 20f, 0f, 4f, 0.5f).sheet(INK, 0f, 14f, -0.6f, 18f, -0.6f, 16f, 4f).done()
     val cup = Shape("cup").drum(RED, -2.0f, 1.7f, 2.0f, 2.5f, WOOD).done()
     /** One millimetre long, downward. */
     val tea = Shape("tea").box(WOOD, -0.6f, -1f, -0.6f, 0.6f, 0f, 0.6f).done()

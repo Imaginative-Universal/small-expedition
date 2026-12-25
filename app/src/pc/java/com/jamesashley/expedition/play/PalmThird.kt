@@ -53,7 +53,7 @@ class PalmThird {
             run.move(k, null, eye, (at - eye).unit()); palms.feed(run, dt); run.step(dt); if (ctx.poses[k].bends > 0f || ctx.poses[k].leans > 0f) met = true
             events.clear(); run.drain(events); for (e in events) { if (story) println("%6.2f $e".format(clock)); if (e is Event.SteppedOnPalm && on < 0f) on = clock; if (e is Event.SteppedOffPalm && off < 0f) off = clock }
         }
-        var c: Cue? = null; while (clock < 12f && c == null) { frame(); c = run.hint()?.takeIf { it.flat && it.to != null } }
+        var c: Cue? = null; while (clock < 12f && c == null) { frame(); c = run.cue?.takeIf { it.flat && it.to != null } }
         val cue = c ?: return Went(-9f, -9f, false); val from = cue.at; val to = cue.to!!
         val t0 = clock; val a = at; while (clock < t0 + 0.9f) { val q = (clock - t0) / 0.9f; at = a + (from + seat - a) * (q * q * (3 - 2 * q)); frame() }
         val t1 = clock; on = -1f; while (clock < t1 + 10f && on < 0f) frame(); if (story) println("%6.2f at the ledge since %.2f: ${palms.read[k].let { "on ${it.on} open ${it.open} level ${it.level}" }}, hand's speed ${palms.read[k].speed}".format(clock, t1))

@@ -8,9 +8,9 @@ import kotlin.random.Random
 /** Hints that stay and grow (full-game-rules.md, "Hints"): what the owner met on expedition 3, and the same on every other leg. */
 class HintTest {
     private val tu = Tuning()
-    private fun real(level: Int, leg: Int, eye: P3 = EYE): Player {
+    private fun real(level: Int, leg: Int, with: Tuning = tu): Player {
         assumeTrue(try { Class.forName("com.jamesashley.expedition.levels.Levels"); Class.forName("com.jamesashley.expedition.terrain.Massif"); true } catch (_: ClassNotFoundException) { false })
-        val l = Real.levels.first { it.id == level }; return trek(l.placed(FOOT, 0f), Real.rock(l, Stand(FOOT, 0f, Base.Top)), leg)
+        val l = Real.levels.first { it.id == level }; return trek(l.placed(FOOT, 0f), Real.rock(l, Stand(FOOT, 0f, Base.Top)), leg, with)
     }
     private fun Player.tap(l: Anchor, pull: P3 = P3.ZERO, long: Float = .2f): Grab { look = away; at[1] = l.at; frame(); val g = grab(1); slide(1, l.at + pull); wait(long); release(1); frame(); rest(1); return g }
     private fun Player.open(at: P3?) { palm[1] = at; if (at != null) this.at[1] = at }
@@ -75,6 +75,15 @@ class HintTest {
         println("noticed at the latest: $out"); assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 
+    @Test fun aShortPullIntoTheRockBesideThem_springsBack_andTheCoilStaysWhole() {
+        fun pulls(with: Tuning): Player { val p = real(4, 0, with); val c = p.on("camp"); for (i in 0..15) p.tap(c, P3(.2f * kotlin.math.cos(i * .4f), .2f * kotlin.math.sin(i * .4f), -.06f), .3f); return p }
+        assertTrue("without the rule the same pulls drive pegs", pulls(tu.copy(pegLeast = 0f)).all<Event.Tied>().any { it.tie == Tie.Peg })
+        val p = pulls(tu); assertEquals(0, p.all<Event.Tied>().size); assertEquals(0, p.all<Event.Wasted>().size); assertEquals(p.run.level!!.legs[0].coil, p.run.meter, 0f)
+    }
+    @Test fun whoHangs_isShownWithALift_andCopyingItHelps() {
+        val p = real(4, 0); assertNotNull(p.hand("camp", "gap")); assertTrue(p.until(25f) { p.run.climbers.any { it.state == ClimberState.Dangle } }); assertTrue(p.until(tu.hangHint + .5f) { p.run.cue?.kind == CueKind.Anchor })
+        val c = p.run.cue!!; assertEquals(Shows.Lift, p.run.shows(c)); p.look = p.away; p.at[1] = c.at; p.frame(); assertEquals(Grab.Lift, p.grab(1)); p.slide(1, c.to!!); p.release(1); p.rest(1); assertTrue(p.run.climbers.none { it.state == ClimberState.Dangle })
+    }
     /** Whole expeditions by nothing but short pulls and the motions the hints show, by hand, from afar and by the system's pinch: every picture must be the gesture that works. */
     @Test fun whoeverKnowsNothing_andCopiesTheHints_getsThroughEveryExpedition() {
         real(1, 0); val bad = ArrayList<String>(); val all = HashMap<String, MutableList<Repeater.Copy>>(); val times = ArrayList<String>()

@@ -160,6 +160,9 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
                     Plea.CARRIES, Plea.CARRIES + 1 -> { val s1 = if (n == Plea.CARRIES) -1f else 1f; hip(-1.2f + 0.8f * u, 0f, -s1 * 1.2f); trunk(-0.05f * k, -s1 * 0.14f * k); p[Pose.HOP] = 0f; p[Pose.LONG] = 1.0f * k; p.hands(9f, 9f, 4f); p.hand(s1 < 0f, s1 * 15.0f, 10.0f + 1.8f * u, 4.0f, k); p.hand(s1 > 0f, -s1 * 9f, 14f, 10f, k)
                         box.put(if (s1 < 0f) toys.palmR[me] else toys.palmL[me], if (s1 < 0f) Toybox.RIGHT else Toybox.LEFT, 0f, 0f, 0f, FLAT, 0f, 0f, 1.27f * k) }
                     else -> { hip(-0.8f + 0.8f * u); trunk(0.14f * k); p.hands(10.5f, 15.5f + 2.5f * u, 11.5f, k); box.put(toys.palmR[me], Toybox.RIGHT, 0f, 0f, 0f, FLAT, 0f, 0f, k); box.put(toys.palmL[me], Toybox.LEFT, 0f, 0f, 0f, FLAT, 0f, 0f, k) } } }
+            // Two mittens before the light: the ears wag, the jaws snap.
+            Deed.Puppet -> { val k = ramp(t, 0f, 0.2f); val w = sin(t * 9f); hip(-0.3f); trunk(0.10f); feet(3f); p[Pose.LONG] = 0.4f * k; val j = if (n == 1) 2.6f * abs(sin(t * 6.3f)) else 0f
+                p.hand(false, 3.0f + (if (n == 0) 0.9f * w else 0f), 20.5f + j, 11.5f, k); p.hand(true, -2.0f - (if (n == 0) 0.9f * w else 0f), 19.0f - j, 11.5f, k); head(0.20f, 0f, 0.12f * sin(t * 3f)) }
             // Not that! Arms crossed over the head and apart, the head from side to side.
             Deed.Nope -> { val k = ramp(t, 0f, 0.14f); val c = kotlin.math.cos(t * 11f); hip(-0.4f); trunk(-0.04f, 0.05f * c); feet(4.0f, 0f, 0.3f); p[Pose.LONG] = 0.9f * k; p.hands(5.5f + 11f * c, 27f - 2f * c, 3.5f, k); head(0.05f, 0.75f * sin(t * 11f) * k, 0f) }
             // Toes over the edge, down, down, nothing; back with a start; and a look at the player: well?
@@ -229,6 +232,7 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         Deed.Rim -> if (t > Larks.POP + 0.05f) Face.Joy else if (t < Larks.HEAVE) Face.Fright else Face.Effort
         Deed.Hail, Deed.Count -> Face.Joy
         Deed.Please -> if (n >= Plea.CARRIES) Face.Effort else if (t % 3.8f < 2.6f) Face.Open else Face.Worry
+        Deed.Puppet -> Face.Joy
         Deed.Nope -> Face.Worry
         Deed.Void -> if (t % 2.9f in 1.65f..1.95f) Face.Fright else Face.Worry
         Deed.Achoo -> if (t < Sneeze.NOSE) (if (Sneeze.breath(t) > 0.5f) Face.Open else Face.Effort) else if (t < Sneeze.OUT) Face.Fright else if (t < Sneeze.SMALL) Face.Joy else Face.Fright

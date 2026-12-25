@@ -71,8 +71,8 @@ internal class Tales {
         for (i in all.indices) { val n = all[i].id; if (n < N) { on[n] = false; dread[n] = false; thumb[n] = false; hauls[n] = false; hail[n] = false; pushed[n] = false; walked[n] = 0f; turned[n] = false } }
         fear(run, dt, all)
         val quiet = !elsewhere && run.result == null && run.still <= 0f && run.phase != Phase.Done; val still = quiet && run.gust.stage == GustStage.None && run.gustIn > 1f; val calm = still && run.phase != Phase.Camp
-        val begs = plea.step(run, dt, all, still, player)
-        val toil = run.basket.let { it != null && away(run, all, it) }; larks.step(run, dt, all, still && !toil && !sneeze.on && !begs, helper, helped, figures); val lark = larks.kind
+        val begs = plea.step(run, dt, all, still, player); val plays = shadows?.step(run, dt, all, still && !begs) == true
+        val toil = run.basket.let { it != null && away(run, all, it) }; larks.step(run, dt, all, still && !toil && !sneeze.on && !begs && !plays, helper, helped, figures); val lark = larks.kind
         if (calm && (level == 2 || lark == Lark.Brink) && (run.leg == 0 || clock[Figure.EVAN] >= 0f)) brink(run, dt, all, arriving)
         val b = run.basket; if (level == 7 && b != null && run.result == null) patient.step(run, dt, all, b, still, run.gust.stage != GustStage.None)
         load(run, dt, all, calm, lark == Lark.King, arriving)
@@ -80,7 +80,7 @@ internal class Tales {
         if (calm && !begs) { if (!sneeze.on) listen(run, dt, all); gape(run, dt, all) }
         wind(run, dt, all, figures, player, level == 4 || lark == Lark.Cap, lark == Lark.Keep)
         if (quiet) squall.step(run, dt, all)
-        offer?.step(run, dt, all, still && !begs, ex, ez)
+        offer?.step(run, dt, all, still && !begs && !plays, ex, ez)
         for (i in all.indices) { val c = all[i]; val n = c.id; if (n >= N) continue
             if (!on[n]) { deed[n] = null; clock[n] = -1f; home(c, n, dt, run.result == null) }
             if (relief[n] > 0f) relief[n] -= dt; lastWalked[n] = c.walked }
@@ -88,6 +88,8 @@ internal class Tales {
 
     /** Only the open palm helps, and they say so. */
     val plea = Plea(this)
+    /** Dot and the lantern, at the camp of 5. */
+    var shadows: Shadows? = null
     /** Bram has to sneeze, on the ice of 6. */
     val sneeze = Sneeze(this)
 

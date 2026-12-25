@@ -160,7 +160,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
             w.events.add(Event.Grabbed(r.at(pickT), Target.Rope)); return Grab.Hold
         }
         if (kind == Target.Climber) {
-            val c = pickClimber!!; idle = 0f; ghostHand = false; h.mode = Mode.Lift; h.climber = c; c.fell = c.at; party.taken(c)
+            val c = pickClimber!!; if (!keeps) { idle = 0f; ghostHand = false }; h.mode = Mode.Lift; h.climber = c; c.fell = c.at; party.taken(c)
             w.events.add(Event.Grabbed(c.at, Target.Climber)); return Grab.Lift
         }
         if (kind == Target.Anchor && pulling == null && refuses(pickLedge!!)) {
