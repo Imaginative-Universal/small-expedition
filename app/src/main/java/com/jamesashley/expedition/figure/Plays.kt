@@ -163,6 +163,9 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             // Two mittens before the light: the ears wag, the jaws snap.
             Deed.Puppet -> { val k = ramp(t, 0f, 0.2f); val w = sin(t * 9f); hip(-0.3f); trunk(0.10f); feet(3f); p[Pose.LONG] = 0.4f * k; val j = if (n == 1) 2.6f * abs(sin(t * 6.3f)) else 0f
                 p.hand(false, 3.0f + (if (n == 0) 0.9f * w else 0f), 20.5f + j, 11.5f, k); p.hand(true, -2.0f - (if (n == 0) 0.9f * w else 0f), 19.0f - j, 11.5f, k); head(0.20f, 0f, 0.12f * sin(t * 3f)) }
+            // Does it give? It does! Up, higher, highest, legs drawn up, arms out.
+            Deed.Bounce -> { val low = hump(t - 0.15f, 0.05f, 0.15f); val h1 = arc((t - 0.32f) / 0.38f); val h2 = arc((t - 0.78f) / 0.46f); val h3 = arc((t - 1.32f) / 0.54f); val h = max(h1, max(h2, h3)); val dip = max(low, max(hump(t - 0.74f, 0f, 0.07f), hump(t - 1.28f, 0f, 0.07f)))
+                p[Pose.HOP] = 8f * h1 + 15f * h2 + 22f * h3; hip(-3.4f * dip); trunk(0.12f * dip - 0.06f * h); val tuck = 3.2f * max(h2, h3); p.foot(false, 3.4f + h, tuck, 1.2f * h, 0.3f * h); p.foot(true, -3.4f - h, tuck, 1.2f * h, 0.3f * h); p[Pose.LONG] = 0.35f; p.hands(13.5f + 1.5f * h, 11f + 12f * h, 1.5f); head(0.25f * h - 0.15f * low) }
             // Knees go, down he goes, and holds it tight; hearts; then: is somebody looking? Up, dust off, whistle.
             Deed.Ground -> { val d = ramp(t, 0.22f, 0.46f) * (1f - ramp(t, Landfall.UP, Landfall.UP + 0.22f)); val up = ramp(t, Landfall.UP, Landfall.UP + 0.3f); val q = sin(t * 5f) * d; val knock = sin(t * 27f) * span(t, 0f, 0.3f, 0.08f); val pat = sin(t * 22f) * span(t, Landfall.UP + 0.3f, Landfall.UP + 0.75f, 0.08f); val stiff = ramp(t, Landfall.UP + 0.75f, Landfall.UP + 0.95f)
                 p[Pose.SPIN] = 1.42f * d; p[Pose.HOP] = -5.6f * d + 9f * hump(t - Landfall.UP - 0.10f, 0f, 0.16f); p[Pose.LONG] = 0.5f * d; hip(-1.0f * (1f - up) + 0.4f * stiff); trunk(-0.08f * stiff, 0.05f * q)
@@ -239,6 +242,7 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         Deed.Hail, Deed.Count -> Face.Joy
         Deed.Please -> if (n >= Plea.CARRIES) Face.Effort else if (t % 3.8f < 2.6f) Face.Open else Face.Worry
         Deed.Puppet -> Face.Joy
+        Deed.Bounce -> if (t < 0.3f) Face.Open else Face.Joy
         Deed.Ground -> if (t < 0.4f) Face.Fright else if (t < Landfall.UP - 0.25f) Face.Joy else if (t < Landfall.UP + 0.75f) Face.Fright else Face.Open
         Deed.Nope -> Face.Worry
         Deed.Void -> if (t % 2.9f in 1.65f..1.95f) Face.Fright else Face.Worry

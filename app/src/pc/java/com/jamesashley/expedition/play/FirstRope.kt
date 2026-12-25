@@ -121,7 +121,7 @@ private class Kinder(val t: Trek, val tu: Tuning) : Run by t, com.jamesashley.ex
 
 /** How one first rope went. [why]: for each attempt that tied nothing, the cause. */
 class Tried(val who: Person, val took: Boolean, val ties: Int, val seconds: Float, val why: List<String>, val strange: Int, /** Pinches until the tent was taken, 0 never. */ val tent: Int, /** Frames a hand at rest read closed because of a lesson. */ val wrong: Int, /** Metres the main hand was taught, 0 nothing. */ val taught: Float,
-    /** Not wanted by anybody: pulls begun before or between the attempts or by the resting hand; ropes to a ledge not meant; then, with nobody wanting a rope for 20 s, pulls with the hand in the lap, pulls with it at the ledges, ropes tied. */ val unwanted: IntArray, val story: List<String>)
+    /** Not wanted by anybody: pulls begun before or between the attempts or by the resting hand; ropes to a ledge not meant; then, with nobody wanting a rope for 20 s, pulls with the hand in the lap, pulls with it at the ledges, ropes tied. */ val unwanted: IntArray, val story: List<String>, /** Ropes to a ledge not meant: from, to, and the one wanted. */ val pairs: List<String> = emptyList())
 
 private val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").let { it.isAccessible = true; it.get(null) as sun.misc.Unsafe }
 @Suppress("UNCHECKED_CAST") private fun <T> blank(c: Class<T>): T = unsafe.allocateInstance(c) as T
@@ -169,7 +169,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
 
     var hand = lap; var gap = p.loose; var busy = false; var gaze = foot + P3(0f, 0.3f, 0f)
     var clock = 0f; var t0 = -1f; val events = ArrayList<Event>(); var dryAt = -9f; var strange = 0
-    var took: String? = null; var tiedTo: Anchor? = null; var tied = false; var closedSeen = false; var openedAt = -1f; var lastPull: Pull? = null; var sys = false; var met = true; var broke = false
+    val pairs = ArrayList<String>(); var took: String? = null; var tiedTo: Anchor? = null; var tied = false; var closedSeen = false; var openedAt = -1f; var lastPull: Pull? = null; var sys = false; var met = true; var broke = false
     val last = arrayOfNulls<Hands.Pinch>(2); var handsAt = -9f; var eyeN = 0f; var headAt = gaze; var sees = P3(0f, 0f, -1f)
     Log.lines.set(if (story) ArrayList() else null)
     fun say(s: String) { if (story) told.add("%6.2f %s".format(clock, s)) }
@@ -204,7 +204,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         for (e in events) when (e) {
             is Event.Grabbed -> { say("took ${e.target}"); took = e.target.name }
             is Event.DryClick -> { say("a dry click"); dryAt = clock }
-            is Event.Tied -> { val r = run.ropes.first { it.id == e.rope }; say("tied ${r.a.key} to ${r.b.key} (${e.tie}${if (e.steep) ", steep" else ""})"); tied = true; tiedTo = r.b; if (idle0 > 0) un[4]++ else if (goal == null || r.b !== goal && r.a !== goal) un[1]++ }
+            is Event.Tied -> { val r = run.ropes.first { it.id == e.rope }; say("tied ${r.a.key} to ${r.b.key} (${e.tie}${if (e.steep) ", steep" else ""})"); tied = true; tiedTo = r.b; if (idle0 > 0) un[4]++ else if (goal == null || r.b !== goal && r.a !== goal) { un[1]++; pairs += "${r.a.key} to ${r.b.key}, wanted ${goal?.key}" } }
             is Event.Recoiled -> say("sprang back")
             else -> {}
         }
@@ -304,5 +304,5 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         while (clock < end) { val a = run.anchors[p.r.nextInt(run.anchors.size)].at; gaze = a; val from0 = hand; val g0 = gap; val to0 = if (part == 1) lap else p.beside(a, eye0, 1f); val s = clock; val stay = p.f(1f, 2.5f)
             while (clock < s + stay) { if (run.pull == null) idle0 = part; frame(); val q = soft((clock - s) / 0.8f); hand = from0 + (to0 - from0) * q; gap = g0 + (easy - g0) * q; put(hand, gap) } } }
     trackers.forEach { if (it.first != "") told.add(it.first) }
-    return Tried(p, first, ties, took0, why, strange, tents, trackers.sumOf { it.wrong }, trackers[main].reader.lesson.touch, un, told)
+    return Tried(p, first, ties, took0, why, strange, tents, trackers.sumOf { it.wrong }, trackers[main].reader.lesson.touch, un, told, pairs)
 }

@@ -45,9 +45,10 @@ class TryTest {
         val p = second(); val r = p.hand("knee", "top")!!; assertFalse(r.climbable); assertTrue(p.until(12f) { r !in p.run.ropes }); val t = p.run.time; assertTrue(p.until(4f) { p.run.cue?.kind == CueKind.GhostHand }); println("offer ${p.run.time - t} s after the rope")
         assertTrue(p.run.cue!!.to!!.to(p.on("east").at) < 1e-4f)
     }
-    @Test fun theOfferIsThere_asSoonAsALongTryHasFailed() {
-        val p = second(); p.look = p.away; p.at[1] = p.on("knee").at; p.frame(); assertEquals(Grab.Pull, p.grab(1)); p.slide(1, p.on("knee").at + P3(-.05f, .12f, .12f)); p.wait(tu.trekIdle); assertNull("not while they pull", p.run.cue?.takeIf { it.kind == CueKind.GhostHand })
-        p.release(1); p.frame(); p.rest(1); assertTrue(p.until(.3f) { p.run.cue?.kind == CueKind.GhostHand })
+    /** A rope held out for long is a try like any other: the offer comes while they still hold it (trekTry), not before, and stays when they let go. */
+    @Test fun theOfferComes_whileARopeIsHeldOutForLong_andStaysWhenItFails() {
+        val p = second(); p.look = p.away; p.at[1] = p.on("knee").at; p.frame(); assertEquals(Grab.Pull, p.grab(1)); p.slide(1, p.on("knee").at + P3(-.05f, .12f, .12f)); val offer = { p.run.cue?.kind == CueKind.GhostHand }; assertFalse("not at once", p.until(tu.trekTry - 1.5f) { offer() }); assertTrue(p.until(2f) { offer() }); assertNotNull("they still pull", p.run.pull)
+        p.release(1); p.frame(); p.rest(1); var gone = 0; p.each = { if (!offer()) gone++ }; p.wait(1f); assertEquals(0, gone)
     }
     @Test fun aNewStretch_beginsWithTheWholeWait() {
         val p = trek(FIRST); repeat(3) { p.vain("camp", "shelf") }; assertNotNull(p.hand("camp", "knee")); assertTrue(p.until(20f) { p.run.leg == 1 }); p.wait(tu.trekIdle - 1f); assertNotEquals(CueKind.GhostHand, p.run.cue?.kind); p.wait(1.5f); assertEquals(CueKind.GhostHand, p.run.cue?.kind)

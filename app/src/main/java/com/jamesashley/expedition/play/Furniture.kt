@@ -30,6 +30,7 @@ object Across {
     val PEGS = floatArrayOf(0.15f, 0.30f, 0.50f, 0.75f)
     /** What it costs a place that it is bare floor, that it lies outside the view, that they just came from it: metres. The view: degrees to each side. */
     const val BARE = 10f; const val ASIDE = 1.5f; const val BEEN = 2f; const val VIEW = 45f
+    /** A mountain whose foot lies less than this under the eye hides its snow and its ledges: such a place only if there is no other. */ const val UNDER = 0.35f
     /** Never out of the chair: the eye stays this low and this near to where it began. */
     const val LEFT = 0.50f
     /** Fingers this near take the rope's end or reach the flag; or the look within so many degrees of them. */
@@ -39,7 +40,7 @@ object Across {
     /** Seconds without a rope: the ghost hand shows it; the six throw it themselves. A rope in the hand is waited for, but not for ever. */
     const val HELP = 10f; const val THROW = 20f; const val HELD = 20f
     /** The rope's flight, its way back when it is let go elsewhere; the six slide one after another, so fast; and the pause after the last. */
-    const val FLIGHT = 0.45f; const val BACK = 0.35f; const val NEXT = 0.28f; const val SPEED = 1.3f; const val QUICKEST = 1.1f; const val SLOWEST = 2.8f; const val AFTER = 0.5f
+    const val FLIGHT = 0.45f; const val BACK = 0.35f; const val NEXT = 0.55f; const val SPEED = 1.3f; const val QUICKEST = 1.1f; const val SLOWEST = 2.8f; const val AFTER = 0.5f
     // ---- What can carry a mountain.
     /** The smallest top, and how much of it must be there. */
     const val WIDE = 0.30f; const val DEEP = 0.25f; const val THERE = 0.90f

@@ -20,13 +20,16 @@ import kotlin.math.sin
 internal class Shadows(private val t: Tales, private val toys: Toys) {
     /** Seconds since the mittens are before the light, below 0 while they are not. */
     var clock = -1f; private set
-    private var walks = -1f; private var seen: Level? = null; 
+    private var walks = -1f; private var seen: Level? = null; private var busy = false; private var pulled: Level? = null
     private var show = 0f; private var wolf = false; private var time = 0f
     private val mat = Mat(); private val m = FloatArray(4 * 12)
     val visible get() = show > 0.02f
 
+    /** Nothing may be drawn over it now: it is about to begin or on, until the wolf is gone. Not once the player has pulled at a rope: whoever tries is to be helped at once. */
+    val playing get() = busy && clock < OUT && pulled == null
     /** True while it is on, or about to begin: the lantern is wanted for this. */
-    fun step(run: Run, dt: Float, all: List<Climber>, may: Boolean): Boolean {
+    fun step(run: Run, dt: Float, all: List<Climber>, may: Boolean): Boolean { if (run.pull != null) pulled = run.level else if (pulled !== run.level) pulled = null; busy = plays(run, dt, all, may); return busy }
+    private fun plays(run: Run, dt: Float, all: List<Climber>, may: Boolean): Boolean {
         time += dt; var lost = false; for (i in all.indices) if (all[i].state == ClimberState.Freeze) lost = true; val level = run.level; val a = run.anchors.firstOrNull()
         if (level == null || level.id != 5 || a == null || seen === level || run.leg != 0) { end(dt); return false }
         val dot = t.find(all, Figure.DOT); val evan = t.find(all, Figure.EVAN)

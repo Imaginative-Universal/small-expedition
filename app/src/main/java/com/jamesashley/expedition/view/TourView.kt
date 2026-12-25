@@ -17,6 +17,7 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -45,16 +46,28 @@ class Contours(tris: FloatArray, private val floorY: Float, private val eye: P3)
             if (level) { var least = 99f; for (i in 0..2) least = min(least, hypot(tris[o + i * 3] - eye.x, tris[o + i * 3 + 2] - eye.z)); if (least < FAR) rings(tris, o, nx, ny, nz, my) }
             else { for (i in 0..2) f[i] = (tris[o + i * 3 + 1] - floorY) / STEP; if (hypot(mx - eye.x, mz - eye.z) < FAR) for (k in ceil(min(f[0], min(f[1], f[2]))).toInt()..floor(max(f[0], max(f[1], f[2]))).toInt()) if (k > 0 && k * STEP < TOP) cut(tris, o, f, k.toFloat(), nx, ny, nz, AFTER, UPRIGHT); if (hypot(mx - eye.x, mz - eye.z) < FAR && WALL in min(f[0], min(f[1], f[2]))..max(f[0], max(f[1], f[2]))) cut(tris, o, f, WALL, nx, ny, nz, AFTER, PROBE) }
         }
-        sectors = Array(SECTORS) { s -> choose(s) }
+        val by = Array(SECTORS) { s -> sorted(s) }; val last = lastRing(by); sectors = Array(SECTORS) { s -> choose(by[s], last) }
     }
-    /** What sector [s] shows: floor, furniture and walls each have a share, and what one does not need the others get. Of too many the longest stay: a scan of thin triangles has crumbs by the hundred. */
-    private fun choose(s: Int): FloatArray {
-        class Bit(val a: FloatArray, val o: Int) { val long = hypot(hypot(a[o + 3] - a[o], a[o + 4] - a[o + 1]), a[o + 5] - a[o + 2]); val at = a[o + 9] }
-        val by = Array(3) { ArrayList<Bit>() }
+    private class Bit(val a: FloatArray, val o: Int) { val long = hypot(hypot(a[o + 3] - a[o], a[o + 4] - a[o + 1]), a[o + 5] - a[o + 2]); val at = a[o + 9]
+        /** Which ring it is a piece of; for pieces on the floor, whose time is their distance. */ val ring get() = (at * RUNS / RING).roundToInt() }
+    /** What was found in sector [s], by floor, furniture and walls. */
+    private fun sorted(s: Int): Array<List<Bit>> { val by = Array(3) { ArrayList<Bit>() }
         for (part in 0..2) { val g = found[part * SECTORS + s]; for (o in 0 until g.n step SIZE) by[if (part == UPRIGHT && near(g.a, o)) 2 else min(part, 1)] += Bit(g.a, o) }
-        var left = MOST; val take = IntArray(3) { min(by[it].size, SHARE[it]).also { n -> left -= n } }
-        for (i in ORDER) { val more = min(left, by[i].size - take[i]); take[i] += more; left -= more }
-        val all = ArrayList<Bit>(); for (i in 0..2) { pieces[i] += by[i].size; dropped[i] += by[i].size - take[i]; all += if (take[i] == by[i].size) by[i] else by[i].sortedByDescending { it.long }.take(take[i]) }
+        return Array(3) { by[it] } }
+    /** Pieces the floor may have: what the shares of furniture and walls leave. */
+    private fun free(b: Array<List<Bit>>) = MOST - min(b[1].size, SHARE[1]) - min(b[2].size, SHARE[2])
+    /**
+     * The farthest ring on the floor that has room in every sector, and all before it. A ring is shown whole or not at all, all the way round: single pieces left out
+     * are gaps. Each sector keeps the shares of furniture and walls free first.
+     */
+    private fun lastRing(by: Array<Array<List<Bit>>>): Int { var last = (FAR / RING).toInt()
+        for (b in by) { val free = free(b); while (last > 1 && b[0].count { it.ring <= last } > free) last-- }
+        return last }
+    /** What a sector shows: the floor's rings up to [last]; furniture and walls each have a share, and what is left over goes to the furniture first. Of too many the longest stay: a scan of thin triangles has crumbs by the hundred. */
+    private fun choose(by: Array<List<Bit>>, last: Int): FloatArray {
+        val floor = by[0].filter { it.ring <= last }.sortedBy { it.at }.take(free(by)); var left = MOST - floor.size; val take = intArrayOf(floor.size, 0, 0)
+        for (i in 1..2) { take[i] = min(left, min(by[i].size, SHARE[i])); left -= take[i] }; for (i in 1..2) { val more = min(left, by[i].size - take[i]); take[i] += more; left -= more }
+        val all = ArrayList<Bit>(floor); for (i in 0..2) { pieces[i] += by[i].size; dropped[i] += by[i].size - take[i]; if (i > 0) all += if (take[i] == by[i].size) by[i] else by[i].sortedByDescending { it.long }.take(take[i]) }
         all.sortBy { it.at }; val out = FloatArray(all.size * SIZE); for ((i, b) in all.withIndex()) b.a.copyInto(out, i * SIZE, b.o, b.o + SIZE); return out
     }
     private fun cell(x: Float, z: Float) = floor(x / 0.12f).toInt() * 4096 + floor(z / 0.12f).toInt()
@@ -76,9 +89,12 @@ class Contours(tris: FloatArray, private val floorY: Float, private val eye: P3)
             if (n++ == 0) { ax = x; ay = y; az = z; continue }
             // A large triangle's line runs through several sectors, and it is to be drawn bit by bit.
             val long = sqrt((x - ax) * (x - ax) + (y - ay) * (y - ay) + (z - az) * (z - az)); if (part == PROBE) { for (p in 0..ceil(long / 0.10f).toInt()) { val u = min(1f, p * 0.10f / max(long, 1e-4f)); walls += cell(ax + (x - ax) * u, az + (z - az) * u) }; return }
-            if (long < 0.004f) return; val parts = ceil(long / 0.20f).toInt()
+            if (long < 0.0015f) return; val parts = ceil(long / 0.20f).toInt()
             for (p in 0 until parts) { val a = p.toFloat() / parts; val b = (p + 1f) / parts; val x0 = ax + (x - ax) * a; val y0 = ay + (y - ay) * a; val z0 = az + (z - az) * a; val x1 = ax + (x - ax) * b; val y1 = ay + (y - ay) * b; val z1 = az + (z - az) * b
-                val mx = (x0 + x1) / 2 - eye.x; val mz = (z0 + z1) / 2 - eye.z; val g = found[part * SECTORS + sector(mx, mz)]
+                val mx = (x0 + x1) / 2 - eye.x; val mz = (z0 + z1) / 2 - eye.z
+                // On a far top seen nearly from the side a line is thinner than a pixel and comes out dotted: none there.
+                if (abs(ny) > 0.8f && eye.y - y0 < FLAT * hypot(mx, mz)) continue
+                val g = found[part * SECTORS + sector(mx, mz)]
                 g.add(x0); g.add(y0); g.add(z0); g.add(x1); g.add(y1); g.add(z1); g.add(nx); g.add(ny); g.add(nz); g.add(late + hypot(mx, mz) / RUNS); g.add(if (k.toInt() % 3 == 0) 1f else 0f) }
             return }
     }
@@ -86,8 +102,8 @@ class Contours(tris: FloatArray, private val floorY: Float, private val eye: P3)
     internal companion object {
         const val SECTORS = 12; const val SIZE = 11; /** Pieces a sector shows at most: two quads each. */ const val MOST = 420
         private const val FLOOR = 0; private const val TOPS = 1; private const val UPRIGHT = 2; private const val PROBE = 3; /** In [STEP]s: 1.4 m over the floor. */ private const val WALL = 7f
-        /** Pieces a sector keeps for the floor, the furniture and the walls; who gets first what is left. */ private val SHARE = intArrayOf(130, 180, 110); private val ORDER = intArrayOf(1, 0, 2)
-        private const val STEP = 0.20f; private const val RING = 0.35f; private const val HIGHEST = 1.7f; /** Lines round upright things only as high as furniture, or a wall looks like ruled paper. */ private const val TOP = 1.05f; private const val FAR = 4f
+        /** Pieces a sector keeps for the furniture and the walls, second and third; the floor has the rest, at least the first. */ private val SHARE = intArrayOf(130, 180, 110)
+        private const val STEP = 0.20f; private const val RING = 0.35f; private const val HIGHEST = 1.7f; /** Lines round upright things only as high as furniture, or a wall looks like ruled paper. */ private const val TOP = 1.05f; private const val FAR = 4f; /** Tops seen at a flatter angle than this have no lines, height by distance. */ private const val FLAT = 0.18f
         /** Metres a second the lines run outward; furniture and walls begin so much after the floor. */ private const val RUNS = 2.2f; private const val AFTER = 0.7f
         fun sector(x: Float, z: Float) = Math.floorMod(floor(atan2(x, z) / (2 * PI.toFloat()) * SECTORS).toInt(), SECTORS)
     }
@@ -150,7 +166,9 @@ class TourView(private val ctx: SceneContext, root: Entity) {
         val dx = a[o + 3] - a[o]; val dy = a[o + 4] - a[o + 1]; val dz = a[o + 5] - a[o + 2]; val l = 1f / sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1e-5f); val nx = a[o + 6]; val ny = a[o + 7]; val nz = a[o + 8]
         val sx = (dy * nz - dz * ny) * l; val sy = (dz * nx - dx * nz) * l; val sz = (dx * ny - dy * nx) * l; val far = hypot(a[o] - ctx.eye.x, a[o + 2] - ctx.eye.z)
         // Wider further away, so that it does not flicker there.
-        val w = (if (a[o + 10] > 0f) 0.0050f + 0.0022f * far else 0.0028f + 0.0013f * far) * wide; val e = w + (0.0022f + 0.0011f * far) * wide
+        // A line on a level top is seen from the side and looks thinner than it is.
+        val lie = if (ny > 0.8f) (0.5f * far / (ctx.eye.y - a[o + 1]).coerceAtLeast(0.05f)).coerceIn(1f, 2.2f) else 1f
+        val w = lie * (if (a[o + 10] > 0f) 0.0050f + 0.0022f * far else 0.0028f + 0.0013f * far) * wide; val e = w + (0.0022f + 0.0011f * far) * wide
         // Two layers, the ink under the snow, and both farther off the surface the farther away: at a flat angle they would flicker into it.
         val low = OFF + 0.003f * far; val top = low + 0.002f + 0.0015f * far; val c = if (hot) Paint.YELLOW else Paint.SNOW
         out.color(Paint.INK.r, Paint.INK.g, Paint.INK.b); strip(out, a[o] + nx * low, a[o + 1] + ny * low, a[o + 2] + nz * low, dx, dy, dz, sx, sy, sz, -e, e)

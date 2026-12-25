@@ -5,30 +5,29 @@ both settings at full, so turn up the PC if a file is quiet. The owner has liste
 
 | What it is, and the question | File | Peak, dBFS | Average, LUFS |
 |---|---|---|---|
-| The start of the game: the six climbers, your open hand, the wait for the mountain, and Ada holding up the rope. *Do you want to keep playing?* | `hand.m4a` | -12.1 | -27.2 |
-| The title and the whole first expedition, up to the summit and a little after. *Does it still sound as good as the first time?* | `first.m4a` | -8.4 | -26.0 |
+| The start of the game: the six climbers, your open hand, the wait for the mountain, and Ada holding up the rope. *Do you want to keep playing?* | `hand.m4a` | -13.5 | -27.2 |
+| The title and the whole first expedition, up to the summit and a little after. *Does it still sound as good as the first time?* | `first.m4a` | -10.2 | -26.2 |
 | The short tune you hear as each of the eight finds is held up, one after another. *At which find do you know whose tune it is?* | `finds.m4a` | -15.4 | -28.6 |
-| Expedition 2, up to the summit. *Which sound would you turn down first?* | `climb.m4a` | -7.9 | -25.2 |
+| Expedition 2, up to the summit. *Which sound would you turn down first?* | `climb.m4a` | -7.8 | -24.6 |
 | Expedition 4 in the wind. A climber hangs from a rope and calls. *With your eyes closed, can you tell when they need you, and from which side?* | `help.m4a` | -7.7 | -23.2 |
-| One minute of expedition 8, the storm. Hob is found. *Does finding Hob feel like the big moment?* | `storm.m4a` | -5.7 | -24.1 |
-| The last summit and the song after it. *Would you stay until the song is over?* | `summit8.m4a` | -9.3 | -26.0 |
+| One minute of expedition 8, the storm. Hob is found. *Does finding Hob feel like the big moment?* | `storm.m4a` | -7.9 | -24.6 |
+| The last summit and the song after it. *Would you stay until the song is over?* | `summit8.m4a` | -10.3 | -26.0 |
 
 **What can be drowned out.** The clearest moment of each call or word, compared with everything else playing then (200 Hz to 4 kHz, dB). Above 0, the call or word is louder.
 
 | File | Compared | Count | Median | Weakest |
 |---|---|---|---|---|
-| launch | voices over the music | 32 | -1.5 | -16.2 at 45 s |
-| launch | voices over the wind and the rest | 32 | -0.1 | -17.3 at 37 s |
-| storm | calls for help over all else | 1 | +9.7 | +9.7 at 48 s |
-| storm | voices over the music | 48 | +5.9 | -14.9 at 52 s |
-| storm | voices over the wind and the rest | 48 | -0.8 | -18.9 at 37 s |
-| trouble | calls for help over all else | 17 | +11.5 | +4.6 at 32 s |
+| launch | voices over the music | 32 | -1.9 | -15.3 at 53 s |
+| launch | voices over the wind and the rest | 32 | +1.2 | -17.1 at 47 s |
+| storm | voices over the music | 46 | +9.0 | -14.6 at 49 s |
+| storm | voices over the wind and the rest | 46 | -0.6 | -23.2 at 28 s |
+| trouble | calls for help over all else | 17 | +11.3 | +4.6 at 32 s |
 | trouble | voices over the music | 76 | +4.4 | -12.4 at 94 s |
 | trouble | voices over the wind and the rest | 76 | -1.2 | -21.9 at 81 s |
-| expedition8 | voices over the music | 43 | +6.9 | -9.7 at 57 s |
-| expedition8 | voices over the wind and the rest | 43 | +1.9 | -22.5 at 18 s |
-| change | voices over the music | 4 | +10.6 | +4.6 at 12 s |
-| change | voices over the wind and the rest | 4 | +10.5 | +6.0 at 15 s |
+| expedition8 | voices over the music | 37 | +5.7 | -12.7 at 37 s |
+| expedition8 | voices over the wind and the rest | 37 | -0.8 | -19.4 at 37 s |
+| change | voices over the music | 5 | +9.9 | -8.0 at 18 s |
+| change | voices over the wind and the rest | 5 | +8.7 | -21.8 at 18 s |
 
 More than 6 dB from the median of their group: flutter_2 -6.2, here +9.8, miffed +9.8. Peak and average of each sound at half a meter. The last column is the difference from the median of its group.
 
@@ -163,6 +162,17 @@ More than 6 dB from the median of their group: flutter_2 -6.2, here +9.8, miffed
 | nose | -17.6 | -26.8 | +2.6 |
 | relief | -19.3 | -29.3 | +0.0 |
 | tschi | -21.5 | -33.1 | -3.8 |
+| **The hand of light** | | -36.3 | |
+| light | -24.4 | -36.8 | -0.5 |
+| lighter | -25.4 | -35.8 | +0.5 |
+| **Shadow animals** | | -27.9 | |
+| hare | -18.9 | -29.8 | -1.9 |
+| wolf | -16.5 | -25.8 | +2.0 |
+| snap at | -16.8 | -27.0 | +0.8 |
+| squeak | -18.0 | -28.7 | -0.8 |
+| **Evan and the rock** | | -29.5 | |
+| hug | -19.3 | -28.4 | +1.1 |
+| hums | -20.9 | -30.5 | -1.1 |
 | **From one mountain to the next** | | -27.8 | |
 | sink | -13.8 | -26.0 | +1.8 |
 | rise | -13.8 | -29.6 | -1.8 |
@@ -238,3 +248,19 @@ More than 6 dB from the median of their group: flutter_2 -6.2, here +9.8, miffed
 | thanks evan | -16.5 | -26.3 | -1.0 |
 | thanks fitz | -16.5 | -24.6 | +0.8 |
 | thanks hob | -16.5 | -26.4 | -1.0 |
+| **Voices: ask** | | -25.0 | |
+| ask ada | -16.8 | -23.6 | +1.4 |
+| ask bram | -16.8 | -26.9 | -1.8 |
+| ask cora | -16.8 | -25.4 | -0.4 |
+| ask dot | -16.8 | -25.5 | -0.5 |
+| ask evan | -16.8 | -24.3 | +0.7 |
+| ask fitz | -16.8 | -24.3 | +0.8 |
+| ask hob | -16.8 | -25.0 | +0.0 |
+| **Voices: no** | | -28.5 | |
+| no ada | -19.8 | -28.3 | +0.2 |
+| no bram | -19.8 | -28.5 | -0.0 |
+| no cora | -19.8 | -28.0 | +0.5 |
+| no dot | -19.8 | -28.4 | +0.1 |
+| no evan | -19.8 | -28.5 | +0.0 |
+| no fitz | -19.8 | -29.0 | -0.5 |
+| no hob | -19.8 | -29.5 | -1.0 |

@@ -119,7 +119,7 @@ private class Take(private val quiet: Boolean = false, told: ((String) -> Unit)?
     }
 }
 
-fun main(args: Array<String>) = if (args[0] == "film") film(args.drop(1)) else if (args[0] == "again") again() else if (args[0] == "whole") whole(args[1]) else if (args[0] == "free") free() else if (args[0] == "score") score(File(args[1]), File(args[2])) else if (args[0] == "game") { game(false, Skill.average); game(true, Skill.clumsy) } else if (args[0] == "check") check(args.drop(1).mapNotNull { it.toIntOrNull() }) else mix(File(args[1]))
+fun main(args: Array<String>) = if (args[0] == "film") film(args.drop(1)) else if (args[0] == "again") again() else if (args[0] == "whole") whole(args[1]) else if (args[0] == "free") free() else if (args[0] == "score") score(File(args[1]), File(args[2]), args[2].endsWith("room.md")) else if (args[0] == "game") { game(false, Skill.average); game(true, Skill.clumsy) } else if (args[0] == "check") check(args.drop(1).mapNotNull { it.toIntOrNull() }) else mix(File(args[1]))
 
 private fun play(id: Int, gaze: Boolean, skill: Skill, take: Take, seed: Int = 1, rocks: HashMap<Int, Massif>, rise: Boolean = false, free: Page? = null, each: (Stage, Bot, Take) -> Unit): Stage {
     val page = free ?: Pages.all.first { it.level.id == id }; val st = Stage(page, rocks.getOrPut(id) { Massif(page.level) })

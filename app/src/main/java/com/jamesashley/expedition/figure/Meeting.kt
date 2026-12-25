@@ -87,8 +87,8 @@ internal class Meeting {
     }
 
     private var topAt: com.jamesashley.expedition.sim.Level? = null
-    /** Away from the basket, and nearer to the player, from him, mm: whoever holds him, then the others as they come, in a row behind the two and the basket: on the other side the ledge ends. */
-    private val PLACE = floatArrayOf(15f, 1f, 4f, -24f, 26f, -19f, -17f, -21f, -38f, -23f, -59f, -18f); private var side = 1f
+    /** Away from the basket, and nearer to the player, from him, mm: whoever holds him, then the others as they come, in a row behind the two and past the basket, nobody behind it: on the other side the ledge ends. */
+    private val PLACE = floatArrayOf(15f, 1f, 4f, -24f, 26f, -19f, -17f, -21f, -82f, -20f, -59f, -18f); private var side = 1f
     companion object {
         const val N = 7; private const val HOB = 6
         /** Seconds: he looks up, he is held, he goes into the basket. */

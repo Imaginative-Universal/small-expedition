@@ -93,6 +93,8 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     internal var tied = false
     /** The last thing they took they took with the fingers, not by the eyes. */
     internal var byFingers = false; private set
+    /** Seconds since the first pinch after a rope in which something could have been done; below 0: nothing has been tried yet. */
+    private var trying = -1f
     private var idle = 0f; private var dry = 0; internal var ghostHand = false; private var gazed = 0f
 
     // ---- the frame ----
@@ -146,7 +148,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
 
     override fun grab(hand: Int, at: P3, eye: P3, look: P3): Grab {
         val look = meant(look); val h = hands[hand]; this.eye = eye; this.look = look; if (h.mode != Mode.Open) drop(h)
-        h.at = at; h.from = at; h.tracked = true; h.closed = true; h.lost = 0f; h.back = false; h.looked = named; if (!counts) { idle = 0f; ghostHand = false }
+        h.at = at; h.from = at; h.tracked = true; h.closed = true; h.lost = 0f; h.back = false; h.looked = named; if (!counts) { idle = 0f; ghostHand = false } else if (trying < 0f) trying = 0f
         if (w.phase == Phase.Done) return Grab.Nothing
         if (special(hand, at, eye, look)) { h.mode = Mode.Special; if (!keeps) ghostHand = false; return Grab.Hold }
         val kind = pick(at, eye, look); if (kind != null) byFingers = !pickFar && !named
@@ -217,7 +219,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     /** Holding [r] is of use now; else it is one more try. */
     internal open fun serves(r: Cord) = true
     /** A new stretch: the wait for the ghost hand begins anew. */
-    internal fun afresh() { ghostHand = false; idle = 0f }
+    internal fun afresh() { ghostHand = false; idle = 0f; trying = -1f }
     /** A try does not begin the wait for the ghost hand anew: only a rope does, or a hand at something else than a ledge. */
     internal open val counts get() = false
     /** All stands still for a moment: the wait goes on after it. */
@@ -246,9 +248,13 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     }
     internal fun steady(r: Cord): Boolean { for (h in hands) if (h.cord === r && !h.spent) return true; return false }
 
+    /** A hand holds a rope to some use: that is no try. */
+    private fun steadies(): Boolean { for (h in hands) { val r = h.cord; if (r != null && serves(r)) return true }; return false }
     /** Holds, takings back, lifts, and hands lost for longer than the grace. */
     private fun hold(dt: Float) {
         if (idling && (pulling == null || counts)) { idle += dt; if ((pulling == null || keeps) && idle >= patience) ghostHand = true } else if (!rests) idle = 0f
+        // Whatever the hands do: whoever has tried for so long is shown the way, and the hint stays.
+        if (idling && trying >= 0f && !steadies()) { trying += dt; if (trying >= tu.trekTry) { if (!keeps) failed(); ghostHand = true } }
         for (h in hands) {
             if (!h.tracked) { h.lost += dt; if (h.lost > tu.lossGrace) drop(h); continue }
             val r = h.cord
@@ -501,7 +507,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         knot(p, to, made)
     }
     private fun knot(p: Tow, to: Ledge, made: Tie) {
-        if (p.far && to.kind != AnchorKind.Peg && to.kind != AnchorKind.Catch) aimedTo(to.at); end(p); tied = true; ghostHand = false; idle = 0f
+        if (p.far && to.kind != AnchorKind.Peg && to.kind != AnchorKind.Catch) aimedTo(to.at); end(p); tied = true; afresh()
         val r = w.tie(p.from, to); w.events.add(Event.Tied(to.at, r.id, made, !r.climbable && !(r.zip && r.top === p.from)))
     }
     internal fun recoil() { val p = pulling ?: return; end(p); w.events.add(Event.Recoiled(p.from.at)); tidy() }

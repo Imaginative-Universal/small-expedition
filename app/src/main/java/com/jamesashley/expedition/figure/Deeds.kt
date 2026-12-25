@@ -94,7 +94,9 @@ enum class Deed(val who: Int, val long: Float) {
     /** Mittens before the lantern ([Shadows]): [n] 0 a hare, 1 a wolf that snaps. */
     Puppet(-1, 3600f),
     /** Solid ground ([Landfall]): flat on his face, arms round the mountain; and up, as if nothing had been. */
-    Ground(-1, 3600f);
+    Ground(-1, 3600f),
+    /** The new ground gives ([Slide]): a careful push with the knees, then three leaps, each higher. */
+    Bounce(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

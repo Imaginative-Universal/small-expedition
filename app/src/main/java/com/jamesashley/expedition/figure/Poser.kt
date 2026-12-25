@@ -8,6 +8,8 @@ internal abstract class Poser(protected val rig: Rig, protected val p: Pose, pro
     protected fun head(nod: Float, turn: Float = 0f, tilt: Float = 0f) { p[Pose.NOD] = nod; p[Pose.TURN] = turn; p[Pose.TILT] = tilt }
     protected fun feet(x: Float, z: Float = 0f, out: Float = 0.2f) { p.foot(false, x, 0f, z, 0f, out); p.foot(true, -x, 0f, z, 0f, out) }
     /** 0 before [a], 1 after [b], soft between. */
+    /** A leap: 0 at 0 and 1, 1 half way, 0 outside. */
+    protected fun arc(k: Float) = if (k <= 0f || k >= 1f) 0f else 4f * k * (1f - k)
     protected fun ramp(t: Float, a: Float, b: Float) = soft((t - a) / (b - a))
     /** 1 between [a] and [b], coming and going within [e]. */
     protected fun span(t: Float, a: Float, b: Float, e: Float = 0.25f) = soft((t - a) / e) * soft((b - t) / e)

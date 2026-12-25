@@ -23,9 +23,12 @@ class RoomTest {
 
     private fun rope(a: P3, b: P3, n: Int = 24, high: Float = 0.22f) = FloatArray(n * 3).also { for (i in 0 until n) { val k = i / (n - 1f); it[i * 3] = a.x + (b.x - a.x) * k; it[i * 3 + 1] = a.y + high + (b.y - a.y) * k - 0.08f * 4f * k * (1f - k); it[i * 3 + 2] = a.z + (b.z - a.z) * k } }
     /** The crossing's own clock and numbers: play/Crossing.kt and Across. */
-    private inner class Trip(val a: P3, val b: P3, high: Float = 0.22f, val next: Float = 0.28f) {
+    private inner class Trip(val a: P3, val b: P3, high: Float = 0.22f, val next: Float = 0.28f, soft: Boolean = false) {
         val s = Slide(Kit.rigs); val line = rope(a, b, 33, high); val ride = (a.to(b) / 1.3f).coerceIn(1.1f, 2.8f); var clock = -0.45f; val all = ride + 5 * next + 0.5f; val old = Kit.rigs.take(6).mapIndexed { i, r -> Figure(r).also { it.tight = true; it.state = ClimberState.Wait; it.big = Figure.MAN; it.place(a.x + 0.02f * (i - 2.5f), a.y, a.z + 0.015f * (i % 2)); it.step(dt, eye.x, eye.y, eye.z) } }
-        init { s.begin(old) }
+        init { s.begin(old, soft) }
+        /** To [s] seconds after the last one is over. */
+        fun arrived(s: Float, each: () -> Unit = {}) { while (clock < ride + 5 * next + s) { tick(); each() } }
+        fun deed(i: Int) = s.figures[i].deed
         fun tick() { clock += dt; s.step(dt, eye, line, 33, b, clock, ride, next) }
         fun run(each: () -> Unit = {}) { while (clock < all) { tick(); each() } }
     }
@@ -34,8 +37,14 @@ class RoomTest {
         for (next in listOf(0.28f, 0.55f)) for (gap in listOf(0.8f, 1.6f, 2.6f, 4f)) for (up in listOf(-0.5f, 0f, 0.4f)) { val a = P3(-gap / 2, 0.7f, -1f); val b = P3(gap / 2, 0.7f + up, -1.2f); val p = Trip(a, b, next = next); var fast = 0f; var say = ""; val was = arrayOfNulls<P3>(6); for (f in p.old) was[f.id] = P3(f.x, f.y, f.z)
             // Who hangs is told by the rope, who stands by the ground: between the two the place is another one.
             p.run { assertEquals((0..5).count { p.clock - it * next >= p.ride }, p.s.landed); for (f in p.s.figures) { val q = P3(f.x, f.y - if (f.state == ClimberState.Zip) 0.026f * f.big else 0f, f.z); val v = was[f.id]!!.to(q) / dt; if (v > fast) { fast = v; say = "${f.id} at ${p.clock} s of $gap m, $up up, ${f.state}" }; was[f.id] = q } }
-            assertTrue("$say: $fast m/s", fast < 6f); assertEquals(6, p.s.landed); assertTrue(p.s.figures.all { it.deed == Deed.Hooray || it.cheer > 0f }); for (f in p.s.figures) { assertEquals(b.y, f.y, 0.001f); assertTrue(hypot(f.x - b.x, f.z - b.z) < 0.17f) } }
+            assertTrue("$say: $fast m/s", fast < 6f); assertEquals(6, p.s.landed); for (f in p.s.figures) { assertEquals(b.y, f.y, 0.001f); assertTrue(hypot(f.x - b.x, f.z - b.z) < 0.17f) } }
     }
+    @Test fun step_allOver_oneTriesTheGroundOneWavesBackAndItIsShort() {
+        for (soft in listOf(false, true)) { val b = P3(1f, 0.6f, -1f); val p = Trip(P3(-1f, 0.7f, -1f), b, next = 0.55f, soft = soft); p.arrived(0.5f); val tries = if (soft) Figure.DOT else Figure.BRAM
+            assertEquals(if (soft) Deed.Bounce else Deed.Stamp, p.deed(tries)); assertEquals(Deed.Phew, p.deed(Figure.EVAN)); val c = p.s.figures[Figure.CORA]; assertEquals(1f, c.wave, 0f); assertTrue("looks back", c.faceX < 0f); assertEquals(-1f, c.gazing!!.x, 0.01f); assertEquals(Deed.Laugh, p.deed(Figure.FITZ)); assertEquals(Deed.Hooray, p.deed(Figure.ADA)); for (f in p.s.figures) for (o in p.s.figures) if (o.id > f.id) assertTrue("${f.id} and ${o.id}", hypot(f.x - o.x, f.z - o.z) > 0.024f * f.big)
+            p.arrived(2.6f) { for (f in p.s.figures) assertEquals(b.y, f.y, 0.001f) }; for (f in p.s.figures) { assertNull(f.deed); assertEquals(0f, f.wave, 0f); assertEquals(eye.x, f.gazing!!.x, 0.03f) } }
+    }
+    @Test fun step_somebodyWanted_overInThatFrame() { val p = Trip(P3(-1f, 0.7f, -1f), P3(1f, 0.6f, -1f), soft = true); p.arrived(0.9f); assertEquals(Deed.Bounce, p.deed(Figure.DOT)); p.s.home = true; p.tick(); for (f in p.s.figures) { assertNull(f.deed); assertEquals(0f, f.wave, 0f) } }
     @Test fun step_farAway_largerThanOnTheMountainAndHomeShrinksThem() { val p = Trip(P3(-1.3f, 0.7f, -1.5f), P3(1.3f, 0.5f, -2f)); p.run(); assertTrue(p.s.figures.all { it.big > 2.5f && it.big <= Slide.MOST }); p.s.home = true; for (i in 0 until 160) p.tick(); for (f in p.s.figures) assertEquals(Figure.MAN, f.big, 0.03f) }
     @Test fun step_ropeLowOverTheLanding_bootsStayOnTop() { val b = P3(1f, 0.6f, -1f); val p = Trip(P3(-1f, 0.7f, -1f), b, high = 0.06f); p.run { for (f in p.s.figures) if (abs(f.x - b.x) < 0.12f) assertTrue("${f.id}: ${f.y - b.y}", f.y - (if (f.state == ClimberState.Zip) 0.026f * f.big else 0f) > b.y - 0.002f) } }
     @Test fun begin_fromTheMountain_nobodyLeavesTheirPlaceBeforeTheirTurn() { val p = Trip(P3(-1f, 0.7f, -1f), P3(1f, 0.7f, -1f)); while (p.clock < -dt) { p.tick(); for (f in p.s.figures) { assertEquals(p.old[f.id].x, f.x, 1e-4f); assertEquals(p.old[f.id].y, f.y, 1e-4f) } } }

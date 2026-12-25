@@ -30,7 +30,7 @@ class FirstRopeTest {
         }
         /** What nobody asked for: people, and times in brackets. */
         fun unwanted(): String { fun c(i: Int) = "${all.count { it.unwanted[i] > 0 }} (${all.sumOf { it.unwanted[i] }})"
-            return "pulls begun unasked ${c(0)}; ropes to a ledge not meant ${c(1)}; 20 s without wanting a rope: pulls with the hand in the lap ${c(2)}, at the ledges ${c(3)}, ropes tied ${c(4)}" }
+            return "pulls begun unasked ${c(0)}; ropes to a ledge not meant ${c(1)}; 20 s without wanting a rope: pulls with the hand in the lap ${c(2)}, at the ledges ${c(3)}, ropes tied ${c(4)}" + all.flatMap { it.pairs }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.joinToString("") { "; ${it.value} times ${it.key}" } }
         fun causes(): String { val w = all.flatMap { it.why }; val first = all.mapNotNull { it.why.firstOrNull() }; return first.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.joinToString("; ") { it.key + " %.1f%%".format(it.value * 100f / all.size) } + "; who took another ledge: " + all.withIndex().filter { it.value.why.firstOrNull() == "took another ledge" }.take(6).joinToString(" ") { "${it.index}" } + " (attempts lost in all ${w.size}; a resting hand pulled in ${all.count { it.strange > 0 }})" }
     }
 

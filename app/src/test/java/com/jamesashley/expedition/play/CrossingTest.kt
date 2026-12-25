@@ -86,5 +86,15 @@ class CrossingTest {
         for (id in 3..8) { val coil = now.stand.foot + P3(0f, 0.42f, 0f); val at = now.flag; val n = Ways.pick(f, flags.all, coil, now.stand.foot, before, P3(now.stand.foot.x, 1.65f, now.stand.foot.z), P3(0f, -0.2f, -1f), false, Camps.Asks(Levels.of(id))); assertNotNull("no way on from ${now.flag.number} to expedition $id", n); assertTrue(n!!.flag !== at); before = at; now = n; names += n.flag.number }
         println("made-up room, expeditions 2 to 8 on flags $names"); assertTrue(names.toSet().size >= 3)
     }
+    /** The next place in a room with boxes at [tops] (x, height, z), for an eye at 1.2 m; the present mountain is behind the player. */
+    private fun next(vararg tops: P3): Way? {
+        val s = Soup(); fun p(x: Float, z: Float): Vector3 { return Vector3(x, 0f, z) }
+        s.quad(p(-3f, -3f), p(3f, -3f), p(3f, 3f), p(-3f, 3f)); for (t in tops) s.box(t.x, 0f, t.z, 0.45f, t.y, 0.35f)
+        val eye = P3(0f, 1.2f, 0f); val f = Furniture(s.result(), emptyList(), eye); val flags = Flags(); flags.take(f); val here = P3(0f, 0.3f, 0.6f)
+        return Ways.pick(f, flags.all.filter { it.piece.label != Label.Floor }, here + P3(0f, 0.42f, 0f), here, null, eye, P3(0f, -0.2f, -1f), false, Camps.Asks(Levels.of(2)))
+    }
+    @Test fun pick_aNearHighCabinet_isPassedOverForALowerSofa() { val w = next(P3(0.7f, 0.93f, -0.9f), P3(-1.2f, 0.45f, -1.9f)); assertNotNull(w); assertEquals(0.45f, w!!.flag.at.y, 0.03f) }
+    @Test fun pick_nothingButAHighCabinet_takesTheCabinet() { val w = next(P3(0.7f, 0.93f, -0.9f)); assertNotNull(w); assertEquals(0.93f, w!!.flag.at.y, 0.03f) }
+
     private companion object { val ROOMS = (System.getenv("ROOMS") ?: "200").toInt() }
 }

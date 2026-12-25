@@ -75,6 +75,36 @@ class HintTest {
         println("noticed at the latest: $out"); assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 
+    /** What people do who try things and tie nothing: a rope carried from ledge to ledge and never let go, the same brought back, pinches at the climbers, at the ropes, and all of it in turn. */
+    private enum class Habit { Held, Round, Climbers, Ropes, Mixed }
+    /** Seconds from their first try until a hint is there, without the time in which nothing can be done; at most [most]. */
+    private fun Player.wander(habit: Habit, how: Pinch, seed: Int, most: Float): Float {
+        val rnd = Random(seed); val t = trek; var waits = 0f; each = { if (t.idling) waits += dt }; val seen = { run.cue.let { it != null && it.kind != CueKind.Coil } }; val done = { seen() || waits >= most || run.time > 60f }
+        fun pinch(q: P3): Grab { if (how == Pinch.Near) at[1] = q else rest(1); look = if (how == Pinch.Near) away else (q - eye).unit(); frame(); return if (how == Pinch.System) { at[1] = q; run.point(1, q, eye, look) } else grab(1) }
+        var n = rnd.nextInt(3)
+        while (!done()) {
+            when (if (habit == Habit.Mixed) Habit.values()[1 + n++ % 3] else habit) {
+                Habit.Climbers -> { val c = t.party.all[rnd.nextInt(t.party.all.size)]; pinch(c.at); wait(.2f); release(1); wait(.8f) }
+                Habit.Ropes -> { val r = t.w.cords.filter { !it.waste }.randomOrNull(rnd); if (r == null) pinch(t.gather.at + P3(.1f, .3f, .2f)) else pinch(r.at(.5f)); wait(.3f); release(1); wait(.7f) }
+                else -> {
+                    val a = t.gather; val g = pinch(a.at); val to = t.anchors.filter { it !== a }.shuffled(rnd); var k = 0
+                    if (g == Grab.Pull) while (!done() && run.pull != null && (habit == Habit.Held || k < 4)) { val b = to[k++ % to.size]; look = if (how == Pinch.Near) away else (b.at - eye).unit(); if (how == Pinch.Near) at[1] = b.at; until(.8f) { done() } }
+                    if (done()) break
+                    if (how == Pinch.Near) at[1] = a.at; look = if (how == Pinch.Near) away else (a.at - eye).unit(); until(.6f) { done() }; if (done()) break; release(1); wait(.4f)
+                }
+            }
+            if (run.result != null) break
+        }
+        return if (seen()) waits else 99f
+    }
+    @Test fun whoeverTriesLedgeAfterLedge_seesAHintWithin10s_whateverTheyDoInBetween() {
+        real(1, 0); fun worst(with: Tuning): Map<String, Float> {
+            val out = LinkedHashMap<String, Float>(); for (l in Real.levels) for (leg in l.legs.indices) for (how in Pinch.values()) for (h in Habit.values()) for (s in 1..3) { val p = real(l.id, leg, with); val t = p.wander(h, how, s, TRIES); val k = "${l.id}/${leg + 1} $how $h"; out[k] = maxOf(out[k] ?: 0f, t) }; return out
+        }
+        val before = worst(tu.copy(trekTry = 1e9f)); assertTrue("without the rule a rope held out keeps the hint away", before.any { it.key.endsWith("Held") && it.value > TRIES })
+        val now = worst(tu); println("tries until a hint, slowest: ${now.entries.sortedByDescending { it.value }.take(12)}"); val bad = now.filter { it.value > TRIES }; assertTrue("${bad.size} of ${now.size}: $bad", bad.isEmpty())
+    }
+
     @Test fun aShortPullIntoTheRockBesideThem_springsBack_andTheCoilStaysWhole() {
         fun pulls(with: Tuning): Player { val p = real(4, 0, with); val c = p.on("camp"); for (i in 0..15) p.tap(c, P3(.2f * kotlin.math.cos(i * .4f), .2f * kotlin.math.sin(i * .4f), -.06f), .3f); return p }
         assertTrue("without the rule the same pulls drive pegs", pulls(tu.copy(pegLeast = 0f)).all<Event.Tied>().any { it.tie == Tie.Peg })
@@ -95,5 +125,5 @@ class HintTest {
         for (k in all.keys.sorted()) { val v = all.getValue(k); println("TABLE $k: worked ${v.count { it.worked }} of ${v.size}, noticed after %.1f s (worst %.1f)".format(v.map { it.waited }.sorted()[v.size / 2], v.maxOf { it.waited }) + v.firstOrNull { !it.worked }?.let { ", failed e.g. at ${it.note}" }.orEmpty()) }
         println("times $times"); for (b in bad) println("BAD $b"); assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
-    private companion object { const val SEEDS = 4; const val MOST = 300f }
+    private companion object { const val SEEDS = 4; /** Seconds of trying until a hint must be there. */ const val TRIES = 10f; const val MOST = 300f }
 }

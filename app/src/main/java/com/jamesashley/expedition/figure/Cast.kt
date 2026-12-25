@@ -36,6 +36,8 @@ class Cast(rigs: List<Rig>) {
     val hailT: Float get() = meeting.hail
     private val tales = Tales(); private val offer = Offer(tales, rigs[0].toys).also { tales.offer = it }
     private val shadows = Shadows(tales, rigs[0].toys).also { tales.shadows = it }
+    /** The shadow show of 5 is about to begin or on: the mark at the coil waits so long. */
+    val showing: Boolean get() = shadows.playing
     /** Ada holds the first rope's end up where it can be taken (play/Grabber.raised). For logs, pictures and sound. */
     val offers: Boolean get() = offer.raised
     private val arriving: (Int) -> Boolean = { pastime.arriving(it) }; private var side = 0f

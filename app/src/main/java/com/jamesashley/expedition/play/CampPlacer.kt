@@ -155,12 +155,17 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
 
     /**
      * The guided look round goes on (play/LookRound.kt): the tent, not seen yet, waits at [at] where the six stand, and an open hand anywhere under them takes them
-     * after [EASY_TAKES] seconds. Each frame before [update]; null when it is over: the tent then waits where it was last.
+     * after [EASY_TAKES] seconds with the eyes on them, a pinch right at them at once. A pinch from afar does not, while hands are seen: nobody knows yet that there is
+     * something to take, everybody looks at the six, and a fist in the lap closes often enough (LookStart: 39 of 100 were taken that way who wanted nothing). Each frame before [update]; null when it is over: the tent then waits where it was last.
      */
     fun rests(at: P3?) { easy = at != null; if (at != null && !held && placed == null) { home = at; tent = at } }
     private var easy = false
     /** Then their raft, 0.37 m wide, may be held anywhere, metres from the palm; and how long, s. */
-    private val EASY = 0.20f; private val EASY_TAKES = 0.5f
+    private val EASY = 0.20f; private val EASY_TAKES = 1.0f
+    /** A hand is held out to them, or pinches at them, by who looks at them, within so many degrees; palms turn up in talk too. */
+    private val EASY_LOOK = 25f
+    /** Said once per pinch from afar that was not heard, for the log. */
+    private val unheard = BooleanArray(2)
 
     /** How far apart the tips of each hand were lately, metres. */
     private val wide = FloatArray(2)
@@ -178,21 +183,23 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         val lean = reads.filter { it.on && it.at.to(tent) <= LEAN }.minByOrNull { it.at.to(tent) }
         tent = tent + ((lean?.let { it.at + P3(0f, REST, 0f) } ?: h) - tent) * (1f - exp(-dt / 0.25f))
         ctx.targets.put(KEY, tent.x, tent.y, tent.z, BALL)
-        val seen = off(eye, look, tent) <= LOOK
+        val away = off(eye, look, tent); val seen = away <= LOOK
         hot = false
         for (k in 0..1) ctx.pinches[k]?.let { wide[k] = maxOf(it.gap, wide[k] - dt * NARROWS) }
         for (k in 0..1) {
             val p = ctx.pinches[k] ?: continue
             val near = at(p.point).to(tent) <= HAND
-            if (near || seen) { ctx.atThing[k] = true; hot = true }
+            if (near || seen && !easy) { ctx.atThing[k] = true; hot = true }
+            if (!p.closed) unheard[k] = false
             if (!p.closed || shut[k] || stale[k]) continue
+            if (easy && (!near || away > EASY_LOOK || wide[k] - p.gap < TipLesson.DEEP)) { stale[k] = true; if (seen && !unheard[k]) { unheard[k] = true; Log.i(Kit.TAG, "camp: hand $k pinched while they look round, %.2f m away, eyes %.0f deg off, came together by %.0f mm: not heard".format(at(p.point).to(tent), away, (wide[k] - p.gap) * 1000)) }; continue }
             // From afar only fingers that truly came together: a loose fist in the lap reads as closed now and then, and took the tent the eyes were on.
             if (!near && seen && wide[k] - p.gap < TipLesson.DEEP) continue
             if (near || seen) { hand = k; take(if (near) By.Hand else By.Look, if (near) tent - at(p.point) else P3.ZERO); return }
             stale[k] = true
         }
         for (k in 0..1) {
-            if (!(reads[k].on && beside(reads[k].at))) { under0[k] = 0f; continue }
+            if (!(reads[k].on && beside(reads[k].at)) || easy && away > EASY_LOOK) { under0[k] = 0f; continue }
             hot = true; under0[k] += dt
             if (under0[k] >= (if (easy) EASY_TAKES else TAKES)) { hand = k; under0.fill(0f); rode = 0f; calm = 0f; over = false; moved = false; stay = reads[k].at; from = stay; first = null; carried = false; held0 = stay; still0 = 0f; follow(k); take(By.Palm, tent - reads[k].at); return }
         }
@@ -200,7 +207,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         val s = ctx.pinch
         if (s.down && s.count != seenPinch) {
             seenPinch = s.count
-            if (s.key === KEY && ctx.pinches.none { it != null && it.closed }) { hand = -1; take(By.System, tent) }
+            if (s.key === KEY && !(easy && ctx.handsLive) && ctx.pinches.none { it != null && it.closed }) { hand = -1; take(By.System, tent) }
         }
     }
 

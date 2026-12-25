@@ -40,13 +40,14 @@ object Ways {
 
     /**
      * The best next place. [from]: the rope's coil at the summit; [present]: the foot of the mountain they are on; [before]: the flag they came from, or null;
-     * [seated]: see [Chair]; [asks]: what the next mountain wants (a `Camps.Asks`). Null: there is none, and the game goes on where it is.
+     * [seated]: see [Chair]; [asks]: what the next mountain wants (a `Camps.Asks`). Places well under the eye come first ([Across.UNDER]). Null: there is none, and the game goes on where it is.
      */
     fun pick(room: Furniture, flags: List<Flag>, from: P3, present: P3, before: Flag?, eye: P3, look: P3, seated: Boolean, asks: Any? = null): Way? {
         val far = flags.filter { !(seated && !it.piece.here) }.associateWith { hypot(it.at.x - present.x, it.at.z - present.z) }.filter { it.value in Across.SHORTEST..Across.LONGEST }
         val order = far.keys.sortedBy { f -> far.getValue(f) + (if (f.piece.label == Label.Floor) Across.BARE else 0f) + (if (side(eye, look, f.at) > Across.VIEW) Across.ASIDE else 0f) + (if (f === before) Across.BEEN else 0f) }
-        for (f in order) way(room, f, from, present, eye, seated, asks)?.let { return it }
-        return null
+        var high: Way? = null
+        for (f in order) { val w = way(room, f, from, present, eye, seated, asks) ?: continue; if (eye.y - w.stand.foot.y >= Across.UNDER) return w; if (high == null) high = w }
+        return high
     }
 
     /** The way to [f] for a player at [eye], or null: no mountain fits there now, or no rope gets there. Also asked again when the rope is tied. */

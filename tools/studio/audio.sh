@@ -9,6 +9,7 @@
 #   bash tools/studio/audio.sh film     the sound to a run's film, from its log: call tools/studio/soundtrack.sh, which knows what to give it
 #   bash tools/studio/audio.sh ear [run]   what an ear would complain about, over the whole game by the bot, or over an emulator run with `mix:` lines (audio_ear.py)
 #   bash tools/studio/audio.sh score    production/contest/video-score.m4a and .md: the music and sounds of the contest video, from its shot list (audio_score.kt)
+#   bash tools/studio/audio.sh score room   the same with shots A and B in front: video-score-room
 #   bash tools/studio/audio.sh listen   production/listen/: a first expedition and a storm as they sound, and the table of loudness
 set -u
 export MSYS2_ARG_CONV_EXCL='*'
@@ -28,9 +29,9 @@ if [ "$MODE" = check ] || [ "$MODE" = listen ] || [ "$MODE" = game ] || [ "$MODE
   shift; [ "$MODE" = check ] && { RUN check "$@"; exit $?; }; [ "$MODE" = game ] || [ "$MODE" = free ] && { RUN "$MODE" "$@"; exit $?; }
   [ "$MODE" = film ] && { RUN film "$@"; exit $?; }
   if [ "$MODE" = score ]; then # as loud as other videos, -16 LUFS, by one gain for all of it: its silences stay silent
-    V=production/contest; W=shots/audio/score; RUN score $W $V/video-score.md || exit 1
-    I=$(ffmpeg -hide_banner -i $W/video-score.wav -af ebur128 -f null - 2>&1 | grep "I:" | tail -1 | awk '{print $2}'); G=$(awk "BEGIN{print -16-($I)}"); echo "score: $I LUFS, raised by $G dB"
-    ffmpeg -v error -y -i $W/video-score.wav -af "volume=${G}dB,alimiter=limit=0.84:level=false" -ar 48000 -c:a aac -b:a 192k $V/video-score.m4a; exit $?
+    V=production/contest; W=shots/audio/score; N=video-score${1:+-$1}; RUN score $W $V/$N.md || exit 1
+    I=$(ffmpeg -hide_banner -i $W/$N.wav -af ebur128 -f null - 2>&1 | grep "I:" | tail -1 | awk '{print $2}'); G=$(awk "BEGIN{print -16-($I)}"); echo "score: $I LUFS, raised by $G dB"
+    ffmpeg -v error -y -i $W/$N.wav -af "volume=${G}dB,alimiter=limit=0.84:level=false" -ar 48000 -c:a aac -b:a 192k $V/$N.m4a; exit $?
   fi
   if [ "$MODE" = ear ]; then # the sounds one by one are shots/audio/sfx, made by audio.sh without a mode, or by listen
     E=shots/audio/ear; mkdir -p $E; N=${1:-whole}; export JOPT=-Dstrips=1

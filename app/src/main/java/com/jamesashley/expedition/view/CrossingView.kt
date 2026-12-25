@@ -51,7 +51,7 @@ class CrossingView(private val ctx: SceneContext, root: Entity) {
             pen.reset(); pen.paint(Paint.ROPE); if (rope > 0.02f) pen.ball(end.x, end.y, end.z, 0.016f * k * rope, 0.016f * k * rope, 0.016f * k * rope, 8, 4)
         }
         sent = 0; if (m.send()) sent = m.sent
-        guide?.draw(if (help) Act.Tie else null, end, P3(flag.x, flag.y + tall, flag.z), eye, dt, fade, 1f, 1.3f)
+        guide?.draw(if (help) Act.Tie else null, end, P3(flag.x, flag.y + tall, flag.z), eye, dt, fade, 1f)
     }
     private fun cloud(pen: com.jamesashley.expedition.kit.scene.Pen, at: P3, r: Float) { pen.reset(); pen.shade = true; pen.paint(Paint.SNOW)
         pen.ball(at.x, at.y - r * 0.35f, at.z, r, r * 0.35f, r * 0.8f, 9, 3); pen.ball(at.x - r * 0.7f, at.y - r * 0.38f, at.z + r * 0.15f, r * 0.55f, r * 0.28f, r * 0.5f, 7, 3); pen.ball(at.x + r * 0.7f, at.y - r * 0.40f, at.z, r * 0.6f, r * 0.28f, r * 0.5f, 7, 3) }
