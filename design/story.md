@@ -277,7 +277,7 @@ Cheap for every range: rock and snow paints (`view/Looks.kt`), which outlines co
 - **Mani stones:** at most one low wall beside the path at the camp. The six walk round it clockwise, once, without comment. No interaction. Leave out if in doubt.
 - **No puja scene.** The camp is simply set down with the flags already there.
 - **Food:** riki kur, potato pancakes. Bram meets somebody who makes better pancakes than he does. That is a thread of its own.
-- **Local climber:** a Sherpa woman who fixes the ropes on the mountain ahead of the others. Working name to be chosen with the adviser. **Wish:** to climb one mountain she has not had to prepare for somebody else. She leads; she is never cook, carrier or comic. She makes a seventh on the rope, by the `Guest` pattern at first (a figure the rules do not know), as a full climber later.
+- **Local climber:** a Sherpa woman who fixes the ropes on the mountain ahead of the others. Working name to be chosen from sources, and checked in more than one. **Wish:** to climb one mountain she has not had to prepare for somebody else. She leads; she is never cook, carrier or comic. She makes a seventh on the rope, by the `Guest` pattern at first (a figure the rules do not know), as a full climber later.
 - **From elsewhere, only if named as such:** Bhutanese, Garhwali, Ladakhi and Tibetan things are not mixed into this set.
 - **Ask people who know:** the flags' order, hanging and fading; whether the stones should be there at all; her name and clothes; the word for the pancake; whether stopping below some tops should be shown (Kangchenjunga).
 
@@ -297,7 +297,7 @@ Cheap for every range: rock and snow paints (`view/Looks.kt`), which outlines co
 
 One file per range, `assets/story/ranges/<id>.json`:
 `id`, `name`, `rock` and `snow` paints with weights, `marks` with weights, `skies` with weights, `tent`, `camp` props, `food`, `bird`, `sounds`, `local` (paint, height, habit, wish, page lines), `threads` that weigh double, `lore` version, `checkedBy`.
-**A range with an empty `checkedBy` is not drawn in a release build.** That is the rule that keeps an unchecked one out.
+`checkedBy` is a note and keeps nothing out: the owner decided on 2026-12-25 that a range does not wait for an outside check. What is under "Leave out" above stays out, and whatever our own research leaves in doubt is left out as well.
 
 **Art per range:** 1 set of paints, 1 to 3 camp props from boxes and sheets, 1 food, 1 bird, 1 climber model (the largest item, a new rig copy), 1 or 2 sounds, about 25 lines of text.
 
@@ -313,8 +313,8 @@ One file per range, `assets/story/ranges/<id>.json`:
 **Slice 2: Something is going on**
 - *Content:* the draw, the saved state, threads A, B and C, finds at the last flag in Free Climb, Hob at the camp there (today Free Climb has only six and does not explain it), the seven secrets, last year's page at the camp of 7, lore pieces L1, L8, W1, W2, L12 and six drawn ones, the range file with the Alps, then the Himalaya.
 - *Code:* new `story/` package without SDK imports (draw, cast, save; unit tests for "same seed, same story" and "nothing twice"), scenes beside `figure/Larks.kt`; touched: `levels/Free.kt`, `play/Trip.kt`, `view/Looks.kt`, `terrain/Mark.kt`, `view/PeakView.kt`.
-- *Art:* long scarf, map halves, cairn with tin, two camp sets, two climber models. *Sound:* cowbell, alphorn, one more if advised.
-- *Biggest risk:* scenes that nobody sees, because the player is quicker than they are. Count in the log how often a key moment is reached. Second risk: no adviser found in time; then the Himalaya stays switched off.
+- *Art:* long scarf, map halves, cairn with tin, two camp sets, two climber models. *Sound:* cowbell, alphorn, one more if the sources give it.
+- *Biggest risk:* scenes that nobody sees, because the player is quicker than they are. Count in the log how often a key moment is reached. Second risk: a mistake about a culture, since nobody from there has looked: read the sources themselves, not search summaries, before a word goes in.
 - *Leave out:* finds that depend on the mountain's idea; local climbers as full climbers under the rules.
 
 **Slice 3: Years later**
@@ -328,4 +328,4 @@ One file per range, `assets/story/ranges/<id>.json`:
 
 1. **Is the forgotten kettle the reason Hob went?** I recommend yes. It is small, warm and already half in the game, and it changes only two diary lines.
 2. **Do the eight expeditions stay the same for everybody, with the story varying from Free Climb on?** I recommend yes. The other way costs the finales and their music, and few would see it.
-3. **Who checks the culture of each range, and may a range stay switched off until somebody has?** I recommend yes to the second part, and asking one person from the Khumbu and one from the Swiss Alps now, because that takes longest. Paid advice is your decision.
+3. **Who checks the culture of each range, and may a range stay switched off until somebody has?** I recommend yes to the second part, and asking one person from the Khumbu and one from the Swiss Alps now, because that takes longest. Paid advice is your decision. **Answered 2026-12-25: no, a range does not stay switched off for a check.**
