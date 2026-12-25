@@ -41,11 +41,17 @@ turns, and never sits in one ear only. **Varies**: how the same sound is kept fr
 
 ### Hob is found (expedition 8)
 
-He has whistled D, G, B since the first morning, never the fourth note. When the first climber reaches him all stands still:
+He has whistled D, G, B since the first morning, never the fourth note. When the player's rope reaches his ledge he jumps up (`Cast.hailT`, second 0) and calls, **hail**:
+the same three notes with all the voice he has, 1.1 s, from his place. It is the first time anybody hears him speak. Nobody talks into it, steps and ropes are half as loud, the music
+goes down to 45% and the wind to half, but the storm goes on; only a call for help is heard besides. From 1.2 s on the six answer, 0.11 s apart: Ada, Dot, Cora, Bram, Fitz, Evan. If nobody
+reaches him he calls again every 4.8 s, softer. When the first climber reaches him (after about 2 s) all stands still:
 no wind, no storm, no horn, no cheer. While the others come up (4 s at most) he whistles the three notes close by, about every 2 s. When they are with him
 (`HobFound`; the seconds count from here) he breaks off as he looks up (0.55 s). The music box says them again,
 and at 1.75 s, as he is held, it finds the fourth, A. At 1.85 s he speaks for the first time, a mumble. At 2.4 s he flies into the basket, a bell, and
 Ada and Dot are glad. At 3 s the storm comes back, softer: from then on the zither and the waltz play over its pulse.
+
+**He is hauled up.** With each notch of the basket Dot counts (**count**, one syllable), up the scale G A B D E G; at every other notch Bram, Cora or Fitz pulls (**heave**);
+past 0.7 of the way Ada, leaning over the edge, says hello to him.
 
 ### The player's open hand: the first quarter of a minute
 What is heard first of all. A hand comes near: **hither**, Dot, Cora and Fitz across each other, "over here!", and Bram a little later, every 9 s at most. The
@@ -91,6 +97,9 @@ high), up in alarm; the ledge gone: one "oh" for all, one **phew** for all. **7*
 **clatter** that takes its time to lie still, flat into the snow, and then his "oh" (**miffed**), to the lantern; the bandage; three hops between the two; in the
 basket a sip of tea (**slurp**), and one more far up; lifted out at the top he is glad.
 **8** the basket goes down under Hob: his whoop.
+
+**Bram has to sneeze** (6, figure/Sneeze.kt). "Ah" at 0.05 s, a higher one at 0.45, and at 0.88 the big one that goes up and up (**ahh**), while the music sinks to 40%. At 1.45 the mitten:
+a muffled **nose**, and then nothing: the music is at 6% and nobody else speaks until 2.25, when six let their breath go (**relief**). At 3.0 Evan's, very small (**tschi**).
 
 Any mountain: two mittens over a rim (a pat); two with one map (one frets, one sits down). Free Climb: the cap in the air (flit, a pat for each
 catch; no thanks for a stolen one), "oh" for the leap in vain, a **giggle** of two, joy when it is back; the tower: Bram heaves, Dot whoops from the top, a
@@ -256,15 +265,37 @@ Measured, not heard: `audio.sh ear`, the whole game by the bot, 582 s, before an
 
 | | Before | After |
 |---|---|---|
-| steps a minute (the fullest minute) | 119 (216) | 56 (99) |
-| all sounds a minute (the fullest) | 227 (373) | 156 (258) |
+| steps a minute (the fullest minute) | 119 (216) | 65 (118) |
+| all sounds a minute (the fullest) | 227 (373) | 166 (266) |
 | the clip onto the rope (**snap**) a minute | 20 | 12 |
-| the same recording again within 2 s | 1033 times | 106 times |
-| more than five at once | 41.7 s, at most 10 | 29.7 s, at most 8 |
-| 2 to 5 kHz over 3 s, the worst stretch | -31.8 dBFS | -36.1 dBFS |
+| the same recording again within 2 s | 1033 times | 145 times |
+| more than five at once | 41.7 s, at most 10 | 32.6 s, at most 8 |
+| 2 to 5 kHz over 3 s, the worst stretch | -31.8 dBFS | -34.6 dBFS |
 
 Mended: a walk is heard and then a pause; a clip at most every 0.9 s; three voices and four things at once are enough (a cry for help always comes); Dot's voice is
 softened above 1.9 kHz; a flag with a find has no horn. Left: the clink, 15% of what there is between 2 and 5 kHz, and the grab: "sounds good".
+
+The owner has heard `hand` and `first` as they were before this: "sound good". They are the measure. The steps were thinned further at first (56) and given
+back in part: in the climb of `first` 63 steps for 99, and 2.1 s without any sound for longer than 0.8 s, where it was 1.9.
+
+**The wait for the mountain**: the six leap on the snow, three times as one, and listen (figure/Plays.kt, `Stamps`). Each landing is a low **crunch** with a small bell
+under it, a step higher each time, and one bell answers while they listen; no teeth then. **Over the edge** (`Rim`): "oh", a **heave** at 0.62 s, two laugh at 1.7 s.
+
+## The room: the scan and the rope across it
+
+`the.sounds.across(dt, way, fresh)` once a frame, beside `title` or `climb`; `way` is a `Wayfare` (audio/Roomside.kt). When it is no longer called, everything in it falls silent.
+
+| Seen | Field of `Wayfare` | Heard |
+|---|---|---|
+| contour lines run over the floor and furniture | `lines` 0..1 (how fast), `linesAt` | **contour**: a soft pencil on paper, louder and higher the faster they run |
+| a flag goes up on a place | `places` (how many so far), `placeAt` | a knock, the cloth, a bell, two small cheers. The bells go up D G B D G B. Two flags in one frame sound 0.45 s apart |
+| the scan is over | `looked` | the bells of all the places found, once more, quickly |
+| the rope's end is carried | `ropeAt`, `ropeLong` (m) | the rope running out, louder the faster it goes |
+| it draws tight | `tight` 0..1 | **hum**: from a G up to the D of the music |
+| tied; or let go over nothing | `tied`; `ropeAt` null | a clink and a **twang**, two cheers; the rope springs back |
+| the six slide over | `slides(who)`: where, null when not on it | a clip, a bell one step higher for each, a whoop or a cheer by turns, the wheel on the rope; a flop and a step where they land |
+
+The bells never play A, the fourth note: that is Hob's to find.
 
 ## Limits
 
@@ -275,5 +306,5 @@ sounds none is more than 6 dB from the middle one (`production/listen/loudness.m
 |---|---|
 | `bash tools/studio/audio.sh` | tests, measures and draws every sound and scene: `shots/audio/` |
 | `bash tools/studio/audio.sh check` | the film's bot plays all eight expeditions; fails if an event was not heard, two pastimes came within 4 s, or a summit lacked its bars |
-| `bash tools/studio/audio.sh listen` | `production/listen/`: four short files, one question each, and the table of loudness |
+| `bash tools/studio/audio.sh listen` | `production/listen/`: seven files, one question each (README.md there), and the table of loudness |
 | `bash tools/studio/audio.sh ear [run]` | the whole game by the bot, or an emulator run with its `mix:` lines: how often each sound comes, the same recording again within 2 s, more than five at once, what stands out of the music, long stretches between 2 and 5 kHz |

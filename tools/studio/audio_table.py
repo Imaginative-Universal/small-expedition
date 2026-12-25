@@ -22,7 +22,7 @@ def average(x):
 def lufs(x):
     y = (k(x) ** 2).sum(axis=1); n = int(.4 * R); b = np.array([y[i:i + n].mean() for i in range(0, len(y) - n, n // 4)]); b = b[b > 10 ** -6.93]; b = b[b > b.mean() * .1]; return 10 * np.log10(b.mean()) - 0.69
 GROUPS = [("The hand", "grab dry clink knock recoil takeback"), ("The climbers' feet and ropes", "creak snap step crunch icestep"), ("Bodies", "puff pat"), ("On the hand", "oh kiss five applause dream"), ("A rope that is wrong", "groan tick"),
-    ("The haul", "ratchet slipback"), ("Ice", "ice_groan ice_crack ice_fall"), ("Flags and finds", "flutter horn found"), ("Trouble", "yelp call tumble"), ("Weather", "wind gust rush bell"), ("The held rope", "strain ease"), ("The open hand, first of all", "hither skin titter breath poles canvas here"), ("The small stories", "clatter miffed heave scuff chatter stamp phew flit slurp giggle gasp"),("Somebody", "shy shy_waves"), ("Hob, far and near", "whistle whistled"), ("The wait for the mountain", "drift bud"), ("From one mountain to the next", "sink rise"), ("The card", "paper seal"), ("The end", "warm gentle"), ("Pastimes", "plop pour snore trip slap needles clack"),
+    ("The haul", "ratchet slipback count"), ("Ice", "ice_groan ice_crack ice_fall"), ("Flags and finds", "flutter horn found"), ("Trouble", "yelp call tumble"), ("Weather", "wind gust rush bell"), ("The held rope", "strain ease"), ("The open hand, first of all", "hither skin titter breath poles canvas here"), ("The small stories", "clatter miffed heave scuff chatter stamp phew flit slurp giggle gasp"),("Somebody", "shy shy_waves"), ("Hob, far and near", "whistle whistled hail"), ("The wait for the mountain", "drift bud"), ("The room", "twang"), ("The room's loops, at full speed", "contour hum"), ("The sneeze", "ah ahh nose relief tschi"), ("From one mountain to the next", "sink rise"), ("The card", "paper seal"), ("The end", "warm gentle"), ("Pastimes", "plop pour snore trip slap needles clack"),
     ("Air (always there)", "bed ridge"), ("Moving loops, at full speed", "payout zipline")] + [(f"Voices: {w}", " ".join(f"{w}_{p}" for p in "ada bram cora dot evan fitz hob".split())) for w in "hello worry joy whoop thanks".split()]
 rows = {r["file"]: float(r["level"]) for r in csv.DictReader(open(f"{D}/sfx.csv"))}
 # Other takes of a sound (step_2 ..) stand beside it.
@@ -39,13 +39,17 @@ for g, names in GROUPS:
         o.append(f"| {n.replace('_', ' ')} | {p:.1f} | {a:.1f} | {a - mid:+.1f} |")
         if abs(a - mid) > 6: far.append(f"{n} {a - mid:+.1f}")
 mixes = []
-# At most four, short, one question each (production/owner-session.md asks them): what more is rendered is only measured.
-TAKES = [("hand", "The first 36 s: the six, the open hand, the wait for the mountain, Ada with the rope. *Do you want to go on?*"),
-    ("finds", "What the music says as each of the eight finds is held up, 33 s. *From which one on do you know whose tune it is?*"),
-    ("climb", "48 s of expedition 2, to the summit. *Which sound would you turn down first?*"),
-    ("help", "45 s of expedition 4 in the wind, somebody hangs on a rope. *Eyes shut: do you hear when they need you, and from which side?*")]
-for n, w in TAKES:
-    x = read(f"{D}/listen/{n}.wav"); f = f"{OUT}/{n}.m4a"; mixes.append(f"| {w} | `{n}.m4a` | {20*np.log10(np.abs(x).max()):.1f} | {lufs(x):.1f} |")
+# One question each (production/owner-session.md asks them): what more is rendered is only measured. The owner has heard hand and first.
+TAKES = [("hand", "The start of the game: the six climbers, your open hand, the wait for the mountain, and Ada holding up the rope.", "Do you want to keep playing?"),
+    ("first", "The title and the whole first expedition, up to the summit and a little after.", "Does it still sound as good as the first time?"),
+    ("finds", "The short tune you hear as each of the eight finds is held up, one after another.", "At which find do you know whose tune it is?"),
+    ("climb", "Expedition 2, up to the summit.", "Which sound would you turn down first?"),
+    ("help", "Expedition 4 in the wind. A climber hangs from a rope and calls.", "With your eyes closed, can you tell when they need you, and from which side?"),
+    ("storm", "One minute of expedition 8, the storm. Hob is found.", "Does finding Hob feel like the big moment?"),
+    ("summit8", "The last summit and the song after it.", "Would you stay until the song is over?")]
+long = {}
+for n, w, q in TAKES:
+    x = read(f"{D}/listen/{n}.wav"); f = f"{OUT}/{n}.m4a"; long[n] = len(x) / R; mixes.append(f"| {w} *{q}* | `{n}.m4a` | {20*np.log10(np.abs(x).max()):.1f} | {lufs(x):.1f} |")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{D}/listen/{n}.wav", "-c:a", "aac", "-b:a", "192k", f], check=True)
 # What is masked: the calls for help against all else, the voices against the music. Mono, 200 to 4000 Hz, K-weighted, windows of 0.2 s in which it sounds.
 def level(n):
@@ -64,24 +68,32 @@ for n in ("launch", "storm", "trouble", "expedition8", "change"):
         if not d: continue
         low = min(d); masks.append(f"| {n} | {what} | {len(d)} | {np.median([x for x, _ in d]):+.1f} | {low[0]:+.1f} at {low[1]:.0f} s |")
         if what.startswith("calls") and low[0] < 0: bad.append(f"{n} at {low[1]:.0f} s {low[0]:+.1f}")
+open(f"{OUT}/README.md", "w", encoding="utf-8", newline="\n").write("""# Listen to the game
+
+These files use the game's own sounds and music, mixed on the PC the way the game plays them. Wear headphones. If they are too quiet, turn up the PC.
+To make them again: `bash tools/studio/audio.sh listen`.
+
+| File | Length | What it is | Question |
+|---|---|---|---|
+""" + "\n".join(f"| `{n}.m4a` | {long[n]:.0f} s | {w} | {q} |" for n, w, q in TAKES) + "\n\n`loudness.md` lists how loud each sound is.\n")
 left = set(rows) - seen - {"theme"}; assert not left, left
-result = "No sound is more than 6 dB from the middle of its group." if not far else "More than 6 dB from the middle of their group: " + ", ".join(far) + "."
+result = "No sound is more than 6 dB from the median of its group." if not far else "More than 6 dB from the median of their group: " + ", ".join(far) + "."
 open(f"{OUT}/loudness.md", "w", encoding="utf-8", newline="\n").write(f"""# Loudness
 
-Made by `bash tools/studio/audio.sh listen`. The files are the game's own code playing climbs by the test bot, made on the PC;
-the volume is as in the game with both settings at full, so turn the PC up rather than expect a loud file. Nobody has listened to them yet.
+Made by `bash tools/studio/audio.sh listen`. In these files a test bot plays the game on the PC. The volume is the same as in the game with
+both settings at full, so turn up the PC if a file is quiet. The owner has listened to earlier versions of `hand` and `first` (December 24): "sound good".
 
-| What, and the one question | | Peak, dBFS | Average, LUFS |
+| What it is, and the question | File | Peak, dBFS | Average, LUFS |
 |---|---|---|---|
 """ + "\n".join(mixes) + f"""
 
-**What is masked.** Best moment of each call or word against what sounds at the same time, 200 Hz to 4 kHz, dB. Above 0 it is the louder one.
+**What can be drowned out.** The clearest moment of each call or word, compared with everything else playing then (200 Hz to 4 kHz, dB). Above 0, the call or word is louder.
 
-| File | | How many | Middle one | Weakest |
+| File | Compared | Count | Median | Weakest |
 |---|---|---|---|---|
 """ + "\n".join(masks) + f"""
 
-{result} Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
+{result} Peak and average of each sound at half a meter. The last column is the difference from the median of its group.
 
 | Sound | Peak, dBFS | Average, dB | From its group |
 |---|---|---|---|

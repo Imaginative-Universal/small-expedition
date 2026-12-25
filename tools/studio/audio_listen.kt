@@ -267,13 +267,25 @@ private fun opening(dir: File, rocks: HashMap<Int, Massif>) {
     println("hand: " + o.desk.plays.filter { it.second.seam == 0f }.joinToString { "%.1f ${it.second.label}".format(it.first) }); wav(File(dir, "hand.wav"), o.strip(0f, o.clock)); o.done()
 }
 
+/** The room as design/across-the-room.md has it, made up, for nobody plays it yet: lines over floor and furniture, three flags (2.5, 4.5, 6.5 s), a rope carried over (10 to 13 s), six who slide. Only measured. */
+private fun room(dir: File) {
+    val t = Take(); t.head.at = P3(0f, 1.2f, 0f)
+    val w = object : Wayfare { var c = 0f; val spots = listOf(P3(-0.8f, 0.5f, -1.2f), P3(0.9f, 0.4f, -1.4f), P3(1.8f, 0.8f, 0.3f)); fun k(a: Float, b: Float) = ((c - a) / (b - a)).coerceIn(0f, 1f)
+        override val lines get() = if (c < 7.5f) 0.35f + 0.6f * abs(kotlin.math.sin(c * 1.1f)) else 0f; override val linesAt get() = P3(1.5f * kotlin.math.sin(c * 0.8f), 0f, -1.2f)
+        override val places get() = if (c < 2.5f) 0 else if (c < 4.5f) 1 else if (c < 6.5f) 2 else 3; override val placeAt get() = if (tied) spots[1] else spots[(places - 1).coerceAtLeast(0)]; override val looked get() = c > 7.8f
+        override val ropeAt get() = if (c in 10f..13f) spots[0] + (spots[1] - spots[0]) * k(10.2f, 12.6f) else null; override val ropeLong get() = 1.8f * k(10.2f, 12.6f); override val tight get() = k(11.4f, 13f); override val tied get() = c > 13f
+        override fun slides(who: Int): P3? { val x = k(14f + 0.55f * who, 15.5f + 0.55f * who); return if (who > 5 || x <= 0f || x >= 1f) null else spots[0] + (spots[1] - spots[0]) * (x * x) } }
+    for (i in 0 until 60 * 20) { w.c = i * DT; t.director.title(DT); t.director.across(DT, w, i == 0 || i == 600); t.frame() }
+    println("room: " + t.desk.plays.filter { it.second.seam == 0f }.joinToString { "%.1f ${it.second.label}".format(it.first) }); wav(File(dir, "room.wav"), t.strip(0f, t.clock)); t.done()
+}
+
 private fun mix(dir: File) {
     dir.mkdirs(); val rocks = HashMap<Int, Massif>()
     // The sounds and their levels as they are now, for the table.
     val sfx = File(dir.parentFile, "sfx").apply { mkdirs() }; val sheet = StringBuilder("file,level,loop,seconds\n")
     for (s in SOUNDS) { File(sfx, "${s.label}.wav").writeBytes(Store.wav(s.render())); sheet.append("${s.label},${s.level},${if (s.seam > 0f) 1 else 0},${s.seconds}\n") }
     File(dir.parentFile, "sfx.csv").writeText(sheet.toString())
-    opening(dir, rocks)
+    opening(dir, rocks); room(dir)
     // What the music box says of Hob as each find is held up, one after another, and the tune whole when he is found.
     val k = Take(); val from8 = ArrayList<Float>(); k.director.title(DT); k.deck.cue(9999f); repeat(60) { k.frame() }
     for (p in (1..7).map { Piece.of(it)!! } + Piece.HOB) { k.deck.strike(p, 0.5f); from8 += k.clock + 0.5f; repeat(((if (p == Piece.HOB) 4.5f else 3.1f) * 60).toInt()) { k.frame() }; k.deck.strike(null, 0f); repeat(45) { k.frame() } }

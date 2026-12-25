@@ -65,7 +65,7 @@ Look at a ledge and pinch: the carved wooden hand goes there. They step on. Look
 
 ## The find
 `mitten` (the other one) at `bell`, caught on a spike of rock.
-Diary: "His other mitten. His hands will be freezing. Best hurry."
+Diary: "His other mitten. His hands will be freezing. We should hurry."
 
 ## For the programmer
 - Terrain: nothing but air between the camp and the turret, so that the gap is seen as one no rope can span.

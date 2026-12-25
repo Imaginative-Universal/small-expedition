@@ -45,14 +45,14 @@ SETTINGS; Sound; Music; Hand; Off; Left; Right; Done; Move the mountain (while a
 | Heading, won | ALL SIX ARE UP; ONE IS UP; NO ONE IS UP; TWO to FIVE ARE UP | ALL SIX ARE UP |
 | Heading, the eighth | SEVEN COME HOME | |
 | Heading, Free Climb | MOUNTAIN 3 | MOUNTAIN 999 |
-| Heading, lost | THE LIGHT IS GONE; THE STORM WINS TODAY | THE STORM WINS TODAY |
-| Lost, under the heading | Everyone is safe at camp. The flag can wait. | |
-| | Everyone is safe in the tent. We go again. | |
+| Heading, lost | IT GOT DARK; STOPPED BY THE STORM | STOPPED BY THE STORM |
+| Lost, under the heading | Everyone is safe at camp. | |
+| | Everyone is safe in the tent. | |
 | Signature | Ada | |
-| The climb's one line (`ui/Tally.kt`), only when all are up | You caught Dot {end}.; Two good catches {end}.; Evan fell {end}. Be ready.; Two gusts, nobody slipped {end}.; Cora rode your hand {end}.; You hauled the basket all the way. (7th); You hauled the basket in a storm. (8th); Not one wasted rope {end}.; Not a centimetre spare {end}.; Five ropes tied {end}.; Six at the flag {end}. {end}: at dawn, on the way down, at dusk, on the ridge, in the dark, on the ice, before nightfall, in the storm, on mountain 3 | Three gusts, nobody slipped on the way down. |
+| The climb's one line (`ui/Tally.kt`), only when all are up | You caught Dot {end}.; Two good catches {end}.; Evan fell {end}.; Two gusts, nobody slipped {end}.; Cora rode your hand {end}.; You hauled the basket all the way. (7th); You hauled the basket in a storm. (8th); Not one wasted rope {end}.; Not a centimeter to spare {end}.; Five ropes tied {end}.; Six at the flag {end}. {end}: at dawn, going down, at dusk, on the ridge, in the dark, on the ice, before nightfall, in the storm, on mountain 3 | Three gusts, nobody slipped going down. |
 | Not all up | Still below: ...; At the top: ...; Nobody reached the top. | At the top: Ada, Bram and Cora. |
 | The eighth | Thank you for the ropes. / Hob is coming home. | |
-| Free Climb height | 61 metres up. Your first. / Your highest yet. / Level with your highest. / Your highest is 68. | 100 metres up. Level with your highest. |
+| Free Climb height | 61 meters up. Your first. / Your highest yet. / That ties your highest. / Your highest is 68. | 100 meters up. That ties your highest. |
 | Buttons | Next expedition; Next mountain; Free Climb; Climb again; Try again | Next expedition |
 
 ## Ada's diary (`ui/Panels.kt`, names and lines from `levels/Pages.kt`)
@@ -68,12 +68,12 @@ SETTINGS; Sound; Music; Hand; Off; Left; Right; Done; Move the mountain (while a
 |---|---|---|
 | 1 | First Rope | Hob left before breakfast. He dropped a mitten. We follow. |
 | 2 | The Long Way Down | His campfire is cold. He never even finished his tea. |
-| 3 | A Helping Hand | His other mitten. His hands will be freezing. Best hurry. |
-| 4 | The Windy Ridge | His rope, cut. Something has gone wrong. Nobody said so. |
+| 3 | A Helping Hand | His other mitten. His hands will be freezing. We should hurry. |
+| 4 | The Windy Ridge | His rope, cut. Something is wrong. Nobody said it out loud. |
 | 5 | The Night Climb | His lantern, still lit. He is out there in the dark. |
 | 6 | The Icefall | Half of Hob's ski. We did not say much. |
 | 7 | The Heavy Load | Warm fire. Fitz hurt his foot and rode in the basket. |
-| 8 | The Seventh Climber | Found Hob. Very sorry about the ski. Seven for tea. |
+| 8 | The Seventh Climber | Found Hob. Very sorry about the ski. Seven cups of tea. |
 
 Names used in cards: Ada, Bram, Cora, Dot, Evan, Fitz, Hob.
 
@@ -81,33 +81,33 @@ Names used in cards: Ada, Bram, Cora, Dot, Evan, Fitz, Hob.
 
 1. Bram made pancakes at the top. One got away.
 1. Cora knitted the whole way. It is a very long scarf now.
-1. Dot threw the first snowball. Nobody has owned up to more.
-1. Evan looked over the edge. He would rather not have.
-1. Fitz had tea ready. Then Fitz had a nap.
+1. Dot threw the first snowball. Nobody will admit to the rest.
+1. Evan looked over the edge. He wishes he had not.
+1. Fitz had tea ready. Then Fitz took a nap.
 1. I wrote this sitting on Bram. He said it was fine.
-1. Good ledges. Fitz slept on two of them.
-1. Evan says he saw the sea. We let him have it.
-1. Dot did the last bit upside down.
-1. Bram carried the pan. We did not ask why.
+1. The ledges were good enough for Fitz to sleep on.
+1. Evan says he could see the ocean from the top.
+1. Dot climbed the last part upside down.
+1. Bram carried a frying pan all the way up.
 1. Cora says one of us needs a new hat. She means Evan.
-1. Nobody fell off. Dot tried a small one for practice.
-1. The flag is up. My axe is somewhere lower down.
-1. Fitz poured six cups. Five of us were quick enough.
-1. Cold at the top. Cora had spare mittens. Just the one pair.
-1. Evan wore his goggles for the view. They were fogged.
+1. Dot practiced falling, but only a very short way.
+1. I left my axe somewhere lower down.
+1. Fitz poured six cups and Bram drank two of them.
+1. Cold at the top. Cora had spare mittens. Just one pair.
+1. Evan's goggles fogged up, so he missed the view.
 1. Bram sat on his pack and would not get off it.
 1. Dot built a little climber from snow. It ties better knots.
-1. Cora did a turn on the summit. Then another, to be sure.
-1. We all agreed it was higher than it looked. Except Fitz.
-1. I counted six going up and six at the top. A good day.
-1. Fitz asked if we were there yet. We were.
-1. Bram tossed a pancake to the next peak. Nearly.
+1. Cora did a twirl on the summit. Then another, to be sure.
+1. Everyone except Fitz thought it was higher than it looked.
+1. I counted six people at the top, so everybody made it.
+1. Fitz asked if we were there yet just as we arrived.
+1. Bram tried to toss a pancake to the next mountain.
 1. Evan held the rope and looked brave for almost a minute.
-1. Cora has named the mountain. It is called Dennis.
-1. Dot wants to go again. The rest want to sit down.
-1. Quiet at the top. Somebody was eating the biscuits.
-1. My diary got wet. Today was probably very good.
-1. Six mugs, one kettle, no complaints worth writing down.
+1. Cora named the mountain. It is called Dennis.
+1. Dot wants to climb it again today.
+1. Quiet at the top. Somebody was eating the cookies.
+1. My diary got wet, so I am writing this from memory.
+1. We all had tea and nobody complained.
 1. Fitz woke up at the summit and took the credit.
 
 ## Hint cards

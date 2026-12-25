@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Tests of the scan and the crossing (play/Furniture.kt, Tour.kt, Crossing.kt) on the PC, compiled over the last Gradle build's classes that
+# tools/studio/first-rope.sh keeps in build/first-rope. No Gradle, no emulator. One process at a time.
+#   bash tools/studio/across.sh                     all
+#   bash tools/studio/across.sh FurnitureTest       one class of play/
+#   ALSO="app/src/main/java/.../X.kt" adds changed files that the build does not have yet
+set -u; export MSYS2_ARG_CONV_EXCL='*'
+cd "$(dirname "$0")/../.."
+AS="C:/Program Files/Android/Android Studio"; J="bash tools/studio/java.sh"; K="$AS/plugins/Kotlin/kotlinc/lib"; G=~/.gradle/caches/modules-2/files-2.1; W=build/first-rope; OUT=build/across
+D=$(ls -dt $W/build-*- 2>/dev/null | head -1); [ -n "$D" ] && [ -d "$D/app" ] || { echo "ACROSS: no classes; run tools/studio/build.sh, then first-rope.sh once"; exit 1; }
+jar() { cygpath -m "$(find $G/$1 -name "$2" 2>/dev/null | sort | tail -1)"; }
+L="$(ls $W/lib/*.jar | tr '\n' ';')$(jar androidx.collection 'collection-jvm-*[0-9].jar');$(cygpath -m ~/AppData/Local/Android/Sdk/platforms/android-35/android.jar);$K/kotlin-stdlib.jar;$K/kotlinx-coroutines-core-jvm.jar;$(jar junit/junit junit-4.13.2.jar);$(jar org.hamcrest hamcrest-core-1.3.jar)"
+S=app/src/main/java/com/jamesashley/expedition/play; T=app/src/test/java/com/jamesashley/expedition/play; rm -rf $OUT; mkdir -p $OUT
+SRC=; for f in $S/{Furniture,Tour,Crossing}.kt $T/{Furniture,Tour,Crossing}Test.kt ${ALSO:-}; do [ -f $f ] && SRC="$SRC $f"; done
+$J -Xmx768m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
+  org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -module-name app_debug "-Xfriend-paths=$D/app,$D/kit" -cp "$D/app;$D/kit;$L" -d $OUT $SRC app/src/pc/java/stubs || { echo "ACROSS: DOES NOT COMPILE"; exit 1; }
+if [ $# = 0 ]; then set -- $(cd $T && ls {Furniture,Tour,Crossing}Test.kt 2>/dev/null | sed 's/\.kt//'); fi
+RC=0; for c in "$@"; do $J -Xmx700m -XX:+UnlockDiagnosticVMOptions -XX:-BytecodeVerificationRemote -cp "$OUT;$D/app;$D/kit;$L" org.junit.runner.JUnitCore com.jamesashley.expedition.play.$c 2>&1 | grep -vE "^\s+at (org.junit|java.base|jdk.internal)"; [ ${PIPESTATUS[0]} = 0 ] || RC=1; done
+[ $RC = 0 ] && echo "ACROSS: OK ($SECONDS s)" || echo "ACROSS: FAILED ($SECONDS s)"; exit $RC

@@ -122,14 +122,14 @@ private class Ghost(private val lines: List<Said>, private val desk: Desk, priva
     /** When each was heard first; how often in each climb, by when that climb ended. */
     private val firsts = lines.filter { it.s.startsWith("sound: ") && ' ' !in it.s.substring(7) }.groupBy { it.s.substring(7) }.mapValues { it.value[0].t }
     private val tallies = lines.filter { it.s.startsWith("sound: heard in this climb: ") }.map { l -> l.t to l.s.substringAfter("climb: ").split(", ").associate { it.substringBeforeLast(' ') to it.substringAfterLast(' ').toInt() } }
-    private var tally = 0; private var counts = HashMap<String, Int>(); private val owed = ArrayList(firsts.entries.sortedBy { it.value }.map { it.key }); private var now = 0f
+    private var tally = 0; private var sofar = HashMap<String, Int>(); private val owed = ArrayList(firsts.entries.sortedBy { it.value }.map { it.key }); private var now = 0f
     private val far = SOUNDS.associateBy { it.label }
     /** Lets through what the log knows of. The beds of air and what follows the hand go on unasked, once they were heard. */
     private val gate = object : Speaker by desk {
         override fun play(sound: Sound, volume: Float, pan: Float, rate: Float, gapMs: Long, loop: Boolean, priority: Int): Int {
             val name = sound.of.label; val first = firsts[name] ?: if (tally < tallies.size && name in tallies[tally].second) 0f else return 0; if (now < first - 0.15f) return 0
-            val n = counts[name] ?: 0; if (!loop && tally < tallies.size && n >= (tallies[tally].second[name] ?: 0)) return 0
-            val id = desk.play(sound, volume, pan, rate, gapMs, loop, priority); if (id != 0) { counts[name] = n + 1; owed.remove(name) }; return id
+            val n = sofar[name] ?: 0; if (!loop && tally < tallies.size && n >= (tallies[tally].second[name] ?: 0)) return 0
+            val id = desk.play(sound, volume, pan, rate, gapMs, loop, priority); if (id != 0) { sofar[name] = n + 1; owed.remove(name) }; return id
         }
     }
     private val director = Director(gate, head, deck) {}
@@ -146,7 +146,7 @@ private class Ghost(private val lines: List<Said>, private val desk: Desk, priva
         when (phase) { 1 -> director.title(DT); 2 -> { director.title(DT); six(t) }; 3 -> climb(t) }
         if (whirling && phase != 3) director.whirl(DT)
     }
-    private fun report() { val was = tallies[tally].second; val less = was.mapNotNull { (k, n) -> val h = counts[k] ?: 0; if (h != n) "$k $h of $n" else null }; println("climb ${tally + 1}: ${was.values.sum()} sounds counted by the game, ${counts.filterKeys { it in was }.values.sum()} here; " + less.joinToString()) }
+    private fun report() { val was = tallies[tally].second; val less = was.mapNotNull { (k, n) -> val h = sofar[k] ?: 0; if (h != n) "$k $h of $n" else null }; println("climb ${tally + 1}: ${was.values.sum()} sounds counted by the game, ${sofar.filterKeys { it in was }.values.sum()} here; " + less.joinToString()) }
 
     private fun line(l: Said) { val s = l.s; when {
         s.startsWith("title: ready") -> { phase = 1; run = null }
@@ -158,7 +158,7 @@ private class Ghost(private val lines: List<Said>, private val desk: Desk, priva
         s.startsWith("climb: expedition ") -> begin(l)
         s.startsWith("card: ") -> if (phase == 3) director.card()
         s.startsWith("sound: the mountain sinks") -> { director.sink(); whirling = true }
-        s.startsWith("sound: heard in this climb") -> { director.quiet(); report(); tally++; counts = HashMap(); phase = if (whirling) 4 else phase; run = null }
+        s.startsWith("sound: heard in this climb") -> { director.quiet(); report(); tally++; sofar = HashMap(); phase = if (whirling) 4 else phase; run = null }
         s.startsWith("menu: open") -> paused = true
         s.startsWith("menu: closed") -> paused = false
         s.startsWith("wind: heard") -> run?.let { r -> r.gustIn = 1f; r.gustSide = side.firstOrNull { it.first >= l.t }?.second ?: 1 }

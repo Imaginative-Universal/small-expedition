@@ -25,6 +25,9 @@ First build for the owner to play: Dec 25. Content complete: Jan 17. Freeze: Jan
 
 ## The mountain: the biggest change
 
+> Changed by the owner on 2026-12-24: a guided scan of the room comes first, and the climb goes from furniture to furniture.
+> See `design/across-the-room.md`.
+
 Stones hanging in the air are not a mountain. In the full game **the player puts the mountain somewhere real**, and it
 grows from there.
 

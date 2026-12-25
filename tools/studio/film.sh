@@ -53,10 +53,10 @@ case " $* " in *" ways "*|*" trial "*|*" night "*|*" first "*|*" props "*|*" jud
 [ -n "$DRY" ] && { rm -f $LOG; echo "($SECONDS s)"; exit 0; }
 CLIP=$(sed -n 's/^CLIP \([^:]*\):.*/\1/p' $LOG)
 if [ -n "$CLIP" ]; then
-  rm -f $LOG; nice -n 10 ffmpeg -v error -y -threads 2 -framerate 30 -i "$CLIP/%05d.jpg" -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p -movflags +faststart "$CLIP.mp4" || { echo "FILM: ffmpeg failed"; exit 1; }
+  rm -f $LOG; nice -n 10 ffmpeg -v error -y -threads 2 -framerate 30 -i "$CLIP/%05d.jpg" -c:v libx264 -preset fast -crf 17 -vf scale=out_range=tv -pix_fmt yuv420p -color_range tv -movflags +faststart "$CLIP.mp4" || { echo "FILM: ffmpeg failed"; exit 1; }
   rm -f "${CLIP:?}"/[0-9][0-9][0-9][0-9][0-9].jpg; rmdir "${CLIP:?}"; echo "clip: $CLIP.mp4   ($SECONDS s in all)"; exit 0
 fi
 DIR=$(sed -n 's/^FILM \([^:]*\):.*/\1/p' $LOG); rm -f $LOG
 [ -z "$DIR" ] && { echo "FILM: FAILED"; exit 1; }
-nice -n 10 ffmpeg -v error -y -threads 2 -framerate 15 -i "$DIR/frames/%05d.jpg" -c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p "$DIR/film.mp4" || { echo "FILM: ffmpeg failed"; exit 1; }
+nice -n 10 ffmpeg -v error -y -threads 2 -framerate 15 -i "$DIR/frames/%05d.jpg" -c:v libx264 -preset veryfast -crf 21 -vf scale=out_range=tv -pix_fmt yuv420p -color_range tv "$DIR/film.mp4" || { echo "FILM: ffmpeg failed"; exit 1; }
 echo "sheet: $DIR/sheet.png   film: $DIR/film.mp4   ($SECONDS s in all)"
