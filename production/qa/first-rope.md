@@ -135,3 +135,17 @@ All over their floors, which were not moved; nobody reads closed at rest. Harder
 - **Idle at the tent** (PalmStart Idle, 100): taken by a pinch 5, now 0. All five were fists closing beside it.
 - **The look round** (`WHAT=LookStart`, new, 100 people of each kind; hands are made up): who wants the six gets them, palm 100, stiff palm 100, pinch at them 98. Taken without wanting it:
   hands in the lap 39 before, 0 now; who talks with the hands 88, now 6; who waves and pokes at the six 82, now 20 (they do pinch or hold a palm right there).
+
+## 25 December, later: the owner's hands as people (`WHO=owner`, PalmStart `Owner`, LookStart `Owner` and `OwnerPinch`)
+
+- From play2-full19-whole.txt, one sample a second: pinching curls 0.64 0.75 0.71 0.67, one pinch in four from only 33 to 40 mm apart, the left hand resting at 19 to 27 mm.
+- A closing that was refused (tips not together yet, or a fist) now waits instead of being spent in its first frame, when the tips are always still apart. That gave the first pinch from the lap back: near 97.6 (94.8 with the rule as first built).
+- Fist: all curls 0.80 or more. From 0.60 on it is watched for 0.15 s, unless the tips are within 12 mm. Idle people (300) who take the tent: 3.3 % with 0.80 alone, 0.3 % with the wait. Owner, Pinch, PinchTable: 100 % take it.
+
+| 1, in time | fingers | system's | both | lap |
+|---|---|---|---|---|
+| owner | 99.4 | 95.5 | 99.6 | 97.5 |
+| near | 99.8 | 95.6 | 99.5 | 97.5 |
+| harder | 98.1 | 94.7 | 96.9 | 88.8 |
+
+Ropes tied with nobody wanting one, owner: 9, 0, 6, 0 of 1000; near at most 4, harder at most 1 (run just before the last change, which only touches the tent).

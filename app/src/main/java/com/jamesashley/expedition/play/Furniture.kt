@@ -28,8 +28,8 @@ object Across {
     const val CLEAR = 0.10f; val POLES = floatArrayOf(0.25f, 0.40f, 0.60f); val SAGS = floatArrayOf(0.06f, 0.025f, 0f)
     /** Over an obstacle it runs across a peg on a small cloud, so high over the straight line. */
     val PEGS = floatArrayOf(0.15f, 0.30f, 0.50f, 0.75f)
-    /** What it costs a place that it is bare floor, that it lies outside the view, that they just came from it: metres. The view: degrees to each side. */
-    const val BARE = 10f; const val ASIDE = 1.5f; const val BEEN = 2f; const val VIEW = 45f
+    /** What it costs a place that it is bare floor, that they just came from it, and each degree it lies beside the present look: metres. The first two outweigh every distance and every turn, in that order. */
+    const val BARE = 20f; const val BEEN = 10f; const val ASIDE = 1f / 30f
     /** A mountain whose foot lies less than this under the eye hides its snow and its ledges: such a place only if there is no other. */ const val UNDER = 0.35f
     /** Never out of the chair: the eye stays this low and this near to where it began. */
     const val LEFT = 0.50f

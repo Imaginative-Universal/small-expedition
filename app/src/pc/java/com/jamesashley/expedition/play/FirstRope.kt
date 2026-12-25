@@ -31,7 +31,7 @@ enum class Way { Fingers, System, Both, Lap }
  * something 3 broke off within 0.17 s ([breaks]). From the lead's brief: noise, losses, tip distance, how far beside. The rest is guessed.
  */
 class Person(seed: Int, /** The people the first figures were taken with (production/qa/first-rope.md): tips 8-25 mm, hands always open, no tent before the rope. */ val near: Boolean = false,
-    /** The owner's hands (headset, 24 December, play2-full19): they pinch from as little as 33 mm apart and close to 15 or less; the other one rests at 19 to 27 mm and reads as closed for long. */ val owner: Boolean = false) {
+    /** The owner's hands (headset, 24 December, play2-full19): one pinch in four starts only 33 to 40 mm apart, else wide open, and wide open when idle they close to 15 or less; the other one rests at 19 to 27 mm and reads as closed for long. */ val owner: Boolean = false) {
     val r = Random(seed * 7919L + 17)
     fun f(a: Float, b: Float) = a + r.nextFloat() * (b - a)
     fun chance(p: Float) = r.nextFloat() < p
@@ -41,7 +41,7 @@ class Person(seed: Int, /** The people the first figures were taken with (produc
     /** The closest the tips come as the tracker sees them, and open, m. */
     /** Hands seen the last time they played left this lesson (mm), or 0. */
     val before = (System.getenv("LEARNED")?.toFloatOrNull() ?: 0f) / 1000
-    val shut = (System.getenv("SHUT") ?: if (owner) "8 17" else if (near) "8 25" else "10 45").split(' ').let { f(it[0].toFloat() / 1000, it[1].toFloat() / 1000) }; val open = if (owner) f(0.033f, 0.065f) else if (near) f(0.045f, 0.075f) else max(f(0.045f, 0.075f), shut + f(0.020f, 0.050f))
+    val shut = (System.getenv("SHUT") ?: if (owner) "8 17" else if (near) "8 25" else "10 45").split(' ').let { f(it[0].toFloat() / 1000, it[1].toFloat() / 1000) }; val open = if (owner) (if (chance(0.25f)) f(0.033f, 0.040f) else f(0.055f, 0.070f)) else if (near) f(0.045f, 0.075f) else max(f(0.045f, 0.075f), shut + f(0.020f, 0.050f))
     /** Apart while the hand hangs relaxed: nearer than when it reaches, never as near as a touch. */
     val loose = if (near) open else shut + (open - shut) * f(0.4f, 0.9f)
     /** Seconds to close and to open the fingers, and to carry the rope over. */
@@ -301,7 +301,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         }
     }
     // Nobody wants a rope now: ten seconds with the hand relaxed in the lap and the eyes going over the ledges, ten with it hanging about at them.
-    val took0 = clock - t0; wants = false; busy = false; lift(); val easy = p.shut + (p.open - p.shut) * 0.65f
+    val took0 = clock - t0; wants = false; busy = false; lift(); val easy = if (p.owner) 0.058f else p.shut + (p.open - p.shut) * 0.65f
     for (part in 1..2) { val end = clock + 10f
         while (clock < end) { val a = run.anchors[p.r.nextInt(run.anchors.size)].at; gaze = a; val from0 = hand; val g0 = gap; val to0 = if (part == 1) lap else p.beside(a, eye0, 1f); val s = clock; val stay = p.f(1f, 2.5f)
             while (clock < s + stay) { if (run.pull == null) idle0 = part; frame(); val q = soft((clock - s) / 0.8f); hand = from0 + (to0 - from0) * q; gap = g0 + (easy - g0) * q; put(hand, gap) } } }

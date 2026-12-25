@@ -39,14 +39,14 @@ internal class Trail {
 
     /** The rope's end if that is in view, else a place before the player's eyes. */
     private fun from(eye: P3, look: P3, end: P3): P3 {
-        if (Tour.angle(eye, look, end) <= VIEW) return end
+        if (Tour.angle(eye, look, end) <= START) return end
         val l = look.len().coerceAtLeast(1e-4f); val y = (look.y / l - LOWER).coerceIn(-0.6f, 0.3f); val h = hypot(look.x, look.z).coerceAtLeast(1e-4f); val k = sqrt(1f - y * y)
         return P3(eye.x + look.x / h * k * AHEAD, eye.y + y * AHEAD, eye.z + look.z / h * k * AHEAD)
     }
     /** Some dot is well in view. */
     private fun near(eye: P3, look: P3): Boolean { for (i in 0 until n) if (Tour.angle(eye, look, P3(at[i * 3], at[i * 3 + 1], at[i * 3 + 2])) <= VIEW) return true; return false }
 
-    /** Dots from [a] to [b] on an arc round the eye: direction, distance and height each go evenly from one to the other. */
+    /** Dots from [a] to [b] on an arc round the eye: direction and distance go evenly from one to the other, the height late, for the mountain under the rope's end would hide them. */
     private fun lay(dt: Float, eye: P3, a: P3, b: P3) {
         val a0 = atan2(a.x - eye.x, a.z - eye.z); val r0 = hypot(a.x - eye.x, a.z - eye.z).coerceAtLeast(CLEAR); val r1 = hypot(b.x - eye.x, b.z - eye.z).coerceAtLeast(CLEAR)
         var turn = atan2(b.x - eye.x, b.z - eye.z) - a0; val all = 2 * PI.toFloat(); while (turn > PI) turn -= all; while (turn < -PI) turn += all
@@ -55,7 +55,7 @@ internal class Trail {
         val mid = (r0 + r1) / 2; val long = sqrt((turn * mid) * (turn * mid) + (r1 - r0) * (r1 - r0) + (b.y - a.y) * (b.y - a.y)); val gap = max(GAP, long / (MOST - 1))
         run += dt * SPREADS; n = 0; var d = (age * FLOWS) % gap
         while (d < min(long, run) && n < MOST) { val u = d / long; val r = r0 + (r1 - r0) * u; val c = a0 + turn * u; val o = n * 3
-            at[o] = eye.x + sin(c) * r; at[o + 1] = a.y + (b.y - a.y) * u; at[o + 2] = eye.z + cos(c) * r
+            at[o] = eye.x + sin(c) * r; at[o + 1] = a.y + (b.y - a.y) * u * u; at[o + 2] = eye.z + cos(c) * r
             // As large to the eye everywhere; a wave runs along them toward the flag; the first and the last come and go softly.
             val far = hypot(r, at[o + 1] - eye.y); val wave = max(0f, sin(all * (d / WAVE - age * RUNS))); size[n] = RADIUS * far * (0.8f + 0.5f * wave) * fade * min(1f, d / 0.05f) * min(1f, (long - d) / 0.05f).coerceAtLeast(0.2f)
             n++; d += gap }
@@ -65,6 +65,7 @@ internal class Trail {
         /** Dots at most. */ const val MOST = 48
         /** The flag is seen when the look is within so many degrees of it, for so many seconds. */ const val SEES = 22f; const val LONG = 1f
         /** What lies within so many degrees of the look is well in view; and a trail that nowhere is, for so many seconds, begins anew. */ const val VIEW = 32f; private const val LOST = 0.6f
+        /** The rope's end is in view, if only at the edge, within so many degrees of the look: then it begins there. */ private const val START = 45f
         /** Where it begins when the rope's end is not in view: so far before the eyes, metres, and so much lower than the look, share of the distance. */ private const val AHEAD = 0.8f; private const val LOWER = 0.10f
         /** Never nearer to the middle of the player than this, metres. */ const val CLEAR = 0.45f
         /** Metres between two dots; a dot's radius for a metre of distance; metres a second at which the trail grows, the dots move and the wave runs, waves a second; and its length. */

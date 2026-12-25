@@ -194,20 +194,40 @@ class TheGame : Game() {
     /**
      * One short line in the room (ui/Say has the words); null takes it away. [at] null: ahead of the player, 1.5 m off and
      * below the view's middle; else just under [at], a little toward the eye. [start] puts the button Start under it.
-     * The same words again leave the card where it is.
+     * The same words again leave the card where it is. [toward]: with [at] null, the side of the player it stands on.
      */
-    fun say(line: String?, at: P3? = null, start: (() -> Unit)? = null) {
+    fun say(line: String?, at: P3? = null, start: (() -> Unit)? = null, toward: P3? = null) {
         val was = said.value
         if (line == null) { if (was != null) { ctx.show(SAY, null); ctx.show(SAY_START, null); said.value = null }; return }
         if (was != null && was.line == line && (was.start == null) == (start == null)) return
         said.value = Spoken(line, start)
         ctx.show(if (start == null) SAY_START else SAY, null)
-        val spot = if (at == null) ctx.ahead(1.5f, ctx.eyeHeight - 0.36f) else {
+        val spot = if (at == null) sideOf(toward) else {
             val back = P3(ctx.eye.x - at.x, 0f, ctx.eye.z - at.z).unit() * 0.06f
             com.pico.spatial.core.math.Vector3(at.x + back.x, at.y - 0.07f, at.z + back.z)
         }
         ctx.show(if (start == null) SAY else SAY_START, spot, if (at == null) 1.2f else 0.5f)
+        saidAt = if (at == null) spot else null; strayed = 0f
         Log.i(Kit.TAG, "say: $line")
+    }
+    /** Where the line that stands ahead of the player is; null when it stands at a thing. And how long it has been out of the way. */
+    private var saidAt: com.pico.spatial.core.math.Vector3? = null
+    private var strayed = 0f
+    private fun sideOf(to: P3?): com.pico.spatial.core.math.Vector3 {
+        if (to == null) return ctx.ahead(1.5f, ctx.eyeHeight - 0.36f)
+        val d = P3(to.x - ctx.eye.x, 0f, to.z - ctx.eye.z); val n = d.len(); if (n < 0.05f) return ctx.ahead(1.5f, ctx.eyeHeight - 0.36f)
+        return com.pico.spatial.core.math.Vector3(ctx.eye.x + d.x / n * 1.5f, ctx.eyeHeight - 0.36f, ctx.eye.z + d.z / n * 1.5f)
+    }
+    /**
+     * Each frame while the six look round: the line and its button Start stay on the side of [to]. They are set down anew only when they are
+     * [STRAYS] degrees off for [STRAYED] seconds, so that a button somebody aims at never moves.
+     */
+    fun sayBeside(to: P3?, dt: Float) {
+        val at = saidAt; val s = said.value; if (at == null || s == null || to == null) { strayed = 0f; return }
+        val ax = at.x - ctx.eye.x; val az = at.z - ctx.eye.z; val bx = to.x - ctx.eye.x; val bz = to.z - ctx.eye.z
+        val off = kotlin.math.abs(Math.toDegrees(kotlin.math.atan2((ax * bz - az * bx).toDouble(), (ax * bx + az * bz).toDouble())))
+        strayed = if (off > STRAYS) strayed + dt else 0f
+        if (strayed >= STRAYED) { strayed = 0f; val spot = sideOf(to); saidAt = spot; ctx.show(if (s.start == null) SAY else SAY_START, spot, 1.2f); Log.i(Kit.TAG, "say: the line comes along, it was %.0f deg off".format(off)) }
     }
 
     private fun openJournal() { pages.value = trip.entries(); ctx.show(TITLE, null); ctx.show(JOURNAL, Boards.title(ctx)) }
@@ -223,7 +243,7 @@ class TheGame : Game() {
         mountains.clear(); surfaces.stop(); sounds.release() }
 
     companion object {
-        const val TITLE = "title"; const val RESULT = "result"; const val CARDS = "cards"; const val JOURNAL = "journal"; const val HINT = "hint"; const val SAY = "say"; const val SAY_START = "say-start"; private const val HINT_SCALE = 1.25f; const val PLACE = 1; const val CLIMB = 2
+        const val TITLE = "title"; const val RESULT = "result"; const val CARDS = "cards"; const val JOURNAL = "journal"; const val HINT = "hint"; const val SAY = "say"; const val SAY_START = "say-start"; private const val HINT_SCALE = 1.25f; private const val STRAYS = 30.0; private const val STRAYED = 0.4f; const val PLACE = 1; const val CLIMB = 2
         /** The title has been passed in this process. */
         var begun = false
     }

@@ -75,7 +75,7 @@ class PalmStart {
         val stiff = kind == Kind.Stiff; val bent = if (stiff) f(0.30f, 0.58f) else f(0.08f, 0.28f); val tilt = if (stiff) f(0.6f, 0.75f) * (if (r.nextBoolean()) 1f else -1f) else f(-0.35f, 0.35f); val lean = f(-0.25f, 0.35f)
         val pose = Array(2) { FakePose() }; val err = Array(2) { Array(Joint.N) { FloatArray(3) } }; val out = FloatArray(2); val pinch = Array(2) { PinchReader() }
         val at = Array(2) { P3((if (it == 1) 1f else -1f) * 0.2f, eye.y - 0.5f, -0.25f) }
-        // 0 at rest: palm down, half bent; 1 open and up; 2 turned over; 3 a fist, still up; 4 a pinch.
+        // 0 at rest: palm down, half bent; 1 open and up; 2 turned over; 3 a fist, still up; 4 a pinch; 5 the fingers of a pinch open, the hand where it was.
         val shape = IntArray(2); val mix = Array(2) { FakePose() }
         var clock = 0f; var took = -1f; var set = -1f; var early = false; var byPalm = false; var gone = 0; var was = false; var wants = false; var gaze = P3(0f, eye.y - 0.1f, -0.5f)
         val seen = Went(0f, 0f, false, false, 0, 0f); var kindWas = ""
@@ -87,7 +87,7 @@ class PalmStart {
             for (k in 0..1) {
                 val p = pose[k]; val m = mix[k]; val side = if (k == 1) 1f else -1f
                 when (shape[k]) {
-                    0 -> { m.set(0.35f, 0.3f); if (owner && k != main) { m.set(0.84f, 0.6f); m.curl[0] = 0.67f }; m.touch = -1; m.roll = 0f; m.pitch = -0.1f }
+                    0, 5 -> { m.set(0.35f, 0.3f); if (owner && k != main) { m.set(0.84f, 0.6f); m.curl[0] = 0.67f }; m.touch = -1; m.roll = 0f; m.pitch = -0.1f }
                     1 -> { m.set(bent, 0.05f); m.touch = -1; m.roll = side * (PI.toFloat() + tilt); m.pitch = lean }
                     2 -> { m.set(bent, 0.05f); m.touch = -1; m.roll = side * 0.2f; m.pitch = lean }
                     3 -> { m.set(0.95f, 0.8f); m.touch = -1; m.roll = side * (PI.toFloat() + tilt); m.pitch = lean }
@@ -98,7 +98,7 @@ class PalmStart {
                 // The hand is where its palm is to be, or its fingertips when it pinches.
                 val s = shake * sin(clock * hz * 2 * PI.toFloat() + k); val t = at[k] + P3(s, s * 0.6f, 0f)
                 val buf = ctx.jointPos; val b = k * Joint.N; p.wrist = Vector3(0f, 0f, 0f); FakeHand.write(p, buf, b, k == 0)
-                val o = if (shape[k] == 4) { val i = buf[b + Joint.tip(0)]!!; val u = buf[b + Joint.THUMB_TIP]!!; Vector3((i.x + u.x) / 2, (i.y + u.y) / 2, (i.z + u.z) / 2) } else buf[b + Joint.PALM]!!
+                val o = if (shape[k] >= 4) { val i = buf[b + Joint.tip(0)]!!; val u = buf[b + Joint.THUMB_TIP]!!; Vector3((i.x + u.x) / 2, (i.y + u.y) / 2, (i.z + u.z) / 2) } else buf[b + Joint.PALM]!!
                 p.wrist = Vector3(t.x - o.x, t.y - o.y, t.z - o.z); FakeHand.write(p, buf, b, k == 0)
                 out[k] -= dt; if (out[k] < -0.3f && r.nextFloat() < dt / (if (kind == Kind.Lost) 1.5f else 10f)) out[k] = f(0.1f, if (kind == Kind.Lost) 0.7f else 0.3f)
                 if (out[k] > 0f) { for (j in 0 until Joint.N) buf[b + j] = null } else for (j in 0 until Joint.N) { val e = err[k][j]; val a = exp(-dt / 0.05f); for (i in 0..2) e[i] = e[i] * a + (r.nextGaussian() * noise / sqrt(3f) * sqrt(1 - a * a)).toFloat(); buf[b + j] = buf[b + j]!!.let { Vector3(it.x + e[0], it.y + e[1], it.z + e[2]) } }
@@ -137,7 +137,7 @@ class PalmStart {
         if (kind == Kind.Pinch || kind == Kind.PinchTable || owner) {
             var tries = 0; t0 = clock
             while (took < 0f && tries++ < 6) { shape[main] = 0; val e = P3(f(-0.05f, 0.05f), f(-0.05f, 0.05f), f(-0.03f, 0.03f)); go(main, { placer.tent + e }, f(0.6f, 1.1f)); shape[main] = 4; run(0.6f); if (took < 0f) { shape[main] = 0; run(0.6f) } }
-            wants = true; val p = place() + P3(0f, 0.05f, 0f); go(main, { p }, 1.2f); run(f(0.1f, 0.5f)); shape[main] = 0; run(1f)
+            wants = true; val p = place() + P3(0f, 0.05f, 0f); go(main, { p }, 1.2f); run(f(0.1f, 0.5f)); shape[main] = if (owner) 5 else 0; run(1f)
             return Went(if (took < 0f) -1f else took - t0, set, early, byPalm, gone, 0f).where(main)
         }
         // The hand comes open under the ghost hand: beside it by up to 7 cm, and up to 10 cm lower.

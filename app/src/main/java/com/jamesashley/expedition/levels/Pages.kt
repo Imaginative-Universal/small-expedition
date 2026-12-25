@@ -18,9 +18,9 @@ internal object Pages {
     }
     val down = draw(2, "The Long Way Down", Sky.Noon, Idea.Zip) {
         seed = 237
-        ledge("camp", -36, 31, 12); ledge("meadow", 25, 14, 21); ledge("rib", 11, 27, 8); ledge("nest", -4, 44, 5); ledge("crown", -30, 51, 8); ledge("top", 15, 58, 4)
+        ledge("camp", -36, 31, 12); ledge("meadow", 10, 15, 24); ledge("rib", 11, 27, 7); ledge("nest", -4, 44, 5); ledge("crown", -30, 51, 8); ledge("top", 15, 58, 4)
         peak(15, 71, -10, 15, -8, 26); peak(-31, 58, -7, -31, -5, 22)
-        leg(0.88f, "meadow"); leg(0.45f, "rib"); leg(0.82f, "crown nest"); leg(0.46f, "top")
+        leg(0.88f, "meadow"); leg(0.41f, "rib"); leg(0.82f, "crown nest"); leg(0.46f, "top")
         zip("camp-meadow crown-nest"); red("rib-nest"); shut("meadow-nest rib-top"); dear(3, "camp nest")
         find = Find("campfire", "top"); diary = "His campfire is cold. He never even finished his tea."
     }

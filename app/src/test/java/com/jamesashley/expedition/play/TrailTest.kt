@@ -28,6 +28,11 @@ class TrailTest {
     @Test fun anyFlag_noDotComesNearThePlayer() {
         for (side in -180..180 step 5) for (far in listOf(0.7f, 1.5f, 3.5f)) { val t = Trail(); t.begin(); t.run(2f, ahead, rope, flag(side.toFloat(), far)); for (i in 0 until t.n) assertTrue("$side, $far m", hypot(t.dot(i).x, t.dot(i).z) >= Trail.CLEAR - 0.01f) }
     }
+    /** The rope's end hangs 12 cm over the summit's ledge; the mountain under it is up to 30 cm wide to each side and would hide what goes lower. */
+    @Test fun flagLowerThanTheSummit_dotsStayOverTheMountainUntilTheyAreBesideIt() {
+        for (side in -180..180 step 10) for (far in listOf(1.2f, 1.6f, 2.5f)) for (down in listOf(0f, -0.45f, -0.7f)) { val f = flag(side.toFloat(), far); if (hypot(f.x - rope.x, f.z - rope.z) < 0.8f) continue
+            val t = Trail(); t.begin(); t.run(0.9f, P3(0f, down, -1f), rope, f); for (i in 0 until t.n) { val d = t.dot(i); if (hypot(d.x - rope.x, d.z - rope.z) < 0.3f) assertTrue("$side, $far m, look $down: a dot ${rope.y - d.y} m under the rope's end", rope.y - d.y < 0.12f) } }
+    }
     @Test fun flagInViewForASecond_trailGoesAndStaysAway() {
         val t = Trail(); t.begin(); val f = flag(120f); t.run(1f, ahead, rope, f); assertFalse(t.found); t.run(0.9f, f - eye, rope, f); assertFalse("not yet", t.found); t.run(0.2f, f - eye, rope, f); assertTrue(t.found); t.run(0.5f, ahead, rope, f); assertEquals(0, t.n)
     }
