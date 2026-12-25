@@ -268,7 +268,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     private var snapAt = -9f
     private fun snap(at: P3) {
         val since = clock - snapAt; if (since < SNAPS) return
-        if (play(Snd.SNAP, at, 1f, if (since < 4f) 0.6f else 1f) != 0) snapAt = clock
+        must = since >= 4f; if (play(Snd.SNAP, at, 1f, if (since < 4f) 0.6f else 1f) != 0) snapAt = clock; must = false
     }
 
     private fun duck(to: Float, seconds: Float) { duckTo = if (duckFor > 0f) min(duckTo, to) else to; duckFor = maxOf(duckFor, seconds) }
@@ -662,7 +662,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         // An ear follows three voices and four things. Beyond that nobody else speaks up, and steps, clips and creaks are left out; a summit's cheer is a crowd and may be one.
         val talk = snd !is Snd; var voices = 0; var things = 0; for (i in till.indices) if (till[i] > age) { things++; if (told[i]) voices++ }
         if (zip.volume > LOUD_LOOP) things++; if (payout.volume > LOUD_LOOP) things++; if (near.volume > LOUD_LOOP) things++
-        if (talk && !must && voices >= VOICES || things >= THINGS && (snd.priority == 0 || snd === Snd.SNAP || snd === Snd.CREAK)) return 0
+        if (talk && !must && voices >= VOICES || !must && things >= THINGS && (snd.priority == 0 || snd === Snd.SNAP || snd === Snd.CREAK)) return 0
         val stray = 1f + (rnd.nextFloat() - 0.5f) * snd.wobble
         val stream = out.play(another(snd), volume.coerceIn(0f, LOUDEST) * (if (still) 0.35f else 1f) * Mix.sound, pan, rate * stray, snd.gapMs, false, snd.priority)
         if (stream != 0) { var k = 0; for (i in till.indices) if (till[i] < till[k]) k = i; till[k] = age + (if (talk) 0.95f else 0.75f) * snd.seconds / rate; told[k] = talk; heardAt[snd.slot] = age; times[snd.slot]++; if (tell) note(snd) }

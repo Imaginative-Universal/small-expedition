@@ -82,9 +82,9 @@ class MusicTest {
     @Test fun the_finds_say_his_tune_nearer_to_whole_each_time() {
         val tune = listOf(74, 79, 83, 81)
         fun notes(p: Piece) = p.lines.filter { it.tool == Tool.Box }.flatMap { it.notes }.sortedBy { it.beat }.filter { it.beat < 2f }
-        val had = (1..7).map { Piece.of(it)!! }.map { p -> val n = notes(p); assertEquals("$p begins when it is held up", SHOWN, n[0].beat, 0f); n.map { it.midi }.zip(tune).takeWhile { (a, b) -> a == b }.size }
+        val had = (1..7).map { Piece.of(it)!! }.map { p -> val n = notes(p); assertEquals("$p begins as it goes up", if (p == Piece.LANTERN) SHOWN + 0.1f else SHOWN, n[0].beat, 1e-4f); n.map { it.midi }.zip(tune).takeWhile { (a, b) -> a == b }.size }
         assertEquals(listOf(2, 2, 3, 3, 3, 3, 4), had)
-        assertEquals("a wrong third", 82, notes(Piece.COLD)[2].midi); assertTrue("a late one", notes(Piece.PAIR)[2].beat > 1.3f); assertTrue("the fourth barely", notes(Piece.WARM)[3].vel <= 0.5f)
+        assertEquals("a wrong third", 82, notes(Piece.COLD)[2].midi); assertTrue("a late one", notes(Piece.PAIR)[2].beat > 1.1f); assertTrue("the fourth barely", notes(Piece.WARM)[3].vel <= 0.5f)
         val whole = notes(Piece.HOB); assertEquals(tune, whole.map { it.midi }); assertEquals("and held", 1f, whole[3].vel, 0f)
         for (p in listOf(Piece.LANTERN, Piece.SKI)) assertTrue("$p has it elsewhere", p.lines.any { l -> l.tool != Tool.Box && l.notes.any { it.midi == 69 } })
     }

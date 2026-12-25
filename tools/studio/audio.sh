@@ -7,6 +7,7 @@
 #   bash tools/studio/audio.sh game     the whole game in one go, twice: how often each sound, what asks to be noticed too often, how long without anything new
 #   bash tools/studio/audio.sh free     a mountain of Free Climb for each story of figure/Larks.kt: what is heard of it
 #   bash tools/studio/audio.sh film     the sound to a run's film, from its log: call tools/studio/soundtrack.sh, which knows what to give it
+#   bash tools/studio/audio.sh ear [run]   what an ear would complain about, over the whole game by the bot, or over an emulator run with `mix:` lines (audio_ear.py)
 #   bash tools/studio/audio.sh listen   production/listen/: a first expedition and a storm as they sound, and the table of loudness
 set -u
 export MSYS2_ARG_CONV_EXCL='*'
@@ -15,16 +16,22 @@ AS="C:/Program Files/Android/Android Studio"; J=$(git rev-parse --show-toplevel)
 JU=$(cygpath -m "$(find ~/.gradle/caches/modules-2/files-2.1/junit/junit -name 'junit-4.13.2.jar' | head -1)")
 HA=$(cygpath -m "$(find ~/.gradle/caches/modules-2/files-2.1/org.hamcrest/hamcrest-core -name 'hamcrest-core-1.3.jar' | head -1)")
 MODE=${1:-}
-if [ "$MODE" = check ] || [ "$MODE" = listen ] || [ "$MODE" = game ] || [ "$MODE" = free ] || [ "$MODE" = film ]; then
+if [ "$MODE" = check ] || [ "$MODE" = listen ] || [ "$MODE" = game ] || [ "$MODE" = free ] || [ "$MODE" = film ] || [ "$MODE" = ear ]; then
   P=com/jamesashley/expedition; OUT=build/audiolisten; mkdir -p $OUT/classes; find $OUT/classes -name '*.class' -delete
   bash tools/studio/film.sh compile || exit 1
   GAME=$(ls -dt build/film/game-* | head -1); FILM=$(ls -dt build/film/film-* | head -1)
   "$J" -Xmx768m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
     org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -module-name expedition "-Xfriend-paths=$GAME,$FILM" -cp "$K/kotlin-stdlib.jar;$GAME;$FILM" -d $OUT/classes \
     $(grep -LE '^import (android|com.pico|com.jamesashley.expedition.kit)' app/src/main/java/$P/audio/*.kt) tools/studio/audio_listen.kt tools/studio/audio_film.kt || { echo "AUDIO: DOES NOT COMPILE"; exit 1; }
-  RUN() { "$J" -Xmx1500m -Djava.awt.headless=true -cp "$OUT/classes;$FILM;$GAME;$K/kotlin-stdlib.jar" com.jamesashley.expedition.audio.Audio_listenKt "$@"; }
+  RUN() { "$J" -Xmx1500m ${JOPT:-} -Djava.awt.headless=true -cp "$OUT/classes;$FILM;$GAME;$K/kotlin-stdlib.jar" com.jamesashley.expedition.audio.Audio_listenKt "$@"; }
   shift; [ "$MODE" = check ] && { RUN check "$@"; exit $?; }; [ "$MODE" = game ] || [ "$MODE" = free ] && { RUN "$MODE" "$@"; exit $?; }
   [ "$MODE" = film ] && { RUN film "$@"; exit $?; }
+  if [ "$MODE" = ear ]; then # the sounds one by one are shots/audio/sfx, made by audio.sh without a mode, or by listen
+    E=shots/audio/ear; mkdir -p $E; N=${1:-whole}; export JOPT=-Dstrips=1
+    if [ -n "${1:-}" ]; then L=shots/$1/game.txt; [ -f "$L" ] || { echo "AUDIO: first bash tools/studio/soundtrack.sh $1"; exit 1; }; REC=$(grep -a -m1 "ScreenRecorder.*connect" "shots/$1/logcat.txt"); T0=${REC:6:12}; S=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "shots/$1/raw.mp4" | tr -d '\r')
+    else L=$E/whole.log; T0=12:00:00.000; S=$(RUN whole "$L" | sed -n 's/^whole: \([0-9.]*\).*/\1/p'); fi
+    RUN film "$L" "$T0" "$S" "$E/$N.wav" && python tools/studio/audio_ear.py "$E/$N" "$L" shots/audio/sfx.csv "$T0" | tee "$E/$N.txt"; exit $?
+  fi
   RUN mix shots/audio/listen && python tools/studio/audio_table.py shots/audio production/listen; exit $?
 fi
 OUT=build/audiotest; mkdir -p $OUT/classes shots/audio; find $OUT/classes -name '*.class' -delete

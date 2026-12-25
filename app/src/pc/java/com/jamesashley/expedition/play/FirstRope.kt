@@ -192,7 +192,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         ctx.pinch.frame(dt); for (k in 0..1) grabber.pinch(k, last[k])
         balls.said.clear()
         when (stage) { 0 -> placer.update(dt); 1 -> grabber.wait(run); else -> { grabber.feed(ruled); ruled.late(dt); run.step(dt) } }
-        if (story) Log.lines.get()?.let { l -> l.filter { it.startsWith("grab: ") && !it.contains(" at ") }.forEach { say("   log $it") }; l.clear() }
+        if (story) Log.lines.get()?.let { l -> l.filter { it.startsWith("grab: ") && !it.contains(" at ") || it.startsWith("camp: tent") }.forEach { say("   log $it") }; l.clear() }
         events.clear(); run.drain(events)
         for (e in events) when (e) {
             is Event.Grabbed -> { say("took ${e.target}"); took = e.target.name }

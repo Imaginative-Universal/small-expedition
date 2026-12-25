@@ -54,7 +54,7 @@ internal class Walker(override val id: Int, flags: Int = 3) : Climber {
     /** Seconds out of the lantern's light; too long to go on. */
     var shade = 0f; var dark = false
     /** Speed on a zip line; the one who does not brake; which way they fly; where they come back to; their place on the palm. */
-    var speed = 0f; var wild = false; var flight = P3.ZERO; var back: Ledge? = null; var seat = 0; var rode = false
+    var speed = 0f; var wild = false; var flight = P3.ZERO; var back: Ledge? = null; var seat = 0; var rode = false; /** Set down from a hand that is gone: from there to the ledge at an even pace, however far. */ var sinks = false
     /** Leftover of a change of place, faded out so that nobody jumps. */
     var ox = 0f; var oy = 0f; var oz = 0f; var place = -1; var watched = 0f
     val onLedge get() = ledge != null && (state == ClimberState.Wait || state == ClimberState.Cheer || state == ClimberState.Freeze)
@@ -397,11 +397,13 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
                 else -> if (!aloft(c)) { f[0] = home.at.x; f[1] = home.at.y; f[2] = home.at.z }
             }
             if (key != c.place) {
-                val jump = c.at - P3(f[0], f[1], f[2]); val walks = key != -1 && c.place != -1 && jump.len() < hop
+                val jump = c.at - P3(f[0], f[1], f[2]); val walks = c.sinks || key != -1 && c.place != -1 && jump.len() < hop
                 c.ox = if (walks) jump.x else 0f; c.oy = if (walks) jump.y else 0f; c.oz = if (walks) jump.z else 0f; c.place = key
             }
             val far = sqrt(c.ox * c.ox + c.oz * c.oz)
-            if (stroll > 0f && l != null && far > 0f) {
+            if (c.sinks) {
+                val whole = sqrt(far * far + c.oy * c.oy); val k = if (whole < 1e-4f) 0f else max(0f, 1 - SINKS * dt / whole); c.ox *= k; c.oy *= k; c.oz *= k; if (k <= 0f || l == null) c.sinks = false
+            } else if (stroll > 0f && l != null && far > 0f) {
                 // To their place on foot, looking where they go.
                 val m = min(far, stroll * dt); val k = 1 - m / far; if (far > 0.004f) { face(c, -c.ox, -c.oz); c.walked += m }
                 c.ox *= k; c.oy *= fade; c.oz *= k
@@ -439,7 +441,7 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
 
     private companion object {
         /** Looks only: how fast a step from ledge to rope settles; the fall's shares of `respawn`, depth and curl in metres. */
-        const val GLIDE = 9f; /** Between two on a peg, metres. */ const val PEG_APART = 0.021f; const val LANDED = 0.35f; const val DUSTED = 0.65f; const val DROP = 0.30f; const val CURL = 0.04f
+        const val GLIDE = 9f; /** Metres a second. */ const val SINKS = 0.6f; /** Between two on a peg, metres. */ const val PEG_APART = 0.021f; const val LANDED = 0.35f; const val DUSTED = 0.65f; const val DROP = 0.30f; const val CURL = 0.04f
         /** Half sizes of a stone's rim as view/Props.kt draws it, with half a body more; the camp's against the others'. */
         const val ROCK_W = 0.085f; const val ROCK_D = 0.060f; const val CAMP_K = 1.6f; const val SKIDS = 50; const val STEPS = 24; const val LEAN = 0.86f; const val ALL = 33; const val WAIST = 20
         /** The drawn rim against [ROCK_W] and [ROCK_D], and the rings of a ledge in the air and on a wall: the lowest each can reach, its width. */

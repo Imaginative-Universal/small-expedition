@@ -169,6 +169,8 @@ internal class Cord(override val id: Int, override val a: Ledge, override val b:
     private val whole get() = !loose && !leaving && !doomed
     override var zip = false
     override var wasted = 0f
+    /** Pinched while it pulsed: it comes off as soon as nobody needs it. */
+    var asked = false
     /** Marked to come off by itself (full-game-rules.md, "No dead ends"). */
     var waste = false
     /** The end the party comes to by it, once that is known: it stays so when the way behind them goes. */

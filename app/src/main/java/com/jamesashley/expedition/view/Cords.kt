@@ -167,6 +167,8 @@ internal class Cords(private val budget: Int) {
         g.far = coil != null; if (coil != null) { g.x = coil.x; g.y = coil.y + 0.01f; g.z = coil.z }
     }
 
+    /** A rope flies back, or twangs from being tied, or is about to come off. */
+    val hurried: Boolean get() { for (g in gone) if (g.age < (if (g.far) BACK_TIME else GONE_TIME)) return true; for (i in strands.indices) { val s = strands[i]; if (s.twang > 0.2f || s.rope.loose || s.rope.tug > 0.05f) return true }; return false }
     private fun isLive(s: Strand) = !s.settled || s.fresh
 
     fun draw(pen: Pen, run: Run, dt: Float) {

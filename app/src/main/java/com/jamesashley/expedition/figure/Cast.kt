@@ -339,7 +339,7 @@ class Cast(rigs: List<Rig>) {
 
     private companion object {
         /** How near a hand is given, m, and from which slope on. */
-        const val REACH = 0.036f; const val STEEP = 0.3f
+        const val REACH = 0.036f * Figure.MAN; const val STEEP = 0.3f
         /** The tent's door on the camp's ledge, to the right of its middle and out from the face, m: PeakView.TENT_U, TENT_V and half the tent. */
         const val DOOR_U = -0.040f; const val DOOR_V = 0.004f
         /** The summit, seconds: the first round, how much later the next in the row starts, a round, how long each cheers; after LONG of it half as often, for whoever reads the card. */

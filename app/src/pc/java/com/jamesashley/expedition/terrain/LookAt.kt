@@ -13,6 +13,8 @@ class LookAt {
                 "wall" -> Draw.view(m, "${v.id}-wall", com.jamesashley.expedition.sim.P3(-0.45f, 0.50f, 0.85f), com.jamesashley.expedition.sim.P3(0f, 0.18f, -0.05f), fov = 84f, wall = true)
                 "wallside" -> Draw.view(m, "${v.id}-wallside", com.jamesashley.expedition.sim.P3(1.05f, 0.40f, 0.45f), com.jamesashley.expedition.sim.P3(0.05f, 0.18f, -0.08f), wall = true)
                 "back" -> Draw.view(m, "${v.id}-back", com.jamesashley.expedition.sim.P3(-0.75f, 0.60f, -0.95f), com.jamesashley.expedition.sim.P3(0f, 0.28f, -0.05f))
+                // As a cloud on the ceiling or in the room is hung: the eye 2.4 degrees under the flag's tip.
+                "cloudeye" -> { val g = Shape.goal(v); val y = g.y + Shape.FLAG - (0.75f - g.z) * 0.0425f; Draw.view(m, "${v.id}-cloudeye", com.jamesashley.expedition.sim.P3(0f, y, 0.80f), com.jamesashley.expedition.sim.P3(0f, y - 0.24f, 0f), cloud = true, ropes = true, fov = 82f) }
                 "close" -> Draw.view(m, "${v.id}-close", com.jamesashley.expedition.sim.P3(0f, 0.45f, 0.62f), com.jamesashley.expedition.sim.P3(0f, 0.30f, 0f), fov = 44f) }
         }
     }

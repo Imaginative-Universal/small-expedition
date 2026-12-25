@@ -88,6 +88,15 @@ abstract class MassifChecks(private val all: List<Massif>, private val long: Boo
         }
     }
 
+    /** The cloth of the goal's banner (view/PeakLive.kt: 5.6 to 11.9 cm over the ledge, 10 cm long) stands free against the sky, from the seat: wholly on 1, 3, 6 and 8, and by four fifths elsewhere. */
+    @Test fun test_the_cloth_stands_free() = each { m ->
+        if (m.level.id > 0) {
+            val l = m.level.ledge(m.level.legs.last { it.flag }.goal); val p = l.at - P3(l.out.x, 0f, l.out.z).unit() * 0.049f; val eye = P3(0f, 0.45f, 0.75f); var hit = 0
+            for (j in 0..6) for (i in 0..9) if (m.along(eye, (p + P3(Shape.way(m.level) * (0.006f + 0.0105f * i), 0.117f - 0.0098f * j, 0f) - eye).unit(), 2f) != null) hit++
+            assertTrue(m.name("rock behind $hit of 70 points of the cloth"), hit <= if (m.level.id in listOf(1, 3, 6, 8)) 0 else 14)
+        }
+    }
+
     /** The basket's handle (sim/Hoist.kt hangs it: 8.5 cm before the ledge, 5 cm beside, 1 cm under its top) and the rope as far as it is pulled, 30 cm: no rock before them, seen from the seat, and none nearer than 2 cm. (Pulled right down it comes 1 cm over the camp's own ledge on 7: the level's, not the rock's.) */
     @Test fun test_no_rock_before_the_handle() = each { m ->
         m.level.haul?.let { h ->

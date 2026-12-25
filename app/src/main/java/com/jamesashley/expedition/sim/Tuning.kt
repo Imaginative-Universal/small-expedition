@@ -203,6 +203,9 @@ data class Tuning(
     val trekStrand: Float = 6f,
     /** Seconds without a pinch until the ghost hand shows the next rope. Safe: 5-9. */
     val trekIdle: Float = 8f,
+    /** Each try in a stretch that comes to nothing takes so many seconds off that, down to the second. A rope that had to come back counts twice. Safe: 1.5-4, 1.5-3. */
+    val trekFail: Float = 2.5f,
+    val trekLeast: Float = 2f,
     /** The same on a stretch without a flag, the way home: nothing else says where to. Safe: 1.5-4. */
     val homeIdle: Float = 2.5f,
     /** Seconds somebody stands on a hand that does nothing until the ghost palm shows where to. Safe: 3-6. */

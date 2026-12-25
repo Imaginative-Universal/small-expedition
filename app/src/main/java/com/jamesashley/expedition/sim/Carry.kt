@@ -132,7 +132,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     }
     /** Whoever shot off a zip line lands on an open palm. */
     private fun catch() { for (c in trek.party.all) if (c.state == ClimberState.Fly && c.at.to(at) <= CATCH && aboard.size < SEATS) { w.events.add(Event.Caught(c.at, c.id)); val l = c.last!!; if (aboard.isEmpty()) { from = l; away = true }; take(c, l) } }
-    private fun setBack() { for (c in aboard) trek.party.stand(c, c.last?.takeIf { it in w.anchors } ?: trek.main, ClimberState.Wait); aboard.clear(); from = null }
+    private fun setBack() { for (c in aboard) { c.sinks = true; trek.party.stand(c, c.last?.takeIf { it in w.anchors } ?: trek.main, ClimberState.Wait) }; aboard.clear(); from = null }
     fun end() { aboard.clear(); who = -1; wood = null; woodTo = null; touch = null }
 
     /** The palm's own right and front, for the normal they were reckoned from. */

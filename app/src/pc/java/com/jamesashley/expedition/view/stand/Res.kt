@@ -24,7 +24,8 @@ var sentBytes = 0
 /** False: nothing is counted, and nothing allocated for it. */
 var weigh = true
 val sentBy = HashMap<String, Int>()
-private fun sent(n: Int, name: String): Boolean { sentBytes += n; sentBy[name] = (sentBy[name] ?: 0) + n; return true }
+val sentCalls = HashMap<String, Int>()
+private fun sent(n: Int, name: String): Boolean { sentBytes += n; sentCalls[name] = (sentCalls[name] ?: 0) + 1; sentBy[name] = (sentBy[name] ?: 0) + n; return true }
 
 /** How much of a buffer an update wrote: the views handed out share its bytes, so a changed mark at the end of what was put is found by looking at the last byte that is not the filler. */
 class Used(b: ByteBuffer) {

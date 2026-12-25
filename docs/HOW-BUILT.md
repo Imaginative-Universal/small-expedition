@@ -100,6 +100,10 @@ For `D:/Source/Repos/FUI-LAB-FINDINGS.md`. Not copied there yet: the other arm o
 | 15:04 | First improvement cycle: a new player, a critic and an art director, all fresh, look at the pictures only |
 | 15:11-16:33 | Their seven faults go to the lanes as orders. Eight mountains get outlines and colours of their own, the six stand at the tent from the first second, the summit scene comes before the card |
 | 16:33, 16:46 | Whole game by hand and by gaze on that build, launch to Quit |
+| 18:16 | Second improvement cycle, three new reviewers: mean 3.5 of 5 (first 3.4). Their strongest wish: begin with the best idea, the open hand |
+| 18:57 | The game opens on the player's open hand, filmed on the emulator; 7.4 s of waiting between tent and mountain seen in that film |
+| 19:27 | Bots of three skills, 200 rooms a row: 9,600 of 9,600 climbs won, 1,440 of 1,440 in Free Climb |
+| 19:46 | The same opening again: 0.9 s of waiting, and the camp stands under the hand |
 
 What this part taught, so far:
 
@@ -128,3 +132,14 @@ What this part taught, so far:
   at 16:05, after changes in between that all passed their tests. It was found only because a lane ran it again.
 - **Place the camera where the player sits.** The first review film stood two metres from the bed; half its faults were
   the camera's.
+- **Work while the player's eyes are elsewhere, and measure the wait in a film.** Every test was green while the player
+  would have looked at an empty bed for seven seconds. Splitting the view into "what does not depend on the place" and
+  "the edge of this table" took the wait to under one.
+- **A fake player can chase its own tail.** Its hand followed the outline, and the outline followed the hand. The film
+  showed a mountain walking off to the right, the log a perfect success.
+- **A check that cannot fail is worse than none.** The script for the first rope ended with "success" whatever its
+  numbers said; it was found when somebody split it into parts and killed one on purpose.
+- **Mending one wish can break another.** "The flag must be the highest point" was met by cutting off the peaks, and the
+  first mountain became a stump. Numbers were all green; one look at the sheet before and after was enough.
+- **Ask what happens without the sensor.** Without eye tracking the fifth expedition could not be finished by any bot,
+  since the ray of the face points above the ray of the eyes.

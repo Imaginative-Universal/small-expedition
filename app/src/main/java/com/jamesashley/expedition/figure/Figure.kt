@@ -193,8 +193,8 @@ class Figure(val rig: Rig) {
         val m = bones; val all = if (far) rig.far else rig.flesh
         val lent = box.lentName
         // At night, out of the player's light, the lamp on the hood lights the head: small, but nobody is lost on dark rock.
-        val own = ((NIGHT - tintR) / 0.2f).coerceIn(0f, 1f); val hr = tintR + (LAMP_R - tintR) * own; val hg = tintG + (LAMP_G - tintG) * own; val hb = tintB + (LAMP_B - tintB) * own; val k = 1f + 0.7f * own
-        for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) if (f.bone == Bone.Head.ordinal || f.bone == Bone.Tip.ordinal) b.add(f, m, f.bone * 12, hr, hg, hb) else b.add(f, m, f.bone * 12, tintR * k, tintG * k, tintB * k) }
+        val own = ((NIGHT - tintR) / 0.2f).coerceIn(0f, 1f); val hr = tintR + (LAMP_R - tintR) * own; val hg = tintG + (LAMP_G - tintG) * own; val hb = tintB + (LAMP_B - tintB) * own; val k = 1f + 0.7f * own; val br = max(tintR * k, LEAST_R * own); val bg = max(tintG * k, LEAST_G * own); val bb = max(tintB * k, LEAST_B * own)
+        for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) if (f.bone == Bone.Head.ordinal || f.bone == Bone.Tip.ordinal) b.add(f, m, f.bone * 12, hr, hg, hb) else b.add(f, m, f.bone * 12, br, bg, bb) }
         if (toys > 0 || box.signs > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)
         if (bandage > 0f) { val o = Bone.BootR.ordinal * 12; m.copyInto(wrap, 0, o, o + 12); val s = 1.3f * bandage * rig.size; mat.scale(wrap, 0, s, s, s); b.add(rig.toys.bandage, wrap, 0, tintR, tintG, tintB) }
@@ -257,7 +257,7 @@ class Figure(val rig: Rig) {
     /** Which act is played; a new one starts from the pose shown. */
     private fun choose() {
         val now = state.ordinal * ACTS + when (state) {
-            ClimberState.Wait -> if (moving > 0.5f) 1 else if (cheer > 0f) 2 else if (crack > 0f) 5 else if (windy) 3 else if (hauling) 4 else deed.let { if (it != null) DEEDS + it.ordinal else 0 }
+            ClimberState.Wait -> if (moving > 0.5f && deed != Deed.Rim) 1 else if (cheer > 0f) 2 else if (crack > 0f) 5 else if (windy) 3 else if (hauling) 4 else deed.let { if (it != null) DEEDS + it.ordinal else 0 }
             ClimberState.Tug -> if (moving > 0.5f) 1 else 0
             ClimberState.Fall -> if (down) 1 else 0
             ClimberState.Ride -> if (boxed) 2 else if (steady < 0.5f || act == ClimberState.Ride.ordinal * ACTS + 1 && steady < 0.7f) 1 else 0
@@ -426,6 +426,8 @@ class Figure(val rig: Rig) {
             val see = sin(a * 0.5f + id)
             if (id == EVAN) base.hands(8.8f, 9.5f + 1.2f * see, 3.4f) else { base.hand(false, 12.2f, 12.6f + 3.4f * see, 1f); base.hand(true, -12.2f, 12.6f - 3.4f * see, 1f) }
             base[Pose.ROLL] += 0.07f * see
+            // The chest a little toward the player: a face and a coat, not a pack.
+            local(ex, ey, ez); val to = atan2(v[0], v[2]); val k = (1f - soft((abs(to) - 2.1f) / 0.7f)) * to.coerceIn(-1f, 1f); base[Pose.TWIST] += 0.42f * k; base[Pose.TURN] += 0.30f * k
             val climb = soft((hill - 0.35f) / 0.3f)
             if (climb > 0f) {
                 // A mitten holds still on the rope while the body goes by it, then reaches on.
@@ -565,9 +567,8 @@ class Figure(val rig: Rig) {
             else -> { base[Pose.LONG] = 0.25f; val ahead = if (id == ADA) 1f - soft((clock - 0.35f) / 0.25f) else 0f // onward! and then: whooo
                 base.hand(near, g * (out + 6.5f), y0 + 23.5f + 4.0f * sin(own * 13f), z0 - 7.5f + 3f * cos(own * 13f)); base.hand(near, g * (out + 6.0f), y0 + 13.5f + 0.8f * pump, z0 + 9.5f, ahead) }
         }
-        val a = own * 9f; val run = if (both) 0.25f else 1.3f
-        for (l in 0..1) { val b = a + l * PI.toFloat(); val s = if (l == 0) 1f else -1f
-            base.foot(l == 1, g * out + s * 2.6f, y0 + 3.0f + 1.6f * run * sin(b) + (if (both) 1.2f else 0f), z0 + 6.4f + 2.2f * run * cos(b), -0.8f + 0.3f * run * sin(b)) }
+        // Legs out in front, soles first; those who like it kick.
+        for (l in 0..1) { val s = if (l == 0) 1f else -1f; val kick = if (both) 0f else sin(own * 9f + l * PI.toFloat()); base.foot(l == 1, g * out + s * 2.8f, y0 + 6.6f + 1.5f * kick, z0 + 13.0f, 1.0f + 0.15f * kick, 0.25f) }
     }
 
     /** Past the end of the rope, and the air is thick: arms out, rowing, over once, slowly. */
@@ -740,7 +741,7 @@ class Figure(val rig: Rig) {
         if (known && dt > 1e-4f) ahead += ((nx - neck[0]) * sin(yaw) + (nz - neck[2]) * cos(yaw)) / (dt * scale)
         neck[0] = nx; neck[2] = nz; known = true
         stream += (soft((ahead - 0.13f) / 0.15f) - stream) * (1f - exp(-dt / 0.14f))
-        val long = 1f + 0.8f * stream; val wy = 0.25f * stream
+        val long = 1f + (if (state == ClimberState.Zip) 1.1f else 0.8f) * stream; val wide = if (state == ClimberState.Zip) 1f + 0.7f * stream else 1f; val wy = 0.25f * stream // on the slide it is a flag
         for (i in 0..2) {
             val b = Bone.Scarf1.ordinal + i; val o = b * 12
             if (i > 0) { val u = o - 12; mat.at(m, u, p[b * 3] - p[b * 3 - 3], p[b * 3 + 1] - p[b * 3 - 2], p[b * 3 + 2] - p[b * 3 - 1], v, 0); m.copyInto(m, o, torso, torso + 12); m[o + 3] = v[0]; m[o + 7] = v[1]; m[o + 11] = v[2] }
@@ -748,7 +749,7 @@ class Figure(val rig: Rig) {
                 mat.at(m, torso, p[b * 3] + (3.0f * u - p[b * 3]) * k - p[3], p[b * 3 + 1] + ((rig.neck + 1.6f * u) - p[b * 3 + 1]) * k - p[4], p[b * 3 + 2] + (-4.4f * u - p[b * 3 + 2]) * k - p[5], v, 0); m[o + 3] = v[0]; m[o + 7] = v[1]; m[o + 11] = v[2] }
             val x = if (i < 2) p[b * 3 + 3] - p[b * 3] else rig.scarfEnd[0]; val y = if (i < 2) p[b * 3 + 4] - p[b * 3 + 1] else rig.scarfEnd[1]; val z = if (i < 2) p[b * 3 + 5] - p[b * 3 + 2] else rig.scarfEnd[2]
             scarf[i].step(mat, m, o, x, y, z, if (i > 0) scarf[i - 1] else null, windX, wy, windZ, own, dt, scale)
-            if (stream > 0.001f) mat.pull(m, o, scarf[i].d, long)
+            if (stream > 0.001f) mat.pull(m, o, scarf[i].d, long); if (wide > 1.01f) mat.scale(m, o, wide, wide, wide)
         }
         tip?.step(mat, m, Bone.Tip.ordinal * 12, 0f, 1f, if (id == CORA) 0f else -0.25f, null, windX, 0f, windZ, own, dt, scale)
         lamp?.step(mat, m, Bone.Lamp.ordinal * 12, 0.2f, 1f, 0f, null, windX, 0f, windZ, own, dt, scale)
@@ -774,6 +775,8 @@ class Figure(val rig: Rig) {
         private const val APPEAR = 0.25f; private const val BLEND = 0.2f
         /** Under this much red in the tint it is night and nobody shines on them; the light of their own lamp on the head; its radius, mm. */
         private const val NIGHT = 0.78f; private const val LAMP_R = 1.45f; private const val LAMP_G = 1.28f; private const val LAMP_B = 0.90f; private const val LAMP_BIG = 3.3f
+        /** And the least light the rest of them gets there: moonlight. */
+        private const val LEAST_R = 0.74f; private const val LEAST_G = 0.80f; private const val LEAST_B = 0.95f
         /** A gap over this is leapt, m; in this time; this high. */
         private const val JUMP = 0.12f; /** How far under the top of the hood a cap's rim is, mm. */ private const val CAP_LOW = 4.2f; private const val LEAP_TIME = 0.45f; private const val LEAP_HIGH = 0.05f
     }

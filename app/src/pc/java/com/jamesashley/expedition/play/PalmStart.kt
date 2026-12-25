@@ -23,17 +23,27 @@ import kotlin.math.*
 class PalmStart {
     /** Newcomer: beside and under the ghost hand, tilted, fingers a little bent. Tremor, Lost: the same with that on top. Both: two palms as a bowl, one goes away.
      *  Turned: turns the palm over in mid-air. Closed: makes a fist over the place at once. Idle: hands at rest or waving about, wants nothing. Pinch: takes it with the fingers.
-     *  Moved: as Newcomer, with all eight expeditions in turn, as after "Move the mountain". Table, Wall: the same with a table of some size ahead, or a wall. PinchTable: with the fingers. */
-    enum class Kind { Newcomer, Tremor, Both, Lost, Turned, Closed, Idle, Pinch, Moved, Table, Wall, PinchTable }
+     *  Moved: as Newcomer, with all eight expeditions in turn, as after "Move the mountain". Table, Wall: the same with a table of some size ahead, or a wall. PinchTable: with the fingers.
+     *  Bed, Room: they lift them up to the face first and look at them, over a bed (film o17), or in a room with six pieces of furniture somewhere. */
+    enum class Kind { Newcomer, Tremor, Both, Lost, Turned, Closed, Idle, Pinch, Moved, Table, Wall, PinchTable, Bed, Room }
     private class Went(val took: Float, val set: Float, val early: Boolean, val byPalm: Boolean, val lostIt: Int, val off: Float) {
         /** Off the hand to the side, and down from it; whether a hand gets to every ledge of the ways; what it stands on; the expedition. */
         var aside = -1f; var fall = 0f; var reach = false; var on = ""; var level = 1; var moves = 0
+        /** Frames with the camp in the hand; of those with a cloud less than 15 cm over something real or under it, and with nothing offered; changes from a top to a cloud or back. */
+        var frames = 0; var inside = 0; var none = 0; var flips = 0; var waits = 0; var insideWaits = 0; var first = ""
     }
 
     private val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").let { it.isAccessible = true; it.get(null) as sun.misc.Unsafe }
     @Suppress("UNCHECKED_CAST") private fun <T> blank(c: Class<T>): T = unsafe.allocateInstance(c) as T
 
-    private fun table(k: Kind) = k == Kind.Table || k == Kind.PinchTable
+    private fun table(k: Kind) = k == Kind.Table || k == Kind.PinchTable || k == Kind.Bed
+
+    /** A cloud at [s] stands in, under or less than 15 cm over something real: counted by itself, not with the placer's own code. */
+    private fun inside(g: Ground, s: com.jamesashley.expedition.sim.Stand): Boolean {
+        var n = 0; var u = -0.40f
+        while (u <= 0.401f) { var v = -0.20f; while (v <= 0.201f) { var hit = false; g.eachLevel(s.foot.x + cos(s.yaw) * u + sin(s.yaw) * v, s.foot.z - sin(s.yaw) * u + cos(s.yaw) * v) { y -> if (y > s.foot.y - 0.145f && y < s.foot.y + 0.54f) hit = true }; if (hit) n++; v += 0.05f }; u += 0.05f }
+        return n >= 6
+    }
 
     private fun play(kind: Kind, seed: Int, story: Boolean = false): Went {
         val r = Random(seed * 104729L + kind.ordinal); fun f(a: Float, b: Float) = a + r.nextFloat() * (b - a)
@@ -44,14 +54,14 @@ class PalmStart {
         ctx.eye = Vector3(eye.x, eye.y, eye.z); ctx.eyeHeight = eye.y; ctx.handsLive = true
         val eight = kind >= Kind.Moved; val level = Levels.of(if (eight) 1 + seed % 8 else 1); val surfaces = RoomSurfaces(ctx)
         // A table 0.8 to 1.6 m wide and 0.5 to 0.8 m deep, its edge 0.25 to 0.45 m ahead; or a wall 0.9 to 1.2 m ahead, a little askew.
-        val table = kind == Kind.Table || kind == Kind.PinchTable; val high0 = eye.y - f(0.42f, if (eye.y > 1.3f) 0.8f else 0.55f); val edge = f(0.25f, 0.45f); val deep = f(0.5f, 0.8f); val half = f(0.4f, 0.8f); val mid = f(-0.2f, 0.2f)
-        if (table || kind == Kind.Wall) {
+        val table = table(kind); val high0 = eye.y - f(0.42f, if (eye.y > 1.3f) 0.8f else 0.55f); val edge = f(0.25f, 0.45f); val deep = if (kind == Kind.Bed) f(1.4f, 2f) else f(0.5f, 0.8f); val half = if (kind == Kind.Bed) f(0.7f, 1f) else f(0.4f, 0.8f); val mid = f(-0.2f, 0.2f); var real: Ground? = null
+        if (table || kind == Kind.Wall || kind == Kind.Room) {
             val s = Soup(); fun p(x: Float, y: Float, z: Float) = Vector3(x, y, z)
             s.quad(p(-3f, 0f, -3f), p(3f, 0f, -3f), p(3f, 0f, 3f), p(-3f, 0f, 3f))
-            if (table) s.box(mid, 0f, -edge - deep / 2, half, high0, deep / 2) else { val a = f(-0.3f, 0.3f); val d = f(0.9f, 1.2f); val nx = sin(a); val nz = cos(a); fun w(u: Float, y: Float) = p(-nx * d + nz * u, y, -nz * d - nx * u)
+            if (table) s.box(mid, 0f, -edge - deep / 2, half, high0, deep / 2) else if (kind == Kind.Room) repeat(6) { s.box(f(-1.8f, 1.8f), 0f, f(-1.8f, 1.8f).let { z -> if (abs(z) < 0.5f) z + 1f else z }, f(0.1f, 0.6f), f(0.3f, 1.4f), f(0.1f, 0.5f)) } else { val a = f(-0.3f, 0.3f); val d = f(0.9f, 1.2f); val nx = sin(a); val nz = cos(a); fun w(u: Float, y: Float) = p(-nx * d + nz * u, y, -nz * d - nx * u)
                 s.quad(w(-1.2f, 0f), w(1.2f, 0f), w(1.2f, 2.4f), w(-1.2f, 2.4f)) }
             val source = blank(com.jamesashley.expedition.kit.platform.RoomSource::class.java)
-            com.jamesashley.expedition.kit.platform.RoomSource::class.java.getDeclaredField("ground").let { it.isAccessible = true; it.set(source, Ground(s.result(), eye.x, eye.y, eye.z)) }
+            com.jamesashley.expedition.kit.platform.RoomSource::class.java.getDeclaredField("ground").let { it.isAccessible = true; it.set(source, Ground(s.result(), eye.x, eye.y, eye.z).also { g -> real = g }) }
             RoomSurfaces::class.java.getDeclaredField("from").let { it.isAccessible = true; it.set(surfaces, source) }
         }
         val placer = CampPlacer(ctx, surfaces, level); val busy = CampPlacer::class.java.getDeclaredField("asking").also { it.isAccessible = true }
@@ -63,6 +73,7 @@ class PalmStart {
         // 0 at rest: palm down, half bent; 1 open and up; 2 turned over; 3 a fist, still up; 4 a pinch.
         val shape = IntArray(2); val mix = Array(2) { FakePose() }
         var clock = 0f; var took = -1f; var set = -1f; var early = false; var byPalm = false; var gone = 0; var was = false; var wants = false; var gaze = P3(0f, eye.y - 0.1f, -0.5f)
+        val seen = Went(0f, 0f, false, false, 0, 0f); var kindWas = ""
         fun say(s: String) { if (story) println("%6.2f %s".format(clock, s)) }
         fun frame() {
             val dt = (1f / 82f) * f(0.8f, 1.25f); clock += dt; ctx.time += dt
@@ -92,9 +103,13 @@ class PalmStart {
             if (placer.held && !was) { if (took < 0f) took = clock; byPalm = placer.palm != null; say("taken, by palm $byPalm") }
             if (was && !placer.held && placer.placed == null) { gone++; say("gone from the hand") }
             was = placer.held
+            real?.let { g -> if (placer.placed == null) { val o = placer.offer; val bad = o != null && "${o.on}" == "Cloud" && inside(g, o)
+                if (placer.held) { seen.frames++; if (o == null) seen.none++; if (bad) { seen.inside++; if (seen.inside == 1) seen.first = "%.1f s, tent ${placer.tent}, ${CampPlacer.say(o!!)}".format(clock) }
+                    if (o != null) { if (kindWas != "" && kindWas != "${o.on}") { seen.flips++; say("from $kindWas to ${CampPlacer.say(o)}, tent ${placer.tent}") }; kindWas = "${o.on}" } }
+                else { seen.waits++; if (bad) seen.insideWaits++ } } }
             if (placer.placed != null && set < 0f) { set = clock; early = !wants; say("set down${if (early) " though nobody wanted it" else ""}") }
         }
-        fun Went.where(k: Int): Went { this.level = level.id; val s = placer.placed ?: return this; val m = placer.campOf(s); aside = hypot(at[k].x - m.x, at[k].z - m.z); fall = at[k].y - m.y; on = "${s.on}"
+        fun Went.where(k: Int): Went { this.level = level.id; frames = seen.frames; inside = seen.inside; none = seen.none; flips = seen.flips; waits = seen.waits; insideWaits = seen.insideWaits; first = seen.first; val s = placer.placed ?: return this; val m = placer.campOf(s); aside = hypot(at[k].x - m.x, at[k].z - m.z); fall = at[k].y - m.y; on = "${s.on}"
             val q = level.placed(s.foot, s.yaw); val w = atan2(eye.x - s.foot.x, eye.z - s.foot.z)
             reach = level.legs.flatMap { it.way + it.goal }.distinct().all { i -> listOf(0.18f, -0.18f).minOf { q.ledge(i).at.to(P3(eye.x + cos(w) * it, eye.y - 0.25f, eye.z - sin(w) * it)) } <= 0.80f }; return this }
         /** The place somebody chooses for the camp: on the table where there is one, else anywhere in easy reach. */
@@ -125,12 +140,15 @@ class PalmStart {
         if (kind == Kind.Both) { val k = r.nextInt(2); shape[k] = 0; val a = at[k]; go(k, { a + P3((if (k == 1) 1f else -1f) * 0.25f, -0.35f, 0.1f) }, 0.8f); if (k == main) { val o = at[1 - main]; run(0.5f) { at[1 - main] = o } } }
         val k = if (kind == Kind.Both) (if (shape[main] == 1) main else 1 - main) else main
         if (kind == Kind.Turned) { shape[k] = 2; run(1.5f); val back = gone; val far = placer.tent.to(P3(0f, eye.y - 0.1f, -0.5f)); return Went(if (taken < 0f) -1f else max(0f, taken - t0), set, early, byPalm, back, far) }
+        if (kind == Kind.Bed || kind == Kind.Room) { val a = P3(f(-0.15f, 0.15f), eye.y - f(0.08f, 0.24f), -f(0.26f, 0.40f)); go(k, { a }, f(0.8f, 1.6f)); run(f(1.5f, 4f)) }
         // Down to where they want it, with an eye on the outline.
         wants = true; val goal = place(); gaze = goal
         go(k, { goal }, f(0.9f, 2f)); if (kind == Kind.Closed) shape[k] = 3; val t2 = clock; run(1f)
         // Nothing offered here: they try a hand's breadth nearer to the middle of the table, three times at most.
         var moves = 0; while (set < 0f && placer.nowhere && moves++ < 3) { val c = P3(mid, at[k].y, -edge - deep / 2); val d = (c - at[k]); val to = at[k] + d * (0.10f / max(0.10f, d.len())); go(k, { to }, 0.4f); run(0.7f) }
-        run(5f)
+        // An outline somewhere else than under the hand: they go there. In a full room with none at all, they try elsewhere.
+        var more = 0; while (set < 0f && more++ < 4) { val o = placer.offer; if (o != null) { val m = placer.campOf(o); if (hypot(m.x - at[k].x, m.z - at[k].z) > 0.12f) go(k, { m + P3(0f, 0.05f, 0f) }, 0.6f) } else if (kind == Kind.Room) { val e = place(); go(k, { e }, 0.8f) }; run(1f) }
+        run(3f)
         if (set < 0f) say("never set down: hand ${at[k]}, table ${if (table) "%.2f high, middle %.2f, half %.2f, edge %.2f, deep %.2f".format(high0, mid, half, edge, deep) else "none"}, nowhere ${placer.nowhere}, offer ${placer.offer?.let { CampPlacer.say(it) + ", the camp ${placer.campOf(it)}" }}, eye ${eye.y}")
         return Went(if (taken < 0f) -1f else max(0f, taken - t0), if (set < 0f) -1f else max(0f, set - (if (kind == Kind.Closed) t2 else t2)), early, byPalm, gone, 0f).where(k).also { it.moves = moves }
     }
@@ -154,6 +172,8 @@ class PalmStart {
                     "all as meant %.1f%%; taken within 2 s %.1f%% (median %.2f s; not: ${who { it.took !in 0f..2f }}), set down within 3 s of getting there %.1f%% (median %.2f s; not: ${who { it.set !in 0f..3f }}), too early %.1f%% (${who { it.early }}), lost on the way %.1f%% (${who { it.lostIt > 0 }})".format(ok, pc { it.took in 0f..2f }, mid(all.filter { it.took >= 0f }.map { it.took }, .5f), pc { it.set in 0f..3f }, mid(all.filter { it.set >= 0f }.map { it.set }, .5f), pc { it.early }, pc { it.lostIt > 0 }) }
             }
             println("$kind, $n people: $line")
+            val fr = all.sumOf { it.frames }; if (fr > 0) println("  clouds in or under things, or less than 15 cm over them: %d people of $n, %.2f%% of the time in the hand (${who { it.inside > 0 }}), and %.2f%% while it waits; nothing offered %.1f%% of the time; from one kind to another %d people, %d times, most ${all.maxOf { it.flips }}; ${all.firstOrNull { it.inside > 0 }?.first ?: ""}".format(
+                all.count { it.inside > 0 }, all.sumOf { it.inside } * 100f / fr, all.sumOf { it.insideWaits } * 100f / max(1, all.sumOf { it.waits }), all.sumOf { it.none } * 100f / fr, all.count { it.flips > 0 }, all.sumOf { it.flips }))
             for ((name, some) in (if (kind >= Kind.Moved) (1..8).map { l -> "expedition $l" to all.filter { it.level == l && it.aside >= 0f } } else emptyList()) + listOf("all" to all.filter { it.aside >= 0f })) if (some.isNotEmpty() && kind != Kind.Idle && kind != Kind.Turned) {
                 if (name == "all" && kind == Kind.Table) println("  nothing offered where they first held it: %.1f%%".format(some.count { it.moves > 0 } * 100f / some.size))
                 val near = some.count { it.aside <= 0.05f } * 100f / some.size; val got = some.count { it.reach } * 100f / some.size

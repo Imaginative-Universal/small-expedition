@@ -39,7 +39,7 @@ internal class Greets(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             // Heels together, mitten to the hood.
             Deed.Salute -> { val k = span(t, 0f, 1.7f, 0.12f); hip(0.35f * k); trunk(-0.09f * k); p.foot(false, 1.9f, 0f, 0f, 0f, 0.35f); p.foot(true, -1.9f, 0f, 0f, 0f, 0.35f); p.hands(6.6f, 6.4f, 0.8f); p.hand(true, -7.8f, 20.6f, 5.6f, k); head(0.08f * k) }
             // The lantern as high as he can: now who might you be?
-            Deed.Lamp -> { val k = ramp(t, 0f, 0.45f); val s = sin(t * 1.5f); lamp = k; hip(0.5f * k, 0f, 0.5f * s); trunk(0.14f * k, 0.10f * s); feet(3f); p.hands(7f, 7f, 1.5f); p.hand(true, -8.8f + 1.2f * s, 25.5f, 6.4f, k); p.hand(false, 5.4f, 19.6f, 7.6f, k * span(t % 5f, 1f, 3.4f, 0.3f)); p[Pose.LONG] = 0.30f * k; head(0f, 0f, 0.12f * s) }
+            Deed.Lamp -> { val k = ramp(t, 0f, 0.45f); val s = sin(t * 1.5f); lamp = k; hip(0.5f * k, 0f, 0.5f * s); trunk(0.14f * k, 0.10f * s); feet(3f); p.hands(7f, 7f, 1.5f); p.hand(true, -7.8f + 1.2f * s, 31.0f, 4.6f, k); p.hand(false, 5.4f, 19.6f, 7.6f, k * span(t % 5f, 1f, 3.4f, 0.3f)); p[Pose.LONG] = 0.95f * k; head(0f, 0f, 0.12f * s) }
             // From behind Bram: a very small wave.
             Deed.Shy -> { val out = 0.5f + 0.5f * sin(t * 1.4f); hip(-2.0f + 0.8f * out, 0f, 3.2f * out); trunk(0.18f, -0.14f * out); feet(3.0f); p.hand(false, 4.2f, 11.6f, 6.6f); p.hand(true, -6.4f + 1.0f * sin(t * 12f), 13.5f + 2f * out, 6.4f, out); head(0f, 0f, -0.14f * out) }
             // On a hand that does not move one may sleep: leaning on each other.

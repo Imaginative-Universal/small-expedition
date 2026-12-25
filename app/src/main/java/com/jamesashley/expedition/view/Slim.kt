@@ -22,7 +22,7 @@ import kotlin.math.max
  * colour in four bytes, the figures' layout. Draw with [pen], or corner by corner with [color], [point] and [done], between [begin] and [send].
  * Use the `flat` material. [centre] and [half]: a box round everywhere it can be, for the SDK's culling. Main thread; no garbage of its own.
  */
-internal class Slim(private val cap: Int, centre: Vector3, half: Vector3, name: String) {
+internal class Slim(private val cap: Int, centre: Vector3, half: Vector3, private val name: String) {
     private val out = FloatArray(cap * QUAD); private var n = 0; private var ink = 0f
     val mesh: MeshResource
     /** What lies under [floor] is cut off, so that nothing shows below a table while the mountain sinks; what reaches over [ceil] is left out. */
@@ -71,19 +71,18 @@ internal class Slim(private val cap: Int, centre: Vector3, half: Vector3, name: 
     }
 
     // The renderer goes round several copies: what was drawn lately and is not now is blanked in each, and the first uploads write all of it, for a copy may hold what another mesh left there (Dyn).
-    private val past = IntArray(4); private var at = 0; private var whole = 4; private var holdUntil = Long.MIN_VALUE; private var floats = 0
+    private val past = IntArray(4); private var at = 0; private var whole = 4; private var floats = 0
     private val write: (ByteBuffer) -> Boolean = { bb -> bb.asFloatBuffer().put(out, 0, floats); true }
     /** Uploads what was drawn. False: refused, send again next frame. */
     fun send(): Boolean {
         sent = 0; var used = n; for (h in past) used = max(used, h); if (used == 0) return true
         if (whole > 0) used = cap
-        val t0 = System.nanoTime(); if (t0 < holdUntil) return false
+        val t0 = System.nanoTime(); if (!Hold.open(t0)) return false
         if (used > n) out.fill(0f, n * QUAD, used * QUAD)
         floats = used * QUAD
         val ok = try { mesh.updateRawMeshVertexBuffer(0, write) } catch (e: RuntimeException) { false }
-        val ms = (System.nanoTime() - t0) / 1_000_000
-        // The renderer has no free copy: let it be for a moment.
-        if (ms > 100) { holdUntil = System.nanoTime() + 200_000_000L; Log.w(Kit.TAG, "slim: upload blocked $ms ms (ok=$ok, cap $cap); holding uploads") }
+        // The renderer has no free copy: all let it be for a moment.
+        val ns = System.nanoTime() - t0; Hold.after(ns, ok); if (ns > 100_000_000L) Log.w(Kit.TAG, "slim: upload blocked ${ns / 1_000_000} ms (ok=$ok, $name); all uploads hold")
         if (ok) { sent = floats * 4; past[at] = n; at = (at + 1) and 3; if (whole > 0) whole-- }
         return ok
     }

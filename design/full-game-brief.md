@@ -101,7 +101,7 @@ The six keep their names, colours and habits (`rope-and-party.md`, rule 16). The
 - **Nobody waits:** no stretch over 10 s with nothing for the hands to do.
 - **First striking thing within 30 s, first summit within 90 s**, from launch, on a first play.
 - Nobody dies. Restart is instant. Leaving the app pauses it.
-- Hands stay below shoulder height, targets 8 cm or more, a rope end shifts to the best spot within 10 cm.
+- Raised arms are alright (owner, 2026-12-24; before: hands below shoulder height). Targets 8 cm or more, a rope end shifts to the best spot within 10 cm.
 - 72 frames a second on the headset is the floor. The emulator cannot show it, so budget and measure the work instead.
 - Public SDK APIs only; every one shown by a use in code or a build. No new permission without asking.
 

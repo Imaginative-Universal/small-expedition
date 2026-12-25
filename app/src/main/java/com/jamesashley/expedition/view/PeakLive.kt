@@ -36,7 +36,7 @@ import kotlin.math.sqrt
 internal class PeakLive(budget: Int, private val stand: Stand, private val level: Level, private val rims: Map<String, FloatArray>, private val top: Float, private var cast: Cast, tips: List<P3> = emptyList(), private val clear: (String, String) -> Boolean = { _, _ -> true }) {
     val cords = Cords(budget).also { it.lively = true; it.zips = Idea.Zip in level.ideas }
     private val signs = Signs(cords).also { it.yaw = stand.yaw }
-    val scraps = Scraps(40)
+    val scraps = Scraps(40); /** What lies and runs on the real table, where the mountain stands on one. */ var litter: Litter? = null
     private val c = cos(stand.yaw); private val s = sin(stand.yaw)
     private var t = 0f; private var fade = 1f; private var eye = Vector3(0f, 0f, 0f)
     /** How hard it blows 0..1, and the same with its way in it: over 0 to the player's right. */
@@ -60,7 +60,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
     private val v = FloatArray(3); /** For a measurement: before and after the cast's step. */ internal var lap: ((Int) -> Unit)? = null
     private val waist: (Int, FloatArray, Int) -> Unit = { id, to, o -> cast.figures[id].waist(to, o) }
     /** Everything as before the first frame, with the climbers of [fresh]. */
-    fun reset(fresh: Cast) { cast = fresh; cords.clear(); scraps.clear(); rifts.clear(); raised.fill(0f); flown.fill(0f); gale = 0f; lift = 0f; side = 1; leaving = false }
+    fun reset(fresh: Cast) { cast = fresh; cords.clear(); scraps.clear(); litter?.clear(); rifts.clear(); raised.fill(0f); flown.fill(0f); gale = 0f; lift = 0f; side = 1; leaving = false }
 
     /** The sky's tint for the climbers, and the dark they have outside the lantern's light. */
     val tint = floatArrayOf(1f, 1f, 1f)
@@ -104,7 +104,8 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         scraps.draw(pen, eye, dt, wx * c, -wx * s, fade)
         blow.draw(pen, eye, t, gale, lift, fade, snow)
         clockStep = dt; stormy = (stormy + (if (storm) dt else -dt) / 0.9f).coerceIn(0f, 1f); if (stormy > 0f) snow(pen)
-        pen.reset()
+        litter?.let { it.wind(gale, (windy || storm) && rise >= Rise.LONG && !leaving, dt); it.draw(pen, snow, dt, if (leaving) 0f else 1f) }
+        pen.reset(); pulls = run.pull != null || basket?.held == true; blows = gust.stage == GustStage.Blow || gust.stage == GustStage.Warn; falls = false; for (i in run.anchors.indices) { val f = rifts[run.anchors[i].key]; if (f != null && f.fell < FALL) falls = true }
         cords.watch(run, dt); cords.draw(pen, run, dt)
     }
 
@@ -215,7 +216,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
      */
     private fun cracks(pen: Pen, a: Anchor, dt: Float) {
         val r = rims[a.key] ?: return; val f = rifts[a.key] ?: (if (a.crack > 0f) Rift().also { rifts[a.key] = it } else return)
-        if (a.crack >= 1f) { if (f.shown > 0f) { f.shown = 0f; f.fell = 0f }; if (f.fell < FALL) { f.fell += dt; shards(pen, a, r, f.fell) }; return }
+        if (a.crack >= 1f) { if (f.shown > 0f) { f.shown = 0f; f.fell = 0f; litter?.smash(a.at.x, a.at.y, a.at.z) }; if (f.fell < FALL) { f.fell += dt; shards(pen, a, r, f.fell) }; return }
         f.fell = 9f; val to = if (a.crack <= 0f) 0f else if (a.crack < 0.3f) 1f else if (a.crack < 0.7f) 2f else 3f
         // A jump takes a tenth of a second; frozen back it is whole at once.
         f.shown = if (to < f.shown) to else min(to, f.shown + dt * 10f); if (f.shown <= 0f) return
@@ -368,6 +369,9 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         }
         pen.shade = true; pen.reset()
     }
+    /** Something here is too fast for every second frame: a rope that is pulled, flies back or shakes, the storm, a gust, falling ice, the haul in a hand. */
+    val quick get() = pulls || stormy > 0f || blows || falls || cords.hurried
+    private var pulls = false; private var blows = false; private var falls = false
     private var drive = 0f; private var clockStep = 0f; /** How much of the storm is there, 0..1. */ private var stormy = 0f
 
     companion object {

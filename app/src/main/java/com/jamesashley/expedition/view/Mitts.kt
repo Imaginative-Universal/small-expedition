@@ -87,8 +87,8 @@ internal class Gloves(private val ctx: SceneContext, root: Entity, meshes: Meshe
     private var there = false
     fun draw() {
         val any = ctx.faking && (ctx.fake[0] != null || ctx.fake[1] != null); if (!any) { hide(); return }
-        m.begin(); m.pen.eye(ctx.eye); for (i in 0..1) if (ctx.fake[i] != null) Mitts.hand(m.pen, ctx.jointPos, i); m.pen.reset(); m.send(); there = true
+        m.begin(); m.pen.eye(ctx.eye); for (i in 0..1) if (ctx.fake[i] != null) Mitts.hand(m.pen, ctx.jointPos, i); m.pen.reset(); m.go(); there = true
     }
-    fun hide() { if (!there) return; there = false; m.begin(); m.send() }
+    fun hide() { if (!there) return; there = false; m.begin(); m.go() }
     private companion object { const val CAP = 400 }
 }

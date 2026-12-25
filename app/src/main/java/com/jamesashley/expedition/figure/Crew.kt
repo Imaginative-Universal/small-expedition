@@ -71,8 +71,8 @@ class Crew(rigs: List<Rig>) {
     /**
      * Once a frame. [tent]: the middle of its underside as it is drawn, bobbing and all. [held]: carried; [hot]: a pinch would take it now. [spot]: where its middle would stand if
      * it were let go, on the ground that is drawn there, null while there is none; [turn]: which way its door would look, radians. [down]: seconds since it was put
-     * down on [spot], below 0 before. The player's eye; [fade] 0..1. [rising]: seconds since the mountain began to come, below 0 while they wait for it: until then they stay out, stamp their
-     * feet and look up at [peak], where its summit will be. NaN, whoever calls does not say: they go in after [IN_AT] seconds.
+     * down on [spot], below 0 before. The player's eye; [fade] 0..1. [rising]: seconds since the mountain began to come, below 0 while they wait for it: until then they stay out and leap on
+     * the snow all together, as if to wake it, whenever that ends; at [peak] its summit will be. NaN, whoever calls does not say: they go in after [IN_AT] seconds.
      * [perch]: the open hand they ride on, null while there is none; wins over [held].
      */
     fun step(dt: Float, tent: P3, held: Boolean, hot: Boolean, spot: P3?, turn: Float, down: Float, ex: Float, ey: Float, ez: Float, fade: Float = 1f, rising: Float = Float.NaN, peak: P3? = null, perch: Perch? = null) {
@@ -127,7 +127,7 @@ class Crew(rigs: List<Rig>) {
                 Way.In -> { f.state = if (k[i] >= 1f) ClimberState.Tent else ClimberState.Wait; f.faceX = to[0] - px[i]; f.faceZ = to[2] - pz[i]; if (f.faceX * f.faceX + f.faceZ * f.faceZ < 1e-6f) { f.faceX = -tn; f.faceZ = -tc } }
                 Way.Run -> { f.state = ClimberState.Wait; if (runs) { f.faceX = gx; f.faceZ = gz } else if (fly) f.cheer = 1f else if (i == Figure.CORA) f.wave = 1f else f.pointing = goods }
                 Way.Ring -> { f.state = ClimberState.Wait
-                    if (fly) f.cheer = 1f else if (down < UP) { f.deed = Deed.Pitch; f.deedT = down - 0.3f; f.deedN = i; f.faceX = spot!!.x - px[i]; f.faceZ = spot.z - pz[i] } else if (rising.isNaN() || down < IN_AT) f.cheer = 1f else outside(i, f, spot!!, tn, tc, down - IN_AT, rising, peak) }
+                    if (fly) f.cheer = 1f else if (down < UP) { f.deed = Deed.Pitch; f.deedT = down - 0.3f; f.deedN = i; f.faceX = spot!!.x - px[i]; f.faceZ = spot.z - pz[i] } else if (rising.isNaN()) f.cheer = 1f else outside(i, f, spot!!, tn, tc, down - UP, rising, peak) }
                 Way.Raft -> { f.state = if (wait > POP * ORDER[i] || !fresh && f.size > 0f) ClimberState.Wait else ClimberState.Tent; if (fly) f.cheer = 1f else waiting(i, f, tent, lift) }
             }
         }
@@ -170,17 +170,11 @@ class Crew(rigs: List<Rig>) {
         }
     }
 
-    /** Nothing there yet but its outline: cold feet, a look up, "there!"; and when it comes, a leap. */
+    /** Nothing there yet but its outline: up and down on the snow, all six as one; and when it swells it throws them up. */
     private fun outside(i: Int, f: Figure, spot: P3, tn: Float, tc: Float, since: Float, rising: Float, peak: P3?) {
         val x = peak?.x ?: (spot.x - 0.30f * tn); val z = peak?.z ?: (spot.z - 0.30f * tc)
         if (rising >= 0f) { f.deed = Deed.Boo; f.deedT = rising - 0.02f * ORDER[i]; f.faceX += 0.5f * (x - px[i]); f.faceZ += 0.5f * (z - pz[i]); return }
-        // Six at it, each a little later than the last; what one points at the next looks up to.
-        val p = (since + 0.9f * ORDER[i]) % 4.5f
-        if (p < 2.1f) { f.deed = Deed.Cold; f.deedT = p; f.deedN = i; return }
-        // Half toward it and half toward the player, or all they show is a back.
-        val dx = x - px[i]; val dz = z - pz[i]; val l = sqrt(dx * dx + dz * dz).coerceAtLeast(0.01f); val gx = eye.x - px[i]; val gz = eye.z - pz[i]; val g = sqrt(gx * gx + gz * gz).coerceAtLeast(0.01f)
-        f.faceX = dx / l + 0.75f * gx / g; f.faceZ = dz / l + 0.75f * gz / g
-        if (i % 2 == 0) f.pointing = peak ?: goal(x, spot.y + 0.35f, z) else { f.deed = Deed.High; f.deedT = p - 2.1f; f.deedN = i }
+        f.deed = Deed.Stamps; f.deedT = since; f.deedN = i
     }
     private var there = P3.ZERO
     private fun goal(x: Float, y: Float, z: Float): P3 { if (abs(there.x - x) + abs(there.y - y) + abs(there.z - z) > 0.01f) there = P3(x, y, z); return there }

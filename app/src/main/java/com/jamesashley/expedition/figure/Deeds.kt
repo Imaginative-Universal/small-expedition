@@ -78,7 +78,11 @@ enum class Deed(val who: Int, val long: Float) {
     /** In a gust on a ledge ([Squall]): holds on for two; flies like a flag. */
     Hold(-1, 3600f), Stream(-1, 3600f),
     /** On the summits ([Finale]): holds up what was found, on somebody's shoulders; holds the rope with the others; sits by the fire. */
-    Show(-1, 4.6f), Bear(-1, 4.6f), Hearth(-1, 4.3f), Mug(-1, 4.6f);
+    Show(-1, 4.6f), Bear(-1, 4.6f), Hearth(-1, 4.3f), Mug(-1, 4.6f),
+    /** All of them on one clock, by the tent, until the mountain comes ([Crew]): one, two, three leaps on the snow, and listen. */
+    Stamps(-1, 3600f),
+    /** Over the rim ([Larks]): [n] 0 lies at the edge and hauls, 1 hangs by a mitten; then both sit and laugh. */
+    Rim(-1, 2.5f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

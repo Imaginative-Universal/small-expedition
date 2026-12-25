@@ -12,9 +12,9 @@ import kotlin.math.sqrt
 
 /**
  * The thing they found, once the summit's scene has begun: metres in the root's frame, [y] at its foot, [yaw] as everywhere, [size] times as big as it
- * lies on the ledge (it grows with the party, and more when it is shown: [Finale.large]); [tip]: its upper side leaned toward [yaw]; [turn]: rolled about the way it looks, before it leans, radians. Whoever draws it (view/) puts it there as long as [on]; else it is at its usual spot, [Cast.findU], [Cast.findV].
+ * lies on the ledge (it grows with the party, and more when it is shown: [Finale.large]); [tip]: its upper side leaned toward [yaw], radians. [turn]: nothing rolls at present. Whoever draws it (view/) puts it there as long as [on]; else it is at its usual spot, [Cast.findU], [Cast.findV].
  */
-class Held { var on = false; internal set; var x = 0f; internal set; var y = 0f; internal set; var z = 0f; internal set; var yaw = 0f; internal set; var size = 1f; internal set; var tip = 0f; internal set; var turn = 0f; internal set }
+class Held { var on = false; internal set; var x = 0f; internal set; var y = 0f; internal set; var z = 0f; internal set; var yaw = 0f; internal set; var size = 1f; internal set; var tip = 0f; internal set; val turn = 0f }
 
 /**
  * The arrival and one little scene on the summit: 1..8 the expeditions', by what was found there, [RING], [TOSS], [HURRAH] a free climb's. As soon as the
@@ -45,7 +45,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
 
     private val fromU = FloatArray(N); private val fromV = FloatArray(N); private val u = FloatArray(N); private val v = FloatArray(N); private val toU = FloatArray(N); private val toV = FloatArray(N); private val need = FloatArray(N)
     /** Their places in the arc: where the scenes that need others end. */
-    private val homeU = FloatArray(N); private val homeV = FloatArray(N); private var homed = false; /** Who holds up what is not the find itself: the mug, the kettle. */ private var raiser = -1; private val home: Float
+    private val homeU = FloatArray(N); private val homeV = FloatArray(N); private var homed = false; /** Who holds up what is not the find itself: the mug, the kettle, the large ski. */ private var raiser = -1; private val home: Float
     private val aimU = FloatArray(N) { fu }; private val aimV = FloatArray(N) { fv }; /** 1 looks at it .. 0 at the player; from [turn] on at the player. */ private val mix = FloatArray(N); private val turn = FloatArray(N) { 99f }
     private val free = there.copyOf(N); private val count = there.count { it }; private val long: Float; private var clock = 0f
     private val s = sin(yaw); private val c = cos(yaw)
@@ -186,9 +186,9 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
             5 -> { if (count < 4) { arc(count); val l = at(pick(bram), mid, Deed.Heave, 0, 1f, 0.75f); key(0.2f, l, ABOVE); key(4.05f, l, DOWN); rest(1 shl mid, Deed.Lookout, 0.5f); return l }
                 val l = pick(dot); val b = pick(bram); val m = pick(ada); arc(count - 2); at(b, mid, Deed.Base, 1, 0f); on(m, b, 1, Deed.Mid, 3); on(l, b, 2, Deed.Show, 0); key(0.40f, l, ABOVE); key(4.05f, l, DOWN); rest(1 shl mid, Deed.Lookout, 0.35f)
                 for (i in 0 until N) if (deed[i] == Deed.Lookout) { aimU[i] = toU[i] * 3f + 60f * tu; aimV[i] = toV[i] * 3f + 60f * tv }; homes(); return l }
-            // Upright like a flag, a hand on each half, and all the others close about her.
-            6 -> { val l = pick(ada); val m = findA.coerceIn(min(lo + 34f, 0f), max(hi - 34f, 0f)); seen(l, m, findD - 17f, Deed.Bow, 0, 0f); val order = (0 until N).filter { free[it] }.sortedBy { across(fromU[it], fromV[it]) }
-                for ((k, i) in order.withIndex()) { free[i] = false; val q = if (order.size > 1) k * 4f / (order.size - 1) - 2f else 1f; seen(i, m + 16f * q, findD - 40f + 2.5f * q * q, Deed.Bow, 1 + k, 0.25f) }; settle(17f); key(0.30f, l, FLAG); key(4.05f, l, DOWN); homes(); return l }
+            // The half of it, upright like a flag, and all the others close about her.
+            6 -> { val l = pick(ada); raiser = l; val m = findA.coerceIn(min(lo + 34f, 0f), max(hi - 34f, 0f)); seen(l, m, findD - 17f, Deed.Bow, 0, 0f); val order = (0 until N).filter { free[it] }.sortedBy { across(fromU[it], fromV[it]) }
+                for ((k, i) in order.withIndex()) { free[i] = false; val q = if (order.size > 1) k * 4f / (order.size - 1) - 2f else 1f; seen(i, m + 16f * q, findD - 40f + 2.5f * q * q, Deed.Bow, 1 + k, 0.25f) }; settle(17f); homes(); return l }
             // Down round it, soles to the fire.
             7 -> { val order = (0 until N).filter { free[it] && it != bram }.sortedBy { across(fromU[it], fromV[it]) }; val l = pick(bram); raiser = l; val n = order.size + 1; val h = order.size / 2; val mid0 = findA.coerceIn(min(lo + 42f, 0f), max(hi - 42f, 0f))
                 for (k in 0 until n) { val i = if (k == h) l else order[if (k < h) k else k - 1]; free[i] = false; val w = if (n > 1) (k / (n - 1f) - 0.5f) * 2.7f else 0f; seen(i, mid0 + 47f * sin(w), findD + 2f - 38f * cos(w), if (k == h) Deed.Kettle else Deed.Hearth, if (k < h) h - k else k - h, if (k == h) 0f else 0.22f) }; settle(25f); homes(); return l }
@@ -249,10 +249,10 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
         if (!held.on) return
         // Large while it is shown, and as it was when it lies again.
         val shown = if (broken || t < 0f) 0f else soft((t - 0.35f) / 0.55f) * (if (home < 90f) 1f - soft((t - home - 0.05f) / 0.35f) else 1f); val full = (1f + (size(lead) - 1f) * SHARE) * (1f + (large - 1f) * shown)
-        held.turn = if (scene == 6) 1.25f * shown else 0f; held.tip = TIP[scene.coerceIn(0, 8)] * shown
+        held.tip = TIP[scene.coerceIn(0, 8)] * shown
         if (dropped >= 0f) { held.y = max(oy, held.y - 0.4f * (clock - dropped).coerceAtMost(0.05f)); held.size = full; look(); return }
         if (broken) return
-        var n = -1; for (k in 0 until keys) if (t >= keyT[k]) n = k; if (n < 0) { held.size = full; raised(all); return }
+        var n = -1; for (k in 0 until keys) if (t >= keyT[k]) n = k; if (n < 0) { held.size = if (scene == 6) full * (1f - shown) else full; raised(all); return } // the ski is in her hands (Toys.half), large
         last = n; where(n, all, a); val k = soft((t - keyT[n]) / (if (scene == 5) 0.55f else TAKE))
         if (k < 1f) { if (n > 0) where(n - 1, all, b) else { b[0] = ox + (c * fu + s * fv) * 0.001f; b[1] = oy; b[2] = oz + (-s * fu + c * fv) * 0.001f; b[3] = yaw }
             for (q in 0..2) a[q] = b[q] + (a[q] - b[q]) * k; var d = (a[3] - b[3]) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; a[3] = b[3] + d * k }
@@ -260,7 +260,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
     }
     private fun raised(all: List<Figure>) {
         if (raiser < 0) return; val f = all[raiser]; f.mitten(false, hand, 0); f.mitten(true, hand, 3)
-        val x = (hand[0] + hand[3]) / 2; val y = (hand[1] + hand[4]) / 2 + 0.013f * f.big; val z = (hand[2] + hand[5]) / 2; val p = sight; if (p == null || abs(p.x - x) + abs(p.y - y) + abs(p.z - z) > 0.003f) sight = P3(x, y, z)
+        val x = (hand[0] + hand[3]) / 2; val y = (hand[1] + hand[4]) / 2 + (if (scene == 6) 0.024f else 0.013f) * f.big; val z = (hand[2] + hand[5]) / 2; val p = sight; if (p == null || abs(p.x - x) + abs(p.y - y) + abs(p.z - z) > 0.003f) sight = P3(x, y, z)
     }
     private fun look() { val p = sight; if (p == null || abs(p.x - held.x) + abs(p.y - held.y) + abs(p.z - held.z) > 0.003f) sight = P3(held.x, held.y + 0.004f, held.z) }
     private fun where(n: Int, all: List<Figure>, o: FloatArray) {
@@ -270,7 +270,6 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
         when (keyHow[n]) {
             LEFT -> { o[0] = hand[0]; o[1] = hand[1] + 0.0005f * k; o[2] = hand[2] }
             RIGHT -> { o[0] = hand[3]; o[1] = hand[4] + 0.0005f * k; o[2] = hand[5] }
-            FLAG -> { o[0] = (hand[0] + hand[3]) / 2 + sy * 0.003f * k; o[1] = (hand[1] + hand[4]) / 2 + 0.004f * k; o[2] = (hand[2] + hand[5]) / 2 + cy * 0.003f * k }
             BOTH -> { o[0] = (hand[0] + hand[3]) / 2 + sy * 0.003f * k; o[1] = (hand[1] + hand[4]) / 2 - 0.001f * k; o[2] = (hand[2] + hand[5]) / 2 + cy * 0.003f * k }
             else -> { o[0] = (hand[0] + hand[3]) / 2 + sy * 0.002f * k; o[1] = (hand[1] + hand[4]) / 2 + 0.0005f * k; o[2] = (hand[2] + hand[5]) / 2 + cy * 0.002f * k }
         }
@@ -299,8 +298,8 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
         /** From soles to shoulders, mm at size 1; how long the leap up takes, over the heads of the others, and from when on, s. */
         private const val STOREY = 24.5f; private const val CLIMBS = 0.36f; private const val GROUND = 0.6f
         /** How a find is held out: which side of it the player sees. By scene. */
-        private val TIP = floatArrayOf(0f, 1.15f, 0.25f, 1.15f, 0.5f, 0f, 0f, 0.25f, 0f); private val LARGE = floatArrayOf(1f, 2.0f, 1.5f, 1.6f, 1.6f, 1.25f, 1.7f, 1.5f, 1f)
-        private const val RIGHT = 0; private const val BOTH = 1; private const val ABOVE = 2; private const val DOWN = 3; private const val LEFT = 4; private const val FLAG = 5
+        private val TIP = floatArrayOf(0f, 1.15f, 0.25f, 1.15f, 0.5f, 0f, 0f, 0.25f, 0f); private val LARGE = floatArrayOf(1f, 2.0f, 1.5f, 1.6f, 1.6f, 1.25f, 1f, 1.5f, 1f)
+        private const val RIGHT = 0; private const val BOTH = 1; private const val ABOVE = 2; private const val DOWN = 3; private const val LEFT = 4
         /** Scene 2: at each side of the cold fire, across from it and nearer, mm. Scene 3: how far each tower is from the middle. */
         private val TWOS = floatArrayOf(46f, -4f, 32f, -26f, 56f, -28f); private const val GATE = 19f
 

@@ -28,10 +28,10 @@ fun main(a: Array<String>) {
             playThrough(id, 0f) { st, _, root, _, _ -> if (!done && st.run.time > 1.5f) { done = true; r.start(st.scene.chair(FOOT + P3(0f, .45f, .75f), w.toFloat() / h), 0xA7A096); paintAll(root, r); r.into(im, (id - 1) % 4 * w, (id - 1) / 4 * h) } } }
         javax.imageio.ImageIO.write(im, "png", File(a[0])); return
     }
-    if (a[1] == "load") {
-        for (id in 1..8) { var most = 0; var at = 0f; var sum = 0L; var n = 0; com.pico.spatial.core.ecs.resource.sentBytes = 0; val by = com.pico.spatial.core.ecs.resource.sentBy; by.clear(); val mean = HashMap<String, Long>(); var top = ""
-            playThrough(id, 2f) { st, _, _, _, _ -> val b = com.pico.spatial.core.ecs.resource.sentBytes; com.pico.spatial.core.ecs.resource.sentBytes = 0; if (n++ > 0) { sum += b; if (b > most) { most = b; at = st.run.time; top = by.entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value / 1024}" } }; for ((k, x) in by) mean[k] = (mean[k] ?: 0L) + x }; by.clear() }
-            println("$id: at most ${most / 1024} KB a frame (at %.1f s), ${sum / n / 1024} KB on average".format(at) + "; worst: $top; average: " + mean.entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value / n / 1024}" }) }
+    if (a[1] == "load") { if (a.size > 2) Class.forName("com.jamesashley.expedition.view.Thrift").let { c -> c.getMethod("set", Boolean::class.java, String::class.java).invoke(c.getField("INSTANCE").get(null), true, "test") }
+        for (id in 1..8) { var most = 0; var at = 0f; var sum = 0L; var n = 0; com.pico.spatial.core.ecs.resource.sentBytes = 0; val by = com.pico.spatial.core.ecs.resource.sentBy; by.clear(); val mean = HashMap<String, Long>(); var top = ""; val calls = com.pico.spatial.core.ecs.resource.sentCalls; var quiet = 0; val all = ArrayList<Int>()
+            playThrough(id, 2f) { st, _, _, _, _ -> val b = com.pico.spatial.core.ecs.resource.sentBytes; com.pico.spatial.core.ecs.resource.sentBytes = 0; if (n++ == 0) calls.clear() else { sum += b; all.add(b); if (b == 0) quiet++; if (b > most) { most = b; at = st.run.time; top = by.entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value / 1024}" } }; for ((k, x) in by) mean[k] = (mean[k] ?: 0L) + x }; by.clear() }
+            all.sort(); println("$id: %.2f uploads a frame, half of the frames under ${all[all.size / 2] / 1024} KB, 95%% under ${all[all.size * 95 / 100] / 1024}; ".format(calls.values.sum() / (n - 1f)) + calls.entries.joinToString { "${it.key} in %.0f%%".format(100f * it.value / (n - 1)) }); println("$id: at most ${most / 1024} KB a frame (at %.1f s), ${sum / n / 1024} KB on average".format(at) + "; worst: $top; average: " + mean.entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value / n / 1024}" }) }
         return
     }
     if (a[1] == "pull") {

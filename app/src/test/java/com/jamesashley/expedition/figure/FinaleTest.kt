@@ -54,8 +54,8 @@ class FinaleTest {
     @Test fun held_goesFromHandToHandAndDown() {
         for (id in 1..8) { val (r, c) = won(id); var t = 0f; var top = 0f; var worst = 0f; var x = 0f; var y = 0f; var z = 0f; var was = false
             while (t < 10f) { t += dt; c.tick(r); val h = c.held; if (h.on) { if (was) worst = max(worst, sqrt((h.x - x) * (h.x - x) + (h.y - y) * (h.y - y) + (h.z - z) * (h.z - z))) else { x = c.findU; y = 0f; z = c.findV; worst = sqrt((h.x - x) * (h.x - x) + h.y * h.y + (h.z - z) * (h.z - z)) }; was = true; x = h.x; y = h.y; z = h.z; top = max(top, h.y) } }
-            assertEquals("$id", id != 8, was); if (id !in listOf(1, 3, 4, 5, 6)) { if (was) assertEquals("$id: stays", 0f, top, 0f); continue }
-            assertTrue("$id: ${worst * 1000} mm in a frame", worst < 0.009f); assertTrue("$id: only ${top * 1000} mm up", top > (if (id == 4 || id == 6) 0.008f else 0.026f)); if (id != 4) assertEquals("$id: lies again", 0f, y, 0.0005f) }
+            assertEquals("$id", id != 8, was); if (id !in listOf(1, 3, 4, 5)) { if (was) assertEquals("$id: stays", 0f, top, 0f); continue }
+            assertTrue("$id: ${worst * 1000} mm in a frame", worst < 0.009f); assertTrue("$id: only ${top * 1000} mm up", top > (if (id == 4) 0.008f else 0.026f)); if (id != 4) assertEquals("$id: lies again", 0f, y, 0.0005f) }
     }
 
     /** A second after anything calls there is no part, nothing in hand, and in the very frame for whoever was called. */

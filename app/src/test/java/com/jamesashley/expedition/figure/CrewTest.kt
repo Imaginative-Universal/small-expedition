@@ -56,13 +56,21 @@ class CrewTest {
         c.play(1.9f, down = 0.9f); assertTrue(c.away); c.play(1.5f); assertEquals(6, c.figures.count { it.visible && it.size > 0.9f })
     }
 
-    /** The mountain is late: they wait for it outside, never all at the same thing, and are gone before it has them. */
+    /** The mountain is late: they leap on the snow all as one until it comes, and are gone before it has them. */
     @Test fun step_mountainNotThere_stayOutUntilItComes() {
-        val c = Crew(rigs); val peak = spot + P3(-0.05f, 0.5f, -0.3f); val was = HashMap<Int, P3>(); var most = 0f; val seen = HashSet<Deed>(); var pointed = 0; c.play(2f); c.play(1f, held = true)
-        fun go(s: Float, from: Float, rising: Float, each: (Float) -> Unit = {}) { for (i in 1..(s / dt).toInt()) { c.step(dt, spot, false, false, spot, 0.4f, from + i * dt, 0f, 1.2f, 0f, 1f, if (rising < 0f) -1f else rising + i * dt, peak); for (f in c.figures) { if (f.visible) { val p = P3(f.x, f.y, f.z); was[f.id]?.let { most = maxOf(most, it.to(p) / dt) }; was[f.id] = p } else was.remove(f.id); f.deed?.let { seen += it }; if (f.pointing === peak) pointed++ }; each(i * dt) } }
-        go(2f, 0f, -1f); go(9f, 2f, -1f) { assertEquals(6, c.figures.count { it.visible && it.size > 0.9f }); assertTrue("all alike", c.figures.map { it.deed }.toSet().size > 1) }
-        assertFalse(c.away); assertTrue("$seen", seen.containsAll(listOf(Deed.Cold, Deed.High))); assertTrue(pointed > 100); assertFalse(Deed.Boo in seen)
+        val c = Crew(rigs); val peak = spot + P3(-0.05f, 0.5f, -0.3f); val was = HashMap<Int, P3>(); var most = 0f; val seen = HashSet<Deed>(); c.play(2f); c.play(1f, held = true)
+        fun go(s: Float, from: Float, rising: Float, each: (Float) -> Unit = {}) { for (i in 1..(s / dt).toInt()) { c.step(dt, spot, false, false, spot, 0.4f, from + i * dt, 0f, 1.2f, 0f, 1f, if (rising < 0f) -1f else rising + i * dt, peak); for (f in c.figures) { if (f.visible) { val p = P3(f.x, f.y, f.z); was[f.id]?.let { most = maxOf(most, it.to(p) / dt) }; was[f.id] = p } else was.remove(f.id); f.deed?.let { seen += it } }; each(i * dt) } }
+        go(2f, 0f, -1f); go(9f, 2f, -1f) { assertEquals(6, c.figures.count { it.visible && it.size > 0.9f }); assertEquals("as one", 1, c.figures.map { it.deed to it.deedT }.toSet().size) }
+        assertFalse(c.away); assertTrue("$seen", Deed.Stamps in seen); assertFalse(Deed.Boo in seen)
         go(0.25f, 11f, 0f); assertEquals("${c.figures.map { it.deed }}", 6, c.figures.count { it.deed == Deed.Boo }); go(0.95f, 11.25f, 0.25f); assertTrue("${c.figures.map { it.visible to it.size }}", c.away); assertTrue("$most m/s", most < 3.2f)
+    }
+
+    /** It may come at any moment after the poles are up: nobody jerks, wherever in a leap they are. */
+    @Test fun step_mountainComesInALeap_nobodyJerks() {
+        for (n in 0..24) { val at = 0.76f + n * 0.13f; val c = Crew(rigs); c.play(1f); c.play(1f, held = true); val was = Array(6) { FloatArray(6) }; val now = FloatArray(6); var known = false; var worst = 0f; var say = ""; var t = 0f
+            while (t < at + 0.25f) { t += dt; c.step(dt, spot, false, false, spot, 0.4f, t, 0f, 1.2f, 0f, 1f, if (t < at) -1f else t - at, null)
+                for (f in c.figures) { f.mitten(false, now, 0); f.mitten(true, now, 3); if (known && t > at - 0.1f) for (q in 0..1) { var s = 0f; for (k in 0..2) { val e = now[q * 3 + k] - was[f.id][q * 3 + k]; s += e * e }; if (sqrt(s) > worst) { worst = sqrt(s); say = "${Rig.NAMES[f.id]} at $t" } }; now.copyInto(was[f.id]) }; known = true }
+            assertEquals(6, c.figures.count { it.deed == Deed.Boo }); assertTrue("after $at s: ${worst * 1000} mm in a frame, $say", worst < 0.0145f) }
     }
 
     private fun Crew.ride(seconds: Float, p: Perch, at: P3? = spot, way: (Float) -> P3, look: (Float) -> Unit = {}) { for (i in 1..(seconds / dt).toInt()) { val t = i * dt; p.at = way(t); step(dt, p.at, true, false, at, 0.4f, -1f, 0f, 1.2f, 0f, perch = p); look(t) } }

@@ -115,6 +115,7 @@ class CardRopesTest {
      * A mountain turned one way is the same as an unturned one with the eye gone round its foot the other way, so the eye moves here.
      */
     @Test fun test_nothing_is_before_the_result_card() {
+        if (System.getenv("SHEET_ONLY") != null) return
         val free = System.getenv("FREE")?.toInt() ?: 200; val turns = intArrayOf(-35, -20, 0, 20, 35)
         val all = Tally(); val each = turns.associateWith { Tally() }; val near = Tally(); val stuck = ConcurrentLinkedQueue<String>(); val bad = ConcurrentLinkedQueue<String>()
         val pool = Executors.newFixedThreadPool(3); val broken = ConcurrentLinkedQueue<Throwable>()
@@ -167,6 +168,8 @@ class CardRopesTest {
             val scene = Scene(e.rock, e.level, Tuning(), Base.Top); e.stage.live(e.stage.bot)
             val shot = e.stage.shot(e.stage.bot).copy(flesh = scene.flesh(cast, scene.sky(e.run.leg), null), cue = null, hands = emptyList(), closed = emptyList(), open = emptyList())
             val s = after(e, pos, eye, 1f)
+            val name = if (k < 8) "Expedition ${k + 1}" else "Free Climb"
+            if (s != null) println("$name: far corner ${side(eye, s.at)} degrees to the side of the mountain's middle, ${Math.toDegrees(s.turn.toDouble()).toInt()} from the summit, middle %.2f under the eye; before it none of the six, flags: ${others(e, eye, s.at)}; hides: ${hidden(e, eye, s.at)}".format(eye.y - s.at.y))
             val r = Raster(cw, ch); scene.draw(r, Eye(eye, e.top, 2f * ACROSS), shot, false)
             val im = BufferedImage(cw, ch, BufferedImage.TYPE_INT_RGB); r.into(im, 0, 0)
             if (s != null) {
@@ -182,6 +185,30 @@ class CardRopesTest {
             g.drawString("${if (k < 8) "Expedition ${k + 1}" else "Free Climb"}${if (s == null) ": no place" else ": %.2f m, %.0f degrees, %s".format(hypot(s.at.x - eye.x, s.at.z - eye.z), Math.toDegrees(s.turn.toDouble()), if (inside(eye, s.at, e.top)) "inside the view" else "NOT inside the view")}", x + 8, y + 17)
         }
         g.dispose(); ImageIO.write(sheet, "png", File(root, "shots/cards/placed${System.getenv("SHEET")?.let { "-$it" } ?: ""}.png"))
+    }
+
+    /** How far round from the line between the eye and the mountain's middle the furthest corner of the card is, degrees, level. */
+    private fun side(eye: P3, c: P3): Int {
+        val a = atan2(eye.x - c.x, eye.z - c.z); val mid = atan2(FOOT.x - eye.x, FOOT.z - eye.z)
+        return (0..1).maxOf { k -> val p = c + P3(cos(a), 0f, -sin(a)) * (if (k == 0) -w / 2 else w / 2); val d = atan2(p.x - eye.x, p.z - eye.z) - mid
+            Math.toDegrees(abs(atan2(sin(d), cos(d))).toDouble()).roundToInt() }
+    }
+    /** What stands behind the card as this eye sees it: what the player loses sight of while it is up. */
+    private fun hidden(e: End, eye: P3, c: P3): String {
+        fun behind(p: P3): Boolean {
+            val a = atan2(eye.x - c.x, eye.z - c.z); val nx = sin(a); val nz = cos(a)
+            val toward = (p.x - eye.x) * nx + (p.z - eye.z) * nz; if (toward > -0.02f) return false
+            val t = ((c.x - eye.x) * nx + (c.z - eye.z) * nz) / toward; if (t <= 0f || t >= 1f) return false
+            val u = (eye.x + (p.x - eye.x) * t - c.x) * cos(a) - (eye.z + (p.z - eye.z) * t - c.z) * sin(a); val v = eye.y + (p.y - eye.y) * t - c.y
+            return abs(u) < w / 2 && abs(v) < h / 2
+        }
+        val out = ArrayList<String>()
+        val party = e.run.climbers.count { behind(it.at + P3(0f, 0.02f, 0f)) }; if (party > 0) out += "$party of the party"
+        val ledges = e.level.ledges.filter { behind(it.at) }.map { it.key }; if (ledges.isNotEmpty()) out += "ledges ${ledges.joinToString()}"
+        val ropes = e.run.ropes.count { r -> (0..40).any { behind(r.at(it / 40f)) } }; if (ropes > 0) out += "$ropes of ${e.run.ropes.size} ropes, in part"
+        if (behind(e.level.camp.at + P3(0f, 0.035f, 0f))) out += "the tent"
+        if (behind(e.top + P3(0f, 0.08f, 0f))) out += "THE LAST FLAG"
+        return if (out.isEmpty()) "rock or nothing" else out.joinToString("; ")
     }
 
     /** Whether all four corners of the card at [c] are in view while the player looks at [look]. */

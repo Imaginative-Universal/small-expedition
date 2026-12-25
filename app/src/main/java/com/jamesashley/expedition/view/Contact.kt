@@ -25,6 +25,9 @@ internal object Contact {
     private val ALL = FloatArray(SHEETS) { (it + 1f) / SHEETS }
     fun material(few: Boolean = false) = glow(Color4(Paint.INK.r * 0.15f, Paint.INK.g * 0.15f, Paint.INK.b * 0.15f, 1f), if (few) THICK else THIN)
 
+    /** For the shadow the whole mountain throws ([Umbra]); [Umbra.THIN] of it when it is all there. */
+    fun sheer() = glow(Color4(Paint.INK.r * 0.15f, Paint.INK.g * 0.15f, Paint.INK.b * 0.15f, 1f), 0f)
+
     /** Round an [outline], metres from (0, [cz]) in as many directions as it has, from +x toward +z; 0 or less: none there. [soft]: how far it reaches where no side has the sun. */
     fun draw(pen: Pen, outline: FloatArray, cz: Float, soft: Float, sky: Sky, few: Boolean = false, reach: (Float, Float) -> Boolean = { _, _ -> true }) {
         val sun = Tones.toward(sky); val l = sqrt(sun.x * sun.x + sun.z * sun.z).coerceAtLeast(1e-3f); val ax = -sun.x / l; val az = -sun.z / l; val much = min(1f, l * 1.3f); val n = outline.size

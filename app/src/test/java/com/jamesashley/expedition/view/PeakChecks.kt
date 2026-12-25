@@ -208,4 +208,33 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
 
     /** The light on the find: whole for two seconds, then gone. */
     @org.junit.Test fun praiseLastsTwoSeconds() { var whole = 0; for (n in 0..600) if (Praise.at(n / 100f) >= 0.999f) whole++; org.junit.Assert.assertTrue("$whole", whole in 198..212); org.junit.Assert.assertEquals(0f, Praise.at(0f), 0f); org.junit.Assert.assertEquals(0f, Praise.at(3.3f), 0f) }
+
+    private val board = com.jamesashley.expedition.terrain.Tabletop(floatArrayOf(-.72f, -.42f, .62f, -.42f, .62f, .36f, -.72f, .36f), -.3f)
+    private val home = com.jamesashley.expedition.sim.Stand(com.jamesashley.expedition.sim.P3(0f, 0f, 0f), 0f, com.jamesashley.expedition.sim.Base.Top); private val foot = FloatArray(72) { 0.25f }
+
+    /** Snow and ice lie on the table or fall outside its edge: nothing hangs in the air beyond it, nothing goes under its top or lower than what lies below. */
+    @org.junit.Test fun litterKeepsToTheTable() {
+        val l = Litter(home, board, foot, 0.03f); var drawn = 0; var fell = 0; var most = 0; val tone = FloatArray(9) { 1f }
+        val pen = com.jamesashley.expedition.kit.scene.Pen { p, _ -> for (k in 0..3) { val x = p[k * 3]; val y = p[k * 3 + 1]; val off = board.beyond(x, p[k * 3 + 2]); drawn++; if (off > 0.05f && y < -0.02f) fell++
+            org.junit.Assert.assertTrue("under the table's top: $off, $y", y > -0.012f || off > -0.03f); org.junit.Assert.assertTrue("lower than the floor: $y", y > -0.36f) } }
+        for (n in 0 until 900) { if (n == 60 || n == 400) l.smash(0.1f, 0.3f, 0.05f); l.wind(if (n < 500) 1f else 0f, true, 1 / 60f); l.draw(pen, tone, 1 / 60f, 1f); most = maxOf(most, l.wisps) }
+        org.junit.Assert.assertTrue("$drawn drawn, $fell over the edge, $most at once", drawn > 1000 && fell > 50 && most in 10..Litter.WISPS); org.junit.Assert.assertEquals("it goes when the wind has dropped", 0, l.wisps)
+    }
+
+    /** The long shadow ends with the table, near the foot where no edge is known, and draws in as the sun climbs. */
+    @org.junit.Test fun shadowEndsWithTheTable() {
+        val m = one0().second.mesh; val u = Umbra(m, com.jamesashley.expedition.sim.Sky.Dawn, 0.03f); val sum = FloatArray(2)
+        u.fit(foot, board); for (i in 0 until Umbra.ROUND) for ((k, q) in floatArrayOf(Umbra.LONGEST, 0.8f).withIndex()) { val r = u.reach(i, q); sum[k] += r; val a = 6.2831855f * i / Umbra.ROUND; org.junit.Assert.assertTrue("direction $i: $r", board.beyond(kotlin.math.cos(a) * r, 0.03f + kotlin.math.sin(a) * r) <= 0.002f) }
+        org.junit.Assert.assertTrue("${sum[0]} then ${sum[1]}", sum[0] > sum[1] * 1.05f); u.fit(foot, null); for (i in 0 until Umbra.ROUND) org.junit.Assert.assertTrue(u.reach(i, Umbra.LONGEST) <= 0.25f + Litter.NEAR + 1e-4f)
+    }
+    @org.junit.Test fun oneBlockHoldsAllUploads() {
+        val ms = 1_000_000L; Hold.reset()
+        Hold.after(20 * ms, true, 1000 * ms); org.junit.Assert.assertTrue("a quick one holds nobody", Hold.open(1000 * ms))
+        Hold.after(500 * ms, false, 1000 * ms); org.junit.Assert.assertFalse(Hold.open(1199 * ms)); org.junit.Assert.assertTrue(Hold.open(1200 * ms))
+        // Refused again: longer each time, up to 800 ms.
+        Hold.after(500 * ms, false, 2000 * ms); org.junit.Assert.assertFalse(Hold.open(2399 * ms)); org.junit.Assert.assertTrue(Hold.open(2400 * ms))
+        for (i in 0..3) Hold.after(500 * ms, false, 3000 * ms); org.junit.Assert.assertTrue("never more than 800 ms", Hold.open(3800 * ms))
+        Hold.after(1 * ms, true, 4000 * ms); Hold.after(150 * ms, true, 5000 * ms); org.junit.Assert.assertTrue("taken: short again", Hold.open(5200 * ms)); Hold.reset()
+    }
+    private fun one0() = rocks.first()
 }

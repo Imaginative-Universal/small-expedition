@@ -40,10 +40,10 @@ for g, names in GROUPS:
         if abs(a - mid) > 6: far.append(f"{n} {a - mid:+.1f}")
 mixes = []
 # At most four, short, one question each (production/owner-session.md asks them): what more is rendered is only measured.
-TAKES = [("hand", "The first 33 s: the six, the open hand, the wait for the mountain, Ada with the rope. *Do you want to go on?*"),
-    ("finds", "What the music says as each of the eight finds is held up, 31 s. *From which one on do you know whose tune it is?*"),
-    ("climb", "A minute of expedition 2, to the summit. *Which sound would you turn down first?*"),
-    ("help", "45 s of the storm, somebody falls. *Eyes shut: do you hear when they need you, and from which side?*")]
+TAKES = [("hand", "The first 36 s: the six, the open hand, the wait for the mountain, Ada with the rope. *Do you want to go on?*"),
+    ("finds", "What the music says as each of the eight finds is held up, 33 s. *From which one on do you know whose tune it is?*"),
+    ("climb", "48 s of expedition 2, to the summit. *Which sound would you turn down first?*"),
+    ("help", "45 s of expedition 4 in the wind, somebody hangs on a rope. *Eyes shut: do you hear when they need you, and from which side?*")]
 for n, w in TAKES:
     x = read(f"{D}/listen/{n}.wav"); f = f"{OUT}/{n}.m4a"; mixes.append(f"| {w} | `{n}.m4a` | {20*np.log10(np.abs(x).max()):.1f} | {lufs(x):.1f} |")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{D}/listen/{n}.wav", "-c:a", "aac", "-b:a", "192k", f], check=True)

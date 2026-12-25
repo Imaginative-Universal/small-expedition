@@ -54,7 +54,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         val r = c.on!!; val l = r.other(c.last!!)
         if (r.leaving) { if (l === (r.to ?: l)) turn(c, r); return false }
         if (c.queue) { val g = w.goal; val to = if (g != null && w.connected(l, g)) g else trek.gather; if (to !== l && w.connected(l, to) && w.reach(to).via[l.ix] === r) { turn(c, r); return false } }
-        for (o in all) if (o !== c && o.on === r && o.last === c.last && o.queue && o.gone >= c.gone && (o.gone > c.gone || o.id < c.id) && o.gone - c.gone < tu.spacing) return true
+        for (o in all) if (o !== c && o.on === r && o.last === c.last && (o.queue || o.state == ClimberState.Freeze) && o.gone >= c.gone && (o.gone > c.gone || o.id < c.id) && way(o) - way(c) < tu.spacing) return true
         if (!small(l) || r.span - c.gone > tu.spacing) return false
         return heads(l, c) >= tu.pegRoom
     }

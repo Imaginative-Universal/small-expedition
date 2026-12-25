@@ -32,6 +32,9 @@ internal enum class Tale(vararg val beats: Beat) {
     Eek(Beat(0.05f, Snd.OH, 1.1f, one = true)),
     /** 8: the basket goes down under Hob. */
     Slips(Beat(0.05f, word = Word.WHOOP, gain = 0.8f)),
+    /** In a gust on a ledge: he holds on for two; she flies like a flag, and after the fright she likes it. */
+    Hold(Beat(0.45f, Snd.HEAVE, 0.95f, 0.8f)),
+    Stream(Beat(1.20f, word = Word.WHOOP, gain = 0.6f)),
     /** Any mountain: two mittens together over a rim; two with one map, and one of them sits down. */
     Clasp(Beat(0.32f, Snd.PAT, 1.2f, 0.7f, one = true)),
     Mine(Beat(0.5f, word = Word.WORRY, gain = 0.6f, one = true), Beat(2.88f, Snd.PUFF, 1.2f, 0.5f, one = true)),

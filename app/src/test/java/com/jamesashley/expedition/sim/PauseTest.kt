@@ -56,7 +56,7 @@ class PauseTest {
         p.each = {}; p.bringTo(beside(p.on("turret"))); assertTrue(p.until(5f) { p.run.result != null }); assertEquals(6, p.run.result!!.count); assertEquals(0, p.all<Event.Fell>().size)
     }
     @Test fun onThePalm_andTheHandStaysAway_theyAreBackOnTheirLedge() {
-        val p = carried(); p.run.pause(); p.palm.fill(null); p.wait(tu.breath - .2f); assertEquals(6, p.run.palm!!.aboard); p.wait(tu.lossGrace + .4f); assertTrue(p.allAt("camp")); assertEquals(0, p.all<Event.Fell>().size)
+        val p = carried(); p.smooth(JUMP); p.run.pause(); p.palm.fill(null); p.wait(tu.breath - .2f); assertEquals(6, p.run.palm!!.aboard); p.wait(tu.lossGrace + .4f); assertTrue(p.allAt("camp")); assertEquals(0, p.all<Event.Fell>().size)
     }
 
     // ---- A rope in the hand ----

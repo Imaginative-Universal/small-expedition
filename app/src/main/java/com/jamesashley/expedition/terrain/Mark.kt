@@ -130,10 +130,11 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
 
     private fun fall() {
         // Row by row toward the player, each lower than the one behind: the pipes of an organ.
-        val n = 9
+        // The tallest stand as a crown on both sides of the middle, lower toward the goal.
+        val n = 9; val crown = floatArrayOf(0.590f, 0.622f, 0.606f, 0.644f, 0.618f, 0.638f, 0.600f, 0.612f, 0.572f)
         for ((row, z) in floatArrayOf(-0.085f, -0.030f, 0.028f).withIndex()) for (i in 0 until n) {
             val u = (i - (n - 1) / 2f) / ((n - 1) / 2f); val x = 0.165f * u + (if (row % 2 == 1) 0.018f else 0f) + r(-0.005f, 0.005f)
-            val h = floatArrayOf(0.618f, 0.50f, 0.37f)[row] - floatArrayOf(0.115f, 0.12f, 0.08f)[row] * abs(u) + (if (i % 2 == 0) 0.020f else -0.020f) + r(-0.014f, 0.014f)
+            val h = if (row == 0) crown[i] + r(-0.004f, 0.004f) else floatArrayOf(0f, 0.50f, 0.37f)[row] - floatArrayOf(0f, 0.12f, 0.08f)[row] * abs(u) + (if (i % 2 == 0) 0.020f else -0.020f) + r(-0.014f, 0.014f)
             pipe(P3(x, h, z + r(-0.006f, 0.006f)), r(0.021f, 0.027f))
         }
         // And under every ledge of ice the fall comes down in front as well, to the snow, but for the ways of ropes.
@@ -217,7 +218,8 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
     }
 
     private fun towers() {
-        tower(-0.325f, 0.000f, 0.105f, 0.545f, 0.105f, 0.012f); tower(0.205f, -0.070f, 0.110f, 0.480f, 0.085f, 0.022f)
+        // Pointed caps, the left one's beside the flag.
+        tower(-0.325f, 0.000f, 0.105f, 0.468f, 0.186f, -0.012f); tower(0.205f, -0.070f, 0.110f, 0.420f, 0.200f, 0.030f)
         // The goal is on the left one: that is the higher by far.
         // One low saddle joins them at the foot.
         cliff(-0.30f, 0.24f, 0.200f, -0.16f, 0.05f, 0.35f, 0.10f)
@@ -260,11 +262,11 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
             slab(listOf(foot - s * w0, top - s * w1 - d * max(bite, 0f), top + s * (w1 * (if (bite > 0f) 0.55f else -0.55f)), top + s * w1 + d * min(bite, 0f), foot + s * w0), z + deep, z - deep, 0.6f, 0.08f)
             tips += top; tips += top - d * 0.12f
         }
-        // The needle stands right behind the goal, and nothing is near as high.
+        // The needle stands beside the flag, away from its cloth; the others fan out from it.
         shard(-0.205f, -27f, 0.480f, 0.085f, 0.024f, -0.050f, 0.048f, 0.060f)
-        shard(-0.150f, -8.5f, 0.672f, 0.110f, 0.036f, -0.105f, 0.055f, 0.125f)
-        shard(0.060f, 6f, 0.450f, 0.078f, 0.026f, -0.120f, 0.050f, -0.060f)
-        shard(0.125f, 17f, 0.590f, 0.092f, 0.028f, -0.085f, 0.050f, -0.085f)
+        shard(-0.200f, -12.5f, 0.663f, 0.095f, 0.032f, -0.095f, 0.050f, 0.140f)
+        shard(0.060f, 6f, 0.560f, 0.078f, 0.024f, -0.120f, 0.050f, -0.110f)
+        shard(0.125f, 17f, 0.660f, 0.092f, 0.028f, -0.085f, 0.050f, -0.125f)
         shard(0.180f, 36f, 0.540f, 0.080f, 0.024f, -0.110f, 0.045f, -0.060f)
         // The root they all burst from.
         slab(listOf(P3(-0.36f, 0f, 0f), P3(-0.31f, 0.26f, 0f), P3(-0.20f, 0.36f, 0f), P3(-0.04f, 0.31f, 0f), P3(0.02f, 0f, 0f)), 0.030f, -0.18f, 1f); slab(listOf(P3(-0.10f, 0f, 0f), P3(-0.08f, 0.30f, 0f), P3(0.20f, 0.38f, 0f), P3(0.33f, 0.24f, 0f), P3(0.37f, 0f, 0f)), 0.010f, -0.19f, 1f)

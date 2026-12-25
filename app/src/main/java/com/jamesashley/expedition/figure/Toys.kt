@@ -26,6 +26,14 @@ class Toys(private val paints: Paints) {
             quad(paint, floatArrayOf(x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1)); quad(paint, floatArrayOf(x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0))
             quad(paint, floatArrayOf(x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0)); quad(paint, floatArrayOf(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1)); return this
         }
+        /** A board, [thick] to either side: [w0] half its width at [y0], [w1] at [y1]; its middle at [x], [z0] and [z1] to the front. */
+        fun slab(paint: Int, w0: Float, y0: Float, w1: Float, y1: Float, z0: Float, z1: Float, thick: Float = 0.9f, x: Float = 0f): Shape {
+            if (y1 < y0) return slab(paint, w1, y1, w0, y0, z1, z0, thick, x)
+            val a = z0 + thick; val b = z1 + thick; val c = z0 - thick; val d = z1 - thick
+            quad(paint, floatArrayOf(x - w0, y0, a, x + w0, y0, a, x + w1, y1, b, x - w1, y1, b)); quad(paint, floatArrayOf(x + w0, y0, c, x - w0, y0, c, x - w1, y1, d, x + w1, y1, d))
+            quad(paint, floatArrayOf(x + w0, y0, a, x + w0, y0, c, x + w1, y1, d, x + w1, y1, b)); quad(paint, floatArrayOf(x - w0, y0, c, x - w0, y0, a, x - w1, y1, b, x - w1, y1, d))
+            quad(paint, floatArrayOf(x - w1, y1, b, x + w1, y1, b, x + w1, y1, d, x - w1, y1, d)); quad(paint, floatArrayOf(x - w0, y0, c, x + w0, y0, c, x + w0, y0, a, x - w0, y0, a)); return this
+        }
         /** Upright, [r0] wide at [y0] and [r1] at [y1], of eight sides. */
         fun drum(paint: Int, y0: Float, r0: Float, y1: Float, r1: Float, lid: Int = paint): Shape {
             val c = FloatArray(9) { cos(it * PI.toFloat() / 4) }; val s = FloatArray(9) { sin(it * PI.toFloat() / 4) }
@@ -97,6 +105,9 @@ class Toys(private val paints: Paints) {
     val kettle = Shape("kettle").drum(BRASS, -2.6f, 3.9f, 1.6f, 3.1f).drum(INK, 1.6f, 1.4f, 2.8f, 1.0f).box(BRASS, 3.2f, -0.6f, -0.8f, 6.6f, 1.2f, 0.8f).box(INK, -3.2f, 4.2f, -0.7f, 3.2f, 5.6f, 0.7f).box(INK, -3.4f, 1.2f, -0.7f, -2.0f, 5.6f, 0.7f).box(INK, 2.0f, 1.2f, -0.7f, 3.4f, 5.6f, 0.7f).done()
     /** Hob's, with its handle to +x; empty. */
     val mug = Shape("mug").drum(RED, -2.6f, 2.3f, 2.6f, 2.5f, INK).box(RED, 2.0f, 1.0f, -0.5f, 4.4f, 1.9f, 0.5f).box(RED, 3.5f, -1.2f, -0.5f, 4.4f, 1.0f, 0.5f).box(RED, 2.0f, -2.0f, -0.5f, 4.4f, -1.2f, 0.5f).done()
+    /** The front half of his ski, upright, broken off below: broad, for it is shown across the room. */
+    val half = Shape("half").slab(WOOD, 3.4f, 0f, 3.4f, 13.0f, 0f, 0f).slab(SNOW, 3.7f, 4.0f, 3.7f, 8.4f, 0f, 0f, 1.1f).slab(RED, 3.4f, 13.0f, 3.2f, 17.0f, 0f, 0.8f).slab(RED, 3.2f, 17.0f, 0.9f, 22.5f, 0.8f, 3.6f).slab(SNOW, 4.3f, 12.4f, 4.1f, 17.3f, -0.5f, 0.3f, 0.8f).slab(SNOW, 4.1f, 17.3f, 1.3f, 23.6f, 0.3f, 3.1f, 0.8f)
+        .slab(CANVAS, 0.8f, 0f, 0.1f, -4.6f, 0f, 0f, 0.7f, -2.5f).slab(CANVAS, 0.8f, 0f, 0.1f, -2.4f, 0f, 0f, 0.7f, 0f).slab(CANVAS, 0.8f, 0f, 0.1f, -5.4f, 0f, 0f, 0.7f, 2.4f).done(least = 0.8f)
     val cup = Shape("cup").drum(RED, -2.0f, 1.7f, 2.0f, 2.5f, WOOD).done()
     /** One millimetre long, downward. */
     val tea = Shape("tea").box(WOOD, -0.6f, -1f, -0.6f, 0.6f, 0f, 0.6f).done()

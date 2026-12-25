@@ -86,7 +86,7 @@ blows, somebody hangs or a scene's bars play. Only the clap is always heard: the
 
 Each moment once, when it is seen, from whoever does it; nothing while somebody hangs, all stands still or the last bars sound. **2** Dot at the edge:
 glad; Bram pushes (**heave**), Evan's heels slide (**scuff**), he is afraid at the brink, round the pole his teeth **chatter**; down there, joy. **4** the
-wind takes the cap (**flit**), it is caught (a pat, a thank-you). **6** the boot (**stamp**), what the ear on the ice hears (its groan, small and
+wind takes the cap (**flit**), it is caught (a pat, a thank-you); a gust: who holds on for two strains (**heave**), and she who flies like a flag whoops, once the fright is over. **6** the boot (**stamp**), what the ear on the ice hears (its groan, small and
 high), up in alarm; the ledge gone: one "oh" for all, one **phew** for all. **7** Fitz, waving, goes over the lantern: a
 **clatter** that takes its time to lie still, flat into the snow, and then his "oh" (**miffed**), to the lantern; the bandage; three hops between the two; in the
 basket a sip of tea (**slurp**), and one more far up; lifted out at the top he is glad.
@@ -205,14 +205,14 @@ All up: the horn call and the cheers. When the figures stand in their places, 1.
 a fanfare of two bars),
 made of the theme's first notes (D G B A) and laid on what is seen; then the theme, except on 4 and 6.
 
-**Hob's four notes.** That first bar is what he whistles. At 0.55 s of every scene, when the find is up and at its largest, the music box says as much of it
+**Hob's four notes.** That first bar is what he whistles. At 0.3 s of every scene (5: 0.4), as the find goes up, the music box says as much of it
 as they have found of him: always the same octave, the same time (0.28 s apart), the same loudness, and until then nobody else plays the music box.
 
 | Summit | Ada's line | Of his tune | Its bars |
 |---|---|---|---|
 | 1 mitten | "We follow." | D G | the zither skips off, left open; 4.1 s |
-| 2 cold campfire | "His campfire is cold." | D G and a wrong third, B flat | the third shivers between wrong and right, with whoever touched the ashes; 4.6 s |
-| 3 second mitten | "Best hurry." | D G on the left; B late, on the right | they meet as the mittens do, clap, and run; 4.9 s |
+| 2 cold campfire | "His campfire is cold." | D G and a wrong third, B flat | the third shivers between wrong and right, with whoever touched the ashes; at 2.5 s his mug is turned over: four notes fall, and nothing; 4.6 s |
+| 3 second mitten | "Best hurry." | D G on the left; B late, on the right | one side for each mitten; they sway in turn as the two are shaken, and hurry off; 4.9 s |
 | 4 cut rope | "Something has gone wrong." | D G B | the same once more, a note for each hand the rope goes through; no fourth; 5.0 s |
 | 5 lantern | "He is out there in the dark." | D G B; the A is a horn, far out | glass climbs with the lantern; they listen; 4.7 s |
 | 6 half a ski | "We did not say much." | D G B; the A late, an octave down | two chords, one note up as Ada lifts her head; 4.9 s |
@@ -249,6 +249,22 @@ the theme goes on. After eight failures in a row it stays quiet until the game h
 
 Every half minute the log says `music: a block of ... at least N ms were left to play; N gaps so far`. Only the headset can show
 the true N under hand tracking at full frame rate, whether the ducks are smooth, and how late a clink comes after the pinch.
+
+## What an ear would complain about
+
+Measured, not heard: `audio.sh ear`, the whole game by the bot, 582 s, before and after the mending of 24 December.
+
+| | Before | After |
+|---|---|---|
+| steps a minute (the fullest minute) | 119 (216) | 56 (99) |
+| all sounds a minute (the fullest) | 227 (373) | 156 (258) |
+| the clip onto the rope (**snap**) a minute | 20 | 12 |
+| the same recording again within 2 s | 1033 times | 106 times |
+| more than five at once | 41.7 s, at most 10 | 29.7 s, at most 8 |
+| 2 to 5 kHz over 3 s, the worst stretch | -31.8 dBFS | -36.1 dBFS |
+
+Mended: a walk is heard and then a pause; a clip at most every 0.9 s; three voices and four things at once are enough (a cry for help always comes); Dot's voice is
+softened above 1.9 kHz; a flag with a find has no horn. Left: the clink, 15% of what there is between 2 and 5 kHz, and the grab: "sounds good".
 
 ## Limits
 

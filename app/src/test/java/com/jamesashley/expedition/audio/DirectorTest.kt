@@ -318,7 +318,7 @@ class DirectorTest {
     @Test fun a_crowd_is_thinned() {
         val r = Fake(); val b = Book(); val d = Director(b, Head, Still) {}; d.climb(r, emptyList(), DT); var n = b.takes.size; fun fresh(of: (Sound) -> Boolean) = b.takes.drop(n).filter(of)
         repeat(6) { d.climb(r, listOf(Event.SteppedOn(P3.ZERO, it)), DT) }; assertEquals("six at once clip in once", 1, fresh { it.of === Snd.SNAP }.size)
-        n = b.takes.size; repeat(12) { d.climb(r, listOf(Event.SteppedOn(P3.ZERO, 1)), DT); repeat(40) { d.climb(r, emptyList(), DT) } }
+        n = b.takes.size; repeat(12) { d.climb(r, listOf(Event.SteppedOn(P3.ZERO, 1)), DT); repeat(60) { d.climb(r, emptyList(), DT) } }
         val clips = fresh { it.of === Snd.SNAP }; assertTrue("${clips.size}", clips.size > 8); assertTrue("none of the last three again", clips.windowed(4).all { it.toSet().size == 4 })
         n = b.takes.size; d.climb(r, (0..5).map { Event.Rescued(P3.ZERO, it) }, DT); assertEquals("three voices, no more", 3, fresh { it.of.label.startsWith("thanks") }.size)
     }

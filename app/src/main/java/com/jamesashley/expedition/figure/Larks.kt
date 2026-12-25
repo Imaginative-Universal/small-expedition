@@ -8,6 +8,7 @@ import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.Run
 import com.jamesashley.expedition.sim.Sky
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -38,7 +39,7 @@ internal class Larks(private val t: Tales) {
     /** [calm]: nothing they are needed for; also while the last of them are still on the way out of the tent. [helper] and [helped]: whose mittens meet over a rim just now, -1 nobody's. */
     fun step(run: Run, dt: Float, all: List<Climber>, calm: Boolean, helper: Int, helped: Int, figures: List<Figure>) {
         if (run.level !== of) { of = run.level; kind = of?.let { of(it) }; if (kind == Lark.Keep) t.dress(Figure.BRAM) }
-        if (!calm) { drop(); lamp = -1f; clasp = -1f; this.helper = -1; return }
+        if (!calm) { if (rim >= 0f) { rim = -1f; t.find(all, helped0())?.let { t.put(it, it.at.x, it.at.y, it.at.z) } }; rimmed = false; drop(); lamp = -1f; clasp = -1f; this.helper = -1; return }
         thanks(run, dt, all, helper, helped)
         for (i in 0 until count) if (clock >= 0f && cast[i] == helper) drop() // a hand for a friend comes first
         if (clock >= 0f || helper < 0) together(run, dt, all, figures)
@@ -50,8 +51,9 @@ internal class Larks(private val t: Tales) {
 
     /** The last on a rope is helped up; once there, both mittens together. */
     private fun thanks(run: Run, dt: Float, all: List<Climber>, up: Int, on: Int) {
-        if (on >= 0 && up >= 0) { val c = t.find(all, on); if (c != null) { var last = true; for (i in all.indices) { val o = all[i]; if (o.id != on && o.rope == c.rope && o.rope >= 0) last = false }; if (last) { helper = up; helped = on; clasp = 0f } }; return }
+        if (on >= 0 && up >= 0) { val c = t.find(all, on); if (c != null) { var last = true; for (i in all.indices) { val o = all[i]; if (o.id != on && o.rope == c.rope && o.rope >= 0) last = false }; if (last) { if (helper != up || helped != on) rimmed = false; helper = up; helped = on; clasp = 0f; rim = -1f; edge(all, up, c) } }; return }
         if (helper < 0) return
+        if (rimmed || rim >= 0f) { over(run, dt, t.find(all, helper), t.find(all, helped)); return }
         val a = t.find(all, helper); val b = t.find(all, helped); clasp += dt
         if (a == null || b == null || a.id >= Tales.N || b.id >= Tales.N || clasp > 3.5f || a.state != ClimberState.Wait || t.on[a.id] || t.on[b.id]) { helper = -1; return }
         if (!t.free(a) || !t.free(b)) return // still on the way to their places
@@ -61,6 +63,42 @@ internal class Larks(private val t: Tales) {
         val there = t.go(a, gx, a.at.y, gz, 0.16f, dt); t.toward(b, gx, gz, 0.45f)
         if (!there) { t.play(a.id, null, dt); t.play(b.id, Deed.Await, dt); return }
         t.toward(a, b.at.x, b.at.z, 0.45f); t.play(a.id, Deed.Clasp, dt); t.play(b.id, Deed.Clasp, dt); if (t.since[a.id] > 1.0f) helper = -1
+    }
+
+    // Over the rim: where the rope comes up over the edge, the way it goes there, and how high the ledge is, metres.
+    private var rimmed = false; private var rim = -1f; private var rx = 0f; private var ry = 0f; private var rz = 0f; private var dx = 0f; private var dz = 0f; private var fx = 0f; private var fy = 0f; private var fz = 0f
+    private fun edge(all: List<Climber>, up: Int, c: Climber) {
+        val h = t.find(all, up) ?: return; if (c.slope < RIM_STEEP || h.at.y - c.at.y < 0.008f) return
+        rimmed = true; rx = c.at.x; rz = c.at.z; ry = h.at.y; dx = c.facing.x; dz = c.facing.z
+    }
+    private var gx = 0f; private var gy = 0f; private var gz = 0f
+    private fun helped0() = helped
+    /** Nearly up, a boot slips: [b] hangs by one mitten below the edge, [a] throws himself down, heaves, and both land on their seats. If [a] is called away [b] comes up alone; if [b] is, that is all. */
+    private fun over(run: Run, dt: Float, a: Climber?, b: Climber?) {
+        val m = Figure.MAN; val hers = b != null && b.id < Tales.N && b.state == ClimberState.Wait && b.rope < 0; val his = a != null && a.id < Tales.N && a.state == ClimberState.Wait && a.rope < 0
+        if (rim < 0f) {
+            // Still on the last of the rope: the edge is where she comes up to it.
+            if (b != null && b.state == ClimberState.Walk && b.rope >= 0 && clasp < 1.5f) { clasp += dt; if (ry - b.at.y >= 0.004f) { rx = b.at.x; rz = b.at.z; dx = b.facing.x; dz = b.facing.z }; return }
+            rimmed = false; if (a == null || b == null || !hers || !his || t.on[a.id] || t.on[b.id] || abs(b.at.y - ry) > 0.006f || abs(a.at.y - ry) > 0.006f || run.gust.stage != com.jamesashley.expedition.sim.GustStage.None) return
+            rim = 0f; fx = b.at.x + t.offX[b.id]; fy = b.at.y + t.offY[b.id]; fz = b.at.z + t.offZ[b.id]
+        }
+        if (b == null || !hers) { if (b != null && b.id < Tales.N) t.put(b, b.at.x, b.at.y, b.at.z); helper = -1; rim = -1f; return }
+        val was = rim; rim += dt; if (!his && rim < POP) rim = POP
+        val hx = rx - dx * 0.004f; val hz = rz - dz * 0.004f; val low = ry - 0.034f * m; val ax = rx + dx * 0.013f * m; val az = rz + dz * 0.013f * m
+        // Aside from each other, across the way they came, and further in.
+        val side = 0.0125f * m; val sx = ax + dx * 0.008f - dz * side; val sz = az + dz * 0.008f + dx * side; val bx = ax + dx * 0.008f + dz * side; val bz = az + dz * 0.008f - dx * side
+        if (was < POP && rim >= POP) { gx = b.at.x + t.offX[b.id]; gy = b.at.y + t.offY[b.id]; gz = b.at.z + t.offZ[b.id] }
+        val pop = ((rim - POP) / 0.30f).coerceIn(0f, 1f); val q = soft(pop)
+        if (rim < SLIP) { val k = soft(rim / SLIP); t.put(b, fx + (hx - fx) * k, fy + (low - fy) * k * k, fz + (hz - fz) * k) }
+        else if (rim < POP) { val k = soft((rim - HEAVE) / (POP - HEAVE)); t.put(b, hx, low + 0.010f * m * k + (if (rim > HEAVE) 0.0008f * kotlin.math.sin(rim * 34f) else 0f), hz) }
+        else t.put(b, gx + (bx - gx) * q, gy + (ry - gy) * q + 0.022f * m * 4f * pop * (1f - pop), gz + (bz - gz) * q)
+        // The rules have them walk to their places meanwhile; [Figure] shows no step of it in this deed.
+        t.toward(b, ax, az, if (rim < POP) 0.8f else 3f); t.play(b.id, Deed.Rim, dt, 1); t.since[b.id] = rim
+        if (a != null && his) {
+            if (rim < POP) { val k = min(1f, dt / 0.05f); t.put(a, a.at.x + t.offX[a.id] + (ax - a.at.x - t.offX[a.id]) * k, ry, a.at.z + t.offZ[a.id] + (az - a.at.z - t.offZ[a.id]) * k) } else t.put(a, ax + (sx - ax) * q, ry, az + (sz - az) * q)
+            t.toward(a, hx, hz, if (rim < POP) 0.35f else 3f); t.play(a.id, Deed.Rim, dt, 0); t.since[a.id] = rim
+        }
+        if (rim > RIM_LONG) { helper = -1; rim = -1f }
     }
 
     // ---- several, on a ledge where they wait
@@ -162,6 +200,8 @@ internal class Larks(private val t: Tales) {
     }
 
     companion object {
+        /** [Deed.Rim], seconds: slipped by then; the heave begins; up she comes; over. From which slope on a rope has an edge to fall from. */
+        const val SLIP = 0.24f; const val HEAVE = 0.62f; const val POP = 1.20f; const val RIM_LONG = 2.45f; const val RIM_STEEP = 0.45f
         private val KEEP = intArrayOf(Figure.BRAM, Figure.DOT, Figure.CORA, Figure.ADA)
         /** Where they stand, metres from the middle: to the right, and out from the rock. */
         private val KEEP_AT = floatArrayOf(0f, 0.024f, -0.030f, 0.034f, 0.030f, 0.036f, 0.002f, 0.001f)

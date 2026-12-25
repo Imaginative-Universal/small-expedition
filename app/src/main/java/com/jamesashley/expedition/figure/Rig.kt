@@ -10,6 +10,8 @@ class Paints(srgb: IntArray, val parkas: IntArray) {
     val snow = 8
     /** Ink: boots. */
     val ink = 11
+    /** Canvas: packs, or a back would be a dark patch. */
+    val canvas = 9
     /** What they take out while they wait, one set for all. */
     val toys by lazy { Toys(this) }
 }
@@ -158,6 +160,8 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
         val fs = (0 until p.faces).filter { only == null || only[it] }
         val idx = IntArray(fs.size * 4); val plane = FloatArray(fs.size * 4); val rgb = FloatArray(fs.size * 3)
         val shines = BooleanArray(fs.size) { p.name.endsWith(".glass") }
+        // The sack itself is cream whatever its model has; straps, bedroll and pockets stay.
+        val sack = if (p.name == "pack" && fs.isNotEmpty()) fs.groupingBy { p.paint[it] }.eachCount().maxByOrNull { it.value }!!.key else -1
         for ((i, f) in fs.withIndex()) {
             for (k in 0..3) {
                 val v = p.face[f * 4 + if (side < 0f) 3 - k else k] * 3
@@ -169,7 +173,7 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
             // How far out: the nearest corner, so a face that is not quite flat is never left out too soon.
             var d = 1e9f; for (k in 0..3) { val c = idx[i * 4 + k] * 3; d = minOf(d, pts[c] * plane[i * 4] + pts[c + 1] * plane[i * 4 + 1] + pts[c + 2] * plane[i * 4 + 2]) }
             plane[i * 4 + 3] = d
-            val c = (if (p.paint[f] == Sxm.PARKA) parka else p.paint[f]) * 3; val k = p.shade[f] / 200f
+            val c = (if (p.paint[f] == sack) paints.canvas else if (p.paint[f] == Sxm.PARKA) parka else p.paint[f]) * 3; val k = p.shade[f] / 200f
             for (q in 0..2) rgb[i * 3 + q] = paints.linear[c + q] * k
         }
         return Flesh(bone.ordinal, p.name, pts.toFloatArray(), idx, plane, rgb, shines, if (p.name.startsWith("face_")) FACE_LIGHT else 0f)

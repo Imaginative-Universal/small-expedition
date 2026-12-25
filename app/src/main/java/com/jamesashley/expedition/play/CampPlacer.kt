@@ -3,6 +3,7 @@ package com.jamesashley.expedition.play
 import android.util.Log
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.SceneContext
+import com.jamesashley.expedition.kit.platform.TipLesson
 import com.jamesashley.expedition.kit.platform.Face
 import com.jamesashley.expedition.kit.platform.Ground
 import com.jamesashley.expedition.levels.summit
@@ -152,6 +153,9 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         }
     }
 
+    /** How far apart the tips of each hand were lately, metres. */
+    private val wide = FloatArray(2)
+
     /** The tent waits: is it taken? */
     private fun wait(h: P3, eye: P3, look: P3, dt: Float) {
         // Left behind by a player who has moved or turned away, it comes along.
@@ -167,11 +171,14 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         ctx.targets.put(KEY, tent.x, tent.y, tent.z, BALL)
         val seen = off(eye, look, tent) <= LOOK
         hot = false
+        for (k in 0..1) ctx.pinches[k]?.let { wide[k] = maxOf(it.gap, wide[k] - dt * NARROWS) }
         for (k in 0..1) {
             val p = ctx.pinches[k] ?: continue
             val near = at(p.point).to(tent) <= HAND
             if (near || seen) { ctx.atThing[k] = true; hot = true }
             if (!p.closed || shut[k] || stale[k]) continue
+            // From afar only fingers that truly came together: a loose fist in the lap reads as closed now and then, and took the tent the eyes were on.
+            if (!near && seen && wide[k] - p.gap < TipLesson.DEEP) continue
             if (near || seen) { hand = k; take(if (near) By.Hand else By.Look, if (near) tent - at(p.point) else P3.ZERO); return }
             stale[k] = true
         }
@@ -190,7 +197,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
 
     private fun take(how: By, from: P3) {
         held = true; hot = false; by = how; grip = from; lost = 0f; past.clear(); told = null; turn++
-        Log.i(Kit.TAG, "camp: tent taken by $how")
+        Log.i(Kit.TAG, "camp: tent taken by $how" + (ctx.pinches.getOrNull(hand)?.let { " of hand $hand, tips %.0f mm, %.2f m away".format(it.gap * 1000, at(it.point).to(tent)) } ?: ""))
     }
 
     private fun carry(eye: P3, look: P3, dt: Float) {
@@ -311,6 +318,8 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         /** Degrees from where the player looks within which the waiting tent counts as seen. */
         const val IN_VIEW = 26f
         /** How near the fingers must be, how far off the gaze may be (degrees), the ball the system's gaze must meet. */
+        /** How fast [wide] forgets, metres a second. */
+        const val NARROWS = 0.01f
         const val HAND = 0.12f; const val LOOK = 9f; const val BALL = 0.09f
         /** An open palm: how far from the tent it may be (metres) and for how long (seconds) until it takes it; how near one must be for the tent to come down to it. */
         const val PALM = 0.12f; const val TAKES = 0.3f; const val LEAN = 0.35f
@@ -396,7 +405,7 @@ internal object Camps {
     private const val NOT = 100f
     /** [stand] for another expedition's mountain: a cloud and a wall take the height that one wants, a real top stays. */
     fun fit(stand: Stand, eye: P3, level: Level?): Stand = if (stand.on == Base.Top) stand else Stand(P3(stand.foot.x, eye.y - under(level), stand.foot.z), stand.yaw, stand.on)
-    const val SEEN = 0.15f; const val DEEPEST = 0.75f
+    const val SEEN = 0.08f; const val DEEPEST = 0.72f
 
     /** The foot under the eye: best, lowest a suggestion goes, lowest where the hand itself has been, highest. */
     const val IDEAL = 0.45f; const val LOW = 0.80f; const val LOW_HAND = 0.95f; const val HIGH = 0.25f
@@ -418,8 +427,8 @@ internal object Camps {
     /** How far a wall camp's rock reaches below its foot. */
     const val HANGS = 0.26f
     private const val WALL = 0.45f; private const val CLOUD = 3f
-    /** How far a let-go tent looks for a surface: down, up; and one that is only looked at for a wall, whose rock it goes to. */
-    const val DOWN = 0.40f; const val UP = 0.12f; const val TO_WALL = 0.30f
+    /** How far over the tent a surface may be that still takes it (down there is no end but the arm's: LOW); and one that is only looked at for a wall, whose rock it goes to. */
+    const val UP = 0.12f; const val TO_WALL = 0.30f
     private val SHIFTS = floatArrayOf(0f, -0.10f, 0.10f)
 
     /**
@@ -477,6 +486,10 @@ internal object Camps {
         return Tabletop(top.rim, below)
     }
     private const val SAME_TOP = 0.04f
+    /** Further than [HOP] for a top alone: ahead of a hand that is not over it yet, and all round for one that has just left it. */
+    private const val LEAVES = 0.30f
+    private fun ring(from: Int, to: Int) = FloatArray((to - from + 1) * 4) { val n = it / 2; val a = (from + n % (to - from + 1)) * (PI / 4).toFloat(); val k = if (n < to - from + 1) 0.22f else LEAVES; if (it % 2 == 0) sin(a) * k else cos(a) * k }
+    private val AHEAD = ring(-1, 1); private val AROUND = ring(-3, 4)
 
     private fun clear(g: Ground, p: Pick): Pick? {
         val s = p.stand; val c = crowd(g, s.foot.x, s.foot.y, s.foot.z, s.yaw)
@@ -502,9 +515,32 @@ internal object Camps {
         return Pick(Stand(foot, atan2(f.nx, f.nz), Base.Wall), WALL + distance(d), "%.2f under the eye, %.2f away, a wall %.1f m wide".format(eye.y - y, d, f.width))
     }
 
+    /**
+     * How much higher a cloud here must stand to be [CLEAR] over every real thing below and in its room, metres; 0: it is. A thin top fills next to
+     * nothing of the room, so [Ground.filled] does not find it. A few specks of a scan are not a thing.
+     */
+    private fun lift(g: Ground, x: Float, y: Float, z: Float, yaw: Float): Float {
+        val c = cos(yaw); val s = sin(yaw); var most = -9f; var n = 0
+        for (i in -6..6) for (j in -4..4) { val a = i * 0.067f; val b = j * 0.05f; var hit = -9f
+            g.eachLevel(x + c * a + s * b, z - s * a + c * b) { h -> if (h > y - CLEAR && h < y + TALL && h > hit) hit = h }
+            if (hit > -9f) { n++; most = max(most, hit) } }
+        return if (n <= SPECKS) 0f else most + CLEAR - y
+    }
+    /** Between a real surface and a cloud over it; how high a mountain's room is; samples of 117 that are still nothing. */
+    const val CLEAR = 0.15f; private const val TALL = 0.54f; private const val SPECKS = 2
+    /** How far a cloud goes up for that, with a hand there and without. */
+    private const val LIFTS = 0.10f
+
     private fun cloud(g: Ground?, eye: P3, x: Float, z: Float, y: Float, more: Float, yaw: Float = facing(eye, x, z)): Pick {
         val c = if (g == null) 0f else g.filled(x, y, z, yaw, -0.36f, 0.36f, -0.06f, 0.54f, -0.2f, 0.25f)
         return Pick(Stand(P3(x, y, z), yaw, Base.Cloud), CLOUD + more + 4f * c, "%.2f under the eye, %.0f%% taken".format(eye.y - y, c * 100))
+    }
+
+    /** A cloud nobody holds: over what is there if it can be, up to [HIGH] under the eye; dear where it cannot. */
+    private fun free(g: Ground?, eye: P3, x: Float, z: Float, y: Float, more: Float): Pick {
+        var h = y; var tries = 0
+        while (g != null && tries++ < 4) { val up = lift(g, x, h, z, facing(eye, x, z)); if (up <= 0f) break; if (h + up > eye.y - HIGH) return cloud(g, eye, x, z, y, more + 20f); h += up + 0.001f }
+        return cloud(g, eye, x, z, h, more + (h - y) * 4f)
     }
 
     /** The best place for a player with the eye at [eye] facing [yaw]; [g] null: nothing real is known. */
@@ -537,7 +573,7 @@ internal object Camps {
         var best: Pick? = null
         for (i in 0..9) for (d in floatArrayOf(WELL, 0.62f, 0.85f)) {
             val k = if (i % 2 == 0) i / 2 else -(i + 1) / 2
-            val a = yaw + k * 0.25f; val p = cloud(g, eye, eye.x - sin(a) * d, eye.z - cos(a) * d, eye.y - under, abs(k) * 0.12f + distance(d))
+            val a = yaw + k * 0.25f; val p = free(g, eye, eye.x - sin(a) * d, eye.z - cos(a) * d, eye.y - under, abs(k) * 0.12f + distance(d))
             if (best == null || p.cost < best.cost - 1e-4f) best = p
         }
         return best!!
@@ -554,7 +590,7 @@ internal object Camps {
         if (g != null) onTop(g, eye, tent, reached, was, asks)?.let { return keep(it, was) }
         val wall = if (g != null) atWall(g, eye, tent, reached, asks) else null; val air = if (wall == null || reached) inAir(g, eye, tent, reached, was, asks) else null
         // A wall is better than a cloud, but not worth more of a hop than 5 cm when a cloud finds room right there.
-        return (if (wall == null || air != null && air.cost - CLOUD < (hypot(mark(asks, wall.stand), tent) - 0.05f) * FAR_HOP - (if (was?.on == Base.Wall) 0.15f else 0f)) air else wall)?.let { keep(it, was) }
+        return (if (wall == null || air != null && air.cost - CLOUD < (hypot(mark(asks, wall.stand), tent) - 0.05f) * FAR_HOP - (if (was?.on == Base.Wall) KEEPS else if (was?.on == Base.Cloud) -KEEPS else 0f)) air else wall)?.let { keep(it, was) }
     }
 
     /** The height of a cloud's or a wall's foot under the eye for a hand that holds the tent [tent]. */
@@ -563,22 +599,30 @@ internal object Camps {
     private fun stay(was: Stand?, on: Base, x: Float, y: Float, z: Float, yaw: Float) =
         if (was != null && was.on == on && abs(was.foot.y - y) < 0.05f && hypot(was.foot.x - x, was.foot.z - z) < 0.04f && abs(sin((was.yaw - yaw) / 2)) < 0.04f) 0.06f else 0f
 
+    /** Under the tent, however high it is held; else ahead of it; and a top it was over just now is left only by [LEAVES]. */
     private fun onTop(g: Ground, eye: P3, tent: P3, reached: Boolean, was: Stand?, asks: Asks): Pick? {
-        val mean = FloatArray(1); val found = ArrayList<Pick>(); val w = Way()
-        for (i in 0 until HOPS.size / 2) for (turn in TURNS) {
-            val ax = HOPS[i * 2]; val az = HOPS[i * 2 + 1]; if (!w.of(asks, eye, tent.x + ax, tent.z + az, turn)) continue
+        val on = was?.takeIf { it.on == Base.Top }
+        onTop(g, eye, tent, reached, was, asks, HOPS, 0f, on)?.let { return it }
+        return onTop(g, eye, tent, reached, was, asks, if (on != null) AROUND else AHEAD, atan2(tent.x - eye.x, tent.z - eye.z), on)
+    }
+
+    /** [hops]: pairs, to the side and on, from the tent; turned by [way]. [on]: the top it was offered on until now. */
+    private fun onTop(g: Ground, eye: P3, tent: P3, reached: Boolean, was: Stand?, asks: Asks, hops: FloatArray, way: Float, on: Stand?): Pick? {
+        val mean = FloatArray(1); val found = ArrayList<Pick>(); val w = Way(); val sw = sin(way); val cw = cos(way)
+        for (i in 0 until hops.size / 2) for (turn in TURNS) {
+            val ax = cw * hops[i * 2] + sw * hops[i * 2 + 1]; val az = cw * hops[i * 2 + 1] - sw * hops[i * 2]; if (!w.of(asks, eye, tent.x + ax, tent.z + az, turn)) continue
             if (w.d < NEAR - 0.02f && fit(asks, w.d, turn, asks.under) > NOT) continue
             g.eachLevel(w.x, w.z) { y ->
                 val drop = tent.y - y
                 // Cheap first: only what could still be the best is looked at closely below.
-                if (drop < DOWN && drop > -UP && eye.y - y in HIGH..(if (reached && drop < 0.25f) LOW_HAND else LOW))
+                if (drop > -UP && eye.y - y in HIGH..(if (reached && (drop < 0.25f || on != null && abs(on.foot.y - y) < SAME_TOP)) LOW_HAND else LOW))
                     found += Pick(Stand(P3(w.x, y, w.z), w.yaw, Base.Top), hypot(ax, az) * TOP_HOP + abs(drop) * 0.3f + fit(asks, w.d, turn, eye.y - y).let { if (it > NOT) it - NOT else it } - stay(was, Base.Top, w.x, y, w.z, w.yaw), "")
             }
         }
         found.sortBy { it.cost }
         var best: Pick? = null; var tried = 0
         for (p in found) {
-            if (++tried > 90 || (best != null && p.cost > best.cost)) break
+            if (++tried > (if (hops === HOPS) 90 else 40) || (best != null && p.cost > best.cost)) break
             val f = p.stand.foot; val t = top(g, eye, f.x, f.z, f.y, p.stand.yaw, LOW_HAND, mean, asks.under) ?: continue
             val c = clear(g, t) ?: continue; val m = mark(asks, t.stand)
             val cost = p.cost + 0.25f * (c.cost - t.bare * 0.6f) + 0.8f * t.bare + (if (g.level(m.x, m.z, t.stand.foot.y, SAME_TOP).isNaN()) 0.25f else 0f)
@@ -615,16 +659,22 @@ internal object Camps {
                 if (!w.of(asks, eye, eye.x + dx * (d + more), eye.z + dz * (d + more), turn)) continue
                 val c = abs(more) * FAR_HOP + fit(asks, w.d, turn, under) - stay(was, Base.Cloud, w.x, eye.y - under, w.z, w.yaw)
                 if (c > NOT / 2 || (best != null && c > best.cost - CLOUD)) continue
-                val p = cloud(g, eye, w.x, w.z, eye.y - under, c, w.yaw); if (reached && p.cost - CLOUD - c > 4f * THROUGH) continue; if (best == null || p.cost < best.cost) best = p
+                var y = eye.y - under
+                if (g != null) { val up = lift(g, w.x, y, w.z, w.yaw); if (up > 0f) { if (up > LIFTS || lift(g, w.x, y + up + 0.001f, w.z, w.yaw) > 0f) continue; y += up + 0.001f } }
+                val more1 = c + (y - eye.y + under) * 4f; val p = cloud(g, eye, w.x, w.z, y, more1, w.yaw); if (reached && p.cost - CLOUD - more1 > 4f * THROUGH) continue; if (best == null || p.cost < best.cost) best = p
             }
         }
         if (best != null || reached) return best
-        val far = min(d, WELL).coerceAtLeast(NEAR); return cloud(g, eye, eye.x + dx * far, eye.z + dz * far, eye.y - under, 1f)
+        val far = min(d, WELL).coerceAtLeast(NEAR); val p = free(g, eye, eye.x + dx * far, eye.z + dz * far, eye.y - under, 1f)
+        // Only looked at, and full of things right there: wherever there is room.
+        return if (p.cost - CLOUD < 20f) p else suggest(g, eye, atan2(-dx, -dz), asks)
     }
     /** A cloud with more than this of its room taken stands in a table or a cupboard: not offered to a hand. */
     private const val THROUGH = 0.10f
     /** What a metre of hop costs: 5 cm as much as a turn of 30 degrees. */
     private const val FAR_HOP = 8f
+    /** How much better a wall must be than the cloud offered until now, or a cloud than the wall: 4 cm of hop. */
+    private const val KEEPS = 0.32f
     /** On a real top a little more: rather some of it over an edge, the snow spills over that, than elsewhere on the table. */
     private const val TOP_HOP = 10f
 

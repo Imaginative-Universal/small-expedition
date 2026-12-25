@@ -125,7 +125,7 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         }
         if (lone > 0.01f) ring(pen, tent.x, low - RING_UNDER * (1f + open), tent.z, k)
         cloud(k)
-        pen.shade = true; lines.send()
+        pen.shade = true; lines.go()
     }
 
     /** How far the cloud under them has gone, for they ride on the player's palm, 0..1; how firm the outline is under it. */
@@ -159,7 +159,7 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         if (turn && gone < 10) return false
         lines.begin(); val pen = lines.pen; pen.reset(); pen.eye(ctx.eye); pen.shade = false
         if (on != Base.Cloud && left < 0.7f) foot(pen, 1f, on == Base.Wall)
-        height(pen, 1f); pen.shade = true; lines.send()
+        height(pen, 1f); pen.shade = true; lines.go()
         // The mountain's own cloud spreads over this one, which sinks into it.
         if (on == Base.Cloud) { val q = 1f - smooth((left - 0.45f) / 0.45f); if (q > 0.02f) bank.grow(x, y, z, 0.97f, q, yawQuat(yaw)) else bank.hide() }
         return left > GONE
@@ -244,7 +244,7 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         lines.begin(); val pen = lines.pen; pen.reset(); pen.eye(ctx.eye); pen.shade = false
         if (size > 0.01f) { if (on != Base.Cloud) foot(pen, k, on == Base.Wall); height(pen, k) }
         scraps.draw(pen, ctx.eye, dt, 0.10f * c * gust, -0.10f * n * gust, k); cloud(k)
-        pen.shade = true; lines.send()
+        pen.shade = true; lines.go()
     }
     private var puffed = 0f; private var swelled = 0f
     /** The snow over the mountain to come; [k] 1 .. 0 as the rock takes its place. Out of a wall nothing comes from below. */

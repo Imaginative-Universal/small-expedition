@@ -9,6 +9,7 @@
 #   BUILD=<folder with app and kit>: the classes from there instead of the last Gradle build's.
 #   EACH=<file>: one line for every person, to compare two runs with diff.
 #   LEVELS=1 bash tools/studio/first-rope.sh   before a commit (about a minute)      ROPES=100 LEVELS="1 2"   fewer      STORY="1 Fingers 17 near"   one, line by line
+#   WHAT=Outcrop: how often a room has a place for an outcrop (no part of the game)
 #   WHAT=PalmStart: the people at the start instead (tools/studio/palm-start.sh)
 set -u; export MSYS2_ARG_CONV_EXCL='*'
 cd "$(dirname "$0")/../.."
@@ -37,7 +38,7 @@ D=${BUILD:-$D}
 [ -n "${BUILD:-}" ] || touch $D; B="$D/app;$D/kit"
 L="$(ls $W/lib/*.jar | tr '\n' ';')$CO;$(cygpath -m ~/AppData/Local/Android/Sdk/platforms/android-35/android.jar);$K/kotlin-stdlib.jar;$K/kotlinx-coroutines-core-jvm.jar;$JU;$HA"
 S=app/src/main/java/com/jamesashley/expedition; P=app/src/pc/java; KP=kit/src/main/java/com/jamesashley/expedition/kit
-SRC=($KP/platform/{Hands,SystemPinch,TipLesson}.kt $KP/PickTargets.kt ${SIM:-$S/sim} $S/play/Grabber.kt $S/play/CampPlacer.kt $P/stubs $P/com/jamesashley/expedition/play/{FirstRope,FirstRopeTest,PalmStart}.kt)
+SRC=($KP/platform/{Hands,SystemPinch,TipLesson}.kt $KP/PickTargets.kt ${SIM:-$S/sim} $S/play/Grabber.kt $S/play/CampPlacer.kt $P/stubs $P/com/jamesashley/expedition/play/{FirstRope,FirstRopeTest,PalmStart,Outcrop}.kt)
 # Compiled once, and not again while neither these files nor the build has changed (one after the other: palm-start.sh, the same commit once more).
 key() { { echo "$D"; stat -c %Y $D/app/com/jamesashley/expedition/App.class; find "${SRC[@]}" -name '*.kt' | sort | xargs cat; } | sha1sum | cut -c1-16; }
 X=$W/classes-$(key)
@@ -50,9 +51,9 @@ if [ ! -s $X/whole ]; then
 else C=$X; touch $X; fi
 # core.jar names a class only the headset has; nothing here calls it, so the check for it is off. The code is JUnit's own, not that of a pipe.
 play() { $J -Xmx768m -XX:+UnlockDiagnosticVMOptions -XX:-BytecodeVerificationRemote -cp "$C;$B;$L" org.junit.runner.JUnitCore com.jamesashley.expedition.play.$WHAT; }
-if [ -n "${STORY:-}" ]; then play 2>&1 | grep -vE "^\s+at (org.junit|java.base|jdk.internal)"; exit ${PIPESTATUS[0]}; fi
+if [ -n "${STORY:-}" ] || [ $WHAT = Outcrop ]; then play 2>&1 | grep -vE "^\s+at (org.junit|java.base|jdk.internal)"; exit ${PIPESTATUS[0]}; fi
 PARTS=()
-if [ $WHAT = PalmStart ]; then for k in ${KINDS:-Newcomer Tremor Both Lost Turned Closed Idle Pinch Moved Table Wall PinchTable}; do PARTS+=("$k"); done
+if [ $WHAT = PalmStart ]; then for k in ${KINDS:-Newcomer Tremor Both Lost Turned Closed Idle Pinch Moved Table Wall PinchTable Bed Room}; do PARTS+=("$k"); done
 else for l in ${LEVELS:-1 2 3 4 5 6 7 8}; do for n in $([ $l = 1 ] && echo near far || echo far); do for w in Fingers System Both Lap; do PARTS+=("$l $n $w"); done; done; done; fi
 one() { local f=$RUN/$1; PART="${PARTS[$1]}" EACH=${EACH:+$f.each} play > $f.txt 2>&1; echo $? > $f.code; }
 echo "compiled after $((SECONDS - T0)) s" >&2
@@ -60,7 +61,7 @@ for i in "${!PARTS[@]}"; do while [ "$(jobs -rp | wc -l)" -ge 4 ]; do wait -n; d
 # One table, one verdict: a part without its row, without JUnit's OK or with another code than 0 fails the whole.
 bad=0; R=$RUN/result.txt
 { [ $WHAT = PalmStart ] || printf '%s\n' "| Expedition, way | People | First pinch takes the rope | Tied at the first attempt | Within two attempts | Within two attempts and 12 s | Median s | 95th s | Never |" "|---|---|---|---|---|---|---|---|---|"
-  for i in "${!PARTS[@]}"; do sed 's/^\.\([|A-Z]\)/\1/' $RUN/$i.txt | grep -E "^\| [0-9]|^[A-Z][A-Za-z]+, [0-9]+ people|^  (all|expedition [0-9]|nothing offered[a-z ]*): "; done
+  for i in "${!PARTS[@]}"; do sed 's/^\.\([|A-Z]\)/\1/' $RUN/$i.txt | grep -E "^\| [0-9]|^[A-Z][A-Za-z]+, [0-9]+ people|^  (all|clouds in or[a-z0-9 ,]*|expedition [0-9]|nothing offered[a-z ]*): "; done
   for q in ", first attempts lost:" ": tent at" ", not wanted," ", within two attempts" "^seeds "; do echo; for i in "${!PARTS[@]}"; do grep -E -- "$q" $RUN/$i.txt; done; done; echo
 } > $R
 for i in "${!PARTS[@]}"; do

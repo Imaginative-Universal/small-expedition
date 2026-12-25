@@ -70,6 +70,24 @@ class CastTest {
         assertTrue("${least * 1000} mm apart", least < 0.004f)
     }
 
+    /** Up to the rim on a steep rope, the last one on it, and off it: the start of [Deed.Rim]. */
+    private fun atTheRim(): Triple<Cast, Man, Man> {
+        val up = Man(1, ClimberState.Walk, P3(0f, -0.012f, -0.014f)).apply { rope = 3; slope = 0.8f }; val top = Man(0, at = P3(0f, 0f, 0.012f)); val c = Cast(Kit.rigs); val r = Fake(listOf(top, up)); c.run(r, 0.3f)
+        up.state = ClimberState.Wait; up.rope = -1; up.slope = 0f; up.at = P3(0f, 0f, 0.002f); c.run(r, 0.5f); return Triple(c, top, up)
+    }
+    private fun together(c: Cast): Float { val a = FloatArray(6); val b = FloatArray(6); for (k in 0..1) { c.figures[0].mitten(k == 1, a, k * 3); c.figures[1].mitten(k == 1, b, k * 3) }; var l = 1f; for (i in 0..1) for (j in 0..1) l = minOf(l, P3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]).to(P3(b[j * 3], b[j * 3 + 1], b[j * 3 + 2]))); return l }
+
+    @Test fun step_lastOneOverTheRim_hangsByAMittenAndIsPulledUp() {
+        val (c, top, up) = atTheRim(); assertEquals(Deed.Rim, c.figures[0].deed); assertEquals(Deed.Rim, c.figures[1].deed)
+        assertTrue("hangs ${c.figures[1].y * 1000} mm", c.figures[1].y < -0.030f); assertTrue("${together(c) * 1000} mm apart", together(c) < 0.010f)
+        c.run(Fake(listOf(top, up)), 1.3f); assertEquals("up again", 0f, c.figures[1].y, 0.001f); c.run(Fake(listOf(top, up)), 1.5f); assertNotEquals(Deed.Rim, c.figures[0].deed); assertNotEquals(Deed.Rim, c.figures[1].deed)
+    }
+
+    @Test fun step_wantedInTheMiddleOfThePull_endsInThatFrame() {
+        for (who in 0..1) { val (c, top, up) = atTheRim(); val m = if (who == 0) top else up; m.state = ClimberState.Walk; m.rope = 5; val r = Fake(listOf(top, up)); c.run(r, 0.02f); assertNotEquals("$who", Deed.Rim, c.figures[who].deed)
+            c.run(r, 1.0f); assertEquals("$who: the other is not left hanging", 0f, c.figures[1].y, 0.002f) }
+    }
+
     @Test fun step_downhillOrLevel_noHand() { val on = Man(1, ClimberState.Walk, P3(0f, 0.01f, -0.014f)).apply { rope = 3; slope = -0.8f }; val c = Cast(Kit.rigs); c.run(Fake(listOf(Man(0), on)), 0.5f); assertNull(c.figures[0].help) }
 
     @Test fun step_climberGone_shrinksAway() {

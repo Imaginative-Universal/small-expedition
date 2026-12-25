@@ -81,7 +81,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
         val up = smooth(t / 1.6f)
         sun.put(TitleHill.SUN_X * 0.001f * k, y + (0.055f + (TitleHill.SUN_Y * 0.001f - 0.055f) * up) * k, -AHEAD - 0.045f, 0.62f * k)
         val fx = (TitleHill.TOP_X + 4f) * 0.001f * k; val fy = y + TitleHill.TOP_Y * 0.001f * k; pole.put(fx, fy, -AHEAD, FLAG * k)
-        cloth.begin(); val pen = cloth.pen; pen.eye(ctx.eye); pen.frame(fx, fy, -AHEAD, 0f, 1f, 0.001f * FLAG * k); PeakLive.flag(pen, 1f, 1f, 0.12f, t, 0); pen.reset(); cloth.send()
+        cloth.begin(); val pen = cloth.pen; pen.eye(ctx.eye); pen.frame(fx, fy, -AHEAD, 0f, 1f, 0.001f * FLAG * k); PeakLive.flag(pen, 1f, 1f, 0.12f, t, 0); pen.reset(); cloth.go()
 
         val all = party ?: return; val d = draw ?: return
         since += dt; d.begin(ctx.eye); rope.put(0f, y, -AHEAD, k)

@@ -82,7 +82,7 @@ class Grabber(private val ctx: SceneContext) {
             if (k == main) resting = false
             val at = P3(p.point.x, p.point.y, p.point.z)
             // While the other hand pulls nothing lights, so then the distance says it.
-            val near = atSomething(to, k, at) || down[1 - k] && afar[1 - k] && (to as? Run)?.anchors?.any { it.at.to(at) <= REACH } == true
+            val near = atSomething(to, k, at) || nearer(to, k) || down[1 - k] && afar[1 - k] && (to as? Run)?.anchors?.any { it.at.to(at) <= REACH } == true
             // From the lap it is the eyes that are at the thing.
             if (near || !down[1 - k] && (to as? Run)?.hover?.hand == k) ctx.atThing[k] = true
             if (p.closed) {
@@ -205,9 +205,18 @@ class Grabber(private val ctx: SceneContext) {
      */
     private fun resting(to: Hands, k: Int): Boolean {
         if (down[1 - k] && !afar[1 - k]) return true
-        val o = now[1 - k]?.point ?: return false; val run = to as? Run ?: return false
-        val q = P3(o.x, o.y, o.z); return run.anchors.any { it.at.to(q) <= REACH }
+        return off(to, 1 - k) <= REACH
     }
+    /** How far the fingers of hand [k] are from the nearest ledge. */
+    private fun off(to: Hands, k: Int): Float {
+        val o = now[k]?.point ?: return 99f; val run = to as? Run ?: return 99f; val q = P3(o.x, o.y, o.z); var m = 99f
+        for (a in run.anchors) { val d = a.at.to(q); if (d < m) m = d }; return m
+    }
+    /**
+     * At a ledge, and nearer than the other hand is to one. What lights up belongs to one hand only, and that may be the one in the lap: the camp is
+     * low, so a fist that rests there can be in its reach, and the hand that pinches at the ring was taken for the one at rest.
+     */
+    private fun nearer(to: Hands, k: Int): Boolean { val d = off(to, k); return d <= REACH && d < off(to, 1 - k) }
 
     /** The fingers are at something of the mountain: that wins over a panel the eyes happen to cross behind it. */
     private fun atSomething(to: Hands, k: Int, at: P3): Boolean {
@@ -248,7 +257,7 @@ class Grabber(private val ctx: SceneContext) {
             if (run.result != null || run.pull != null || run.ropes.any { !it.fixed }) return null
             val a = run.coilOn.at; val d = P3(eye.x - a.x, 0f, eye.z - a.z); return a + P3(0f, END_UP, 0f) + (if (d.len() < 1e-3f) P3.ZERO else d.unit() * END_NEAR)
         }
-        const val END_UP = 0.05f; const val END_NEAR = 0.03f
+        const val END_UP = 0.072f; const val END_NEAR = 0.03f
         private const val PAUSED = 0.15f; /** A hand that took from afar and has moved less than this since has not begun to pull, metres. */ private const val STAYED = 0.08f; private val REACH = com.jamesashley.expedition.sim.Tuning().handZone
         const val CLIMBER = 0; const val ANCHOR = 1; const val ROPE = 2; const val BASKET = 3; const val AROUND = 4
         private val WHOLE = Mark(AROUND, 0); private val BELOW = Mark(AROUND, 1)

@@ -51,7 +51,7 @@ class Between(private val ctx: SceneContext) {
         camp?.let { v -> if (!rising) v.stay(dt) else if (v.leave(dt)) { v.dispose(); camp = null } }
         val s = solids ?: return; if (meshes.gone) return
         val at = stand
-        if (at == null) { if (sent < SENDS) { sent++; s.begin(); s.send() }; return }
+        if (at == null) { if (sent < SENDS) { sent++; s.begin(); s.go() }; return }
         t += dt; if (t > LONGEST) going = true
         size = (size + if (going) -dt / OUT else dt / IN).coerceIn(0f, 1f)
         if (going && size <= 0f) { stand = null; sent = 0; return }
@@ -63,7 +63,7 @@ class Between(private val ctx: SceneContext) {
         whirl(pen, at, y, k)
         // The flag, as tall as a planted one on a summit and a half more.
         pen.frame(at.foot.x, y + 0.026f, at.foot.z, sin(at.yaw), cos(at.yaw), 0.0015f * k); pen.paint(Paint.INK); pen.tube(0f, -8f, 0f, 0f, 80f, 0f, 1.3f, 1.1f, 5, 2); PeakLive.flag(pen, 1f, 1f, 0.35f, t, 0)
-        pen.shade = true; pen.reset(); s.send()
+        pen.shade = true; pen.reset(); s.go()
     }
     /** Flakes climb round the place where the mountain was: wide at the foot, narrow where the summit stood. */
     private fun whirl(pen: Pen, at: Stand, y: Float, k: Float) {

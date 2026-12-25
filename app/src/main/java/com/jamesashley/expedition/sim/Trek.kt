@@ -53,19 +53,20 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     private val face = Face(tu); private var raw = P3(0f, 0f, -1f)
     override fun meant(look: P3): P3 { raw = look; return if (byEyes) look else face.meant(look) }
     override fun aimed(at: P3) { if (!byEyes) face.takes(eye, raw, at) }
-    override fun aimedTo(at: P3) { misses = -1; if (!byEyes) face.ties(eye, raw, at) }
+    override fun aimedTo(at: P3) { misses = if (byEyes) 0 else -1; if (!byEyes) face.ties(eye, raw, at) }
     /** Pinches at nothing since the last rope by the look: each lets a face reach further, so that nobody is shut out for good. */
     private var misses = 0
     override fun missed() { if (!byEyes && misses < 4) misses++ }
     override fun aimedNo() { face.ends(); missed() }
+    private fun wasting(): Boolean { for (r in w.cords) if (r.waste) return true; return false }
     /**
      * What a face most likely means: where they stand, since that is where the next rope begins; with them on the carved hand, where
-     * it is to bring them. Until a rope has shown how the face is off; and on a palm's level always, but not in a gust, when a rope is meant.
+     * it is to bring them. Most until a rope has shown how the face is off; and never while a rope may be meant, in a gust or to be taken back.
      */
     override fun favour(a: Ledge): Float {
         if (byEyes) return 0f
-        val rides = carry.on && carry.loaded; val it = if (rides) todo?.second ?: w.goal else gather
-        return if (a !== it) 0f else if (!face.taught) FAVOUR else if (carry.on && (rides || byHand) && weather.stage == GustStage.None) FAVOUR / 2 else 0f
+        val rides = carry.on && carry.loaded; val it = if (rides) todo?.second ?: w.goal else todo?.first ?: gather
+        return if (a !== it) 0f else if (!face.taught) FAVOUR else if (rides || todo != null && (weather.stage == GustStage.None || !party.anyOut) && !wasting()) FAVOUR / 2 + misses.coerceAtLeast(0) else 0f
     }
     override val wide get() = if (byEyes) tu.gazeWide else tu.gazeFace + misses * WIDER
     override val close get() = if (byEyes) tu.gazeTight else wide / 2
@@ -124,7 +125,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
 
     /** Leg [n] begins: its goal, its way and its coil. What was left on the last coil is gone; older ropes stay for good. */
     private fun show(n: Int) {
-        leg = n; val g = ledges.getValue(now.goal)
+        leg = n; fails = 0; val g = ledges.getValue(now.goal)
         if (n > 0) { w.serial++; for (r in w.cords) r.fixed = true }
         w.flags[n + 1] = g; w.ways[n + 1] = now.way.map { ledges.getValue(it) }; w.aim = g
         w.coil = now.coil; w.coilOn = start; w.age++
@@ -242,7 +243,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         for (r in w.cords) if (r.coil != w.serial && !r.leaving && !needed(r)) { r.leaving = true; r.recoil = true; w.age++ }
         val next = todo; var short = if (through || next == null || byHand) 0f else Hang.length(next.first.at, next.second.at, tu) - coming
         for (r in w.cords) if (r.coil == w.serial && !r.fixed && !r.leaving) {
-            val was = r.waste; r.waste = short > Outlook.SLACK && !needed(r); if (r.waste) short -= r.length else r.wasted = 0f
+            val was = r.waste; r.waste = short > Outlook.SLACK && !needed(r); if (r.waste) short -= r.length else { r.wasted = 0f; r.asked = false }
             if (r.waste && !was) w.events.add(Event.Wasted(r.at(0.5f), r.id))
         }
     }
@@ -373,7 +374,8 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
         // By hand the climb goes on for no rope at all; a rope to a peg that leads nowhere still gives the coil back when that is empty.
         else if (!through && helped && coming < tu.pegCost) for (r in w.cords) if (!r.fixed && !r.leaving && r.coil == w.serial && pegged(r) && r.to?.let { on(r, it, sight, coming + Outlook.SLACK) } == null) off.add(r)
         for (r in w.cords) {
-            val was = r.waste; r.waste = r in off; if (!r.waste) r.wasted = 0f
+            val was = r.waste; r.waste = r in off; if (!r.waste) { r.wasted = 0f; r.asked = false }
+            if (r.waste && !was) fails += 2
             if (r.waste && !was) w.events.add(Event.Wasted(r.at(0.5f), r.id))
         }
     }
@@ -386,9 +388,18 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
             if (!r.waste || r.leaving) continue
             r.wasted = minOf(1f, r.wasted + dt / (if (frost.on) tu.iceWaste else tu.wasteTime)); if (r.wasted < 1f || r.held || pulling != null || party.crossed(r)) continue
             if (beyond(r)) continue
-            r.leaving = true; r.recoil = true; w.age++
+            r.leaving = true; r.recoil = !r.asked; w.age++
         }
     }
+    /** Only a rope that pulses: a pinch takes it back, no pull is needed. With somebody out on it or beyond it, as soon as they are back. */
+    override fun asked(r: Cord) {
+        if (!r.waste || r.leaving || r.held) return
+        r.asked = true; r.wasted = 1f; if (!party.crossed(r) && !beyond(r)) { r.leaving = true; w.age++ }
+    }
+    override val counts get() = true
+    /** What was tried in this stretch and came to nothing: each brings the ghost hand sooner. */
+    private var fails = 0
+    override fun failed() { fails++ }
     /** Somebody is still walking back over [r]. */
     private fun beyond(r: Cord): Boolean {
         val far = r.to ?: return false; val near = r.other(far); if (!r.opens(far)) return false
@@ -432,7 +443,8 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     internal val pullNow get() = now.basket && !over && todo == null && hoist?.open == true
     /** On expedition 4, where the wind is new, its first gust meets one climber: the others wait on their ledges until it is over. */
     val lone get() = level.id == WINDY && weather.teaches
-    override val patience get() = if (groans) tu.iceIdle else if (home != null) tu.homeIdle else if (tied) tu.trekIdle else if (level.id == 1) tu.firstHint else tu.idleHint
+    override val patience get() = longest.let { if (fails == 0) it else minOf(it, max(tu.trekLeast, it - fails * tu.trekFail)) }
+    private val longest get() = if (groans) tu.iceIdle else if (home != null) tu.homeIdle else if (tied) tu.trekIdle else if (level.id == 1) tu.firstHint else tu.idleHint
 
     /** The player can do nothing more until they are over: the next rope is theirs that they still walk on. */
     internal val held get() = !through && !byHand && todo?.let { !can(it) } == true

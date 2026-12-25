@@ -116,7 +116,8 @@ private class Spoken(who: Int, word: Word, at: Int) : Sound {
     private val said = person.says[word.ordinal].split("|").map { Syllable(it) }
     override val label = "${word.name.lowercase()}_${person.name}"
     override val seconds = said.sumOf { it.len.toDouble() }.toFloat() + 0.03f
-    override val level = word.level
+    /** Ada's joy is the longest and fullest of them, and she is glad all day: as loud as the others then. */
+    override val level = word.level * (if (who == 0 && word == Word.JOY) 0.72f else 1f)
     override val peak = 0.6f
     override val gapMs = word.gapMs
     override val priority = word.priority

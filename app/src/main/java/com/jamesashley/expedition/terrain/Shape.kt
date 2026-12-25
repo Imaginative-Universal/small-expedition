@@ -111,9 +111,12 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     /** The highest place of the mountain, metres. */
     val summit get() = max(high, marks?.tips?.maxOf { it.y } ?: 0f)
     val beaks get() = marks?.beaks.orEmpty()
+    /** The tip of [crown]'s white horn, if there is one. */
+    private var white: P3? = null
     /** Whether thin rock is meant there: at a peak's tip and on a mark. */
     fun fine(x: Float, y: Float): Boolean {
         val p = level.peaks; for (i in p.indices) { val q = p[i].tip; if (y > q.y - 0.07f && abs(x - q.x) < 0.07f) return true }
+        val w = white; if (w != null && y > w.y - 0.09f && abs(x - w.x) < 0.05f) return true
         val m = marks?.tips ?: return false; for (i in m.indices) { val q = m[i]; if (y > q.y - 0.30f && abs(x - q.x) < 0.09f) return true }
         return false
     }
@@ -148,7 +151,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
     override var cellA = 0; override var cellB = 0
 
     init { if (like != null) {
-        shelves = like.shelves; marks = like.marks; body += like.body; arms += like.arms; air += like.air; open += like.open; ribs += like.ribs; tight += like.tight; under = like.under; roof = like.roof
+        shelves = like.shelves; marks = like.marks; white = like.white; body += like.body; arms += like.arms; air += like.air; open += like.open; ribs += like.ribs; tight += like.tight; under = like.under; roof = like.roof
         x0 = like.x0; x1 = like.x1; y1 = like.y1; z0 = like.z0; z1 = like.z1; big.like(like.big); small.like(like.small)
     } else {
         shelves = level.ledges.mapIndexed { i, l ->
@@ -173,11 +176,11 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             tight += k.block(); air += k.block()
         }
         val marks = mark?.let { Marks(level, guise, shelves) { p, room -> airy(p, room) } }; this.marks = marks
-        for (k in level.peaks) { val was = body.size; val top = roof; peak(if (k.tip.y > lid - 0.006f) P3(k.tip.x, lid - 0.006f, k.tip.z) else k.tip, k.footX, k.footZ, k.radius); if (marks != null && marks.replaces(k.tip)) { while (body.size > was) body.removeAt(body.size - 1); roof = top } }
+        for (k in level.peaks) { val was = body.size; val top = roof; peak(if (k.tip.y > lid - 0.006f) P3(k.tip.x, lid - (if (mark == Mark.Fall) 0.080f else 0.006f), k.tip.z) else k.tip, k.footX, k.footZ, k.radius); if (marks != null && marks.replaces(k.tip)) { while (body.size > was) body.removeAt(body.size - 1); roof = top } }
         if (marks != null) { body += marks.blocks; open += marks.voids; arms += marks.wedged; roof = max(roof, marks.tips.maxOf { it.y } + 0.02f) }
         // All the walls before any support, so that an arm finds the rock right behind its own ledge.
         for (s in shelves) wall(s)
-        if (mark == null) shelves.firstOrNull { it.c == goal(level) }?.let { crown(it) }
+        if (mark == null || mark == Mark.Fall) shelves.firstOrNull { it.c == goal(level) }?.let { crown(it) }
         // Each from numbers of its own: another arm for one ledge changes nothing at the others.
         val shared = rnd; for ((i, s) in shelves.withIndex()) { rnd = Random(level.seed * 7919L + 1000 + i); support(s) }; rnd = shared
         // Broken ridges tie every ledge's horn to the peak it leans on: one mountain, not a row of towers.
@@ -376,15 +379,23 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             if (best > 0.085f) break
         }
         h = best; side = at
+        // Where a white horn, a cap or a needle stands beside the flag, a second tip behind it only spoils the outline.
+        if (level.id > 0 && s.c == goal(level) && (mark == null || mark == Mark.Fall || mark == Mark.Towers || mark == Mark.Burst)) h = min(h, 0.030f)
         val tip = s.world(side, back, h); val far = max(tip.y * r(0.34f, 0.44f), 0.10f)
         horn(tip, s.world(side * 1.5f, back - far * 0.30f, -s.c.y), far, 7, 7, if (high) 1.5f else 1f, s.r, lx, if (mark == Mark.Fall && s.spec.ground == Ground.Ice) ICE else ROCK)
     }
 
-    /** The plain mountain's own peak: broad and white, right behind the goal, as high as the flag allows. A thin horn that low would not show. */
+    /** A white horn, on the plain mountain the picture of the game, on the frozen fall the rock beside the ice: beside the goal, where the flag's cloth does not fly, some 4 cm wide beside the cloth and as high as the flag allows. */
     private fun crown(s: Shelf) {
-        val c = Cut(); val n = 5; val turn = r(0f, 1f); val rad = 0.105f; val top = s.world(0.012f, -s.back - 0.075f, lid - s.c.y - 0.006f); val foot = top - P3(0f, 0.150f, 0f)
-        for (i in 0 until n) { val a = turn + (i + r(-0.2f, 0.2f)) * 2 * PI.toFloat() / n; val o = P3(cos(a), 0f, sin(a)); val q = foot + o * (rad * r(0.9f, 1.1f)); val side = P3(-o.z, 0f, o.x); var m = side.cross(top - q).unit(); if (m.y < 0f) m = m * -1f; c.through(m, q, 1.6f); c.through(o + P3(0f, 0.10f, 0f), q + o * 0.012f) }
-        c.plane(0f, 0f, -1f, BACK); body += c.block(0.5f)
+        val top = P3(s.c.x - way(level) * (if (mark == null) 0.100f else 0.080f), lid + (if (mark == null) 0.007f else -0.002f), s.c.z - (if (mark == null) 0.110f else 0.055f)); val own = Random(level.seed * 7919L + 77); fun r(a: Float, b: Float) = a + (b - a) * own.nextFloat()
+        for ((slim, drop) in if (mark == null) listOf(0.42f to 0.24f, 0.55f to 0.22f) else listOf(0.34f to 0.17f)) {
+            // The horn, and lower down a broader one about its foot.
+            // Its broadest face toward the player and the light, the next one in the shade.
+            val c = Cut(); val n = 5; val turn = 1.33f; val tip = if (slim < 0.5f) top else top - P3(-0.012f * way(level), 0.125f, 0.015f)
+            for (i in 0 until n) { val a = turn + (i + r(-0.1f, 0.1f)) * 2 * PI.toFloat() / n; val o = P3(cos(a), 0f, sin(a)); val k = slim * r(0.88f, 1.12f); c.through(o + P3(0f, k, 0f), tip, 1.8f); c.through(o + P3(0f, 0.10f, 0f), tip + P3(o.x * k * drop, -drop, o.z * k * drop)) }
+            c.plane(0f, 0f, -1f, BACK); body += c.block(0.4f)
+        }
+        roof = max(roof, top.y); white = top
     }
 
     /** Takes away what is over a ledge, what hides it, and what a rope from it would run into. */
@@ -555,6 +566,8 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         const val FLAG = 0.110f
         /** No rock stands higher than this: the flag at the last goal is the highest thing the player sees. */
         fun lid(level: Level) = goal(level).y + FLAG
+        /** Which way the cloth of the goal's flag flies in calm air: 1 right, -1 left (view/PeakLive.kt, EDGE). */
+        fun way(level: Level) = if (goal(level).x > 0.24f) -1f else 1f
         /** Where the last flag is planted. */
         fun goal(level: Level): P3 = level.legs.lastOrNull { it.flag }?.let { level.ledge(it.goal).at } ?: level.ledges.maxBy { it.at.y }.at }
 }

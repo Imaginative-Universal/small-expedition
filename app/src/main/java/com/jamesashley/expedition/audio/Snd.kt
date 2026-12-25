@@ -264,7 +264,7 @@ internal enum class Snd(
     CANVAS(0.45f, 0.26f, make = { noise(0f, 0.10f, 0.5f, 300f, 2400f) { x -> x * x }; noise(0.09f, 0.26f, 0.9f, 160f, 1700f) { x -> (1f - x) * (1f - x) * (1f - x) }; tone(0.09f, 118f, 0.8f, 0.06f, 0.004f) }),
 
     /** "Here! Here! Take it!" Ada, on Bram's shoulders, with the rope's end over her head: the one call of the first minute that nobody may miss. */
-    HERE(1.12f, 0.36f, gapMs = 2000, priority = 5, wobble = 0.02f, make = { utter(FOLK[0], "i 7 12 .15|_ 0 0 .07|i 7 12 .15|_ 0 0 .08|e-a 9 16 .22|a-i 16 12 .34".split("|").map { Syllable(it) }) }),
+    HERE(1.12f, 0.31f, gapMs = 2000, priority = 5, wobble = 0.02f, make = { utter(FOLK[0], "i 7 12 .15|_ 0 0 .07|i 7 12 .15|_ 0 0 .08|e-a 9 16 .22|a-i 16 12 .34".split("|").map { Syllable(it) }) }),
 
     // 7: Fitz and the lantern.
     /** It goes over, and round, and round, and lies. */
