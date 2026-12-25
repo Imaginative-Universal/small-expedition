@@ -26,6 +26,13 @@ class TourTest {
     @Test fun test_whoever_looks_about_is_done_soon() { val (t, up) = play { s -> 0.5f * s }
         assertTrue(t.found >= 2); assertEquals(Tour.End.Found, t.end); assertTrue("${t.time} s", t.time in Across.TOUR_SOONEST..14f); assertTrue("flags wait for the floor", up.first() >= Across.TOUR_FLOOR); assertEquals("${t.found} places to climb.", t.line) }
     @Test fun test_whoever_does_nothing_waits_twenty_seconds_and_no_longer() { val (t, _) = play { 0f }; assertEquals(Tour.End.Time, t.end); assertEquals(20f, t.time, 0.1f) }
+    @Test fun look_everyFlagSeenWithoutTurningTheHead_endsSoonAfterTheLast() {
+        val s = com.jamesashley.expedition.kit.platform.Soup(); fun p(x: Float, z: Float): com.pico.spatial.core.math.Vector3 { return com.pico.spatial.core.math.Vector3(x, 0f, z) }
+        s.quad(p(-3f, -3f), p(3f, -3f), p(3f, 3f), p(-3f, 3f)); s.box(-0.85f, 0f, -1.7f, 0.5f, 0.75f, 0.35f); s.box(0.85f, 0f, -1.7f, 0.5f, 0.7f, 0.35f)
+        val f = Flags(); f.take(Furniture(s.result(), emptyList(), eye)); assertEquals(2, f.all.size); val t = Tour(); var last = 0f; var time = 0f
+        while (!t.done && time < 30f) { time += dt; t.step(dt, eye, look(0.35f * sin(time)), f, false); if (t.risen != null) last = time }
+        assertTrue("${t.swept} degrees", t.swept < Across.TOUR_ROUND); assertEquals(Tour.End.Found, t.end); assertEquals(maxOf(Across.TOUR_SOONEST, last + 1.5f), t.time, 0.1f)
+    }
     @Test fun test_start_ends_it_at_once() { val (t, _) = play(start = 2f) { 0f }; assertEquals(Tour.End.Start, t.end); assertEquals(2f, t.time, 0.05f); assertEquals(Tour.LOOK, t.line) }
     @Test fun test_a_room_that_is_never_known_ends_too() { val (t, up) = play(known = 99f) { s -> s }; assertEquals(Tour.End.Nothing, t.end); assertTrue("${t.time} s", t.time < 9f); assertEquals(0, up.size) }
     /** An open hand or a pinch in the middle of it ends it at once, and every flag stands. */

@@ -340,7 +340,37 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         val act = if (leaving) null else Signs.act(q, (run.palm?.aboard ?: 0) > 0, ledge); due = if (act == null) 0f else due + dt
         // The rules draw it back while the player does the right thing.
         val need = q?.strength ?: 0f; val on = act != null && need > 0f && Signs.free(cast.aboard, due)
-        g.draw(if (on) act else null, q?.at ?: P3.ZERO, q?.to ?: q?.at ?: P3.ZERO, eye, dt, fade, need, 1f, edge, edgeTo)
+        val a = q?.at ?: P3.ZERO; val b = q?.to ?: a; val low = if (ledge) deep(a) else 0.004f; val lowTo = if (edgeTo != 0.01f) deep(b) else 0.004f
+        // Which way it comes is thought out while it is not seen, and anew before each round.
+        val other = act != null && differs(act, a, b)
+        if (on && rock != null && !thinking && (other || g.renews && t - askedT > 1f)) { if (other) thought = null; think(run, act!!, a, b, edge, edgeTo, low, lowTo) }
+        g.draw(if (on && (rock == null || thought != null && !differs(act!!, a, b))) act else null, a, b, eye, dt, fade, need, 1f, edge, edgeTo, thought, low, lowTo)
+    }
+    /** The triangles drawn of the mountain, in its own frame, for the way the hand of light comes ([Reach]); null: it asks nobody. */
+    var rock: FloatArray? = null
+    @Volatile private var thought: Reach.Plan? = null; @Volatile private var thinking = false
+    /** Milliseconds the last search took. */
+    @Volatile internal var took = 0f; private set
+    private var askedAct: Act? = null; private var askedAt = P3.ZERO; private var askedTo = P3.ZERO; private var askedT = -9f
+    private fun differs(act: Act, a: P3, b: P3) = act != askedAct || a.to(askedAt) > 0.03f || b.to(askedTo) > 0.03f
+    /** How far a ledge at [p] reaches down in the picture from its middle, metres. */
+    private fun deep(p: P3): Float { val x = eye.x - p.x; val y = eye.y - p.y; val z = eye.z - p.z; return LEDGE_DEEP * (y / sqrt(x * x + y * y + z * z).coerceAtLeast(0.05f)).coerceAtLeast(0f) + 0.004f }
+    private fun think(run: Run, act: Act, a: P3, b: P3, rim: Float, rimTo: Float, low: Float, lowTo: Float) {
+        val r = rock ?: return; askedAct = act; askedAt = a; askedTo = b; askedT = t; val e = P3(eye.x, eye.y, eye.z); val flat = act == Act.Carry || act == Act.Bring || act == Act.Fetch
+        val things = seen(run, a, b); val moves = act != Act.Hold && act != Act.Offer
+        fun find(): Reach.Plan { val from = System.nanoTime(); return Reach.plan(flat, moves, a, b, rim, low, rimTo, lowTo, BESIDE, if (act == Act.Pull) 0f else Guide.ARC, e, 1.15f, things, Reach.Front(r, stand.foot, stand.yaw, e)).also { took = (System.nanoTime() - from) / 1e6f } }
+        if (atOnce) { thought = find(); return }
+        thinking = true
+        Thread({ try { thought = find(); android.util.Log.i(com.jamesashley.expedition.kit.Kit.TAG, "guide hand: way found in %.0f ms".format(took)) } catch (x: Exception) { android.util.Log.w(com.jamesashley.expedition.kit.Kit.TAG, "guide hand: no way found ($x)") } finally { thinking = false } }, "guide hand's way").also { it.isDaemon = true; it.priority = Thread.MIN_PRIORITY }.start()
+    }
+    /** What the hand should not cover, as it stands now: faces, flags, the basket, and the ledges it goes to. */
+    private fun seen(run: Run, a: P3, b: P3): List<Reach.Thing> {
+        val l = ArrayList<Reach.Thing>(48); for (f in cast.figures) l += Reach.Thing(P3(f.x, f.y + 0.026f, f.z), 0.009f, Reach.FACE)
+        for (k in run.anchors) { val x = eye.x - k.at.x; val z = eye.z - k.at.z; val out = 1f / sqrt(x * x + z * z).coerceAtLeast(0.05f); val side = P3(z * out, 0f, -x * out); val n = flagOf(k)
+            if (n > 0) { val s = if (n == goal) GOAL else 1f; for (w in -1..1 step 2) l += Reach.Thing(k.at + side * (0.022f * s * w) + P3(0f, 0.064f * s, 0f), 0.014f * s, 1.5f) }
+            if (k.at.to(a) < 0.03f || k.at.to(b) < 0.03f) for (w in -1..1) l += Reach.Thing(k.at + side * (0.026f * w) + P3(0f, 0.003f, 0f), 0.006f, 2f) }
+        basket?.let { l += Reach.Thing(it.at + P3(0f, 0.02f, 0f), 0.022f, 4f) }
+        return l
     }
     /** How far the ledge of [a] reaches from its middle along the way [q] goes, as the player sees it: the less of its two sides, for its end is a tip. */
     private fun reach(a: Anchor, q: Cue): Float {
@@ -425,6 +455,9 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         /** Anchors asked about; how much longer than the straight way a rope is at least. */
         const val MOST = 32; const val SLACK = 1.02f
         const val FLAGS = 8
+        /** From a ledge's middle to its front edge, metres; how far from its place the hand of light may stop, if nearer it would cover somebody. */
+        private const val LEDGE_DEEP = 0.036f; private val BESIDE = floatArrayOf(0f, 0.012f, 0.026f, 0.042f)
+        /** For pictures and tests, whose time is not the clock's: the hand's way is found within the frame. */ internal var atOnce = false
         /** The goal's flag is this much bigger than the others, pole and all. */
         const val GOAL = 1.9f
         private const val FLAKES = 84; private const val MOTES = 26; /** How far round the find somebody belongs to it, and how high a head is at size 1, metres. */ private const val NEAR = 0.10f; private const val HEAD = 0.036f; /** The pieces an ice ledge goes in, and how long they fall, seconds. */ private const val PLATES = 6; private const val FALL = 0.95f; /** The haul's knob, metres. */ private const val KNOB = 0.024f; /** The haul's ropes come when their ledge and pulley stand, seconds after the start. */ private const val HAUL = 2.45f

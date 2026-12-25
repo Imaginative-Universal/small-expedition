@@ -31,11 +31,13 @@ class CrossingTest {
     private fun first(tris: FloatArray, eye: P3, seated: Boolean): Triple<Furniture, Flags, Way?> {
         val f = Furniture(tris, emptyList(), eye); val flags = Flags(); flags.take(f)
         // Where the game stands today: the best place without asking.
-        val g = com.jamesashley.expedition.kit.platform.Ground(tris, eye.x, eye.y, eye.z); val now = Camps.suggest(g, eye, 0f, Camps.Asks(Levels.of(1))).stand
+        val g = com.jamesashley.expedition.kit.platform.Ground(tris, eye.x, eye.y, eye.z); val now = Camps.suggest(g, eye, 0f, Camps.Asks(Levels.of(1))).stand; present = now.foot
         val coil = P3(now.foot.x + 0.02f, now.foot.y + 0.42f, now.foot.z - 0.03f)
         return Triple(f, flags, Ways.pick(f, flags.all, coil, now.foot, null, eye, P3(0f, -0.2f, -1f), seated, Camps.Asks(Levels.of(2))))
     }
 
+    /** Where the mountain of [first] stands now. */
+    private var present = P3.ZERO
     private enum class Who { Hand, Look, Seated, Nobody }
     /** One crossing; returns seconds. The hand moves 0.6 m a second at most, whoever walks 0.9; a look turns 120 degrees a second. */
     private fun cross(w: Way, start: P3, who: Who, sum: Sum): Float {
@@ -61,15 +63,16 @@ class CrossingTest {
     }
 
     private fun all(who: Who, eye: P3, seated: Boolean): Sum { val sum = Sum()
-        for (i in 0 until ROOMS) { val (f, _, w) = first(furnished(i), eye, seated); if (w == null) { sum.none++; continue }; check(f, w, eye, seated, "$who $i"); cross(w, eye, who, sum) }
+        for (i in 0 until ROOMS) { val (f, _, w) = first(furnished(i), eye, seated); if (w == null) { sum.none++; continue }; check(f, w, eye, present, "$who $i"); cross(w, eye, who, sum) }
         println("$who: $sum"); assertEquals(emptyList<String>(), sum.fails); return sum }
-    private fun check(f: Furniture, w: Way, eye: P3, seated: Boolean, name: String) {
+    private fun check(f: Furniture, w: Way, eye: P3, present: P3, name: String) {
         for (i in 0 until Ways.POINTS) assertTrue("$name: the rope is clear", f.clear(w.line[i * 3], w.line[i * 3 + 1], w.line[i * 3 + 2], Across.CLEAR))
-        val d = hypot(w.stand.foot.x - eye.x, w.stand.foot.z - eye.z); if (seated) assertTrue("$name: $d m from the chair", d < 1.2f) }
+        val best = f.pieces.any { p -> Ways.way(f, Flag(0, p.flag, p), P3(w.line[0], w.line[1], w.line[2]), present, eye, Camps.Asks(Levels.of(2))) != null && hypot(p.flag.x - present.x, p.flag.z - present.z) in Across.SHORTEST..Across.LONGEST }
+        if (w.flag.piece.label == Label.Floor) assertTrue("$name: bare floor, though furniture fits", !best) }
 
     @Test fun test_a_hand_carries_it_across_every_room() { val s = all(Who.Hand, P3(0f, 1.65f, 0f), false); assertTrue("${s.longest}", s.longest < 25f) }
     @Test fun test_a_look_and_a_pinch_are_enough_in_every_room() { all(Who.Look, P3(0f, 1.65f, 0f), false) }
-    @Test fun test_whoever_never_leaves_the_chair_gets_only_places_by_turning() { all(Who.Seated, P3(0f, 1.15f, 0f), true) }
+    @Test fun test_whoever_sits_gets_across_in_every_room() { all(Who.Seated, P3(0f, 1.15f, 0f), true) }
     @Test fun test_whoever_does_nothing_is_carried_on_after_fourteen_seconds() { val s = all(Who.Nobody, P3(0f, 1.15f, 0f), true); assertEquals(s.asked, s.thrown); assertTrue("${s.longest}", s.longest < 22f) } // the throw at 14 s, the longest slide, and the scene after the landing
 
     @Test fun test_help_comes_after_seven_seconds_or_a_rope_let_go_elsewhere() {
@@ -87,13 +90,19 @@ class CrossingTest {
         println("made-up room, expeditions 2 to 8 on flags $names"); assertTrue(names.toSet().size >= 3)
     }
     /** The next place in a room with boxes at [tops] (x, height, z), for an eye at 1.2 m; the present mountain is behind the player. */
-    private fun next(vararg tops: P3, floor: Boolean = false): Way? {
+    private fun next(vararg tops: P3, floor: Boolean = false, seated: Boolean = false): Way? {
         val s = Soup(); fun p(x: Float, z: Float): Vector3 { return Vector3(x, 0f, z) }
         s.quad(p(-3f, -3f), p(3f, -3f), p(3f, 3f), p(-3f, 3f)); for (t in tops) s.box(t.x, 0f, t.z, 0.45f, t.y, 0.35f)
         val eye = P3(0f, 1.2f, 0f); val f = Furniture(s.result(), emptyList(), eye); val flags = Flags(); flags.take(f); val here = P3(0f, 0.3f, 0.6f)
-        if (floor) assertTrue("there is bare floor to choose", flags.all.any { it.piece.label == Label.Floor && Ways.way(f, it, here + P3(0f, 0.42f, 0f), here, eye, false, Camps.Asks(Levels.of(2))) != null })
-        return Ways.pick(f, flags.all.filter { floor || it.piece.label != Label.Floor }, here + P3(0f, 0.42f, 0f), here, null, eye, P3(0f, -0.2f, -1f), false, Camps.Asks(Levels.of(2)))
+        if (floor) assertTrue("there is bare floor to choose", flags.all.any { it.piece.label == Label.Floor && Ways.way(f, it, here + P3(0f, 0.42f, 0f), here, eye, Camps.Asks(Levels.of(2))) != null })
+        return Ways.pick(f, flags.all.filter { floor || it.piece.label != Label.Floor }, here + P3(0f, 0.42f, 0f), here, null, eye, P3(0f, -0.2f, -1f), seated, Camps.Asks(Levels.of(2)))
     }
+    @Test fun pick_fromTheChair_furnitureOutOfReachBeforeBareFloor() {
+        val w = next(P3(-1.2f, 0.75f, -1.9f), floor = true, seated = true); assertNotNull(w); assertEquals(0.75f, w!!.flag.at.y, 0.03f); assertTrue("not in reach", !Ways.reaches(w.stand, P3(0f, 1.2f, 0f)))
+        assertEquals("on the table itself, for somebody who stands before it", Base.Top, w.stand.on)
+    }
+    @Test fun pick_furnitureInReachAndFurtherOff_takesTheOneInReach() { for (seated in listOf(true, false)) { val w = next(P3(0f, 0.75f, -2.2f), P3(0.95f, 0.70f, -0.35f), seated = seated); assertNotNull(w); assertEquals("seated $seated", 0.70f, w!!.flag.at.y, 0.02f) } }
+    @Test fun pick_nothingButBareFloor_standsAsFarOffAsOnATable() { for (seated in listOf(true, false)) { val w = next(floor = true, seated = seated); assertNotNull(w); val f = w!!.stand.foot; assertEquals(Base.Cloud, w.stand.on); assertTrue("${hypot(f.x, f.z)} m", hypot(f.x, f.z) in 0.9f..1.12f); assertTrue(Ways.reaches(w.stand, P3(0f, 1.2f, 0f))) } }
     @Test fun pick_aNearHighCabinet_isPassedOverForALowerSofa() { val w = next(P3(0.7f, 0.93f, -0.9f), P3(-1.2f, 0.45f, -1.9f)); assertNotNull(w); assertEquals(0.45f, w!!.flag.at.y, 0.03f) }
     @Test fun pick_nothingButAHighCabinet_takesTheCabinet() { val w = next(P3(0.7f, 0.93f, -0.9f)); assertNotNull(w); assertEquals(0.93f, w!!.flag.at.y, 0.03f) }
 

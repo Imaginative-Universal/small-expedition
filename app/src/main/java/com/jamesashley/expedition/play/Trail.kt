@@ -17,7 +17,7 @@ import kotlin.math.sqrt
  */
 internal class Trail {
     /** The dots, x, y, z of each in the room's frame, the first nearest to the rope; their radius, metres; how many there are now. */
-    val at = FloatArray(MOST * 3); val size = FloatArray(MOST); var n = 0; private set
+    val at = FloatArray(MOST * 3); val size = FloatArray(MOST); /** 0..1: how much of the running light is on each. */ val lit = FloatArray(MOST); var n = 0; private set
     /** The flag has been in view long enough. */
     var found = false; private set
     /** How long the trail has been there, seconds. */
@@ -57,7 +57,7 @@ internal class Trail {
         while (d < min(long, run) && n < MOST) { val u = d / long; val r = r0 + (r1 - r0) * u; val c = a0 + turn * u; val o = n * 3
             at[o] = eye.x + sin(c) * r; at[o + 1] = a.y + (b.y - a.y) * u * u; at[o + 2] = eye.z + cos(c) * r
             // As large to the eye everywhere; a wave runs along them toward the flag; the first and the last come and go softly.
-            val far = hypot(r, at[o + 1] - eye.y); val wave = max(0f, sin(all * (d / WAVE - age * RUNS))); size[n] = RADIUS * far * (0.8f + 0.5f * wave) * fade * min(1f, d / 0.05f) * min(1f, (long - d) / 0.05f).coerceAtLeast(0.2f)
+            val far = hypot(r, at[o + 1] - eye.y); val wave = max(0f, sin(all * (d / WAVE - age * RUNS))); size[n] = RADIUS * far * (0.85f + 0.35f * wave) * fade * min(1f, d / 0.05f) * min(1f, (long - d) / 0.05f).coerceAtLeast(0.2f); lit[n] = wave
             n++; d += gap }
     }
 
@@ -69,7 +69,7 @@ internal class Trail {
         /** Where it begins when the rope's end is not in view: so far before the eyes, metres, and so much lower than the look, share of the distance. */ private const val AHEAD = 0.8f; private const val LOWER = 0.10f
         /** Never nearer to the middle of the player than this, metres. */ const val CLEAR = 0.45f
         /** Metres between two dots; a dot's radius for a metre of distance; metres a second at which the trail grows, the dots move and the wave runs, waves a second; and its length. */
-        private const val GAP = 0.09f; private const val RADIUS = 0.0075f; private const val SPREADS = 2.5f; private const val FLOWS = 0.25f; private const val RUNS = 1.6f; private const val WAVE = 0.6f
+        private const val GAP = 0.09f; private const val RADIUS = 0.0120f; private const val SPREADS = 2.5f; private const val FLOWS = 0.25f; private const val RUNS = 1.6f; private const val WAVE = 0.6f
         private const val GOES = 0.4f
     }
 }

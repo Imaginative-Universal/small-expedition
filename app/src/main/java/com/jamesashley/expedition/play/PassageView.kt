@@ -80,10 +80,10 @@ internal class PassageView(private val ctx: SceneContext, private val party: () 
     /** Blanks what the six's mesh holds of the crossing before, and the first time all of it: some 160 KB, in the mountain's light frames, while they still cheer. */
     override fun rest() { next(); val m = men ?: return; if (wiped >= WIPES || !free() || !Hold.open()) return; m.begin(ctx.eye); val ok = m.end(); if (ok) wiped++; sent += m.bytes; if (m.callNs > 0L) Hold.after(m.callNs, ok) }
     override fun lead(trail: Trail) { this.trail = trail }
-    /** A dot is an eight-sided disc, dark edge and pale middle, three quads each: the colors of the guide hand. */
+    /** A dot is an eight-sided disc, three quads each: an ink edge, for a light wall, and the guide hand's violet, which turns pale where the light runs. */
     private fun strew() {
         val m = dots ?: return; val t = trail ?: return; if (t.n == 0 && strewn == 0) return; val p = m.pen; m.begin(); p.reset(); val was = p.shade; p.shade = false
-        for (i in 0 until t.n) { val o = i * 3; val r = t.size[i]; if (r < 1e-4f) continue; p.face(ctx.eye, t.at[o], t.at[o + 1], t.at[o + 2]); p.color(DEEP[0], DEEP[1], DEEP[2]); eight(p, r, 0f); p.color(PALE[0], PALE[1], PALE[2]); eight(p, r * 0.74f, r * 0.1f) }
+        for (i in 0 until t.n) { val o = i * 3; val r = t.size[i]; if (r < 1e-4f) continue; p.face(ctx.eye, t.at[o], t.at[o + 1], t.at[o + 2]); p.color(INK[0], INK[1], INK[2]); eight(p, r, 0f); val l = t.lit[i]; p.color(DEEP[0] + (PALE[0] - DEEP[0]) * l, DEEP[1] + (PALE[1] - DEEP[1]) * l, DEEP[2] + (PALE[2] - DEEP[2]) * l); eight(p, r * 0.78f, r * 0.1f) }
         p.reset(); p.shade = was; if (m.send()) strewn = if (t.n > 0) WIPES else strewn - 1; sent += m.sent
     }
     private fun eight(p: Pen, r: Float, z: Float) { val a = r * 0.924f; val b = r * 0.383f
@@ -119,7 +119,7 @@ internal class PassageView(private val ctx: SceneContext, private val party: () 
     private companion object {
         /** The guide hand's own two: its edge and its light (view/Guide.kt, DEEP and PALE). */
         private fun ink(hex: Int) = FloatArray(3) { Math.pow(((hex shr (16 - 8 * it)) and 255) / 255.0, 2.2).toFloat() }
-        val DEEP = ink(0x5B3BE0); val PALE = ink(0xF1EBFF)
+        val INK = ink(0x152F4A); val DEEP = ink(0x7A5CF5); val PALE = ink(0xF1EBFF)
         /** The rope goes with the old mountain, the flag as the new one comes, seconds. */ const val SINKS = 0.45f; const val GOES = 0.9f
         /** Uploads until what is drawn may be seen, of the rope and of the six; and until the last crossing is forgotten. */ const val SENDS = 5; const val COMES = 4; const val WIPES = 4
         /** The six's quads at most; CrossPic.kt prints how many there were. */ const val QUADS = 2600

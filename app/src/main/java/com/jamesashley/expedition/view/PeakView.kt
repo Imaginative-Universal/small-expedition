@@ -176,7 +176,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         if (meshes.gone) throw kotlinx.coroutines.CancellationException("the view has gone")
         val solid = rock.placed(stand, NoSurfaces); val knobs = Tuning()
         live = PeakLive(CAP, stand, level, rims, top, cast, tips) { a, b -> deepest(solid, level.rope(a, b), knobs) <= knobs.rockDip }
-        live.litter = litter; live.tintAt = PeakLive.Tinting(::tintAt); works.breathe("the live part")
+        live.rock = (source ?: rock.mesh(stand.on)).pos; live.litter = litter; live.tintAt = PeakLive.Tinting(::tintAt); works.breathe("the live part")
         works.make((if (ahead == null) tent() else emptyList()) + coats(0) + shadow(0)) { if (calm) APART else 0L }
         paintSky(level.sky); skyNow = level.sky; stood = true
         Log.i(Kit.TAG, "peak: level ${level.id}, ${mesh.count} facets in ${rocks.size} pieces, $kept of them made ahead, skies $skies, on ${stand.on}; $made entities, rock ${mesh.count * BAKED / 1024} KB a sky; at most ${(max(CAP, STILL) + (if (patch != null) POOL else 0) + (if (hands != null) HAND_CAP else 0)) * QUAD / 1024 + FIGURES * 64 / 1024} KB a frame; built in ${works.told()}")

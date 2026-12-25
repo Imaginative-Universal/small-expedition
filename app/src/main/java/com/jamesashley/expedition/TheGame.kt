@@ -107,6 +107,8 @@ class TheGame : Game() {
     internal var crossed: com.jamesashley.expedition.view.PeakView? = null
     /** The mountain drawn last: the crossing sends its own meshes in the frames in which that one sends little. */
     internal var stands: com.jamesashley.expedition.view.PeakView? = null
+    /** Where the mountain before this one stood: there "Bring it here" sets the next one down. */
+    private var stood: com.jamesashley.expedition.sim.Stand? = null
     val auto = Autoplay(this)
     val result = mutableStateOf<ResultCard?>(null)
     /** A mountain stands and can be moved. */
@@ -157,7 +159,7 @@ class TheGame : Game() {
         val sky = trip.level.sky; val from = Looks.key(trip.level); trip.onward(); ctx.show(RESULT, null)
         ctx.scope.launch {
             // Across the room, if there is another place; the card's result is spent, or "Move the mountain" would skip an expedition.
-            val stood = trip.stand
+            val stood = trip.stand; this@TheGame.stood = stood
             if (runCatching { trip.think(); passage.begin { stood?.let { between.begin(it, sky, from); sounds.sink() }; go(CLIMB) } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "no crossing", it) }.getOrDefault(false)) { result.value = null; return@launch }
             if (index != CLIMB) return@launch
             val ready = runCatching { trip.think(); mountains.prepare(trip.id, Camps.fit(trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), trip.level)).await() }
@@ -166,6 +168,21 @@ class TheGame : Game() {
     }
     /** The mountain that stands sinks, in the snow of its [sky] and of expedition [from], and the next one rises. */
     private fun change(sky: Sky = trip.level.sky, from: Int = Looks.key(trip.level)) { trip.stand?.let { between.begin(it, sky, from); sounds.sink() }; go(CLIMB) }
+    /**
+     * "Bring it here": the same mountain where the last one stood, or, when that is not in reach, at the best place that is. [still]: the player has not begun to
+     * climb meanwhile; [failed]: it could not be made there, and stays where it is.
+     */
+    internal fun bringHere(still: () -> Boolean, failed: () -> Unit) {
+        val e = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val old = trip.stand
+        val to = com.jamesashley.expedition.play.Walk.back(stood, e, trip.level) ?: com.jamesashley.expedition.play.CampPlacer(ctx, surfaces, trip.level).suggest()
+        Log.i(Kit.TAG, "walk: brought here, ${Place.said(to)}")
+        ctx.scope.launch {
+            val ready = runCatching { mountains.prepare(trip.id, to).await() }
+            ready.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "walk: not brought", it); failed(); return@launch }
+            if (index != CLIMB || trip.stand !== old || !still()) return@launch
+            old?.let { between.begin(it, trip.level.sky, Looks.key(trip.level)); sounds.sink() }; trip.stand = to; go(CLIMB)
+        }
+    }
     /** From the settings: the tent again, for this mountain, or for the next one if this one is won. */
     private fun moveMountain() {
         if (!climbing.value || Kit.menu != "settings") return

@@ -151,6 +151,7 @@ private fun cross(at: List<Float>, s: Shots) { var done = false
 }
 
 fun main(a: Array<String>) {
+    PeakLive.atOnce = true
     if (a[0] == "log") { val ids = a[1].split(',').map { it.toInt() }; for (seed in a[2].split(',').map { it.toInt() }) { for (id in ids) { val st = Stage(page(id), Massif(page(id).level)); st.go("careful" in a, before(id, seed), seed) {}; println("== $id, player $seed: ${st.run.result?.let { "%.0f s, ${it.count} there".format(it.seconds) } ?: "not done"}"); for ((t, l) in st.bot.said) if (!l.endsWith(" waves")) println("%6.1f  $l".format(t + Rise.LONG)) } }; return }
     val small = a[1] == "scout" || a.any { it.startsWith("every") }; val s = Shots(small); val careful = "careful" in a
     fun times() = if (a[2].startsWith("every")) a[2].drop(5).toFloat().let { d -> List((30 / d).toInt()) { it * d + .1f } } else a[2].split(',').map { it.toFloat() }

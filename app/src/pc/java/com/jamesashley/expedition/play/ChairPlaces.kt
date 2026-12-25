@@ -70,12 +70,13 @@ class ChairPlaces {
     }
     /** On foot and from the chair: where the second mountain goes, and how far beside the look on the summit its flag stands. */
     @Test fun theNextFlag_howFarBesideTheLook() {
-        for (seated in listOf(false, true)) { val eye = P3(0f, if (seated) 1.15f else 1.65f, 0f); val asks = Camps.Asks(Levels.of(2)); val goes = sortedMapOf<String, Int>(); val off = ArrayList<Float>()
+        for (seated in listOf(false, true)) { val eye = P3(0f, if (seated) 1.15f else 1.65f, 0f); val asks = Camps.Asks(Levels.of(2)); val goes = sortedMapOf<String, Int>(); val off = ArrayList<Float>(); var missed = 0; var none = 0; var blocked = 0; var slowest = 0L
             for (i in 0 until ROOMS) { val (tris, _) = furnished(i); val f = Furniture(tris, emptyList(), eye); val flags = Flags(); flags.take(f)
-                val now = Camps.suggest(Ground(tris, eye.x, eye.y, eye.z), eye, 0f, Camps.Asks(Levels.of(1))).stand; val coil = P3(now.foot.x + 0.02f, now.foot.y + 0.42f, now.foot.z - 0.03f); val look = coil - eye
-                val w = Ways.pick(f, flags.all, coil, now.foot, null, eye, look, seated, asks); goes.merge(if (w == null) "nowhere" else if (w.flag.piece.label == Label.Floor) "bare floor" else "furniture", 1, Int::plus)
+                val now = Camps.suggest(Ground(tris, eye.x, eye.y, eye.z), eye, 0f, Camps.Asks(Levels.of(1))).stand; val coil = P3(now.foot.x + 0.02f, now.foot.y + 0.42f, now.foot.z - 0.03f); val look = coil - eye; val t0 = System.nanoTime()
+                val w = Ways.pick(f, flags.all, coil, now.foot, null, eye, look, seated, asks); slowest = maxOf(slowest, System.nanoTime() - t0); goes.merge(if (w == null) "nowhere" else if (w.flag.piece.label == Label.Floor) "bare floor" else if (Ways.reaches(w.stand, eye)) "furniture in reach" else "furniture to walk to", 1, Int::plus)
+                if (w == null || w.flag.piece.label == Label.Floor) { if (f.pieces.any { p -> hypot(p.flag.x - now.foot.x, p.flag.z - now.foot.z) in Across.SHORTEST..Across.LONGEST && Ways.way(f, Flag(0, p.flag, p), coil, now.foot, eye, asks) != null }) missed++; if (f.pieces.none { hypot(it.flag.x - now.foot.x, it.flag.z - now.foot.z) >= Across.SHORTEST }) none++ else blocked++ }
                 if (w != null) off += Tour.angle(eye, look, P3(w.land.x, (w.land.y + w.end.y) / 2, w.land.z)) }
-            off.sort(); println("${if (seated) "from the chair" else "on foot"}, $ROOMS rooms: $goes; the flag is within 35 degrees of the look in ${off.count { it <= 35f }}, within 50 in ${off.count { it <= 50f }} of ${off.size}, in the middle %.0f".format(off[off.size / 2])) }
+            off.sort(); println("${if (seated) "from the chair" else "on foot"}, $ROOMS rooms: $goes; furniture that fits passed over in $missed; without furniture: $none have no second piece 0.8 m off, in $blocked it takes no mountain or no rope; longest thought ${slowest / 1000000} ms; the flag is within 35 degrees of the look in ${off.count { it <= 35f }}, within 50 in ${off.count { it <= 50f }} of ${off.size}, in the middle %.0f".format(off[off.size / 2])) }
     }
     private companion object { val ROOMS = (System.getenv("ROOMS") ?: "200").toInt() }
 }

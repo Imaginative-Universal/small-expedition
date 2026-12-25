@@ -101,7 +101,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
     }
 
     private companion object {
-        /** The foot under the eye, metres: the six then stand 26 degrees down, free under the card. */ const val DOWN = 0.39f; const val AHEAD = 0.64f; const val FLAG = 0.62f; const val WAVE_EVERY = 2.8f; /** Seconds it takes to go when it outlived its chapter. */ const val OUT = 0.40f
+        /** The foot under the eye, metres: sun and flag then stay clear of the card's lower edge, also for somebody who sits 15 cm lower or higher than at the launch. */ const val DOWN = 0.45f; const val AHEAD = 0.64f; const val FLAG = 0.62f; const val WAVE_EVERY = 2.8f; /** Seconds it takes to go when it outlived its chapter. */ const val OUT = 0.40f
         /** The cloud's shadow lies this far under the foot, metres. */ const val UNDER = 0.022f
         const val CLOTH = 40; const val FIGURES = 3400; const val PAUSE = 12L
         /** What white becomes: ink, a shade lighter, so that hood, pack and arm still part from each other. */

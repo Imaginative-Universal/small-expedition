@@ -40,22 +40,38 @@ object Ways {
 
     /**
      * The best next place. [from]: the rope's coil at the summit; [present]: the foot of the mountain they are on; [before]: the flag they came from, or null;
-     * [seated]: see [Chair]; [asks]: what the next mountain wants (a `Camps.Asks`). Places well under the eye come first ([Across.UNDER]). Null: there is none, and the game goes on where it is.
+     * [seated]: see [Chair]; [asks]: what the next mountain wants (a `Camps.Asks`). Furniture first, for everybody: what is in reach by turning, then what the player
+     * walks over to ([Walk]); one whose top is well under the eye ([Across.UNDER]) before a higher one. Bare floor only when no furniture fits at all. Straight back
+     * goes only whoever has no other furniture; from the chair, whoever has none in reach. Null: there is none, and the game goes on where it is.
      */
     fun pick(room: Furniture, flags: List<Flag>, from: P3, present: P3, before: Flag?, eye: P3, look: P3, seated: Boolean, asks: Any? = null): Way? {
-        val far = flags.filter { !(seated && !it.piece.here) }.associateWith { hypot(it.at.x - present.x, it.at.z - present.z) }.filter { it.value in Across.SHORTEST..Across.LONGEST }
-        val order = far.keys.sortedBy { f -> far.getValue(f) + (if (f.piece.label == Label.Floor) Across.BARE else 0f) + side(eye, look, f.at) * Across.ASIDE + (if (f === before) Across.BEEN else 0f) }
-        var high: Way? = null
-        for (f in order) { if (f.piece.label == Label.Floor && high != null) return high // high furniture before bare floor
-            val w = way(room, f, from, present, eye, seated, asks) ?: continue; if (eye.y - w.stand.foot.y >= Across.UNDER) return w; if (high == null) high = w }
-        return high
+        val far = flags.associateWith { hypot(it.at.x - present.x, it.at.z - present.z) }.filter { it.value in Across.SHORTEST..Across.LONGEST }
+        val things = far.keys.filter { it.piece.label != Label.Floor }.sortedBy { far.getValue(it) + side(eye, look, it.at) * Across.ASIDE }
+        val fresh = things.filter { it !== before }; val old = things.filter { it === before }; var high: Way? = null
+        fun first(of: List<Flag>, turning: Boolean): Way? {
+            for (f in of) { val w = way(room, f, from, present, eye, asks, turning) ?: continue; if ((if (turning) eye.y else reaching(room, w.stand, eye)) - w.stand.foot.y >= Across.UNDER) return w; if (high == null) high = w }
+            return null }
+        val low = if (seated) first(fresh, true) ?: first(old, true) ?: first(fresh, false) ?: first(old, false) else first(fresh, true) ?: first(fresh, false) ?: first(old, true) ?: first(old, false)
+        (low ?: high)?.let { return it }
+        // A piece so near to another one's flag that it got none.
+        for (p in room.pieces) if (flags.none { it.piece === p } && hypot(p.flag.x - present.x, p.flag.z - present.z) in Across.SHORTEST..Across.LONGEST) way(room, Flag(BARE, p.flag, p), from, present, eye, asks)?.let { return it }
+        // A floor without a flag gets one now: the look round shows floors only where there is little furniture.
+        for (f in flags.filter { it.piece.label == Label.Floor }.ifEmpty { room.floors.map { Flag(BARE, it.flag, it) } }.sortedBy { side(eye, look, it.at) })
+            if (hypot(f.at.x - present.x, f.at.z - present.z) >= Across.SHORTEST) way(room, f, from, present, eye, asks)?.let { return it }
+        return null
     }
+    /** The number of a flag that was not among the room's: no new scan takes it away. */
+    const val BARE = -1
+    /** The mountain at [s] is climbed from [eye] without getting up. */
+    fun reaches(s: Stand, eye: P3) = hypot(s.foot.x - eye.x, s.foot.z - eye.z) <= Camps.FAR + 0.05f && eye.y - s.foot.y in Camps.HIGH - 0.06f..Camps.LOW_HAND + 0.05f
+    /** How high the eye is that climbs the mountain at [s]: the player's here, or that of whoever has got up and walked there. */
+    private fun reaching(room: Furniture, s: Stand, eye: P3) = if (reaches(s, eye)) eye.y else room.stands(eye.y)
 
-    /** The way to [f] for a player at [eye], or null: no mountain fits there now, or no rope gets there. Also asked again when the rope is tied. */
-    fun way(room: Furniture, f: Flag, from: P3, present: P3, eye: P3, seated: Boolean, asks: Any? = null): Way? {
-        val s = room.refit(f.piece, eye, asks)?.stand ?: return null
+    /** The way to [f] for a player at [eye], or null: no mountain fits there now, or no rope gets there. Also asked again when the rope is tied. [turning]: only if it is in reach without getting up. */
+    fun way(room: Furniture, f: Flag, from: P3, present: P3, eye: P3, asks: Any? = null, turning: Boolean = false): Way? {
+        val s = room.refit(f.piece, eye, asks, turning)?.stand ?: return null
         if (hypot(s.foot.x - present.x, s.foot.z - present.z) < Across.SHORTEST - 0.1f) return null
-        if (seated && hypot(s.foot.x - eye.x, s.foot.z - eye.z) > Camps.FAR + 0.05f) return null
+        if (turning && !reaches(s, eye)) return null
         val land = Camps.mark(asks as? Camps.Asks ?: Furniture.ASKS, s)
         return (rope(room, from, land, eye) ?: rope(room, from, land))?.let { (line, peg) -> Way(f, s, land, line, peg) }
     }

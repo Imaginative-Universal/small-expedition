@@ -83,7 +83,7 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
         val sits = the.seated; val a = from; val f = foot; val b = before; val t0 = System.nanoTime()
         val d = ctx.scope.async(the.planner) { runCatching { Ways.pick(room, flags, a, f, b, eye, look, sits, Camps.Asks(level)) }.onFailure { Log.w(Kit.TAG, "crossing: no way reckoned ($it)") }.getOrNull() }
         val w = withTimeoutOrNull(LONGEST_THOUGHT) { d.await() }
-        Log.i(Kit.TAG, "crossing: ${if (w == null) "no other place for expedition $e" else "flag ${w.flag.number}, rope %.2f m%s".format(w.length, if (w.peg != null) " over a peg" else "")}, of ${flags.size} flags, ${if (sits) "from the chair" else "on foot"}, %.0f ms".format((System.nanoTime() - t0) / 1e6))
+        Log.i(Kit.TAG, "crossing: ${if (w == null) "no other place for expedition $e" else "flag ${w.flag.number}, rope %.2f m%s".format(w.length, if (w.peg != null) " over a peg" else "")}, of ${flags.size} flags, ${if (sits) "from the chair" else "on foot"}${if (w != null && !Ways.reaches(w.stand, eye)) ", to walk over to" else ""}, %.0f ms".format((System.nanoTime() - t0) / 1e6))
         return w
     }
 
@@ -133,7 +133,7 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
 
     /** A new room has taken the flag away: the next best place, last of all the one they are on. */
     private fun lost(c: Crossing) {
-        if (finding || the.version == seen) return; seen = the.version; if (the.flags.any { it === c.way.flag }) return
+        if (finding || the.version == seen) return; seen = the.version; if (c.way.flag.number == Ways.BARE || the.flags.any { it === c.way.flag }) return
         finding = true; Log.i(Kit.TAG, "crossing: flag ${c.way.flag.number} is lost, another place is looked for")
         ctx.scope.launch {
             val w = pick(the.now); finding = false; if (rope !== c || c.phase >= Crossing.Phase.Flies) return@launch
@@ -147,10 +147,10 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
     /** Tied: the mountain is fitted to where the player stands now, and made while the six slide. */
     private fun tied(c: Crossing, eye: P3) {
         Log.i(Kit.TAG, "crossing: tied by ${c.by} after %.1f s, the player %.2f m from the flag".format(t, hypot(eye.x - c.way.flag.at.x, eye.z - c.way.flag.at.z)))
-        val id = the.now; val room = the.room; val was = c.way; val a = from; val f = foot; val sits = the.seated
+        val id = the.now; val room = the.room; val was = c.way; val a = from; val f = foot
         ctx.scope.launch {
             val level = the.level(id)
-            val w = if (room == null) null else withTimeoutOrNull(LONGEST_THOUGHT) { ctx.scope.async(the.planner) { runCatching { Ways.way(room, was.flag, a, f, eye, sits, Camps.Asks(level)) }.getOrNull() }.await() }
+            val w = if (room == null) null else withTimeoutOrNull(LONGEST_THOUGHT) { ctx.scope.async(the.planner) { runCatching { Ways.way(room, was.flag, a, f, eye, Camps.Asks(level)) }.getOrNull() }.await() }
             if (rope !== c || the.now != id) return@launch
             val new = w != null && w.stand.foot.to(was.stand.foot) > SAME && c.settle(w)
             the.prepare(id, c.way.stand); fitted = true

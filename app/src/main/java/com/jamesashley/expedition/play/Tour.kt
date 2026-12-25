@@ -47,7 +47,7 @@ class Flags {
 
 /**
  * The course of the guided look round the room (design/across-the-room.md, 1): what the player's eyes come to gets its flag, one after another; it ends when two
- * places are found and the player has looked round, after [Across.TOUR_LONGEST], or at once on "Start". Knows no SDK. Call [step] once a frame while the game is
+ * places are found and the player has looked round, when every flag there is has been seen, after [Across.TOUR_LONGEST], or at once on "Start". Knows no SDK. Call [step] once a frame while the game is
  * not held. Example: `tour.step(dt, eye, look, flags, start); tour.risen?.let { sound(it) }; line = tour.line; if (tour.done) go()`.
  */
 class Tour {
@@ -86,7 +86,9 @@ class Tour {
         end = if (start) End.Start else if (time >= Across.TOUR_LONGEST) End.Time
             // No room at all (no permission, or the headset tells nothing): nobody looks round for twenty seconds for that.
             else if (flags.room == null && time >= Across.TOUR_NOTHING) End.Nothing
-            else if (found >= Across.TOUR_ENOUGH && swept >= Across.TOUR_ROUND && time >= Across.TOUR_SOONEST && time - last >= Across.TOUR_REST) End.Found else null
+            else if (found >= Across.TOUR_ENOUGH && swept >= Across.TOUR_ROUND && time >= Across.TOUR_SOONEST && time - last >= Across.TOUR_REST) End.Found
+            // Every flag there is has been seen: whoever has little behind them is not kept looking.
+            else if (found > 0 && flags.all.all { it.up } && time >= Across.TOUR_SOONEST && time - last >= Across.TOUR_ALL) End.Found else null
         // Those behind the player's back stand there too, when they turn round later: without a sound.
         if (done) for (f in flags.all) if (!f.up) f.up = true
     }

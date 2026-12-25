@@ -22,14 +22,16 @@ object Across {
     /** It ends after the longest in any case; when enough places are found and the head has turned so many degrees, not before the soonest. */
     const val TOUR_LONGEST = 20f; const val TOUR_NOTHING = 8f; /** So long the six cheer after it, before the tent is there; a hand cuts it short. */ const val TOUR_CHEER = 1.2f; const val TOUR_SOONEST = 6f; const val TOUR_ENOUGH = 2; const val TOUR_ROUND = 90f
     /** First the lines run over the floor alone; between two flags; how near to the look a place must be (degrees) and for how long; after the last flag. */
-    const val TOUR_FLOOR = 1.6f; const val TOUR_APART = 0.9f; const val TOUR_SEEN = 24f; const val TOUR_DWELL = 0.25f; const val TOUR_REST = 1.2f
+    const val TOUR_FLOOR = 1.6f; const val TOUR_APART = 0.9f; const val TOUR_SEEN = 24f; const val TOUR_DWELL = 0.25f; const val TOUR_REST = 1.2f; /** So long after the last flag of all, though the head has not turned that far. */ const val TOUR_ALL = 1.5f
     // ---- The rope across the room (Ways, Crossing).
     /** Clear of real things; how high the rope ends over the new camp, by the flag's pole; how much it hangs through, of its length. */
     const val CLEAR = 0.10f; val POLES = floatArrayOf(0.25f, 0.40f, 0.60f); val SAGS = floatArrayOf(0.06f, 0.025f, 0f)
     /** Over an obstacle it runs across a peg on a small cloud, so high over the straight line. */
     val PEGS = floatArrayOf(0.15f, 0.30f, 0.50f, 0.75f)
-    /** What it costs a place that it is bare floor, that they just came from it, and each degree it lies beside the present look: metres. The first two outweigh every distance and every turn, in that order. */
-    const val BARE = 20f; const val BEEN = 10f; const val ASIDE = 1f / 30f
+    /** What it costs a place that it lies a degree beside the present look, metres. */
+    const val ASIDE = 1f / 30f
+    /** Over bare floor the mountain stands so far from the eye, the best first: as far as on a table, with all of it in view. And so much of its room may be taken by real things. */
+    val FLOORS = floatArrayOf(1.05f, 0.95f); const val TAKEN = 0.06f
     /** A mountain whose foot lies less than this under the eye hides its snow and its ledges: such a place only if there is no other. */ const val UNDER = 0.35f
     /** Never out of the chair: the eye stays this low and this near to where it began. */
     const val LEFT = 0.50f
@@ -108,19 +110,27 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
      */
     val floors: List<Piece> by lazy {
         val out = ArrayList<Piece>()
-        for (t in 0 until 12) { val a = 2 * PI.toFloat() * t / 12; val x = eye.x - sin(a) * Camps.WELL; val z = eye.z - cos(a) * Camps.WELL
+        for (t in 0 until 12) for (d in Across.FLOORS) { val a = 2 * PI.toFloat() * t / 12; val x = eye.x - sin(a) * d; val z = eye.z - cos(a) * d
             if (out.any { hypot(it.x - x, it.z - z) < Across.APART } || pieces.any { it.here && hypot(it.stand.foot.x - x, it.stand.foot.z - z) < Across.APART }) continue
             val c = cellAt(x, z); if (c < 0 || node(c, floor, Across.FLOOR) < 0) continue
-            val f = fit(floatArrayOf(x, z), floor, eye, ASKS, true, true) ?: continue
+            val f = air(x, z, eye, ASKS) ?: continue
             if (pieces.any { it.here && hypot(it.stand.foot.x - f.stand.foot.x, it.stand.foot.z - f.stand.foot.z) < Across.APART }) continue
             out += Piece(Label.Floor, x, floor, z, 0f, Across.WIDE, Across.DEEP, Across.WIDE * Across.DEEP, f.stand, eye, true, true, floatArrayOf(x, z)) }
         out
     }
-    /** What gets a flag: the furniture; and bare floor when that leaves a player who only turns with fewer than [Across.TOUR_ENOUGH] places. */
-    val offers: List<Piece> by lazy { if (pieces.count { it.here || !sits } >= Across.TOUR_ENOUGH) pieces else pieces + floors.take(Across.TOUR_ENOUGH + 1) }
+    /** What gets a flag: the furniture; and bare floor when there are fewer than [Across.TOUR_ENOUGH] pieces of it, also for who sits: they walk over, or have the mountain brought. */
+    val offers: List<Piece> by lazy { if (pieces.size >= Across.TOUR_ENOUGH) pieces else pieces + floors.take(Across.TOUR_ENOUGH + 1) }
 
     /** The player sits, as far as the height of the eye tells. */
     val sits get() = eye.y - floor < Across.SITS
+    /** The eye of a player at height [y] once they have walked over: whoever sits has got up. */
+    fun stands(y: Float) = if (y - floor < Across.SITS) floor + Across.STANDS else y
+    /** A mountain on a cloud over bare floor at [x], [z] for an eye at [e], facing it, or null: something stands in its room. */
+    private fun air(x: Float, z: Float, e: P3, asks: Camps.Asks): Fit? {
+        val y = max(e.y - asks.under, floor + 0.05f); val yaw = atan2(e.x - x, e.z - z); val c = cos(yaw); val n = sin(yaw); var all = 0; var hit = 0
+        for (k in 0..5) for (j in -2..2) for (i in -4..4) { val a = i * 0.10f; val b = j * 0.12f; all++; val q = vox(x + c * a + n * b, y + 0.06f + k * 0.10f, z - n * a + c * b); if (q >= 0 && solid[q]) hit++ }
+        return if (hit > all * Across.TAKEN) null else Fit(Stand(P3(x, y, z), yaw, Base.Cloud), true)
+    }
 
     // ---- The room as two grids: level surfaces, and what is solid.
 
@@ -310,13 +320,14 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
 
     /**
      * The mountain on [p] for a player who is at [now] when the rope is tied: from there if they are near enough, else for the free place before it that is
-     * nearest to them, where they will come to. Null: nothing fits any more.
+     * nearest to them, where they will come to and stand. Null: nothing fits any more. [turning]: only from where they are.
      */
-    fun refit(p: Piece, now: P3, asks: Any? = null): Fit? {
-        val a = asks as? Camps.Asks ?: ASKS
-        if (nearest(p.spots, now.x, now.z) < REACH) (if (p.label == Label.Floor) fit(p.spots, p.y, now, a, true) else fit(p, now, a))?.let { return it }
-        if (p.label == Label.Floor) return null
-        for (e in places(p.spots).sortedBy { hypot(it.x - now.x, it.z - now.z) }) fit(p, P3(e.x, now.y, e.z), a)?.let { return it }
+    fun refit(p: Piece, now: P3, asks: Any? = null, turning: Boolean = false): Fit? {
+        val a = asks as? Camps.Asks ?: ASKS; val off = nearest(p.spots, now.x, now.z)
+        if (p.label == Label.Floor) return if (off in Across.FLOORS.last() - 0.15f..REACH) air(p.x, p.z, now, a) else null
+        if (off < REACH) fit(p, now, a)?.let { return it }
+        if (turning) return null
+        for (e in places(p.spots).sortedBy { hypot(it.x - now.x, it.z - now.z) }) fit(p, P3(e.x, stands(now.y), e.z), a)?.let { return it }
         return fit(p, p.from, a)
     }
 

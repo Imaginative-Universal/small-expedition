@@ -53,7 +53,7 @@ class AcrossRooms {
         val scope = CoroutineScope(main + Job()); var key: Any? = null
         override val ctx = blank(com.pico.spatial.core.ecs.Entity::class.java).let { root -> SceneContext(blank(android.content.ContextWrapper::class.java), root, blank(com.jamesashley.expedition.kit.audio.Sfx::class.java), blank(com.jamesashley.expedition.kit.platform.Walls::class.java)) { null }.also { c -> c.scope = scope
             SceneContext::class.java.getDeclaredField("targets").let { unsafe.putObject(c, unsafe.objectFieldOffset(it), object : PickTargets(root) { override fun put(k: Any, x: Float, y: Float, z: Float, r: Float) { key = k } }) } } }
-        override val room = Furniture(tris, emptyList(), eye); val all = Flags().also { it.take(room) }; override val flags get() = all.all; override var version = 0; override val seated get() = sits; override val plain = never
+        override var room = Furniture(tris, emptyList(), eye); val all = Flags().also { it.take(room) }; override val flags get() = all.all; override var version = 0; override val seated get() = sits; override val plain = never
         override var now = start; override val after get() = if (free) 0 else now + 1; override var climbing = true
         override var stand: Stand? = Camps.suggest(Ground(tris, eye.x, eye.y, eye.z), eye, 0f, Camps.Asks(of(start))).stand
         // As play/Trip.kt has it: in Free Climb the number stays 0 and the stage goes up; from the summit on, 0 means the mountain after this one.
@@ -143,7 +143,10 @@ class AcrossRooms {
     @Test fun aSlowMountain_isWaitedForByTheSix() { val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false, slow = 7f); w.summit(); w.next(); w.until(4f) { w.begun != null }; val p = Player(w, Who.Look); assertTrue(w.until(20f, p::act) { w.acrossAt >= 0f }); repeat(200) { w.frame() }; assertTrue("they stand there", w.passage.on); assertTrue(w.rose < 0f); assertTrue(w.until(12f) { w.rose >= 0f }); assertTrue(w.rose >= w.ready) }
     @Test fun aLostFlag_isReplacedByAnother_andNoneLeftMeansThePresentPlace() {
         val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false); w.summit(); val here = w.stand!!; w.next(); w.until(4f) { w.begun != null }; val first = w.passage.crossing!!.way.flag; w.all.all.remove(first); w.version++; repeat(40) { w.frame() }
-        assertTrue(w.passage.on); assertTrue(w.passage.crossing!!.way.flag !== first); w.all.all.clear(); w.version++; assertTrue(w.until(3f) { w.sunkAt >= 0f }); assertFalse(w.passage.on); assertEquals(here, w.stand); assertTrue(w.until(6f) { w.rose >= 0f }); assertEquals(here.foot.x, w.made!!.foot.x, 1e-4f) }
+        assertTrue(w.passage.on); assertTrue(w.passage.crossing!!.way.flag !== first)
+        // Bare floor is still there: that is the last resort. Then nothing is known any more.
+        w.all.all.clear(); w.version++; repeat(40) { w.frame() }; assertEquals(Ways.BARE, w.passage.crossing!!.way.flag.number); w.version++; repeat(40) { w.frame() }; assertTrue("no new scan takes the floor away", w.passage.on)
+        w.passage.crossing!!.replace(Ways.pick(w.room, listOf(first), here.foot + P3(0f, 0.5f, 0f), here.foot, null, w.eye, P3(0f, -0.3f, -1f), false)!!); w.room = Furniture(FloatArray(0), emptyList(), w.eye); w.version++; assertTrue(w.until(3f) { w.sunkAt >= 0f }); assertFalse(w.passage.on); assertEquals(here, w.stand); assertTrue(w.until(6f) { w.rose >= 0f }); assertEquals(here.foot.x, w.made!!.foot.x, 1e-4f) }
     @Test fun theMenuMovesTheMountainMeanwhile_nothingSinksLater() { val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false); w.summit(); w.next(); w.until(4f) { w.begun != null }; val p = Player(w, Who.Look); assertTrue(w.until(9f, p::act) { w.passage.crossing!!.phase == Crossing.Phase.Slides }); w.climbing = false; w.passage.end(); repeat(700) { w.frame() }; assertEquals(-1f, w.sunkAt, 0f); assertFalse(w.passage.on) }
     @Test fun freeClimb_goesOnFromPlaceToPlace() {
         for (who in Who.values()) { val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false, start = 0, free = true)

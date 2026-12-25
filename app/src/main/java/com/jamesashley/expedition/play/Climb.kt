@@ -31,6 +31,8 @@ class Climb(private val the: TheGame) : Chapter() {
     private lateinit var palms: Palms
     private val events = ArrayList<Event>()
     private var drawn = false
+    /** The mountain is not in reach from here: they are asked over, or have it brought. */
+    private val walk = Walk(); private var asked = false
     /** Seconds since the mountain stood, and whether the rock of the next one has been begun. */
     private var up = 0f; private var early = false
     /** The card is up, or a pinch has asked for it before its time. */
@@ -51,12 +53,13 @@ class Climb(private val the: TheGame) : Chapter() {
         Boards.stands(m.stand, m.drawn, run.level!!)
         grabber = Grabber(ctx); palms = Palms(ctx)
         the.trip.seen = which
-        m.appear(); the.climbing.value = true
+        m.appear(); the.climbing.value = true; walk.begin(m.stand, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z)); if (walk.on) Log.i(Kit.TAG, "walk: the mountain is out of reach, the dusk waits")
         Log.i(Kit.TAG, "climb: expedition ${the.trip.id} ${Place.said(stand)}")
     }
 
     override fun hand(i: Int, p: Pinch?) { if (shown != null && p != null && since > CARD_SOONEST && !closed[i]) hasty = true; closed[i] = p != null; grabber.pinch(i, p) }
-    override fun autoplay(t: Float, dt: Float) = the.auto.climb(run, dt)
+    /** Whoever plays by itself cannot get up: it has the mountain brought. */
+    override fun autoplay(t: Float, dt: Float) { if (!walk.on) the.auto.climb(run, dt) else if (walk.time > AUTO_BRINGS) bring() }
     override fun paused() = run.pause()
 
     /** What the display shows a second: fewer frames than that for long, and the view draws less ([com.jamesashley.expedition.view.Thrift]). */
@@ -67,12 +70,13 @@ class Climb(private val the: TheGame) : Chapter() {
         // The mountain rises first; nobody walks on rock that is not there yet.
         com.jamesashley.expedition.view.Thrift.tick(rate = hertz)
         run.byEyes = ctx.lookFromEyes // without eye tracking the light of 5 follows the face, and is wider
-        if (view.risen) { if (!the.passage.on) grabber.feed(run); if (!view.crossed) palms.feed(run, dt); run.step(dt) } else grabber.wait(run)
+        if (view.risen) { walk.hold(run); if (!the.passage.on) grabber.feed(run); if (!view.crossed) palms.feed(run, dt); run.step(dt) } else grabber.wait(run)
         val t1 = System.nanoTime()
         events.clear(); run.drain(events)
         for (e in events) { say(e); tally.saw(e) }
         view.draw(run, events, dt, game.fade)
         if (!drawn) { drawn = true; the.stands = view; the.between.end(); the.passage.risen() }
+        over(dt)
         val t2 = System.nanoTime()
         the.sounds.climb(run, events, dt, view.cast)
         if (ctx.autoplay) the.auto.saw(run, events)
@@ -96,6 +100,15 @@ class Climb(private val the: TheGame) : Chapter() {
             clock = 0f; simNs = 0; drawNs = 0; worstNs = 0; frames = 0
         }
     }
+
+    /** The line that asks the player over, as long as it is wanted. */
+    private fun over(dt: Float) {
+        if (view.risen) walk.step(dt, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), events.any { it is Event.Grabbed })
+        val asks = walk.asks && view.risen; val at = the.trip.stand?.foot
+        if (asks != asked) { asked = asks; if (asks) the.say(com.jamesashley.expedition.ui.Say.WALK, start = { bring() }, toward = at, button = com.jamesashley.expedition.ui.Say.BRING) else { the.say(null); if (!walk.on) Log.i(Kit.TAG, "walk: over after %.1f s".format(walk.time)) } }
+        if (asks) the.sayBeside(at, dt)
+    }
+    private fun bring() { if (walk.bring()) the.bringHere({ walk.on }) { walk.failed() } }
 
     // ---- Words, where the guide hand alone has not worked.
 
@@ -121,6 +134,7 @@ class Climb(private val the: TheGame) : Chapter() {
     private var windTold = false; private var windy = 0f
     /** After [HINT_AFTER] seconds in which the hands did nothing and nobody could go on, what this expedition is about is shown beside it. */
     private fun hint(dt: Float) {
+        if (walk.on) { quiet = 0f; return }
         // The first gust of the windy ridge says at once what a hand can do about it.
         if (!windTold && mine == 4 && run.gust.stage == GustStage.Warn) { windTold = true; windy = WIND_SHOWS; hinted = true; the.showHint(Hint.Gust) }
         if (windy > 0f) { windy -= dt; if (windy <= 0f || run.result != null) { windy = 0f; hinted = false; the.hideHint() }; return }
@@ -164,7 +178,7 @@ class Climb(private val the: TheGame) : Chapter() {
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 
-    private companion object { const val EARLY = 5f; const val HINT_AFTER = 9f; const val WIND_SHOWS = 7f; const val NEXT_AFTER = 2.5f
+    private companion object { const val EARLY = 5f; const val HINT_AFTER = 9f; const val WIND_SHOWS = 7f; const val NEXT_AFTER = 2.5f; const val AUTO_BRINGS = 3f
         /** Seconds from the last flag to the card. The scenes at the summit begin at once, their parts at 1.4, and have told their story by 5 (figure/Finale.kt). */
         const val CARD_AFTER = 5.6f; const val CARD_DUSK = 1.2f; const val CARD_SOONEST = 2f }
 }
