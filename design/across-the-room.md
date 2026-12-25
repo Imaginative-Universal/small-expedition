@@ -14,7 +14,7 @@ pieces of furniture at once is the larger version. It comes later, if this one w
 2. Where the player looks, map contour lines run over the real surfaces the headset knows, floor first.
 3. Every piece of furniture that can carry a mountain gets a small flag, a sound, and a cheer. A line counts them:
    "3 places to climb."
-4. It ends when two places are found and the player has looked around, or after 20 s, or at once with a pinch on "Start".
+4. It ends when two places are found and the player has looked around, or 1.5 s after every flag there is has been seen (6 s at least), or after 20 s, or at once with a pinch on "Start".
    A room the headset already knows takes about 6 s.
 5. Then the opening on the open hand, as now. The flags show where the six can be set down.
 
@@ -33,8 +33,12 @@ place found means the game plays as it does today, on one place, or on a cloud.
 
 - **Seated players.** If the player has not left their chair, only places they can reach by turning are offered. Nothing
   ever requires getting up.
-- **Order of places.** Never the same place twice in a row if there is another one. Then the nearest that fits the next
-  mountain, in the field of view if possible. Known tables, sofas, beds and shelves come before the bare floor.
+- **Order of places.** Furniture first, for everybody: what is in reach by turning, then what the player walks over to; a top
+  well under the eye before a higher one. Bare floor only when no furniture fits at all, about 1 m away, so that the whole
+  mountain is in view. Never straight back while there is another piece of furniture; from the chair, while there is one in reach.
+- **Out of reach.** The mountain is fitted to somebody who stands before that furniture. Once it has risen, "Walk over to them."
+  stands on that side with the button "Bring it here". It goes when the player is near or takes a rope from afar. The button sets the
+  same mountain where the last one stood, or at the best place in reach. The dusk waits until one of these happens.
 - **Where to.** The next flag is mostly out of view. From the first second dots of light run to it from the end of the rope, the six turn and point, and the flag calls every 3 s, all until it has been in view for 1 s.
 - **No dead end.** 7 s without a rope: the ghost hand shows it, and it stays. 14 s: the six throw the rope themselves.
   A place that is lost by a new scan is replaced by the next one, last of all by the present one.

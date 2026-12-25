@@ -66,13 +66,14 @@ Notes on how an AI studio of role agents built the first playable slice, kept as
 
 ## What nobody has seen yet
 
-State of 25 December, 01:15. The owner has played one version on the headset (full-19, expeditions 1 to 3). The log of
+State of 25 December, 03:20. The owner has played one version on the headset (full-19, expeditions 1 to 3). The log of
 that play shows no crash, no freeze, and 84 updates a second. Nobody has seen these on the headset yet:
 
 - Expeditions 4 to 8, Free Climb, and the end of the story.
 - Everything built after that version: the look around the room, the new reading of the open palm, the see-through guide
   hand, and the redrawn expeditions 2, 6, and 8. They have not run on the emulator either.
-- Climbing from one piece of furniture to the next. It is written and tested on the PC, and not yet part of the game.
+- Climbing from one piece of furniture to the next. It is in the game since version full-23. With the rule that comes in full-24, 173
+  of 200 seated players and 181 of 200 on foot get their second mountain on furniture, in made-up rooms. No real room has been tried.
 - Frame rate and warmth after 20 minutes, above all in the storm on 8.
 - The freeze of 5 to 40 seconds that the emulator shows at times. The one headset play did not have it. The cause is unknown.
 
