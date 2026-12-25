@@ -66,9 +66,17 @@ Notes on how an AI studio of role agents built the first playable slice, kept as
 
 ## What nobody has seen yet
 
-- The game on a headset: real hands, real eyes, comfort, frame rate, how the camp's height feels.
-- An anchor on a real surface outside the unit tests. In the emulator's bedroom every ledge hung in the air.
-- The sounds. The log shows that they load and play; no one has listened to them.
+State of 25 December, 01:15. The owner has played one version on the headset (full-19, expeditions 1 to 3). The log of
+that play shows no crash, no freeze, and 84 updates a second. Nobody has seen these on the headset yet:
+
+- Expeditions 4 to 8, Free Climb, and the end of the story.
+- Everything built after that version: the look around the room, the new reading of the open palm, the see-through guide
+  hand, and the redrawn expeditions 2, 6, and 8. They have not run on the emulator either.
+- Climbing from one piece of furniture to the next. It is written and tested on the PC, and not yet part of the game.
+- Frame rate and warmth after 20 minutes, above all in the storm on 8.
+- The freeze of 5 to 40 seconds that the emulator shows at times. The one headset play did not have it. The cause is unknown.
+
+The owner has listened to two of the sounds and liked them.
 
 ## Kit changes other games could take
 
@@ -138,5 +146,13 @@ Lessons so far:
   parts and killed one on purpose.
 - **One fix damaged something else.** To make the flag the highest point, the peaks were cut off and the first mountain
   became a stump. The numbers were fine. Comparing the pictures before and after showed it.
+- **The owner got stuck where every bot had won.** On the first full headset play, expeditions 1 and 2 took 37 and 75 seconds.
+  On 3 the owner tried for 45 seconds and quit. The hint showed a pinch where the game wanted an open palm, and the one real
+  palm in the log read 0.27 where 0.45 was needed. The bots had perfect hands and did not look at the hint. Since then
+  simulated players copy the hint, and simulated hands are stiff, tilted, and shaky. The new reading has not met a real hand yet.
+- **Our own tests slowed the PC down, and another program got the blame.** Twelve Java jobs ran at once and each took about
+  ten times as long. A queue of four fixed it.
+- **A list of proven mountains was out of date within half an hour.** Free Climb keeps 32 of them for emergencies. Another
+  lane widened a ledge, and one of the 32 no longer passed. The full test run before the next build found it.
 - **The game was tested without eye tracking.** No bot could finish the fifth expedition that way, because the ray of the
   face points above the ray of the eyes.
