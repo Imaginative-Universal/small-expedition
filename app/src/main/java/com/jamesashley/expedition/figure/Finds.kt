@@ -7,8 +7,8 @@ package com.jamesashley.expedition.figure
  */
 object Finds {
     fun dye(name: String, m: Sxm) {
-        val from = when (name) { "mitten", "ski_broken" -> RED; "rope_cut" -> ROPE; else -> return }
+        val from = when (name) { "mitten" -> RED; "rope_cut" -> ROPE; "ski_broken" -> WOOD; "lantern_lit" -> BRASS; else -> return }
         for (p in m.parts) for (f in p.paint.indices) if (p.paint[f] == from) p.paint[f] = Paints.POSTER
     }
-    private const val RED = 0; private const val ROPE = 6
+    private const val RED = 0; private const val ROPE = 6; private const val WOOD = 14; private const val BRASS = 10
 }

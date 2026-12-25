@@ -16,7 +16,7 @@ import kotlin.math.sin
  * `view.draw(dt, c.line, end, waits, hot, c.help, land, peg, fade)`.
  */
 class CrossingView(private val ctx: SceneContext, root: Entity) {
-    private val own = Entity().also { root.addChild(it) }; private val meshes = Meshes(); private var mesh: Slim? = null; private var guide: Guide? = null
+    private val own = Entity().also { root.addChild(it) }; private val meshes = Meshes(); private var mesh: Slim? = null; private var guide: Guide? = null; private val way = Way(); private var mine = false
     private val tone = ByteArray(POINTS); private val back = FloatArray(POINTS * 3); private val tones = FloatArray(TONES * 6); private val plain = ByteArray(POINTS); private val edge = FloatArray(6); private var t = 0f; private var size = 0f; private var ring = 0f; private var glad = 0f
     /** Bytes given to the renderer in the last frame. */
     var sent = 0; private set
@@ -51,7 +51,11 @@ class CrossingView(private val ctx: SceneContext, root: Entity) {
             pen.reset(); pen.paint(Paint.ROPE); if (rope > 0.02f) pen.ball(end.x, end.y, end.z, 0.016f * k * rope, 0.016f * k * rope, 0.016f * k * rope, 8, 4)
         }
         sent = 0; if (m.send()) sent = m.sent
-        guide?.draw(if (help) Act.Tie else null, end, P3(flag.x, flag.y + tall, flag.z), eye, dt, fade, 1f)
+        // The hand of light, as on the mountain: thought out on a worker, its fingertips on the rope's end, gone while a hand of the player's is there.
+        val top = P3(flag.x, flag.y + tall, flag.z); var close = false; for (h in ctx.poses) if (h.tracked) h.indexTip?.let { if (P3(it.x, it.y, it.z).to(end) < (if (mine) AWAY else CLOSE)) close = true }; mine = close
+        if (help && !mine && !way.thinking && way.differs(Act.Tie, end, top)) { val e = P3(eye.x, eye.y, eye.z)
+            way.ask(Act.Tie, end, top, PeakLive.atOnce) { Reach.plan(false, true, Reach.Touch(end, KNOT), Reach.Touch(top, POLE), Guide.ARC, e, Guide.HAND, listOf(Reach.Thing(top + P3(0f, -0.03f, 0f), 0.03f, 2f)), Reach.Front(FloatArray(0), flag, 0f, e)) } }
+        guide?.draw(if (help && !mine && way.plan != null && !way.differs(Act.Tie, end, top)) Act.Tie else null, end, top, eye, dt, fade, 1f, plan = way.plan)
     }
     private fun cloud(pen: com.jamesashley.expedition.kit.scene.Pen, at: P3, r: Float) { pen.reset(); pen.shade = true; pen.paint(Paint.SNOW)
         pen.ball(at.x, at.y - r * 0.35f, at.z, r, r * 0.35f, r * 0.8f, 9, 3); pen.ball(at.x - r * 0.7f, at.y - r * 0.38f, at.z + r * 0.15f, r * 0.55f, r * 0.28f, r * 0.5f, 7, 3); pen.ball(at.x + r * 0.7f, at.y - r * 0.40f, at.z, r * 0.6f, r * 0.28f, r * 0.5f, 7, 3) }
@@ -59,5 +63,5 @@ class CrossingView(private val ctx: SceneContext, root: Entity) {
     /** Destroys what it made. A second call does nothing. */
     fun close() { meshes.close(own) }
 
-    private companion object { /** As play/Crossing.kt's Ways.POINTS. */ const val POINTS = 33; const val QUADS = 1000; const val TONES = 2; const val RADIUS = 0.0042f; /** Its radius is [RADIUS] times its middle distance from the eye, within these, metres. */ const val THIN = 0.0035f; const val THICK = 0.0095f; /** So far behind the rope its edge lies, metres. */ const val BEHIND = 0.012f }
+    private companion object { /** The rope's end and the flag's pole, for the fingertips; a hand of the player's this near the end sends the hand of light away, this far off lets it back, metres. */ const val KNOT = 0.016f; const val POLE = 0.006f; const val CLOSE = 0.12f; const val AWAY = 0.17f; /** As play/Crossing.kt's Ways.POINTS. */ const val POINTS = 33; const val QUADS = 1000; const val TONES = 2; const val RADIUS = 0.0042f; /** Its radius is [RADIUS] times its middle distance from the eye, within these, metres. */ const val THIN = 0.0035f; const val THICK = 0.0095f; /** So far behind the rope its edge lies, metres. */ const val BEHIND = 0.012f }
 }

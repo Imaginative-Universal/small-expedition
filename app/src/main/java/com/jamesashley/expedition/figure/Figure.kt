@@ -62,12 +62,12 @@ class Figure(val rig: Rig) {
     var cap = 0; var capX = 0f; var capY = 0f; var capZ = 0f; var capSpin = 0f
     /** Drawn with this one, wherever it is: see [Guest]. */
     internal var guest: Guest? = null
-    /** The rope several of them hold, drawn with this one. */
-    internal var cord: Cord? = null
     /** The bandage round the right boot, 0..1 of its size. */
     internal var bandage = 0f; private val wrap = FloatArray(12)
     /** The rope she holds up to the player, drawn with her. */
     internal var offer: Offer? = null
+    /** The snow behind it on the long rope, drawn with it. */
+    internal var wake: Wake? = null
     /** What her mittens throw on the tent, drawn with her. */
     internal var shadow: Shadows? = null
     /** Swells while a pinch would grab them. */
@@ -112,7 +112,8 @@ class Figure(val rig: Rig) {
     /** False: too small to draw. */
     var visible = false; private set
 
-    private var down = false
+    /** Sits where it fell; for how long, s. */
+    private var down = false; private var downT = 0f
     /** The pose without what the head and one arm do on top of it; the one it runs over from; and the one shown. */
     private val base = Pose(); private val from = Pose(); private val shown = Pose()
     private var blend = 1f; private var blendTime = BLEND; private var act = -1
@@ -205,7 +206,7 @@ class Figure(val rig: Rig) {
         if (toys > 0 || box.signs > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)
         if (bandage > 0f) { val o = Bone.BootR.ordinal * 12; m.copyInto(wrap, 0, o, o + 12); val s = 1.3f * bandage * rig.size; mat.scale(wrap, 0, s, s, s); b.add(rig.toys.bandage, wrap, 0, tintR, tintG, tintB) }
-        guest?.write(b, tintR, tintG, tintB); offer?.write(b, tintR, tintG, tintB); shadow?.write(b, tintR, tintG, tintB); cord?.write(b, tintR, tintG, tintB)
+        guest?.write(b, tintR, tintG, tintB); offer?.write(b, tintR, tintG, tintB); shadow?.write(b, tintR, tintG, tintB); wake?.write(b, tintR, tintG, tintB)
         b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, sr, sg, sb)
         if (own > 0.02f) { m.copyInto(beam, 0, Bone.Head.ordinal * 12, Bone.Head.ordinal * 12 + 12); mat.shift(beam, 0, 0f, rig.crown + 0.8f, 2.4f * rig.size); val r = LAMP_BIG * own; mat.scale(beam, 0, r, r, r); b.add(rig.toys.lamp, beam, 0, 1f, 1f, 1f) }
     }
@@ -242,7 +243,7 @@ class Figure(val rig: Rig) {
         } else { val k = 1f - exp(-dt / if (state == ClimberState.Fall || state == ClimberState.Zip || state == ClimberState.Fly) 0.015f else 0.05f); x += gx * k; y += gy * k; z += gz * k }
 
         // Hanging, they turn to the player: a call for help should show a face.
-        val want = if (hanging || flags) atan2(ex - x, ez - z) else atan2(faceX, faceZ)
+        val want = if (hanging || flags || down) atan2(ex - x, ez - z) else atan2(faceX, faceZ)
         if (fresh) yaw = want else yaw += round(want - yaw) * (1f - exp(-dt / 0.11f))
         val gone = abs(walked - lastWalked); lastWalked = walked
         val pace = if (fresh) 0f else gone / dt.coerceAtLeast(1e-3f)
@@ -251,8 +252,8 @@ class Figure(val rig: Rig) {
         if (!fresh) { val was = phase; phase += min(gone, 0.05f) / (man.stride * big.coerceAtLeast(0.2f) * (1f + 0.25f * fast)); if ((was * 2f).toInt() != (phase * 2f).toInt()) stepped = true; if (phase > 1000f) phase -= 1000f }
 
         if (state == ClimberState.Fall) {
-            if (clock > 0.4f && before / dt.coerceAtLeast(1e-3f) < 0.03f) { if (!down) landed = true; down = true }
-        } else down = false
+            if (clock > 0.4f && before / dt.coerceAtLeast(1e-3f) < 0.03f) { if (!down) landed = true; down = true }; if (down) downT += dt
+        } else { down = false; downT = 0f }
     }
     /** The short way round, -pi..pi. */
     /** How far a mitten is from where it hangs, and from the ground's height, mm. */
@@ -537,13 +538,17 @@ class Figure(val rig: Rig) {
         base.hand(false, 10.6f, 13f + 2f * f, 6f); base.hand(true, -10.6f, 13f - 2f * f, 6f)
     }
 
-    /** Sits where it fell, legs out, sees stars, then pats the snow off. */
+    /** Slid to a stop on the seat: the snow it ploughed lies behind, a cloud of it on both sides; sits, legs out, sees stars and rubs its head. */
     private fun sitUp() {
-        val pat = sin(own * 14f); val stars = 1f - soft((clock - 0.9f) / 0.4f)
-        hip(-4.6f, -0.6f); trunk(0.05f + 0.10f * stars, 0.12f * sin(own * 4f) * stars + 0.05f * pat * (1f - stars))
-        base.foot(false, 3.6f, 0f, 6.0f, -0.7f, 0.3f); base.foot(true, -3.6f, 0f, 6.0f, -0.7f, 0.3f)
-        base.hand(false, 6.4f, 1.6f + (4.4f + 1.6f * pat) * (1f - stars), 1f + 3.6f * (1f - stars)); base.hand(true, -6.4f, 1.6f + (4.4f - 1.6f * pat) * (1f - stars), 1f + 3.6f * (1f - stars))
-        head(0.10f, 0.45f * sin(own * 5f), 0.28f * sin(own * 5f + 1.4f) * stars)
+        val k = downT; val jolt = 1f - soft(k / 0.35f); val rub = soft((k - 0.30f) / 0.25f); val r = sin(own * 15f); val sway = sin(own * 4f)
+        hip(-4.6f - 1.2f * jolt, -0.6f); trunk(-0.16f * jolt + 0.10f * rub, 0.10f * sway + 0.10f * rub)
+        base.foot(false, 4.2f, 1.2f + 5f * jolt, 6.6f, -0.8f - 0.5f * jolt, 0.4f); base.foot(true, -4.2f, 1.2f + 5f * jolt, 6.6f, -0.8f - 0.5f * jolt, 0.4f)
+        base.hand(false, 8.6f + 4f * jolt, 1.8f + 14f * jolt, -1.6f); base.hand(true, -8.6f - 4f * jolt, 1.8f + 14f * jolt, -1.6f)
+        base[Pose.LONG] = 0.5f; hat(true, 4.4f + 1.3f * r, rub); base.hand(true, base[Pose.HAND_R] + 1.6f * r * rub, base[Pose.HAND_R + 1], base[Pose.HAND_R + 2] + 1.2f, rub)
+        head(0.16f - 0.3f * jolt, 0.10f * sway, -0.20f * rub + 0.05f * r * rub)
+        box.strokes.stars(soft((k - 0.10f) / 0.2f) * (1f - soft((k - 2.2f) / 0.4f)), k, 19f); box.strokes.puff(k * 1.25f + 0.05f, -7f, 3.4f, -1f, 1.5f); box.strokes.puff(k * 1.05f + 0.02f, 8f, 3.0f, 1f, 1.25f)
+        // Beside and behind him, so that he does not hide it.
+        val s = soft(k / 0.16f); box.put(rig.toys.skid, Toybox.NONE, 0f, 0.5f, -2f, -PI.toFloat() / 2f, SKIDS, 0f, 1.15f, 1.25f * s)
     }
 
     /** Each in their own way. */
@@ -745,7 +750,7 @@ class Figure(val rig: Rig) {
         val want = when (state) {
             ClimberState.Dangle -> if (left < 0.4f || clock < 0.5f) Face.Fright else Face.Worry
             ClimberState.Held -> if (clock < 0.35f) Face.Worry else Face.Joy
-            ClimberState.Fall -> if (down) if (clock % 1.6f < 0.8f) Face.Effort else Face.Worry else Face.Fright
+            ClimberState.Fall -> if (!down || downT < 0.25f) Face.Fright else if (downT % 1.6f < 0.8f) Face.Effort else Face.Worry
             ClimberState.Tug -> if (moving > 0.5f || own % 3f > 2.2f) Face.Worry else Face.Effort
             ClimberState.Crouch -> if (grip < 0.5f || onRope) Face.Fright else Face.Worry
             ClimberState.Zip -> if (dread) Face.Effort else if (id == EVAN) Face.Fright else if (id == BRAM) Face.Effort else Face.Joy
@@ -792,6 +797,8 @@ class Figure(val rig: Rig) {
         /** Half a rope's thickness, m. */
         const val ROPE_R = 0.002f
         private const val MM = 0.001f
+        /** The way the skid mark runs away from one who sits facing the player, radians. */
+        private const val SKIDS = 4.15f
         /** The height the trunk turns about, and how far under a rope it is for one who hangs, mm. */
         /** How many times the size of their models they are on ledges and ropes ([Cast]): what two bodies keep between them grows with it, a place on a ledge does not. */
         const val MAN = 1.35f

@@ -59,12 +59,20 @@ class FinaleTest {
             check("waiting", 0.021f); r.result = res; r.phase = Phase.Done; c.until(r, 1.45f); check("scene", 0.0165f) }
     }
 
+    /** While the light is on it: high over everybody's head, held by one, and nobody else's hat before the light's disc. */
+    @Test fun step_everyFind_isAloneOverAllHeads() {
+        for (id in 1..7) for (turn in listOf(-0.8f, 0f, 0.8f)) { val (r, c) = won(id, turn); while (c.sceneT < 0.9f) c.tick(r)
+            while (c.sceneT < 2.6f) { c.tick(r); val s = c.shown!!; val up = c.figures.filter { it.id < 6 }.sortedByDescending { it.y }; val heads = up.map { val o = Bone.Head.ordinal * 12; it to it.bones[o + 7] + 0.013f * it.big }; val first = up[0]
+                assertTrue("$id turned $turn: nobody lifts it", first.y > 0.02f); val held = if (id == 3) 2 else if (id == 5) 2 else 1
+                for ((f, top) in heads.drop(held)) assertTrue("$id turned $turn at ${c.sceneT}: ${Rig.NAMES[f.id]}'s hat ${(s.y + 0.008f - top) * 1000} mm under the middle of the light", s.y + 0.008f - top > 0.024f) } }
+    }
+
     /** What was found goes into the hands and down again beside them, and it never jumps. */
     @Test fun held_goesFromHandToHandAndDown() {
         for (id in 1..8) { val (r, c) = won(id); var t = 0f; var top = 0f; var worst = 0f; var x = 0f; var y = 0f; var z = 0f; var was = false
             while (t < 10f) { t += dt; c.tick(r); val h = c.held; if (h.on) { if (was) worst = max(worst, sqrt((h.x - x) * (h.x - x) + (h.y - y) * (h.y - y) + (h.z - z) * (h.z - z))) else { x = c.findU; y = 0f; z = c.findV; worst = sqrt((h.x - x) * (h.x - x) + h.y * h.y + (h.z - z) * (h.z - z)) }; was = true; x = h.x; y = h.y; z = h.z; top = max(top, h.y) } }
-            assertEquals("$id", id != 8, was); if (id !in listOf(1, 3, 4, 5)) { if (was) assertEquals("$id: stays", 0f, top, 0f); continue }
-            assertTrue("$id: ${worst * 1000} mm in a frame", worst < 0.009f); assertTrue("$id: only ${top * 1000} mm up", top > (if (id == 4) 0.008f else 0.026f)); if (id != 4) assertEquals("$id: lies again", 0f, y, 0.0005f) }
+            assertEquals("$id", id != 8, was); if (id !in listOf(1, 3, 5)) { if (was) assertEquals("$id: stays", 0f, top, 0f); continue }
+            assertTrue("$id: ${worst * 1000} mm in a frame", worst < 0.009f); assertTrue("$id: only ${top * 1000} mm up", top > 0.026f); assertEquals("$id: lies again", 0f, y, 0.0005f) }
     }
 
     /** A second after anything calls there is no part, nothing in hand, and in the very frame for whoever was called. */

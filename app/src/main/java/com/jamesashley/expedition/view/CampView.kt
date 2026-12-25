@@ -77,6 +77,8 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         for (i in 0 until Swell.DRIFTS) { swells[i] = Prop(meshes.keep(bake("swell $i") { Swell.draw(it, i, tone, sky) }), mat, root); delay(12) }
         val rigs = withContext(Dispatchers.Default) { Models.rigs(ctx.context.assets) }
         val e = ctx.eye
+        // The hand of light must be there when the six first ask for a hand; what is not made here comes a few frames apart.
+        for (i in 0 until 40) { if (guide.ready) break; guide.ahead(); delay(12) }
         if (ctx.autoplay) gloves = Gloves(ctx, root, meshes, mat)
         lines = Solids(CAP, Vector3(e.x, e.y - 0.4f, e.z), Vector3(3f, 2.2f, 3f), "camp lines"); meshes.keep(lines.mesh)
         root.addChild(ModelEntity(lines.mesh, mat).place(Vector3(0f, 0f, 0f)))
@@ -94,6 +96,8 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         val s = scouts ?: Scouts(emptyList(), c.figures).also { scouts = it }; s.step(dt, P3(e.x, e.y, e.z), look, risen, over, k); val turn = yawQuat(s.turn)
         raft.put(s.middleX, s.middleY, s.middleZ, k, turn); shade?.put(s.middleX, s.middleY - UNDER, s.middleZ, k, turn)
         d.begin(e); for (f in c.figures) if (f.visible) { f.tintR = tint[0]; f.tintG = tint[1]; f.tintB = tint[2]; d.add(f) }; d.end()
+        // Its meshes are made now, a few frames each: when the six wait for a hand it shows at once.
+        guide.draw(null, P3.ZERO, P3.ZERO, e, dt)
     }
     private var scouts: Scouts? = null
     /** Where the folded tent would lie on the raft of the six while they look round, null while they do not. */
@@ -159,7 +163,7 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         guide.draw(if (at != null) Act.Fetch else null, p + P3(sin(a) * 0.05f, -0.10f, cos(a) * 0.05f), p, ctx.eye, dt, k, min(1f, asked / PINCH_AT), 1f, CLOUD)
     }
     private var asked = 0f
-    private val guide by lazy { Guide(root, meshes) }
+    private val guide by lazy { Guide(root, meshes, true) }
     private var gloves: Gloves? = null
     private var gx = 0f; private var gy = 0f; private var gz = 0f
 

@@ -6,8 +6,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * A rope from mitten to mitten, for as many as hold it: Hob's, on the fourth summit ([Finale]). Hangs a little between two, and from the last one down to the ground.
- * Drawn with the first of them ([Figure.cord]). [through] allocates nothing. Main thread only.
+ * A rope from mitten to mitten, for as many as hold it. Not used since the coil is lifted on the fourth summit ([Finale]). Hangs a little between two, and from the last one down to the ground.
+ * [through] allocates nothing. Main thread only.
  */
 internal class Cord(private val toys: Toys) {
     private val mat = Mat(); private val m = FloatArray(MOST * LINKS * 12); private var n = 0; private val p = FloatArray(3); private val a = FloatArray(3); private val b = FloatArray(3)
@@ -26,7 +26,7 @@ internal class Cord(private val toys: Toys) {
         val dx = q[0] - p[0]; val dy = q[1] - p[1]; val dz = q[2] - p[2]; val h = sqrt(dx * dx + dz * dz); val l = sqrt(h * h + dy * dy); val o = n++ * 12
         mat.one(m, o); m[o + 3] = p[0]; m[o + 7] = p[1]; m[o + 11] = p[2]; mat.turnY(m, o, atan2(dx, dz)); mat.turnX(m, o, atan2(h, dy)); mat.scale(m, o, 0.0021f, l * 1.04f, 0.0021f)
     }
-    fun write(to: Batch, r: Float, g: Float, bl: Float) { for (i in 0 until n) to.add(toys.his, m, i * 12, r, g, bl) }
+    fun write(to: Batch, r: Float, g: Float, bl: Float) { for (i in 0 until n) to.add(toys.strand, m, i * 12, r, g, bl) }
 
     private companion object { const val MOST = 7; const val LINKS = 3 }
 }

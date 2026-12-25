@@ -53,7 +53,7 @@ class CardRopesTest {
     private fun sight(e: End, pos: FloatArray, eye: P3, all: Boolean) =
         Sight(pos, FOOT, 0f, eye, e.level.ledges.map { it.at }, if (all) CardSpot.strung(e.run, eye) else emptyList())
     private fun underFoot(c: P3) = c.y - h / 2 < FOOT.y - 0.001f
-    private fun after(e: End, pos: FloatArray, eye: P3, side: Float) = CardSpot.card(sight(e, pos, eye, true), w, h, e.top, CardSpot.guard(e.party, e.top), side, FOOT.y)
+    private fun after(e: End, pos: FloatArray, eye: P3, side: Float) = CardSpot.card(sight(e, pos, eye, true), w, h, CardSpot.beside(e.level, e.top, eye), CardSpot.guard(e.party, e.top), side, FOOT.y)
 
     /** Whether [p], a thing [r] round, is between the eye and the card at [c]. */
     private fun before(eye: P3, c: P3, p: P3, r: Float): Boolean {

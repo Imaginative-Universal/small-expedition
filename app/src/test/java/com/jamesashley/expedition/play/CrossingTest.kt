@@ -7,6 +7,7 @@ import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.P3
 import com.pico.spatial.core.math.Vector3
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -125,4 +126,16 @@ class CrossingTest {
     }
 
     private companion object { val ROOMS = (System.getenv("ROOMS") ?: "200").toInt() }
+
+    // ---- What a search tells of itself.
+
+    @Test fun hunt_everyFlagRefused_isOver_andSaysWhy() {
+        val (f, flags, _) = first(furnished(3), P3(0f, 1.6f, 0f), false); val h = Hunt(); val far = P3(40f, 0f, 0f)
+        assertEquals(null, Ways.pick(Furniture(FloatArray(0), emptyList(), P3(0f, 1.6f, 0f)), flags.all, far, far, null, P3(0f, 1.6f, 0f), P3(0f, 0f, -1f), false, null, h))
+        assertTrue(h.over); assertEquals(null, h.best); val said = h.notes(); assertEquals(flags.all.size, said.size); assertTrue("$said", said.all { "too far" in it }); assertTrue(f.pieces.isNotEmpty())
+    }
+    @Test fun hunt_stopped_isNotOver() {
+        val (f, flags, _) = first(furnished(3), P3(0f, 1.6f, 0f), false); val h = Hunt(); h.stop(); val here = P3(0f, 0.7f, 2f)
+        assertEquals(null, Ways.pick(f, flags.all, here + P3(0f, 0.4f, 0f), here, null, P3(0f, 1.6f, 0f), P3(0f, 0f, -1f), false, null, h)); assertFalse("nobody may take this for: there is none", h.over); assertTrue(h.ended > 0L)
+    }
 }

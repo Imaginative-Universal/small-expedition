@@ -58,13 +58,13 @@ abstract class CardSpotCases(private val part: Int) {
                 val yaw = atan2(eye.x, eye.z) + Math.toRadians(turned.toDouble()).toFloat()
                 fun room(p: P3) = P3(cos(yaw) * p.x + sin(yaw) * p.z, p.y, -sin(yaw) * p.x + cos(yaw) * p.z)
                 val there = pos.copyOf(); for (k in there.indices step 3) { val q = room(P3(pos[k], pos[k + 1], pos[k + 2])); there[k] = q.x; there[k + 2] = q.z }
-                val top = room(local); val way = Boards.way(v).map { CardSpot.Ball(room(it.at), it.r) }
+                val top = room(local); val by = room(CardSpot.beside(v, local, P3(cos(yaw) * eye.x - sin(yaw) * eye.z, eye.y, sin(yaw) * eye.x + cos(yaw) * eye.z))); val way = Boards.way(v).map { CardSpot.Ball(room(it.at), it.r) }
                 val t0 = System.nanoTime(); val sight = Sight(pos, P3.ZERO, yaw, eye, v.ledges.map { room(it.at) }); val made = (System.nanoTime() - t0) / 1e6f
                 for (side in floatArrayOf(1f, -1f)) {
                     val name = "expedition ${v.id}/${v.seed} on $on, $below under the eye, $d m away, $aside aside, turned $turned, side $side"
                     val s = Boards.resultSize(MM)
                     // The result card, clear of the rock here; of ropes and all else in play/CardRopesTest (app/src/pc).
-                    look(result, name, there, eye, sight, s.first, s.second, top, Boards.guard(listOf(top), top), side, made, if (below < 0.4f) 66f else 48f) { CardSpot.card(sight, s.first, s.second, top, Boards.guard(listOf(top), top), side, 0f) }
+                    look(result, name, there, eye, sight, s.first, s.second, by, Boards.guard(listOf(top), top), side, made, if (below < 0.4f) 66f else 48f) { CardSpot.card(sight, s.first, s.second, by, Boards.guard(listOf(top), top), side, 0f) }
                     look(menu, name, there, eye, sight, Boards.MENU_W, Boards.MENU_H, P3(0f, below - 0.2f, 0f), emptyList(), side, made, 80f) // the climb is held behind it: clear of the rock counts, the turn is only watched
                     look(hint, name, there, eye, sight, 0.16f * Boards.HINT, 0.12f * Boards.HINT, P3(0f, below - 0.2f, 0f), way, -side, made, 56f)
                 }

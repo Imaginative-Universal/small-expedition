@@ -100,11 +100,9 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
 
             // Hats would come off if they could: heads down, and something held before the chest.
             Deed.Bow -> {
-                val on = ramp(t, 0.1f + 0.14f * n, 0.8f + 0.14f * n); val up = if (id == Figure.ADA) ramp(t, 3.0f, 3.5f) else 0f; val breath = sin(t * 1.9f + n)
-                hip(-0.5f + 0.15f * breath); p[Pose.HIP_Z] = -2.2f * (on - up); trunk(0.52f * on - 0.48f * up); feet(2.4f, 0f, 0.1f); head(-0.48f * on + 0.94f * up, 0f, 0.05f * breath); p.hands(7.2f, 7.2f, 2.0f); p.hand(true, -1.2f, 8.8f, 8.6f, on); p.hand(false, 1.4f, 7.6f, 8.6f, on)
-                // Level over their heads, on the mittens of three: hers in the middle and, [n] 1, one on either side; slowly, and nobody looks at anybody.
-                if (n <= 1) { val s = sin(t * 1.7f); val top = ramp(t, 0.25f, 0.8f) * (1f - ramp(t, 3.75f, 4.05f)); val y = 32f / rig.size + 0.4f * s; p[Pose.HIP_Z] = 0f; p[Pose.LONG] = (1.0f + 1.6f * max(0f, 1f / rig.size - 1f)) * top; trunk(0.30f * (on - top) * (1f - up), 0f); p.hands(5.6f, 6.4f, 10.0f); p.hands(if (n == 0) 7.0f else 3.6f, y, 2.6f, top); head(-0.34f * on + 0.60f * up)
-                    if (n == 0) box.put(toys.half, Toybox.RIGHT, 7.0f, 2.6f, 0f, -0.75f, 0f, PI.toFloat() / 2f, 1.25f * ramp(t, 0.2f, 0.55f) * (1f - ramp(t, 3.95f, 4.25f))) } else when (id) {
+                val on = ramp(t, 0.1f + 0.14f * n, 0.8f + 0.14f * n); val breath = sin(t * 1.9f + n)
+                hip(-0.5f + 0.15f * breath); p[Pose.HIP_Z] = -2.2f * on; trunk(0.52f * on); feet(2.4f, 0f, 0.1f); head(-0.48f * on, 0f, 0.05f * breath); p.hands(7.2f, 7.2f, 2.0f); p.hand(true, -1.2f, 8.8f, 8.6f, on); p.hand(false, 1.4f, 7.6f, 8.6f, on)
+                when (id) {
                     Figure.EVAN -> { p.hands(3.4f, 9.6f, 9.2f, on); box.lend(goggles, Toybox.RIGHT, 3.4f, 0.6f, 1.8f, 0f, 0f, on) }
                     Figure.CORA -> { val eye = span(t, 1.8f, 3.6f, 0.25f); p.hand(true, -3.6f + 0.5f * sin(t * 11f), 18.4f, 9.4f, eye); p[Pose.HIP] += 0.25f * sin(t * 17f) * eye }
                     Figure.BRAM -> { p.hand(true, -1.4f, 12.6f, 9.4f, on); p.hand(false, 9.8f, 13.4f, 3.4f, ramp(t, 1.5f, 2.0f)) } // an arm for whoever stands beside him
@@ -124,14 +122,6 @@ internal class Rites(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
                     Figure.FITZ -> { sit(); trunk(-0.05f, 0.05f * s); p.hands(5.2f, 8.6f, 11f); val k = sin(t * 5f); p.foot(false, 3f, 0.8f, 6.4f, -0.7f + 0.25f * k, 0.3f); p.foot(true, -3f, 0.8f, 6.4f, -0.7f - 0.25f * k, 0.3f) }
                     else -> {}
                 }
-            }
-            // The kettle over it, a look under the lid of steam, and round it goes.
-            // Off the fire, up with it, and it boils. Tea!
-            Deed.Kettle -> {
-                val low = ramp(t, -0.2f, 0.15f) * (1f - ramp(t, 0.35f, 0.7f)); val up = ramp(t, 0.35f, 0.75f) * (1f - ramp(t, 3.7f, 4.0f)); val s = sin(t * 4.2f) * up; hip(-3.6f * low + 0.3f * up, 0f, 0.6f * s); trunk(0.6f * low - 0.06f * up, 0.05f * s); feet(3.4f, 0f, 0.3f); p[Pose.LONG] = 1.7f * up
-                p.hands(5.4f, 7.0f, 9.0f); p.hands(4.4f, 4.6f, 12.4f, low); p.hand(false, 6.2f + 1.0f * s, 35.5f, 2.0f, up); p.hand(true, -6.2f + 1.0f * s, 35.5f, 2.0f, up); head(0.22f * up - 0.2f * low, 0f, 0.10f * s)
-                val k = 2.3f * ramp(t, 0.1f, 0.4f) * (1f - ramp(t, 3.95f, 4.25f)); box.put(toys.kettle, Toybox.RIGHT, 6.2f, 5.6f, 0f, 0f, 0f, 0.10f * s, k)
-                for (i in 0..2) { val u = (t * 0.7f + i / 3f) % 1f; if (up > 0.9f) box.put(toys.puff, Toybox.RIGHT, 23f + 9f * u + 2.4f * sin(u * 5f + i * 2f), 10f + 24f * u, 1f - i, 0f, 0f, 0f, (0.5f + 0.75f * u) * soft((1f - u) / 0.35f) * soft(u / 0.15f)) }
             }
 
             // Seven. [n]: 0 is the one who was found, 1 at his left and 2 at his right hold him, the others jump; then they all sit down to tea.

@@ -33,6 +33,30 @@ class Way(val flag: Flag, val stand: Stand, val land: P3, val line: FloatArray, 
     val end get() = P3(line[line.size - 3], line[line.size - 2], line[line.size - 1])
 }
 
+/**
+ * One search for the next place, from both sides: [Ways.pick] fills it in on its own thread, and whoever waits reads how far it is. "Not found yet" is not "there is
+ * none": [over] tells them apart, [best] is the best way so far, [notes] says of each flag why it was refused and how long that took. [stop] when nobody waits any more.
+ */
+class Hunt {
+    /** The best way found until now; the last word once it is [over]. */
+    @Volatile var best: Way? = null; internal set
+    /** Every flag has been tried, or the right one was found. */
+    @Volatile var over = false; internal set
+    /** When it was asked for, when a thread took it up and when it ended, nanoseconds; 0: not yet. */
+    val asked = System.nanoTime(); @Volatile var begun = 0L; internal set; @Volatile var ended = 0L; internal set
+    @Volatile var stopped = false; private set
+    private val lines = java.util.concurrent.ConcurrentLinkedQueue<String>()
+    fun stop() { stopped = true }
+    /** What has been found out since the last call. */
+    fun notes(): List<String> { val out = ArrayList<String>(); while (true) out += lines.poll() ?: break; return out }
+    /** Milliseconds it waited for its thread; and milliseconds it has thought. */
+    val waited get() = ((if (begun == 0L) System.nanoTime() else begun) - asked) / 1e6
+    val thought get() = if (begun == 0L) 0.0 else ((if (ended == 0L) System.nanoTime() else ended) - begun) / 1e6
+    internal var why = ""; internal var tried = 0
+    internal fun note(f: Flag, ns: Long, said: String) { tried++; lines += "flag ${f.number}, ${f.piece.label} %.2f m over the floor: $said, %.0f ms".format(f.piece.over, ns / 1e6) }
+    internal fun say(s: String) { lines += s }
+}
+
 /** Which place comes next, and how the rope gets there. Pure arithmetic of some ten to hundred milliseconds: off the main thread. */
 object Ways {
     /** Points of a rope. */
@@ -42,22 +66,36 @@ object Ways {
      * The best next place. [from]: the rope's coil at the summit; [present]: the foot of the mountain they are on; [before]: the flag they came from, or null;
      * [seated]: see [Chair]; [asks]: what the next mountain wants (a `Camps.Asks`). Furniture first, for everybody: what is in reach by turning, then what the player
      * walks over to ([Walk]); one whose top is well under the eye ([Across.UNDER]) before a higher one. Bare floor only when no furniture fits at all. Straight back
-     * goes only whoever has no other furniture; from the chair, whoever has none in reach. Null: there is none, and the game goes on where it is.
+     * goes only whoever has no other furniture; from the chair, whoever has none in reach. Null: there is none, and the game goes on where it is; or [hunt], which can be
+     * read meanwhile, was stopped.
      */
-    fun pick(room: Furniture, flags: List<Flag>, from: P3, present: P3, before: Flag?, eye: P3, look: P3, seated: Boolean, asks: Any? = null): Way? {
+    fun pick(room: Furniture, flags: List<Flag>, from: P3, present: P3, before: Flag?, eye: P3, look: P3, seated: Boolean, asks: Any? = null, hunt: Hunt = Hunt()): Way? {
+        hunt.begun = System.nanoTime()
+        try { val w = search(room, flags, from, present, before, eye, look, seated, asks, hunt); if (!hunt.stopped) { hunt.best = w; hunt.over = true }; return w } finally { hunt.ended = System.nanoTime() }
+    }
+    private fun search(room: Furniture, flags: List<Flag>, from: P3, present: P3, before: Flag?, eye: P3, look: P3, seated: Boolean, asks: Any?, hunt: Hunt): Way? {
+        // Each flag is thought through once, whatever the order asks for it again.
+        val known = HashMap<Flag, Way?>()
+        fun ask(f: Flag, turning: Boolean): Way? {
+            if (f in known) return known[f]?.takeIf { !turning || reaches(it.stand, eye) }
+            if (turning && !room.near(f.piece, eye)) return null
+            val t = System.nanoTime(); hunt.why = ""; val w = way(room, f, from, present, eye, asks, false, hunt); if (hunt.stopped) return null
+            known[f] = w; hunt.note(f, System.nanoTime() - t, if (w == null) hunt.why else if (reaches(w.stand, eye)) "a way, in reach" else "a way, to walk to"); return w?.takeIf { !turning || reaches(it.stand, eye) }
+        }
+        for (f in flags) { val d = hypot(f.at.x - present.x, f.at.z - present.z); if (d !in Across.SHORTEST..Across.LONGEST) hunt.note(f, 0L, if (d < Across.SHORTEST) "too near, %.2f m".format(d) else "too far, %.2f m".format(d)) }
         val far = flags.associateWith { hypot(it.at.x - present.x, it.at.z - present.z) }.filter { it.value in Across.SHORTEST..Across.LONGEST }
         val things = far.keys.filter { it.piece.label != Label.Floor }.sortedBy { far.getValue(it) + side(eye, look, it.at) * Across.ASIDE }
         val fresh = things.filter { it !== before }; val old = things.filter { it === before }; var high: Way? = null
         fun first(of: List<Flag>, turning: Boolean): Way? {
-            for (f in of) { val w = way(room, f, from, present, eye, asks, turning) ?: continue; if ((if (turning) eye.y else reaching(room, w.stand, eye)) - w.stand.foot.y >= Across.UNDER) return w; if (high == null) high = w }
+            for (f in of) { if (hunt.stopped) return null; val w = ask(f, turning) ?: continue; if ((if (turning) eye.y else reaching(room, w.stand, eye)) - w.stand.foot.y >= Across.UNDER) return w; if (high == null) { high = w; hunt.best = w } }
             return null }
         val low = if (seated) first(fresh, true) ?: first(old, true) ?: first(fresh, false) ?: first(old, false) else first(fresh, true) ?: first(fresh, false) ?: first(old, true) ?: first(old, false)
         (low ?: high)?.let { return it }
         // A piece so near to another one's flag that it got none.
-        for (p in room.pieces) if (flags.none { it.piece === p } && hypot(p.flag.x - present.x, p.flag.z - present.z) in Across.SHORTEST..Across.LONGEST) way(room, Flag(BARE, p.flag, p), from, present, eye, asks)?.let { return it }
+        for (p in room.pieces) if (!hunt.stopped && flags.none { it.piece === p } && hypot(p.flag.x - present.x, p.flag.z - present.z) in Across.SHORTEST..Across.LONGEST) ask(Flag(BARE, p.flag, p), false)?.let { return it }
         // A floor without a flag gets one now: the look round shows floors only where there is little furniture.
         for (f in flags.filter { it.piece.label == Label.Floor }.ifEmpty { room.floors.map { Flag(BARE, it.flag, it) } }.sortedBy { side(eye, look, it.at) })
-            if (hypot(f.at.x - present.x, f.at.z - present.z) >= Across.SHORTEST) way(room, f, from, present, eye, asks)?.let { return it }
+            if (!hunt.stopped && hypot(f.at.x - present.x, f.at.z - present.z) >= Across.SHORTEST) ask(f, false)?.let { return it }
         return null
     }
     /** The number of a flag that was not among the room's: no new scan takes it away. */
@@ -67,13 +105,20 @@ object Ways {
     /** How high the eye is that climbs the mountain at [s]: the player's here, or that of whoever has got up and walked there. */
     private fun reaching(room: Furniture, s: Stand, eye: P3) = if (reaches(s, eye)) eye.y else room.stands(eye.y)
 
-    /** The way to [f] for a player at [eye], or null: no mountain fits there now, or no rope gets there. Also asked again when the rope is tied. [turning]: only if it is in reach without getting up. */
-    fun way(room: Furniture, f: Flag, from: P3, present: P3, eye: P3, asks: Any? = null, turning: Boolean = false): Way? {
-        val s = room.refit(f.piece, eye, asks, turning)?.stand ?: return null
-        if (hypot(s.foot.x - present.x, s.foot.z - present.z) < Across.SHORTEST - 0.1f) return null
+    /** The way to [f] for a player at [eye], or null: no mountain fits there now, or no rope gets there. Also asked again when the rope is tied. [turning]: only if it is in reach without getting up. [hunt] hears why not. */
+    fun way(room: Furniture, f: Flag, from: P3, present: P3, eye: P3, asks: Any? = null, turning: Boolean = false, hunt: Hunt? = null): Way? {
+        val s = room.refit(f.piece, eye, asks, turning) { hunt?.stopped == true }?.stand ?: run { hunt?.why = "no mountain fits"; return null }
+        val off = hypot(s.foot.x - present.x, s.foot.z - present.z); if (off < Across.SHORTEST - 0.1f) { hunt?.why = "the mountain would be too near, %.2f m".format(off); return null }
         if (turning && !reaches(s, eye)) return null
         val land = Camps.mark(asks as? Camps.Asks ?: Furniture.ASKS, s)
-        return (rope(room, from, land, eye) ?: rope(room, from, land))?.let { (line, peg) -> Way(f, s, land, line, peg) }
+        val r = rope(room, from, land, eye) ?: rope(room, from, land) ?: run { hunt?.why = blocked(room, from, land); return null }
+        return Way(f, s, land, r.first, r.second)
+    }
+    /** What is in the way of the straight rope to the highest pole, for the log. */
+    private fun blocked(room: Furniture, a: P3, land: P3): String {
+        val l = hang(a, P3(land.x, land.y + Across.POLES.last(), land.z), 0f)
+        for (i in 0 until POINTS) { val o = i * 3; if (!room.clear(l[o], l[o + 1], l[o + 2], Across.CLEAR)) return "no rope, something is in the way %.2f m along it, %.2f m over the floor (at %.2f %.2f %.2f)".format(a.to(P3(l[o], l[o + 1], l[o + 2])), l[o + 1] - room.floor, l[o], l[o + 1], l[o + 2]) }
+        return "no rope, though the straight one is free"
     }
 
     /** A rope from [a] to a pole over [land], [Across.CLEAR] of everything real: with less slack, on a higher pole, at last over a peg in the air. [head]: nor through whoever stands there. */

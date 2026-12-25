@@ -20,7 +20,6 @@ import com.jamesashley.expedition.play.Boards
 import com.jamesashley.expedition.play.Climb
 import com.jamesashley.expedition.play.Passage
 import com.jamesashley.expedition.play.Place
-import com.jamesashley.expedition.play.Places
 import com.jamesashley.expedition.play.RoomSurfaces
 import com.jamesashley.expedition.play.Camps
 import com.jamesashley.expedition.play.Trip
@@ -91,7 +90,8 @@ class TheGame : Game() {
     /** The rope across the room from one mountain to the next. */
     internal val passage by lazy { Passage(object : com.jamesashley.expedition.play.Voyage {
         override val ctx get() = this@TheGame.ctx
-        override val planner = Places.worker.asCoroutineDispatcher()
+        // Not the thread that reads the room: a search that is asked for in the middle of that would wait for all of it, ten seconds on the emulator.
+        override val planner = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "ways").apply { isDaemon = true } }.asCoroutineDispatcher()
         override val room get() = places.room; override val flags get() = places.flags.all; override val version get() = places.version
         /** Whoever plays by itself cannot get up, and neither does a player who never has. */
         override val seated get() = places.chair.never || ctx.autoplay
@@ -129,7 +129,7 @@ class TheGame : Game() {
         between = Between(ctx).also { it.build() }
     }
 
-    override fun always(dt: Float) { surfaces.poll(dt); places.poll(dt); between.draw(dt); passage.draw(dt); if (::sounds.isInitialized) sounds.whirl(dt) }
+    override fun always(dt: Float) { surfaces.poll(dt); places.poll(dt, rests = index == CLIMB && climbing.value && !passage.on && !passage.near); between.draw(dt); passage.draw(dt); if (::sounds.isInitialized) sounds.whirl(dt) }
 
     /** Beside the mountain, where one stands: ahead of the face it would open inside the rock. */
     override fun menuSpot() = Boards.menuSpot(ctx)
@@ -179,7 +179,8 @@ class TheGame : Game() {
         ctx.scope.launch {
             val ready = runCatching { mountains.prepare(trip.id, to).await() }
             ready.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "walk: not brought", it); failed(); return@launch }
-            if (index != CLIMB || trip.stand !== old || !still()) return@launch
+            // The settings may have sent the player to the tent meanwhile: that wins.
+            if (index != CLIMB || !climbing.value || trip.stand !== old || !still()) return@launch
             old?.let { between.begin(it, trip.level.sky, Looks.key(trip.level)); sounds.sink() }; trip.stand = to; go(CLIMB)
         }
     }

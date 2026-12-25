@@ -53,6 +53,17 @@ class CastTest {
         val m = FloatArray(3); c.figures[6].mitten(true, m, 0); assertTrue(m[1] > -0.1f + 0.017f)
     }
 
+    /** The reviewers, on 6: "they stand with their backs to the player". Whatever the rules have them face, ice under them or not. */
+    @Test fun step_whoeverWaits_showsTheFace() {
+        for (ice in listOf(false, true)) for (way in listOf(P3(0f, 0f, -1f), P3(1f, 0f, -0.3f), P3(-1f, 0f, -1f).unit())) { val men = (0..5).map { i -> Man(i, at = P3(0.05f * (i - 2.5f), 0f, 0f)).also { it.facing = way; it.gazing = if (i == 3) P3(0f, 0.1f, -1f) else null } }; val r = Fake(men); val c = Cast(Kit.rigs); if (ice) r.anchors = listOf(Ice(P3.ZERO, 0.4f)); c.run(r, 6f)
+            for (f in c.figures) if (f.id < 6 && f.deed == null) { var d = f.heading - kotlin.math.atan2(-f.x, 0.6f - f.z); while (d > 3.1416f) d -= 6.2832f; while (d < -3.1416f) d += 6.2832f; assertTrue("${f.id}, ice $ice: $d", kotlin.math.abs(d) < 1.0f) } }
+    }
+    /** Fallen onto the table: he sits up toward the player, a hand on the head, snow ploughed behind him. */
+    @Test fun step_fallen_sitsAndRubsTheHeadBesideASkidMark() {
+        val m = Man(4, ClimberState.Fall, P3(0f, 0f, 0f)).apply { facing = P3(0f, 0f, -1f) }; val r = Fake(listOf(m)); val c = Cast(Kit.rigs); m.at = P3(0f, 0.3f, 0f); for (i in 0 until 40) { m.clock += 1f / 72; m.at = P3(0f, 0.3f * (1f - i / 39f), 0f); c.step(r, 1f / 72, 0f, 0.3f, 0.6f) }
+        for (i in 0 until 60) { m.clock += 1f / 72; c.step(r, 1f / 72, 0f, 0.3f, 0.6f) }; val f = c.figures[4]; assertEquals("a skid mark", 1, f.toys); assertEquals(0f, f.heading, 0.15f); val h = FloatArray(3); f.mitten(true, h, 0); assertTrue("hand at ${h[1]}", h[1] > 0.017f)
+    }
+
     /** Only those who just stand may be left out of a frame. */
     @Test fun resting_onlyWhoJustStands() {
         val f = Figure(Kit.rigs[0]); fun go(s: ClimberState) { f.state = s; for (i in 0..90) f.step(1f / 72, 0f, 0.2f, 0.6f) }

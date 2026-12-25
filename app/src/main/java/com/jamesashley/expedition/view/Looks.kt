@@ -29,14 +29,10 @@ internal object Looks {
     /** What the colours of [level] are asked by: its number, or for Free Climb the family its seed draws. */
     fun key(level: com.jamesashley.expedition.sim.Level): Int = if (level.id != 0) level.id else FREE + Math.floorMod(level.seed, FAMILIES.size)
     const val FREE = 100
-    /** The eight expeditions' families and four of its own, neighbours as unlike as can be; null: the sky's plain colours. A lean, never a light: contrasts stay the sky's. A night takes little more than half of it. */
+    /** Free Climb's own rock, silver: cooler and lighter ([dim]) than wood, and none of the eight. What differs from one mountain to the next is the snow, and how blue the sunlit faces are. */
     private val FAMILIES: Array<Look?> = arrayOf(
-        Look(Paint.PINE, 0.45f, Paint.PINE, 0.05f, 0.25f, 0.36f), Look(Paint.PLUM, 0.40f, Paint.SNOW, 0.45f, 0.45f, 0.25f, Paint.ROSE, 0.30f, 0.22f),
-        Look(Paint.BLUE, 0.45f, Paint.SNOW, 0.75f, 0.60f, 0.35f), Look(Paint.WOOD, 0.55f, Paint.CANVAS, 0.60f, 0.65f, 0.40f),
-        Look(Paint.ICE, 0.95f, Paint.ICE, 0.35f, 0.80f, 0.70f), Look(Paint.BRASS, 0.55f, Paint.YELLOW, 0.20f, 0.30f, 0.10f),
-        Look(Paint.PLUM, 0.50f, Paint.YELLOW, 0.25f, 0.30f, 0f, Paint.CANVAS, 0.45f, 0.30f), Look(Paint.FELT, 0.90f, Paint.FELT, 0.80f, 0.80f, 0.70f),
-        Look(Paint.RED, 0.30f, Paint.CANVAS, 0.50f, 0.50f, 0.30f), null,
-        Look(Paint.PINE, 0.55f, Paint.ROSE, 0.10f, 0.22f, 0.20f, Paint.BLUE, 0.35f, 0.40f), Look(Paint.WOOD, 0.35f, Paint.ICE, 0.45f, 0.60f, 0.45f, Paint.ROSE, 0.35f, 0.30f))
+        Look(Paint.FELT, 0.92f, Paint.ICE, 0.25f, 0.70f, 0.60f), Look(Paint.FELT, 0.92f, Paint.ROSE, 0.10f, 0.22f, 0.20f, Paint.ICE, 0.60f, 0.92f),
+        Look(Paint.FELT, 0.92f, Paint.PINE, 0.05f, 0.25f, 0.30f), Look(Paint.FELT, 0.92f, Paint.PLUM, 0.06f, 0.22f, 0.25f, Paint.ICE, 0.60f, 0.92f))
     val families get() = FAMILIES.size
 
     /** As [Tones.of], for expedition [level]. */
@@ -54,9 +50,11 @@ internal object Looks {
     private fun of(p: Paint, channel: Int) = when (channel) { 0 -> p.r; 1 -> p.g; else -> p.b }
     /**
      * What a sky's rock and snow are darker than [Tones] has them. 8's rock under its storm is blue-black: the ropes, the snow and grey Hob stand out on it.
+     * Free Climb's silver rock is lighter by [LIGHTER].
      * The night of 5, 8 and Free Climb: so that the lantern's pool is what one sees.
      */
     fun dim(level: Int, sky: Sky, paint: Int, band: Int): Float { val rock = paint == Paint.STONE.ordinal; val snow = paint == Paint.SNOW.ordinal
-        return if (level == 8 && sky == Sky.Storm && rock) (if (band == Tones.LIGHT) 0.42f else 0.36f) else if (sky == Sky.Night && (level == 5 || level == 8 || level >= FREE) && (rock || snow)) (if (rock) 0.72f else 0.62f) else 1f }
+        return if (level == 8 && sky == Sky.Storm && rock) (if (band == Tones.LIGHT) 0.42f else 0.36f) else if (level >= FREE && rock && sky != Sky.Night) LIGHTER else if (sky == Sky.Night && (level == 5 || level == 8 || level >= FREE) && (rock || snow)) (if (rock) 0.72f else 0.62f) else 1f }
+    private const val LIGHTER = 1.6f
     private const val R = 0.2126f; private const val G = 0.7152f; private const val B = 0.0722f
 }

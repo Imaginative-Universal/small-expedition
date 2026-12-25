@@ -37,8 +37,8 @@ class Ground(tris: FloatArray, val ex: Float, val ey: Float, val ez: Float) {
     private val solid = BooleanArray(vs * vs * vh)
     /** The level planes the headset found, each with its own outline; empty when only the scan is known. */
     var tops: List<Top> = emptyList()
-    /** Flat walls, the largest first. */
-    val faces: List<Face>
+    /** Flat walls, the largest first. Looked for when somebody first asks, for that is a good part of the work: ask on the thread that makes the map. */
+    val faces: List<Face> by lazy { walls().also { up = FloatArray(0) } }
     /** Square metres of level surface between 0.8 m under the eye and the eye, for the log. */
     val levelArea: Float
 
@@ -47,8 +47,6 @@ class Ground(tris: FloatArray, val ex: Float, val ey: Float, val ez: Float) {
 
     init {
         for (o in 0..tris.size - 9 step 9) triangle(tris, o)
-        faces = walls()
-        up = FloatArray(0)
         var c = 0
         for (i in 0 until side * side) for (k in 0 until layers[i]) if (heights[i * LAYERS + k] in ey - 0.8f..ey) { c++; break }
         levelArea = c * CELL * CELL

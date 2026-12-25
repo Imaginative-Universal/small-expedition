@@ -87,6 +87,8 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
     private val heights = FloatArray(side * side * LAYERS); private val layers = ByteArray(side * side); private val part = IntArray(side * side * LAYERS) { -1 }
     private val vs = (2 * Across.FAR / VOX).toInt(); private val vh = ((UP + DOWN) / VOX).toInt(); private val solid = BooleanArray(vs * vs * vh)
     private val maps = ArrayList<Ground>()
+    /** Which triangles come near which square of [BLOCK] metres, the outer squares with all that lies beyond: a map of two metres round a place need not go through a whole flat. */
+    private val blocks = (2 * Across.FAR / BLOCK).toInt(); private val near = Array(blocks * blocks) { java.util.BitSet() }
     /** The floor's height in the root's frame. */
     val floor: Float
     /** Places for a mountain, at least [Across.APART] from each other: named ones first, then by size. */
@@ -95,7 +97,7 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
     var refused = 0; private set
 
     init {
-        for (o in 0..tris.size - 9 step 9) triangle(o)
+        for (o in 0..tris.size - 9 step 9) { sort(o); triangle(o) }
         floor = floorOf()
         val found = shapes().mapNotNull { s -> carry(s) ?: run { refused++; null } }
         val kept = ArrayList<Piece>()
@@ -134,6 +136,18 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
 
     // ---- The room as two grids: level surfaces, and what is solid.
 
+    private fun block(d: Float) = ((d + Across.FAR) / BLOCK).toInt().coerceIn(0, blocks - 1)
+    private fun sort(o: Int) {
+        val i0 = block(min(tris[o], min(tris[o + 3], tris[o + 6])) - eye.x); val i1 = block(max(tris[o], max(tris[o + 3], tris[o + 6])) - eye.x)
+        val j0 = block(min(tris[o + 2], min(tris[o + 5], tris[o + 8])) - eye.z); val j1 = block(max(tris[o + 2], max(tris[o + 5], tris[o + 8])) - eye.z)
+        for (j in j0..j1) for (i in i0..i1) near[j * blocks + i].set(o / 9)
+    }
+    /** The triangles that a [Ground] at [x], [z] looks at, and some more, in their order. */
+    private fun around(x: Float, z: Float): FloatArray {
+        val r = Ground.R + 0.01f; val all = java.util.BitSet(tris.size / 9); for (j in block(z - r - eye.z)..block(z + r - eye.z)) for (i in block(x - r - eye.x)..block(x + r - eye.x)) all.or(near[j * blocks + i])
+        val out = FloatArray(all.cardinality() * 9); var n = 0; var t = all.nextSetBit(0); while (t >= 0) { System.arraycopy(tris, t * 9, out, n, 9); n += 9; t = all.nextSetBit(t + 1) }; return out
+    }
+
     private fun triangle(o: Int) {
         val ax = tris[o]; val ay = tris[o + 1]; val az = tris[o + 2]; val bx = tris[o + 3]; val by = tris[o + 4]; val bz = tris[o + 5]; val cx = tris[o + 6]; val cy = tris[o + 7]; val cz = tris[o + 8]
         val x0 = min(ax, min(bx, cx)); val x1 = max(ax, max(bx, cx)); if (x1 < eye.x - Across.FAR || x0 > eye.x + Across.FAR) return
@@ -150,6 +164,7 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
         }
         val long = sqrt(max(ux * ux + uy * uy + uz * uz, max(wx * wx + wy * wy + wz * wz, (cx - bx) * (cx - bx) + (cy - by) * (cy - by) + (cz - bz) * (cz - bz))))
         val s = ceil(long / (VOX * 0.8f)).toInt().coerceIn(1, 400)
+        if (s == 1) { val i = vox(ax, ay, az); if (i >= 0) solid[i] = true; val j = vox(bx, by, bz); if (j >= 0) solid[j] = true; val k = vox(cx, cy, cz); if (k >= 0) solid[k] = true; return }
         for (i in 0..s) for (j in 0..s - i) { val p = i.toFloat() / s; val q = j.toFloat() / s; val c = vox(ax + ux * p + wx * q, ay + uy * p + wy * q, az + uz * p + wz * q); if (c >= 0) solid[c] = true }
     }
     private fun col(d: Float) = ((d + Across.FAR) / CELL).toInt()
@@ -206,9 +221,10 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
             var n = 0; for (dj in -1..1) for (di in -1..1) if (node((j + dj) * side + i + di, h, 0.015f) >= 0) n++
             flat[q] = n; order += q
         }
-        order.sortWith { a, b -> flat[b] - flat[a] }
+        // By a number from 9 down to 0, equal ones as they came.
+        val sorted = ArrayList<Int>(order.size); for (f in 9 downTo 0) for (q in order) if (flat[q] == f) sorted += q
         val out = ArrayList<Shape>(); var stack = IntArray(1024); var id = 0
-        for (q in order) {
+        for (q in sorted) {
             if (part[q] >= 0) continue
             val first = heights[q]; var top = 0; val own = ArrayList<Int>(); part[q] = id; stack[top++] = q
             while (top > 0) {
@@ -235,14 +251,27 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
     }
 
     private fun spots(id: Int, nodes: IntArray): FloatArray {
-        val out = ArrayList<Float>()
+        val out = ArrayList<Float>(); val whole = inner(id, nodes)
         for (n in nodes) { val c = n / LAYERS; val x = midX(c % side); val z = midZ(c / side)
-            var ok = false; var t = 0
+            // Well inside all of it is there, however it is turned.
+            var ok = c in whole; var t = 0
             while (!ok && t < TURNS) { val a = PI.toFloat() * t / TURNS; val s = sin(a); val co = cos(a); var there = 0
                 for (j in 0..5) for (i in 0..6) { val u = (i / 6f - 0.5f) * Across.WIDE; val v = (j / 5f - 0.5f) * Across.DEEP; if (of(id, x + co * u + s * v, z - s * u + co * v)) there++ }
                 ok = there >= 42 * Across.THERE; t++ }
             if (ok) { out += x; out += z } }
         return out.toFloatArray()
+    }
+
+    /** The cells of top [id] with nothing but top round them, further than half of a mountain's foot reaches. */
+    private fun inner(id: Int, nodes: IntArray): Set<Int> {
+        val n = ceil(hypot(Across.WIDE, Across.DEEP) / 2 / CELL).toInt() + 1; if (nodes.size < (2 * n + 1) * (2 * n + 1)) return emptySet()
+        val on = java.util.BitSet(side * side); for (q in nodes) on.set(q / LAYERS)
+        // First along the rows, then down the columns.
+        val row = java.util.BitSet(side * side); var c = on.nextSetBit(0)
+        while (c >= 0) { val i = c % side; if (i >= n && i < side - n && on.nextClearBit(c - n) > c + n) row.set(c); c = on.nextSetBit(c + 1) }
+        val out = HashSet<Int>(); c = row.nextSetBit(0)
+        while (c >= 0) { val j = c / side; if (j >= n && j < side - n && (-n..n).all { row.get(c + it * side) }) out += c; c = row.nextSetBit(c + 1) }
+        return out
     }
 
     /** What the headset calls this top: the plane that shares most of it. */
@@ -302,7 +331,7 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
         var x0 = 99f; var x1 = -99f; var z0 = 99f; var z1 = -99f; for (i in 0 until spots.size / 2) { x0 = min(x0, spots[i * 2]); x1 = max(x1, spots[i * 2]); z0 = min(z0, spots[i * 2 + 1]); z1 = max(z1, spots[i * 2 + 1]) }
         val long = wide || max(x1 - x0, z1 - z0) > 1.8f; val x = if (long) e.x else (x0 + x1) / 2; val z = if (long) e.z else (z0 + z1) / 2
         maps.firstOrNull { abs(it.ey - e.y) < 0.02f && hypot(it.ex - x, it.ez - z) < (if (long) 0.6f else 0.01f) }?.let { return it }
-        if (maps.size > 2) maps.removeAt(0); return Ground(tris, x, e.y, z).also { maps += it }
+        if (maps.size > 2) maps.removeAt(0); return Ground(around(x, z), x, e.y, z).also { maps += it }
     }
     /** Lets go of the maps: they are some megabytes, and nothing asks them while a mountain is climbed. */
     fun rest() = maps.clear()
@@ -320,16 +349,20 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
 
     /**
      * The mountain on [p] for a player who is at [now] when the rope is tied: from there if they are near enough, else for the free place before it that is
-     * nearest to them, where they will come to and stand. Null: nothing fits any more. [turning]: only from where they are.
+     * nearest to them, where they will come to and stand. Null: nothing fits any more. [turning]: only from where they are. [stopped]: nobody waits for it any more.
      */
-    fun refit(p: Piece, now: P3, asks: Any? = null, turning: Boolean = false): Fit? {
+    fun refit(p: Piece, now: P3, asks: Any? = null, turning: Boolean = false, stopped: () -> Boolean = { false }): Fit? {
         val a = asks as? Camps.Asks ?: ASKS; val off = nearest(p.spots, now.x, now.z)
+        if (stopped()) return null
         if (p.label == Label.Floor) return if (off in Across.FLOORS.last() - 0.15f..REACH) air(p.x, p.z, now, a) else null
         if (off < REACH) fit(p, now, a)?.let { return it }
         if (turning) return null
-        for (e in places(p.spots).sortedBy { hypot(it.x - now.x, it.z - now.z) }) fit(p, P3(e.x, stands(now.y), e.z), a)?.let { return it }
+        for (e in places(p.spots).sortedBy { hypot(it.x - now.x, it.z - now.z) }) if (stopped()) return null else fit(p, P3(e.x, stands(now.y), e.z), a)?.let { return it }
         return fit(p, p.from, a)
     }
+
+    /** [p] may be in reach of [now] by turning: otherwise nobody need ask. */
+    internal fun near(p: Piece, now: P3) = nearest(p.spots, now.x, now.z) < REACH
 
     private fun fit(spots: FloatArray, y: Float, e: P3, asks: Camps.Asks, above: Boolean = false, wideMap: Boolean = false): Fit? {
         if (!above && e.y - y !in Camps.HIGH..Camps.LOW_HAND) return null
@@ -350,7 +383,7 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
 
     internal companion object {
         /** The grid of level surfaces and of what is solid; how far that reaches under and over the eye. */
-        private const val CELL = 0.05f; private const val LAYERS = 6; private const val VOX = 0.08f; private const val DOWN = 2.1f; private const val UP = 1.1f; private const val EDGE = 1e-3f
+        private const val BLOCK = 1f; private const val CELL = 0.05f; private const val LAYERS = 6; private const val VOX = 0.08f; private const val DOWN = 2.1f; private const val UP = 1.1f; private const val EDGE = 1e-3f
         /** No eye is nearer to the floor than this. */
         private const val LEAST_EYE = 0.60f
         /** From one cell to the next, and over the whole of a top: a sofa is not flat. */

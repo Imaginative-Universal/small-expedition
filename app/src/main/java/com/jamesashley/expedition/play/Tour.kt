@@ -97,7 +97,7 @@ class Tour {
     private fun up(f: Flag) { f.up = true; f.age = 0f; found++; risen = f; on = null; rest = 0f }
 
     companion object {
-        const val LOOK = "Look around the room."
+        const val LOOK = "Look for places to climb."
         /** Degrees between the line [look] from [eye] and [p]. */
         internal fun angle(eye: P3, look: P3, p: P3): Float { val d = p - eye; val l = d.len() * look.len(); return if (l < 1e-5f) 180f else (acos(((d dot look) / l).coerceIn(-1f, 1f)) * 180f / PI.toFloat()) }
     }

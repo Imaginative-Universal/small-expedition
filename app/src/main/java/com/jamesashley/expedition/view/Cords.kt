@@ -252,11 +252,14 @@ internal class Cords(private val budget: Int) {
         pen.paint(Paint.SNOW); pen.ball(pts[0], pts[1], pts[2], s, s, s, 6, 2)
     }
 
-    /** A plain rope between two places, hanging [sag] metres: the haul's. */
-    fun plain(pen: Pen, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, sag: Float = 0f, rad: Float = ROPE_R) {
+    /** The haul's rope between two places: thicker than a climber's, with the ink edge of all signs, a second cord behind it as [eye] sees it. */
+    fun plain(pen: Pen, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, eye: com.pico.spatial.core.math.Vector3) {
         val n = 12
-        for (i in 0..n) { val u = i.toFloat() / n; pts[i * 3] = ax + (bx - ax) * u; pts[i * 3 + 1] = ay + (by - ay) * u - 4f * sag * u * (1f - u); pts[i * 3 + 2] = az + (bz - az) * u }
-        tone.fill(HAUL.toByte(), 0, n); cord(pen, pts, n + 1, rad * fade, SIDES, LAY, tone, tones)
+        for (i in 0..1) { val x = if (i == 0) ax else bx; val y = if (i == 0) ay else by; val z = if (i == 0) az else bz; val dx = x - eye.x; val dy = y - eye.y; val dz = z - eye.z; val l = BEHIND / sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.05f)
+            pts[i * 3] = x + dx * l; pts[i * 3 + 1] = y + dy * l; pts[i * 3 + 2] = z + dz * l }
+        cord(pen, pts, 2, HAUL_R * 1.55f * fade, SIDES, 0f, PLAIN, INKED)
+        for (i in 0..n) { val u = i.toFloat() / n; pts[i * 3] = ax + (bx - ax) * u; pts[i * 3 + 1] = ay + (by - ay) * u; pts[i * 3 + 2] = az + (bz - az) * u }
+        tone.fill(HAUL.toByte(), 0, n); cord(pen, pts, n + 1, HAUL_R * fade, SIDES, LAY, tone, tones)
     }
 
     /**
@@ -306,6 +309,8 @@ internal class Cords(private val budget: Int) {
         /** So dark that a rope has 3 to 1 on any rock and snow: the bright strand on dark rock, this one on sunlit rock and on snow. */
         /** In a colour of four bytes 0.01 would round up. */
         const val DARK = 0.0055f
+        /** The haul's rope, and how far behind it its edge lies, metres. */ private const val HAUL_R = 0.0034f; private const val BEHIND = 0.006f
+        private val PLAIN = ByteArray(2); private val INKED = FloatArray(6) { when (it % 3) { 0 -> Paint.INK.r; 1 -> Paint.INK.g; else -> Paint.INK.b } }
         const val ROPE_R = 0.002f; const val GHOST_R = 0.0013f; const val LINE_R = 0.00075f; const val KNOT = 0.0042f
         /** The knot at a tie ring, over the snow. */
         const val RING = 0.0042f

@@ -10,7 +10,7 @@ import kotlin.math.sqrt
  * The six on the long rope from one piece of furniture to the next (design/across-the-room.md, 2). One after another they leap up to it, slide over the gap, leap off on a spot of their own round
  * the landing, turn round and wave the next one on; Evan is last and does not want to. Then, for [ARRIVED] seconds, they look where they are: one tries the ground (a sofa or a bed gives:
  * Dot bounces on it; on a table Bram stamps), Cora turns back to the old mountain and waves, Evan breathes again, Ada cheers to the player, the others laugh at the one who tries. [home] ends that in the same frame. They are as large as it takes to be seen from where the player stands (the
- * farther the larger, [MOST] at most), and shrink to the size of the mountain when the player comes near or [home] is set. The rope and the clock are the caller's: climber number i of the row is on the rope from
+ * farther the larger, [MOST] at most), half as large again while they ride ([RIDES]), snow behind them ([Wake]), and shrink to the size of the mountain when the player comes near or [home] is set. The rope and the clock are the caller's: climber number i of the row is on the rope from
  * i times `next` seconds on, for `ride` seconds, as play/Crossing.kt has it, so its sounds fit. Knows nothing of the SDK or of play/Crossing.kt. No allocation in [step]. Main thread only.
  * Example: `slide.begin(cast.figures)` in the frame the rope is tied, and from then on instead of the mountain's own six
  * (`slide.begin(cast.figures, soft)`, soft: the new place is a sofa or a bed) `slide.step(dt, eye, c.line, Ways.POINTS, c.way.land, clock, c.ride, Across.NEXT); for (f in slide.figures) if (f.visible) draw.add(f)`,
@@ -26,13 +26,14 @@ class Slide(rigs: List<Rig>) {
     /** The new place gives: a sofa or a bed. To be set before the first one lands. */
     var soft = false
 
+    private val wakes = Array(Crew.N) { Wake(rigs[0].toys) }
     private val at = FloatArray(3); private val dir = FloatArray(3); private val off = FloatArray(3 * Crew.N); private val sx = FloatArray(Crew.N); private val sy = FloatArray(Crew.N); private val sz = FloatArray(Crew.N)
     private val big = FloatArray(Crew.N) { Figure.MAN }; private var eye = P3.ZERO; private var t = 0f; private var small = 0f; private var back = P3.ZERO; private var nx = 0f; private var nz = 1f; private var flank = 1f; private var ring = RING
 
     /** They set out from where [from], the mountain's own six, stand now, and as large; who is missing there starts from the place of the first. */
     fun begin(from: List<Figure>, soft: Boolean = false) {
         val a = from.firstOrNull { it.visible } ?: from.first(); t = 0f; landed = 0; rider = -1; home = false; small = 0f; this.soft = soft
-        for (i in 0 until Crew.N) { val f = from.firstOrNull { it.id == i && it.visible } ?: a; sx[i] = f.x; sy[i] = f.y; sz[i] = f.z; big[i] = f.big }
+        for (i in 0 until Crew.N) { val f = from.firstOrNull { it.id == i && it.visible } ?: a; sx[i] = f.x; sy[i] = f.y; sz[i] = f.z; big[i] = f.big; wakes[i].clear(); figures[i].wake = wakes[i] }
     }
 
     /** The point of [rope] at [k], 0..1 of its [n] points, into [at], and the way it runs there into [dir]. */
@@ -50,7 +51,7 @@ class Slide(rigs: List<Rig>) {
         for (q in 0 until Crew.N) { val i = ROW[q]; val f = figures[i]; val own = clock - next * q; val o = i * 3
             // From where they are to be, not from where they were drawn: no frame of the wrong size.
             if (own in 0f..ride) point(rope, points, ease(own / ride)) else { at[0] = if (own < 0f) sx[i] else land.x; at[1] = if (own < 0f) sy[i] else land.y; at[2] = if (own < 0f) sz[i] else land.z }
-            val dx = at[0] - e.x; val dy = at[1] - e.y; val dz = at[2] - e.z; val seen = sqrt(dx * dx + dy * dy + dz * dz); val grown = (Figure.MAN * seen / NEAR).coerceIn(Figure.MAN, MOST)
+            val dx = at[0] - e.x; val dy = at[1] - e.y; val dz = at[2] - e.z; val seen = sqrt(dx * dx + dy * dy + dz * dz); val rides = own > 0f && own < ride - SHRINKS; val grown = (Figure.MAN * seen / NEAR).coerceIn(Figure.MAN, MOST) * (if (rides) RIDES else 1f)
             big[i] += (grown + (Figure.MAN - grown) * h - big[i]) * min(1f, dt / 0.25f); val s = big[i] * 0.001f
             f.tight = true; f.big = big[i]; f.fade = fade; f.clock = t; f.wave = 0f; f.cheer = 0f; f.deed = null; f.pointing = null; f.gazing = null; f.dread = false; f.left = 1f; f.onRope = false; f.state = ClimberState.Wait
             if (own < 0f) { // Waits its turn.
@@ -74,7 +75,7 @@ class Slide(rigs: List<Rig>) {
             // Over here, the next one! Whoever has just come does it with both arms, the others with one.
             else { f.faceX = -wx + 0.7f * ex / g; f.faceZ = -wz + 0.7f * ez / g; val c = g0 - OFF; if (c < 1.5f) { f.deed = Deed.Come; f.deedT = c; f.deedN = i } else f.wave = 1f }
         }
-        for (f in figures) f.step(dt, e.x, e.y, e.z)
+        for (i in 0 until Crew.N) { val f = figures[i]; f.step(dt, e.x, e.y, e.z); val on = f.state == ClimberState.Zip && f.ropeT < 0.94f; wakes[i].step(dt, on, f.x, f.y - HANGS * 0.0008f * f.big, f.z, f.big, e.x, e.z) }
     }
     /** All are over, [k] seconds ago: what each does on the new ground. ([wx], [wz]): the way they came; ([ex], [ez]): to the player. */
     private fun arrive(f: Figure, i: Int, k: Float, wx: Float, wz: Float, ex: Float, ez: Float, rope: FloatArray) {
@@ -95,6 +96,8 @@ class Slide(rigs: List<Rig>) {
     companion object {
         /** Their size at the most, times the model's: some 10 cm tall. Up to [NEAR] metres from the eye they have the mountain's size. */
         const val MOST = 4.5f; const val NEAR = 0.75f
+        /** So many times that while they ride, seen from a chair; they grow with the leap up, and shrink again in the last moments, seconds. */
+        const val RIDES = 1.5f; private const val SHRINKS = 0.45f
         /** The leap to the rope, during the ride's first moments, and off it after the ride, seconds. */
         const val LEAP = 0.28f; const val OFF = 0.34f
         /** What they do on the new ground, seconds from 0.15 s after the last one is over. */

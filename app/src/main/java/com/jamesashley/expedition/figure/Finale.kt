@@ -35,8 +35,6 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
     val offX = FloatArray(N); val offZ = FloatArray(N); val x = FloatArray(N); val z = FloatArray(N); val walked = FloatArray(N); val faceX = FloatArray(N); val faceZ = FloatArray(N); val aimX = FloatArray(N); val aimZ = FloatArray(N)
     /** How high each stands over the ledge, metres: on somebody's shoulders. */
     val y = FloatArray(N); private val falls = FloatArray(N); private val storey = IntArray(N); private val start = FloatArray(N)
-    /** Those who hold the rope, from its cut end on; how many. */
-    val row = IntArray(N) { -1 }; var rowed = 0; private set
     val held = Held(); /** The middle of what they show, for whoever looks at it: the find, or the mug or the kettle that was beside it. A new one only when it has moved. */ var sight: P3? = null; private set
     /** Seconds since all of it was played or broken off, 0 before. */
     var over = 0f; private set
@@ -45,7 +43,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
 
     private val fromU = FloatArray(N); private val fromV = FloatArray(N); private val u = FloatArray(N); private val v = FloatArray(N); private val toU = FloatArray(N); private val toV = FloatArray(N); private val need = FloatArray(N)
     /** Their places in the arc: where the scenes that need others end. */
-    private val homeU = FloatArray(N); private val homeV = FloatArray(N); private var homed = false; /** Who holds up what is not the find itself: the mug, the kettle, the large ski. */ private var raiser = -1; private val home: Float
+    private val homeU = FloatArray(N); private val homeV = FloatArray(N); private var homed = false; /** Who holds up what is not the find as it lay: the mug, the coil, the ski, the kettle. */ private var raiser = -1; private val home: Float
     private val aimU = FloatArray(N) { fu }; private val aimV = FloatArray(N) { fv }; /** 1 looks at it .. 0 at the player; from [turn] on at the player. */ private val mix = FloatArray(N); private val turn = FloatArray(N) { 99f }
     private val free = there.copyOf(N); private val count = there.count { it }; private val long: Float; private var clock = 0f
     private val s = sin(yaw); private val c = cos(yaw)
@@ -166,29 +164,34 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
         return !(least > 0f && near(fu, fv, least - 0.2f)) && !near(0f, -26f, 15f)
     }
 
+    /** [who] is to lift something over all of them, in the middle of the arc, on [strong]'s shoulders if there are two: the ground first, then, when the others have their places, [up]. */
+    private fun lift(who: Int, strong: Int, d: Deed, r: Int, behind: Float = 19f): Int {
+        val l = pick(who); under = pick(strong); arc(if (under < 0) count else count - 1, 0, behind); if (under >= 0) at(under, mid, Deed.Base, 1, 0f) else at(l, mid, d, r, 0f); part = d; act = r; return l
+    }
+    private var under = -1; private var part = Deed.Show; private var act = 0
+    private fun up(l: Int) { if (under >= 0) on(l, under, 1, part, act) }
     private fun cast(): Int {
         val ada = Figure.ADA; val bram = Figure.BRAM; val cora = Figure.CORA; val dot = Figure.DOT; val evan = Figure.EVAN; val fitz = Figure.FITZ; val hob = Figure.HOB
         when (scene) {
             // On his shoulders, the mitten as high as it goes; the others leap for it.
             1 -> { val l = pick(cora); val b = pick(bram); arc(if (b < 0) count else count - 1); if (b >= 0) { at(b, mid, Deed.Base, 1, 0f); on(l, b, 1, Deed.Show, 0) } else at(l, mid, Deed.Show, 0, 0f); key(0.30f, l, ABOVE); key(4.05f, l, DOWN); rest(1 shl mid, Deed.Leap, 0.15f); if (b >= 0) homes(); return l }
-            // His mug held high over the cold fire, in the middle; Dot, beside him, tries the ashes; the others on either side.
-            2 -> { raiser = pick(fitz); val l = pick(dot); arc(count, 0, 25f); at(raiser, mid, Deed.Mug, 0, 0f); val k = if (mid > (count - 1) / 2) mid - 1 else mid + 1; if (count > 1) at(l, k.coerceIn(0, count - 1), Deed.Touch, 0, 0.75f, 1.2f); rest((1 shl mid) or (1 shl k), Deed.Round, 0.25f); settle(24f); homes(); return if (l >= 0) l else raiser }
+            // His mug held high over the cold fire, in the middle; Dot, beside it, tries the ashes; the others on either side.
+            2 -> { raiser = lift(fitz, bram, Deed.Mug, 0, 25f); val n = if (under >= 0) count - 1 else count; val l = pick(dot); val k = if (mid > (n - 1) / 2) mid - 1 else mid + 1; if (n > 1) at(l, k.coerceIn(0, n - 1), Deed.Touch, 0, 0.75f, 1.2f); rest((1 shl mid) or (1 shl k), Deed.Round, 0.25f); settle(24f); up(raiser); homes(); return if (l >= 0) l else raiser }
             // Two towers, and on top the two mittens come together.
             3 -> { if (count < 4) { arc(count, 1); val l = at(pick(cora), mid, Deed.Pair, 1, 1f, 0.8f); key(0.35f, l, RIGHT); key(3.85f, l, DOWN); rest(1 shl mid, Deed.Clap, 0.22f); return l }
                 val l = pick(cora); val o = pick(ada); val b = pick(fitz); val g = pick(bram); val s = if (across(fromU[b], fromV[b]) >= across(fromU[g], fromV[g])) 1f else -1f; val m = (lo + hi) / 2f; val d = findD - 22f; seen(b, m + s * GATE, d, Deed.Base, 1, 0f); seen(g, m - s * GATE, d, Deed.Base, 2, 0f)
                 val order = (0 until N).filter { free[it] }.sortedBy { across(fromU[it], fromV[it]) }; for ((k, i) in order.withIndex()) { free[i] = false; seen(i, m + (if (k < (order.size + 1) / 2) -1f else 1f) * (GATE + 26f), d + 10f, Deed.Leap, 1 + k, 0.15f) }; settle(20f)
                 on(l, b, 1, Deed.Show, if (s > 0f) 1 else 2); on(o, g, 1, Deed.Show, if (s > 0f) 4 else 3); key(0.30f, l, if (s > 0f) RIGHT else LEFT); key(4.05f, l, DOWN); homes(); return l }
-            // It goes from one to the next until all of them hold it, and the cut end comes to the player.
-            4 -> { arc(count); val order = (0 until N).filter { free[it] }.sortedByDescending { across(fromU[it], fromV[it]) }; val from = if (findA >= (lo + hi) / 2f) 0 else 1
-                for ((k, i) in order.withIndex()) { free[i] = false; val n = if (from == 0) k else order.size - 1 - k; at(i, count - 1 - k, Deed.Bear, n, 0f); row[n] = i }; rowed = order.size; settle(0f); key(0.30f, row[0], BOTH); return row[0] }
+            // The coil, and the cut end that hangs out of it, over all of them; they look up at it, and nobody says it.
+            4 -> { val l = lift(ada, bram, Deed.Show, Plays.COIL); raiser = l; rest(1 shl mid, Deed.Bow, 0.12f); settle(17f); up(l); homes(); return l }
             // A lighthouse.
             5 -> { if (count < 4) { arc(count); val l = at(pick(bram), mid, Deed.Heave, 0, 1f, 0.75f); key(0.2f, l, ABOVE); key(4.05f, l, DOWN); rest(1 shl mid, Deed.Lookout, 0.5f); return l }
                 val l = pick(dot); val b = pick(bram); val m = pick(ada); arc(count - 2); at(b, mid, Deed.Base, 1, 0f); on(m, b, 1, Deed.Mid, 3); on(l, b, 2, Deed.Show, 0); key(0.40f, l, ABOVE); key(4.05f, l, DOWN); rest(1 shl mid, Deed.Lookout, 0.35f)
                 for (i in 0 until N) if (deed[i] == Deed.Lookout) { aimU[i] = toU[i] * 3f + 60f * tu; aimV[i] = toV[i] * 3f + 60f * tv }; homes(); return l }
-            // The half of it, upright like a flag, over the middle of the row; all of them side by side, hoods down, no face behind another.
-            6 -> { val l = pick(ada); raiser = l; arc(count, (count - 1) / 2); at(l, mid, Deed.Bow, 0, 0f); rest(1 shl mid, Deed.Bow, 0.12f); settle(17f); homes(); return l }
-            // Down in a half round behind it, soles to the fire, and Bram in the middle with the kettle.
-            7 -> { val l = pick(bram); raiser = l; arc(count, 0, 27f); at(l, mid, Deed.Kettle, 0, 0f); rest(1 shl mid, Deed.Hearth, 0.18f); settle(25f); homes(); return l }
+            // The half of it over their hoods; heads down, side by side, no face behind another.
+            6 -> { val l = lift(ada, bram, Deed.Show, Plays.SKI); raiser = l; rest(1 shl mid, Deed.Bow, 0.12f); settle(17f); up(l); homes(); return l }
+            // Down in a half round behind it, soles to the fire, and over them the kettle.
+            7 -> { val l = lift(ada, bram, Deed.Show, Plays.KETTLE, 27f); raiser = l; rest(1 shl mid, Deed.Hearth, 0.18f); settle(25f); up(l); homes(); return l }
             8 -> { fun on(i: Int, x: Float, z: Float, n: Int, look: Float) = part(i, x * big, z * big, Deed.Seven, n, look, 2.2f, 0f, 11f * big)
                 val l = on(pick(hob), 0f, 11f, 0, 0f); on(pick(cora), 17f, 9f, 1, 0.2f); on(pick(dot), -16f, 9f, 2, 0.2f); on(pick(ada), -28f, -11f, 3, 0.4f); on(pick(bram), -6f, -15f, 4, 0f); on(pick(evan), 18f, -14f, 5, 0f); on(pick(fitz), 5f, -36f, 6, 0f); return l }
             TOSS -> { // she lies across the view, so that a face is seen and not two boots
@@ -237,7 +240,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
     /** Broken off: in this frame nobody plays any more, and what was in hand falls beside their feet. */
     fun stop() {
         if (broken) return
-        broken = true; deed.fill(null); rowed = 0; if (held.on && (last >= 0 && keyHow[last] != DOWN || held.y > oy)) { dropX = held.x; dropZ = held.z; dropped = clock }
+        broken = true; deed.fill(null); if (held.on && (last >= 0 && keyHow[last] != DOWN || held.y > oy)) { dropX = held.x; dropZ = held.z; dropped = clock }
     }
     private var dropX = 0f; private var dropZ = 0f; private var dropped = -1f
 
@@ -249,7 +252,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
         held.tip = TIP[scene.coerceIn(0, 8)] * shown
         if (dropped >= 0f) { held.y = max(oy, held.y - 0.4f * (clock - dropped).coerceAtMost(0.05f)); held.size = full; look(); return }
         if (broken) return
-        var n = -1; for (k in 0 until keys) if (t >= keyT[k]) n = k; if (n < 0) { held.size = if (scene == 6) full * (1f - shown) else full; raised(all); return } // the ski is in her hands (Toys.half), large
+        var n = -1; for (k in 0 until keys) if (t >= keyT[k]) n = k; if (n < 0) { held.size = if (scene == 4 || scene == 6) full * (1f - shown) else full; raised(all); return } // it is in her hands, large ([Plays.COIL], [Plays.SKI])
         last = n; where(n, all, a); val k = soft((t - keyT[n]) / (if (scene == 5) 0.55f else TAKE))
         if (k < 1f) { if (n > 0) where(n - 1, all, b) else { b[0] = ox + (c * fu + s * fv) * 0.001f; b[1] = oy; b[2] = oz + (-s * fu + c * fv) * 0.001f; b[3] = yaw }
             for (q in 0..2) a[q] = b[q] + (a[q] - b[q]) * k; var d = (a[3] - b[3]) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; a[3] = b[3] + d * k }
@@ -257,7 +260,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
     }
     private fun raised(all: List<Figure>) {
         if (raiser < 0) return; val f = all[raiser]; f.mitten(false, hand, 0); f.mitten(true, hand, 3)
-        val x = (hand[0] + hand[3]) / 2; val y = (hand[1] + hand[4]) / 2 + (if (scene == 6) 0.003f else 0.013f) * f.big; val z = (hand[2] + hand[5]) / 2; val p = sight; if (p == null || abs(p.x - x) + abs(p.y - y) + abs(p.z - z) > 0.003f) sight = P3(x, y, z)
+        val x = (hand[0] + hand[3]) / 2; val y = (hand[1] + hand[4]) / 2 + (when (scene) { 4 -> Plays.HELD_COIL - 3f; 6 -> Plays.HELD_SKI; 7 -> Plays.HELD_KETTLE; else -> Plays.HELD_MUG }) * 0.001f * f.big - LIT; val z = (hand[2] + hand[5]) / 2; val p = sight; if (p == null || abs(p.x - x) + abs(p.y - y) + abs(p.z - z) > 0.003f) sight = P3(x, y, z)
     }
     private fun look() { val p = sight; if (p == null || abs(p.x - held.x) + abs(p.y - held.y) + abs(p.z - held.z) > 0.003f) sight = P3(held.x, held.y + 0.004f, held.z) }
     private fun where(n: Int, all: List<Figure>, o: FloatArray) {
@@ -282,6 +285,8 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
         const val FIND_U = 10f; const val FIND_V = 28f; const val END_U = 40f; const val END_V = 0f
         /** From how far aside on (the sine), it is an end. */
         const val ASIDE = 0.65f
+        /** The light's middle is so far over [sight] (view/PeakView.honour), m. */
+        private const val LIT = 0.008f
         /** Scene 4: how many the rope goes through, when it is first handed on, and how much later each time, s. */
         const val ROW = 4; const val HAND0 = 1.1f; const val HANDS = 0.65f
         /** mm/s: they are in a hurry to see it. */

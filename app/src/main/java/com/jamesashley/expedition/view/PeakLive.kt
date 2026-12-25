@@ -78,9 +78,11 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         pen.count = 0; pen.eye(eye); pen.reset()
         val gust = run.gust
         if (gust.stage != GustStage.None) side = gust.side
+        // While all stand still for Hob, and while the basket hangs, only that is to be seen. A gust of the rules is drawn all the same: nobody is taken by a wind one does not see.
+        val rests = run.still > 0f || basket.let { it != null && (it.held || it.up > 0.02f && it.up < 0.98f) }
         // Where wind is the idea there is always some; a gust announces itself: the plumes turn, grow and rise, then it blows.
         val warn = if (gust.stage == GustStage.Warn) (gust.strength / 0.3f).coerceIn(0f, 1f) else 0f
-        val force = if (gust.stage == GustStage.Blow) 0.75f + 0.25f * gust.strength else if (gust.stage == GustStage.Warn) 0.30f + 0.35f * warn else if ((windy || storm) && rise >= Rise.LONG) 0.30f else 0f
+        val force = if (gust.stage == GustStage.Blow) 0.75f + 0.25f * gust.strength else if (gust.stage == GustStage.Warn) 0.30f + 0.35f * warn else if ((windy || storm) && !rests && rise >= Rise.LONG) 0.30f else 0f
         // The rules know of it a second before: the plumes begin to turn.
         val soon = if (gust.stage == GustStage.None && run.gustIn < 1f) 1f - run.gustIn.coerceAtLeast(0f) else 0f; if (soon > 0f && run.gustSide != 0) side = run.gustSide
         gale += (-side * force - gale) * (dt / 0.35f).coerceAtMost(1f); lift += (max(warn, 0.35f * soon) - lift) * (dt / 0.25f).coerceAtMost(1f)
@@ -105,8 +107,8 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         val wx = gale * 0.6f
         scraps.draw(pen, eye, dt, wx * c, -wx * s, fade)
         blow.draw(pen, eye, t, gale, lift, fade, snow)
-        clockStep = dt; stormy = (stormy + (if (storm) dt else -dt) / 0.9f).coerceIn(0f, 1f); if (stormy > 0f) snow(pen); if (night && lamp[3] > 0.03f) motes(pen)
-        litter?.let { it.wind(gale, (windy || storm) && rise >= Rise.LONG && !leaving, dt); it.draw(pen, snow, dt, if (leaving) 0f else 1f) }
+        clockStep = dt; stormy = (stormy + (if (storm && !rests) dt else -dt) / 0.9f).coerceIn(0f, 1f); if (stormy > 0f) snow(pen); if (night && lamp[3] > 0.03f) motes(pen)
+        litter?.let { it.wind(gale, (windy || storm) && !rests && rise >= Rise.LONG && !leaving, dt); it.draw(pen, snow, dt, if (leaving) 0f else 1f) }
         pen.reset(); pulls = run.pull != null || basket?.held == true; blows = gust.stage == GustStage.Blow || gust.stage == GustStage.Warn; falls = false; for (i in run.anchors.indices) { val f = rifts[run.anchors[i].key]; if (f != null && f.fell < FALL) falls = true }
         cords.watch(run, dt); cords.draw(pen, run, dt)
     }
@@ -332,37 +334,38 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
 
     /** Set by the view once the mountain stands. */
     var guide: Guide? = null
-    private var due = 0f
+    private var due = 0f; private val way = Way(); private var askedT = -9f; private var own = false
     /** The hand of light, for whatever the rules want a hand to do. */
     private fun guide(run: Run, dt: Float) {
-        val g = guide ?: return; val q = run.cue; var ledge = false; var edge = 0.01f; var edgeTo = 0.01f
-        if (q != null) for (i in run.anchors.indices) { val a = run.anchors[i]; if (a.at.to(q.at) < 0.03f) { ledge = true; edge = reach(a, q) }; if (q.to != null && a.at.to(q.to) < 0.03f) edgeTo = reach(a, q) }
-        val act = if (leaving) null else Signs.act(q, (run.palm?.aboard ?: 0) > 0, ledge); due = if (act == null) 0f else due + dt
-        // The rules draw it back while the player does the right thing.
-        val need = q?.strength ?: 0f; val on = act != null && need > 0f && Signs.free(cast.aboard, due)
-        val a = q?.at ?: P3.ZERO; val b = q?.to ?: a; val low = if (ledge) deep(a) else 0.004f; val lowTo = if (edgeTo != 0.01f) deep(b) else 0.004f
+        val g = guide ?: return; val q = run.cue; var from: Anchor? = null; var goal: Anchor? = null
+        if (q != null) for (i in run.anchors.indices) { val k = run.anchors[i]; if (k.at.to(q.at) < 0.03f) from = k; if (q.to != null && k.at.to(q.to) < 0.03f) goal = k }
+        val act = if (leaving) null else Signs.act(q, (run.palm?.aboard ?: 0) > 0, from != null); due = if (act == null) 0f else due + dt
+        // The first rope's end, while Ada holds it up, is what the hand should take.
+        var a = q?.at ?: P3.ZERO; val b = q?.to ?: a; val up = act == Act.Tie && cast.offers && from === run.coilOn
+        if (up) { val x = eye.x - a.x; val z = eye.z - a.z; val l = sqrt(x * x + z * z).coerceAtLeast(1e-3f); a += P3(x / l * END_NEAR, END_UP, z / l * END_NEAR) }
+        // The rules draw it back while the player does the right thing; and it is gone as soon as a hand of theirs is there. While they carry somebody theirs is at the start.
+        own = act != null && mine(a, b, act, if (own) AWAY else CLOSE)
+        val need = q?.strength ?: 0f; val on = act != null && need > 0f && !own && Signs.free(cast.aboard, due)
         // Which way it comes is thought out while it is not seen, and anew before each round.
-        val other = act != null && differs(act, a, b)
-        if (on && rock != null && !thinking && (other || g.renews && t - askedT > 1f)) { if (other) thought = null; think(run, act!!, a, b, edge, edgeTo, low, lowTo) }
-        g.draw(if (on && (rock == null || thought != null && !differs(act!!, a, b))) act else null, a, b, eye, dt, fade, need, 1f, edge, edgeTo, thought, low, lowTo)
+        val r = rock; if (on && r != null && !way.thinking && (way.differs(act!!, a, b) || g.renews && t - askedT > 1f)) {
+            askedT = t; val e = P3(eye.x, eye.y, eye.z); val flat = act == Act.Carry || act == Act.Bring || act == Act.Fetch; val moves = act != Act.Hold && act != Act.Offer; val things = seen(run, a, b)
+            val ball = basket?.let { it.handle.to(a) < 0.03f } == true
+            // What it takes goes with it: the end of a pull is no other thing.
+            val ta = if (!up && from != null && act != Act.Pull) Reach.Touch(a, LEDGE, rims[from!!.key]) else Reach.Touch(a, if (up || act == Act.Hold) ROPE else if (ball) KNOB else if (act == Act.Pull) MAN else LEDGE)
+            val tb = if (act == Act.Pull) Reach.Touch(b, if (ball) KNOB else MAN) else if (goal != null) Reach.Touch(b, LEDGE, rims[goal!!.key]) else Reach.Touch(b, LEDGE)
+            way.ask(act, a, b, atOnce) { Reach.plan(flat, moves, ta, tb, if (act == Act.Pull) 0f else Guide.ARC, e, Guide.HAND, things, Reach.Front(r, stand.foot, stand.yaw, e)) }
+        }
+        g.draw(if (on && (r == null || way.plan != null && !way.differs(act!!, a, b))) act else null, a, b, eye, dt, fade, need, 1f, plan = way.plan)
+    }
+    /** A hand of the player's is within [near] metres of what [act] is about. */
+    private fun mine(a: P3, b: P3, act: Act, near: Float): Boolean {
+        val p = cast.player; for (h in 0..1) if (p.tipOn[h]) { val at = P3(p.tip[h * 3], p.tip[h * 3 + 1], p.tip[h * 3 + 2]); if (act != Act.Bring && at.to(a) < near || at.to(b) < near) return true }
+        return false
     }
     /** The triangles drawn of the mountain, in its own frame, for the way the hand of light comes ([Reach]); null: it asks nobody. */
     var rock: FloatArray? = null
-    @Volatile private var thought: Reach.Plan? = null; @Volatile private var thinking = false
-    /** Milliseconds the last search took. */
-    @Volatile internal var took = 0f; private set
-    private var askedAct: Act? = null; private var askedAt = P3.ZERO; private var askedTo = P3.ZERO; private var askedT = -9f
-    private fun differs(act: Act, a: P3, b: P3) = act != askedAct || a.to(askedAt) > 0.03f || b.to(askedTo) > 0.03f
-    /** How far a ledge at [p] reaches down in the picture from its middle, metres. */
-    private fun deep(p: P3): Float { val x = eye.x - p.x; val y = eye.y - p.y; val z = eye.z - p.z; return LEDGE_DEEP * (y / sqrt(x * x + y * y + z * z).coerceAtLeast(0.05f)).coerceAtLeast(0f) + 0.004f }
-    private fun think(run: Run, act: Act, a: P3, b: P3, rim: Float, rimTo: Float, low: Float, lowTo: Float) {
-        val r = rock ?: return; askedAct = act; askedAt = a; askedTo = b; askedT = t; val e = P3(eye.x, eye.y, eye.z); val flat = act == Act.Carry || act == Act.Bring || act == Act.Fetch
-        val things = seen(run, a, b); val moves = act != Act.Hold && act != Act.Offer
-        fun find(): Reach.Plan { val from = System.nanoTime(); return Reach.plan(flat, moves, a, b, rim, low, rimTo, lowTo, BESIDE, if (act == Act.Pull) 0f else Guide.ARC, e, 1.15f, things, Reach.Front(r, stand.foot, stand.yaw, e)).also { took = (System.nanoTime() - from) / 1e6f } }
-        if (atOnce) { thought = find(); return }
-        thinking = true
-        Thread({ try { thought = find(); android.util.Log.i(com.jamesashley.expedition.kit.Kit.TAG, "guide hand: way found in %.0f ms".format(took)) } catch (x: Exception) { android.util.Log.w(com.jamesashley.expedition.kit.Kit.TAG, "guide hand: no way found ($x)") } finally { thinking = false } }, "guide hand's way").also { it.isDaemon = true; it.priority = Thread.MIN_PRIORITY }.start()
-    }
+    /** Milliseconds the last search took; what it found. */
+    internal val took get() = way.took; internal val thought get() = way.plan
     /** What the hand should not cover, as it stands now: faces, flags, the basket, and the ledges it goes to. */
     private fun seen(run: Run, a: P3, b: P3): List<Reach.Thing> {
         val l = ArrayList<Reach.Thing>(48); for (f in cast.figures) l += Reach.Thing(P3(f.x, f.y + 0.026f, f.z), 0.009f, Reach.FACE)
@@ -372,13 +375,6 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         basket?.let { l += Reach.Thing(it.at + P3(0f, 0.02f, 0f), 0.022f, 4f) }
         return l
     }
-    /** How far the ledge of [a] reaches from its middle along the way [q] goes, as the player sees it: the less of its two sides, for its end is a tip. */
-    private fun reach(a: Anchor, q: Cue): Float {
-        val r = rims[a.key] ?: return 0.02f; val rx = eye.z - a.at.z; val rz = a.at.x - eye.x; val l = 1f / sqrt(rx * rx + rz * rz).coerceAtLeast(1e-3f); var hi = 0f; var lo = 0f
-        for (i in 0 until r.size / 2) { val v = (r[i * 2] * rx + r[i * 2 + 1] * rz) * l; if (v > hi) hi = v; if (v < lo) lo = v }
-        val to = q.to ?: return hi; val right = (to.x - q.at.x) * rx + (to.z - q.at.z) * rz >= 0f; return if (right == (a.at.to(q.at) < 0.03f)) hi else -lo
-    }
-
     /** A real hand that serves as a ledge gets a ledge's sign, a snow lip with an ink edge; unsteady, it shakes and breaks into dashes. */
     private fun palm(pen: Pen, run: Run) {
         val p = run.palm ?: return; if (p.wooden) return
@@ -395,8 +391,8 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
     /** From the basket up over the pulley and down to the handle, which has a big red knob with a white band to pinch; its size is only for the eye. The rest are props. */
     private fun haul(pen: Pen, run: Run, k: Float) {
         val b = basket ?: return; val y = b.pulley.y - 0.024f; fun d(to: Float, at: Float) = at + (to - at) * k
-        cords.plain(pen, d(b.at.x, b.pulley.x), d(b.at.y + 0.052f * fade, y), d(b.at.z, b.pulley.z), b.pulley.x - 0.010f * c, y, b.pulley.z + 0.010f * s)
-        cords.plain(pen, b.pulley.x + 0.010f * c, y, b.pulley.z - 0.010f * s, d(b.handle.x, b.pulley.x), d(b.handle.y, y), d(b.handle.z, b.pulley.z))
+        cords.plain(pen, d(b.at.x, b.pulley.x), d(b.at.y + 0.052f * fade, y), d(b.at.z, b.pulley.z), b.pulley.x - 0.010f * c, y, b.pulley.z + 0.010f * s, eyeNow)
+        cords.plain(pen, b.pulley.x + 0.010f * c, y, b.pulley.z - 0.010f * s, d(b.handle.x, b.pulley.x), d(b.handle.y, y), d(b.handle.z, b.pulley.z), eyeNow)
         if (k < 1f) { pen.reset(); return }
         val hot = !b.held && run.hover.let { it != null && it.target == Target.Basket }
         val r = KNOB * fade * if (b.held) 1.2f else if (hot) 1.4f else 1f + 0.08f * sin(t * 5f)
@@ -425,16 +421,24 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         }
         pen.shade = true; pen.reset()
     }
-    /** Storm: scraps of snow, all one way, round the mountain. */
+    /** How much a streak at ([x], [y], [z]) may be seen, 0..1: not before one of the party, Hob or the basket. */
+    private fun bare(x: Float, y: Float, z: Float): Float {
+        val dx = x - eye.x; val dy = y - eye.y; val dz = z - eye.z; val l = dx * dx + dy * dy + dz * dz; var k = 1f
+        fun keep(ax: Float, ay: Float, az: Float) { val fx = ax - eye.x; val fy = ay - eye.y; val fz = az - eye.z; val q = (fx * dx + fy * dy + fz * dz) / l; if (q < 0.98f) return; val gx = fx - dx * q; val gy = fy - dy * q; val gz = fz - dz * q
+            k = min(k, ((sqrt(gx * gx + gy * gy + gz * gz) - 0.045f) / 0.02f).coerceIn(0f, 1f)) }
+        for (i in cast.figures.indices) { val f = cast.figures[i]; if (f.visible) keep(f.x, f.y + 0.02f, f.z) }; basket?.let { keep(it.at.x, it.at.y + 0.02f, it.at.z) }
+        return k
+    }
+    /** Storm: scraps of snow, all one way, round the mountain, and none before anybody. */
     private fun snow(pen: Pen) {
         // Driven across the whole mountain from the left, before it and behind it: long streaks, faster and flatter the harder it blows.
         pen.shade = false; drive += clockStep * (0.75f + 0.9f * wind)
         for (i in 0 until Thrift.some(FLAKES)) {
             val h = (i * 0.618034f) % 1f; val d = (i * 0.754878f) % 1f; val w = (i * 0.569840f) % 1f; val u = (drive * (0.8f + 0.5f * d) + h * 7f) % 1f
             put(-0.68f + 1.36f * u, 0.03f + (top + 0.22f) * d - 0.20f * (u - 0.5f) + 0.012f * sin(t * 3f + i), -0.24f + 0.60f * w)
-            val k = sin(PI.toFloat() * u) * fade * stormy; if (k < 0.05f) continue
-            val long = (0.012f + 0.018f * w) * k; val thin = (0.0009f + 0.0011f * d) * k; val edge = 0.0011f * k; val ink = long + 2f * edge
-            pen.face(eye, v[0], v[1], v[2]); pen.paint(Paint.INK, 0.5f); pen.quad(-ink, 0.16f * ink - thin - edge, -0.0006f, ink, -0.16f * ink - thin - edge, -0.0006f, ink, -0.16f * ink + thin + edge, -0.0006f, -ink, 0.16f * ink + thin + edge, -0.0006f, 0f, 0f, 1f)
+            val k = sin(PI.toFloat() * u) * fade * stormy * bare(v[0], v[1], v[2]); if (k < 0.05f) continue
+            val long = (0.012f + 0.018f * w) * k; val thin = (0.0009f + 0.0011f * d) * k;
+            pen.face(eye, v[0], v[1], v[2])
             pen.paint(Paint.SNOW); pen.quad(-long, 0.16f * long - thin, 0f, long, -0.16f * long - thin, 0f, long, -0.16f * long + thin, 0f, -long, 0.16f * long + thin, 0f, 0f, 0f, 1f)
         }
         pen.shade = true; pen.reset()
@@ -455,12 +459,14 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         /** Anchors asked about; how much longer than the straight way a rope is at least. */
         const val MOST = 32; const val SLACK = 1.02f
         const val FLAGS = 8
-        /** From a ledge's middle to its front edge, metres; how far from its place the hand of light may stop, if nearer it would cover somebody. */
-        private const val LEDGE_DEEP = 0.036f; private val BESIDE = floatArrayOf(0f, 0.012f, 0.026f, 0.042f)
+        /** For the hand of light, half the size of what it touches, metres: a ledge without an edge of its own, a rope, somebody who hangs. */
+        private const val LEDGE = 0.030f; private const val ROPE = 0.002f; private const val MAN = 0.012f
+        /** Where the first rope's end is held up: play/Grabber's END_UP and END_NEAR. */ private const val END_UP = 0.072f; private const val END_NEAR = 0.03f
+        /** A hand of the player's this near what the hand of light shows sends it away, and it comes back when that hand is this far off, metres. */ private const val CLOSE = 0.12f; private const val AWAY = 0.17f
         /** For pictures and tests, whose time is not the clock's: the hand's way is found within the frame. */ internal var atOnce = false
         /** The goal's flag is this much bigger than the others, pole and all. */
         const val GOAL = 1.9f
-        private const val FLAKES = 84; private const val MOTES = 26; /** How far round the find somebody belongs to it, and how high a head is at size 1, metres. */ private const val NEAR = 0.10f; private const val HEAD = 0.036f; /** The pieces an ice ledge goes in, and how long they fall, seconds. */ private const val PLATES = 6; private const val FALL = 0.95f; /** The haul's knob, metres. */ private const val KNOB = 0.024f; /** The haul's ropes come when their ledge and pulley stand, seconds after the start. */ private const val HAUL = 2.45f
+        private const val FLAKES = 42; private const val MOTES = 26; /** How far round the find somebody belongs to it, and how high a head is at size 1, metres. */ private const val NEAR = 0.10f; private const val HEAD = 0.036f; /** The pieces an ice ledge goes in, and how long they fall, seconds. */ private const val PLATES = 6; private const val FALL = 0.95f; /** The haul's knob, metres. */ private const val KNOB = 0.024f; /** The haul's ropes come when their ledge and pulley stand, seconds after the start. */ private const val HAUL = 2.45f
         /** A peg's small ledge, 7 x 5 cm. */
         private val PEG_RIM = FloatArray(20) { i -> val a = TAU * (i / 2) / 10; if (i % 2 == 0) cos(a) * 0.035f else sin(a) * 0.025f }
         /** The cloth in the pole's frame, millimetres. [up] 0 waiting .. 1 planted; [way] 1 to the right; [t] and [f] move it. */

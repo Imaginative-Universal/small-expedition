@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.hypot
@@ -68,7 +69,7 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
     // ---- Before it.
 
     /** The summit [top] is reached, a ledge of the mountain that stands: from here the rope would go. Costs nothing. */
-    fun summit(top: P3) { open = false; if (the.plain) return; foot = the.stand?.foot ?: return; from = top + P3(0f, OVER, 0f); open = true; away = false; summit++; of = the.now }
+    fun summit(top: P3) { open = false; if (the.plain) return; foot = the.stand?.foot ?: return; from = top + P3(0f, OVER, 0f); open = true; near = true; away = false; summit++; of = the.now }
     /** While they cheer: chooses where the next mountain can stand and has it made ready but for its place. False when there is nowhere else to go. */
     suspend fun reached(): Boolean {
         if (!open) return false; if (the.now != of || away) return true; val e = the.after; val w = pick(e) ?: return false
@@ -78,12 +79,41 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
         the.ahead(e, w.stand.on); return sight.build()
     }
 
+    /** One search and what it was asked for: with the same question it is joined, not begun again. */
+    private class Thought(val hunt: Hunt, val level: Level, val room: Furniture, val from: P3, val foot: P3, val eye: P3, val sits: Boolean, val job: kotlinx.coroutines.Deferred<Way?>) {
+        fun fits(l: Level, r: Furniture, a: P3, f: P3, e: P3, s: Boolean) = level === l && room === r && from.to(a) < 0.02f && foot.to(f) < 0.02f && eye.to(e) < MOVED && sits == s
+    }
+    private var thought: Thought? = null
+    /** The search that somebody waits for now; a new one stops it. */
+    private var hunt: Hunt? = null
+    /** The last rope of a mountain is tied or its summit reached: the room is worth looking at again. */
+    var near = false; private set
+
+    /** The last rope toward the summit [top] is tied: a slow machine begins to look for the next place now, some ten seconds before anybody asks. */
+    fun soon(top: P3) {
+        if (the.plain || rope != null) return; near = true; val f = the.stand?.foot ?: return; val e = the.after; val id = the.now
+        ctx.scope.launch { val l = the.level(e); if (rope == null && near && the.now == id) think(l, top + P3(0f, OVER, 0f), f) }
+    }
+    /** Asks for the next place from the summit's coil at [a], over the mountain at [f], and stops what was asked before. Null: no room is known. */
+    private fun think(level: Level, a: P3, f: P3): Thought? {
+        // Always the room that was read last: nobody waits here for one that is still being read.
+        val room = the.room ?: return null; val flags = the.flags.toList(); val eye = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val look = P3(ctx.look.x, ctx.look.y, ctx.look.z); val sits = the.seated; val b = before
+        hunt?.stop(); val h = Hunt(); hunt = h
+        val d = ctx.scope.async(the.planner) { runCatching { Ways.pick(room, flags, a, f, b, eye, look, sits, Camps.Asks(level), h) }.onFailure { Log.w(Kit.TAG, "crossing: no way reckoned ($it)") }.getOrNull() }
+        return Thought(h, level, room, a, f, eye, sits, d).also { thought = it }
+    }
+
     private suspend fun pick(e: Int): Way? {
-        val level = the.level(e); val room = the.room ?: return null; val flags = the.flags.toList(); val eye = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val look = P3(ctx.look.x, ctx.look.y, ctx.look.z)
-        val sits = the.seated; val a = from; val f = foot; val b = before; val t0 = System.nanoTime()
-        val d = ctx.scope.async(the.planner) { runCatching { Ways.pick(room, flags, a, f, b, eye, look, sits, Camps.Asks(level)) }.onFailure { Log.w(Kit.TAG, "crossing: no way reckoned ($it)") }.getOrNull() }
-        val w = withTimeoutOrNull(LONGEST_THOUGHT) { d.await() }
-        Log.i(Kit.TAG, "crossing: ${if (w == null) "no other place for expedition $e" else "flag ${w.flag.number}, rope %.2f m%s".format(w.length, if (w.peg != null) " over a peg" else "")}, of ${flags.size} flags, ${if (sits) "from the chair" else "on foot"}${if (w != null && !Ways.reaches(w.stand, eye)) ", to walk over to" else ""}, %.0f ms".format((System.nanoTime() - t0) / 1e6))
+        val level = the.level(e); val room = the.room ?: return null; val eye = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val t0 = System.nanoTime()
+        val was = thought?.takeIf { it.fits(level, room, from, foot, eye, the.seated) }
+        // Found before: asked once more for where the player looks now, but only for a moment. Still being thought: joined.
+        val early = was?.hunt?.takeIf { it.over }?.best; val joined = was != null && !was.hunt.over && !was.hunt.stopped && !was.job.isCompleted
+        val th = (if (joined) was else think(level, from, foot)) ?: return early; val h = th.hunt; val d = th.job
+        withTimeoutOrNull(if (early != null) MOMENT else LONGEST_THOUGHT) { d.join() }
+        // Time is up: the best way so far. None yet is not none at all: then it is worth waiting longer.
+        if (!d.isCompleted && h.best == null && early == null) { Log.i(Kit.TAG, "crossing: not finished after $LONGEST_THOUGHT ms, waits on: it waited %.0f ms for its thread and has thought for %.0f".format(h.waited, h.thought)); withTimeoutOrNull(PATIENCE) { while (!d.isCompleted && h.best == null) delay(30) } }
+        val done = h.over; val w = if (done) h.best else early ?: h.best; if (!done) h.stop(); for (n in h.notes()) Log.i(Kit.TAG, "crossing: $n")
+        Log.i(Kit.TAG, "crossing: ${if (w == null) (if (done) "no other place for expedition $e, all tried" else if (h.ended > 0L) "BROKEN OFF for expedition $e" else "NOT FINISHED for expedition $e") else (if (done) "" else if (early != null) "found before: " else "the best so far: ") + "flag ${w.flag.number}, rope %.2f m%s".format(w.length, if (w.peg != null) " over a peg" else "")}, of ${the.flags.size} flags, ${if (th.sits) "from the chair" else "on foot"}${if (w != null && !Ways.reaches(w.stand, eye)) ", to walk over to" else ""}; waited for %.0f ms${if (joined) ", begun %.1f s before".format((t0 - h.asked) / 1e9) else ""}; the search: %.0f ms until its thread began, then %.0f".format((System.nanoTime() - t0) / 1e6, h.waited, h.thought))
         return w
     }
 
@@ -150,7 +180,9 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
         val id = the.now; val room = the.room; val was = c.way; val a = from; val f = foot
         ctx.scope.launch {
             val level = the.level(id)
-            val w = if (room == null) null else withTimeoutOrNull(LONGEST_THOUGHT) { ctx.scope.async(the.planner) { runCatching { Ways.way(room, was.flag, a, f, eye, Camps.Asks(level)) }.getOrNull() }.await() }
+            hunt?.stop(); val h = Hunt(); hunt = h; var over = room == null
+            val w = if (room == null) null else withTimeoutOrNull(LONGEST_THOUGHT) { ctx.scope.async(the.planner) { runCatching { Ways.way(room, was.flag, a, f, eye, Camps.Asks(level), hunt = h) }.getOrNull() }.await().also { over = true } }
+            h.stop(); if (w == null) Log.i(Kit.TAG, "crossing: the place stays as it was: " + if (over) h.why.ifEmpty { "no room is known" } else "not finished in $LONGEST_THOUGHT ms")
             if (rope !== c || the.now != id) return@launch
             val new = w != null && w.stand.foot.to(was.stand.foot) > SAME && c.settle(w)
             the.prepare(id, c.way.stand); fitted = true
@@ -162,7 +194,7 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
     suspend fun landed() { val w = there ?: return; if (withTimeoutOrNull(20_000L) { w.await() } == null) Log.w(Kit.TAG, "crossing: nobody landed") }
     /** The next mountain has been drawn for the first time: the flag goes, and the six go into the tent that comes up among them. */
     fun risen() {
-        val c = rope ?: return; if (ups) return; ups = true; before = here(foot)
+        near = false; thought = null; val c = rope ?: return; if (ups) return; ups = true; before = here(foot)
         Log.i(Kit.TAG, "crossing: the mountain rises %.1f s after the last one landed".format(if (landedAt < 0f) 0f else t - landedAt))
         if (c.phase != Crossing.Phase.Done) Log.w(Kit.TAG, "crossing: it rises before they are across")
     }
@@ -171,7 +203,7 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
 
     /** Something else is wanted, or it is over: all of it goes at once. */
     fun end() { if (rope != null) Log.i(Kit.TAG, "crossing: broken off"); stop() }
-    private fun stop() { if (said) { said = false; the.say(null, null) }; rope = null; sink = null; there?.complete(Unit); there = null; open = false; sight.hide() }
+    private fun stop() { if (said) { said = false; the.say(null, null) }; hunt?.stop(); thought = null; near = false; rope = null; sink = null; there?.complete(Unit); there = null; open = false; sight.hide() }
     /** Frees everything. */
     fun close() { stop(); sight.close() }
 
@@ -217,7 +249,7 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
         val END = Any(); const val BALL = 0.09f
         /** Metres over the summit's ledge: at the top of its flag. */ const val OVER = 0.12f
         /** A place nearer than this to the one chosen before is the same, metres. */ const val SAME = 0.03f
-        /** Nobody waits longer for a thought, ms. */ const val LONGEST_THOUGHT = 1500L
+        /** So long a search may take before the best way so far is good enough; and so much longer when there is none yet, ms. */ const val LONGEST_THOUGHT = 1500L; const val PATIENCE = 6000L; /** For a look at whether a place found before is still the best, ms. */ const val MOMENT = 250L; /** The player has moved so little that the same search counts, metres. */ const val MOVED = 0.35f
         /** The flag calls so often, and first so soon, seconds. */ const val CALLS = 3f; const val FIRST_CALL = 0.3f
         /** The kit's clock runs on under the menu while nothing is drawn: a longer gap than this, s. */ const val PAUSED = 0.15f
         /** The six and the flag have made room for the mountain, s; and so long they wait for one that does not come. */ const val LEAVES = 1.05f; const val LATEST = 20f

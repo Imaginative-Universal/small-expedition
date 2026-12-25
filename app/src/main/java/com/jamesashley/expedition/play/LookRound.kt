@@ -34,6 +34,15 @@ internal object Sheets {
         if (high - low > FLAT) null else Walls.outline(p)?.let { Sheet(y / n, it, label) }
     }.onFailure { Log.w(Kit.TAG, "furniture: a plane unreadable: $it") }.getOrNull() }
 
+    /** The same planes but for a trifle. */
+    fun same(a: List<Sheet>, b: List<Sheet>): Boolean {
+        if (a.size != b.size) return false
+        fun mid(s: Sheet, o: Int): Float { var m = 0f; for (i in 0 until s.rim.size / 2) m += s.rim[i * 2 + o]; return m / (s.rim.size / 2) }
+        fun wide(s: Sheet, o: Int): Float { var lo = 99f; var hi = -99f; for (i in 0 until s.rim.size / 2) { lo = min(lo, s.rim[i * 2 + o]); hi = maxOf(hi, s.rim[i * 2 + o]) }; return hi - lo }
+        return a.all { p -> b.any { q -> p.label == q.label && abs(p.y - q.y) < TRIFLE && (0..1).all { o -> abs(mid(p, o) - mid(q, o)) < 2 * TRIFLE && abs(wide(p, o) - wide(q, o)) < 4 * TRIFLE } } }
+    }
+    private const val TRIFLE = 0.04f
+
     private fun name(s: SemanticLabelType): Label? = when (s) {
         SemanticLabelType.TABLE -> Label.Table; SemanticLabelType.SOFA -> Label.Sofa; SemanticLabelType.BED -> Label.Bed; SemanticLabelType.CABINET -> Label.Cabinet; SemanticLabelType.CHAIR -> Label.Chair
         SemanticLabelType.REFRIGERATOR, SemanticLabelType.WASHING_MACHINE -> Label.Appliance; SemanticLabelType.FLOOR -> Label.Floor; SemanticLabelType.UNKNOWN -> Label.Other; else -> null }
@@ -58,19 +67,31 @@ class Places(private val ctx: SceneContext, private val data: () -> RoomData?) {
 
     /** "Look around again": every flag is to be found once more. */
     fun again() { flags.forget(); version++ }
-    /** Once a frame while the game is not held. */
-    fun poll(dt: Float) {
+    /**
+     * Once a frame while the game is not held. [rests]: a mountain is being climbed, and nobody asks for another place yet: then only a player who has walked off
+     * or a room that has really changed is worth the time (ten seconds of a thread on the emulator). What was read last stays in [room] meanwhile.
+     */
+    fun poll(dt: Float, rests: Boolean = false) {
         val e = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); room?.let { chair.step(dt, e, e.y - it.floor) }
         wait -= dt; val d = data() ?: return; if (busy || wait > 0f) return
-        // A better room, other planes, or a player who has gone elsewhere: what is in reach is another question there.
-        val n = ctx.walls.changes; if (d === of && n == told && hypot(e.x - ate.x, e.z - ate.z) < MOVED && abs(e.y - ate.y) < MOVED) return
-        val first = room == null; of = d; told = n; ate = e; wait = AGAIN; busy = true
-        val planes = ctx.walls.planes(); val frame = Rigid.of(ctx.root)
+        val n = ctx.walls.changes; val was = of; val far = hypot(e.x - ate.x, e.z - ate.z); val first = room == null
+        val moved = far >= (if (rests) WALKED else MOVED) || !rests && abs(e.y - ate.y) >= MOVED
+        val mesh = if (was == null) true else if (rests) abs(d.triangleCount - was.triangleCount) > was.triangleCount * OTHER else d !== was
+        val told = n != told; if (!moved && !mesh && (rests || !told)) return
+        busy = true; wait = AGAIN; val planes = ctx.walls.planes(); val frame = Rigid.of(ctx.root)
         worker.execute {
-            val t0 = System.nanoTime(); val f = runCatching { Furniture(d.tris, Sheets.of(planes, frame), e).also { it.offers } }.onFailure { Log.w(Kit.TAG, "furniture: not read ($it)") }.getOrNull(); val ms = (System.nanoTime() - t0) / 1e6
-            ctx.scope.launch { busy = false; if (f == null) return@launch; if (flags.take(f)) version++; log(f, e, d, ms, first) }
+            // The headset tells of its planes again and again without a change in them.
+            val now = Sheets.of(planes, frame); val again = !moved && !mesh && Sheets.same(now, sheets)
+            val t0 = System.nanoTime(); val f = if (again) null else runCatching { Furniture(d.tris, now, e).also { it.offers } }.onFailure { Log.w(Kit.TAG, "furniture: not read ($it)") }.getOrNull(); val ms = (System.nanoTime() - t0) / 1e6
+            ctx.scope.launch {
+                busy = false; this@Places.told = n; if (f == null) return@launch
+                of = d; ate = e; sheets = now; wait = maxOf(AGAIN, 2f * ms.toFloat() / 1000f); scans++; spent += ms
+                Log.i(Kit.TAG, "furniture: read for the ${scans}. time, %.0f ms, %.1f s in all: ${listOfNotNull("the player is %.1f m further".format(far).takeIf { moved }, "another mesh".takeIf { mesh }, "other planes".takeIf { !moved && !mesh }).joinToString(", ")}".format(ms, spent / 1000))
+                if (flags.take(f)) version++; log(f, e, d, ms, first)
+            }
         }
     }
+    private var sheets: List<Sheet> = emptyList(); private var scans = 0; private var spent = 0.0
     /** One line for the headset's log: each piece's size, height, label and distance; again only when it says something new. */
     private fun log(f: Furniture, e: P3, d: RoomData, ms: Double, first: Boolean) {
         val key = f.offers.joinToString { "${it.label} %.1f %.1f".format(it.over, it.wide) }; if (key == said && !first) return; said = key
@@ -81,6 +102,8 @@ class Places(private val ctx: SceneContext, private val data: () -> RoomData?) {
         /** The thread that alone asks a [Furniture] anything after it is made. */
         internal val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "furniture").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
         private const val AGAIN = 1.5f; private const val MOVED = 0.35f
+        /** While a mountain is climbed: so far has somebody walked off, metres; and by such a part of its triangles the room is another one. */
+        private const val WALKED = 1f; private const val OTHER = 0.05f
     }
 }
 

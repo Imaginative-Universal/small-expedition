@@ -34,7 +34,7 @@ class Climb(private val the: TheGame) : Chapter() {
     /** The mountain is not in reach from here: they are asked over, or have it brought. */
     private val walk = Walk(); private var asked = false
     /** Seconds since the mountain stood, and whether the rock of the next one has been begun. */
-    private var up = 0f; private var early = false
+    private var up = 0f; private var early = false; /** The last rope is tied. */ private var near = false
     /** The card is up, or a pinch has asked for it before its time. */
     private var carded = false; private var hasty = false; private val closed = BooleanArray(2)
     private var shown: com.jamesashley.expedition.sim.Result? = null
@@ -74,6 +74,7 @@ class Climb(private val the: TheGame) : Chapter() {
         val t1 = System.nanoTime()
         events.clear(); run.drain(events)
         for (e in events) { say(e); tally.saw(e) }
+        if (!near && events.any { it is Event.Tied }) run.level?.let { l -> if (run.leg == l.legs.lastIndex) run.anchors.firstOrNull { a -> a.key == l.legs.last().goal }?.let { near = true; the.passage.soon(it.at) } }
         view.draw(run, events, dt, game.fade)
         if (!drawn) { drawn = true; the.stands = view; the.between.end(); the.passage.risen() }
         over(dt)

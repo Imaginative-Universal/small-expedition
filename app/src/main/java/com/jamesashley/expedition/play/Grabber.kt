@@ -297,7 +297,7 @@ internal object Boards {
     /** The triangles that are drawn of it, in its own frame, and how it is turned: without them the [outline] alone keeps the panels away. */
     private var drawn: FloatArray? = null; private var turned = 0f
     /** The mountain on [stand], [pos] what is drawn of it (RockMesh.pos), its [level] in the root's frame. */
-    fun stands(stand: Stand, pos: FloatArray, level: Level) { mountain = stand.foot; drawn = pos; turned = stand.yaw; outline = level.ledges.map { it.at } }
+    fun stands(stand: Stand, pos: FloatArray, level: Level) { mountain = stand.foot; drawn = pos; turned = stand.yaw; this.level = level; outline = level.ledges.map { it.at } }
 
     // ---- Where the panels go is thought out on a worker while the climb goes on (CardSpot), so that a panel that is wanted has its place.
 
@@ -307,8 +307,9 @@ internal object Boards {
     @Volatile private var thought: Thought? = null
     @Volatile private var busy = false
     private var asked = 0f
-    /** The ledge of the last flag. */
+    /** The last leg's ledge: the last flag's, or home. */
     private var top: P3? = null
+    @Volatile private var level: Level? = null
 
     /** Once a frame while a mountain stands: thinks again when the player has moved, or the party after the last flag. */
     fun think(ctx: SceneContext, run: Run) {
@@ -344,7 +345,7 @@ internal object Boards {
     private fun seen(m: P3, e: P3, things: List<CardSpot.Ball>) = Sight(drawn ?: FloatArray(0), m, turned, e, outline, things)
     private fun result(sight: Sight, per: Float, party: List<P3>, summit: P3?, s: Float, floor: Float): CardSpot.Spot? {
         val size = resultSize(per); val n = party.size
-        return CardSpot.card(sight, size.first, size.second, summit ?: P3(party.sumOf { it.x.toDouble() }.toFloat() / n, party.sumOf { it.y.toDouble() }.toFloat() / n, party.sumOf { it.z.toDouble() }.toFloat() / n), guard(party, summit), s, floor)
+        return CardSpot.card(sight, size.first, size.second, summit?.let { t -> level?.let { CardSpot.beside(it, t, sight.eye) } ?: t } ?: P3(party.sumOf { it.x.toDouble() }.toFloat() / n, party.sumOf { it.y.toDouble() }.toFloat() / n, party.sumOf { it.z.toDouble() }.toFloat() / n), guard(party, summit), s, floor)
     }
     /** The largest card of the menu, Settings, at the 0.8 mm per dp both devices report; the menu itself is lower. */
     internal const val MENU_W = 0.336f; internal const val MENU_H = 0.288f

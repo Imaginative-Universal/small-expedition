@@ -36,7 +36,7 @@ class Place(private val the: TheGame) : Chapter() {
         the.between.end(); the.mountains.ahead(the.trip.id)
         // Flag file `notour`: for films of the hand and of the first rope.
         if (ctx.flag("notour")) the.toured = true
-        if (!the.toured && the.trip.stand == null) look = LookRound(ctx, root, the.places, { the.surfaces.data }, { line, start -> the.say(line, start = start, toward = view.raftAt) }, the.sounds::across) { dt, to, risen, over -> view.scout(dt, to, risen, over, game.fade) }.also { it.begin() }
+        if (!the.toured && the.trip.stand == null) look = LookRound(ctx, root, the.places, { the.surfaces.data }, { line, start -> the.say(line, start = start, toward = view.raftAt, button = com.jamesashley.expedition.ui.Say.run { if (line == LOOK || line == places(1)) SKIP else START }) }, the.sounds::across) { dt, to, risen, over -> view.scout(dt, to, risen, over, game.fade) }.also { it.begin() }
         Log.i(Kit.TAG, "place: the tent waits, expedition ${the.trip.id}, the room from ${the.surfaces.source}")
     }
 

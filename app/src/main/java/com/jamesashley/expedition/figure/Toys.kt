@@ -62,6 +62,13 @@ class Toys(private val paints: Paints) {
         }
         /** One layer that looks to +z, its corners in a round, counter-clockwise, no hollows; [z] in front. */
         fun sheet(paint: Int, z: Float, vararg v: Float): Shape { val n = v.size / 2; var i = 1; while (i < n - 1) { val j = minOf(i + 2, n - 1); quad(paint, floatArrayOf(v[0], v[1], z, v[i * 2], v[i * 2 + 1], z, v[i * 2 + 2], v[i * 2 + 3], z, v[j * 2], v[j * 2 + 1], z)); i += 2 }; return this }
+        /** A ring in the plane of x and y about (0, [y]) from [r0] to [r1], [thick] to either side, of ten pieces, every fifth [other]. */
+        fun ring(paint: Int, other: Int, r0: Float, r1: Float, thick: Float, y: Float = 0f, z: Float = 0f): Shape {
+            for (i in 0..9) { val a = i * PI.toFloat() / 5; val b = a + PI.toFloat() / 5; val c = cos(a); val s = sin(a); val e = cos(b); val f = sin(b); val p = if (i % 5 == 0) other else paint; val u = z + thick; val d = z - thick
+                quad(p, floatArrayOf(c * r0, y + s * r0, u, c * r1, y + s * r1, u, e * r1, y + f * r1, u, e * r0, y + f * r0, u)); quad(p, floatArrayOf(c * r1, y + s * r1, d, c * r0, y + s * r0, d, e * r0, y + f * r0, d, e * r1, y + f * r1, d))
+                quad(p, floatArrayOf(c * r1, y + s * r1, u, c * r1, y + s * r1, d, e * r1, y + f * r1, d, e * r1, y + f * r1, u)); quad(p, floatArrayOf(c * r0, y + s * r0, d, c * r0, y + s * r0, u, e * r0, y + f * r0, u, e * r0, y + f * r0, d)) }
+            return this
+        }
         /** All of it so far, [k] times as thick. */
         fun thin(k: Float): Shape {
             for (i in 2 until pts.size step 3) pts[i] *= k
@@ -104,16 +111,19 @@ class Toys(private val paints: Paints) {
     val star = Shape("star").flat(YELLOW, floatArrayOf(0f, -5.2f, 1.9f, 0f, 0f, 5.2f, -1.9f, 0f)).flat(YELLOW, floatArrayOf(-5.2f, 0f, 0f, -1.9f, 5.2f, 0f, 0f, 1.9f)).done(true)
     /** A piece of rope as thick as the real ones, one long, upward ([Offer]); and its bound end. */
     val strand = Shape("strand").box(ROPE, -1.8f, 0f, -1.8f, 1.8f, 0.7f, 1.8f).box(WOOD, -1.6f, 0.7f, -1.6f, 1.6f, 1f, 1.6f).done()
-    /** The same of Hob's own rope ([Cord]). */
-    val his = Shape("his").box(hob, -1.8f, 0f, -1.8f, 1.8f, 0.7f, 1.8f).box(SNOW, -1.6f, 0.7f, -1.6f, 1.6f, 1f, 1.6f).done()
+    /** Hob's rope, coiled, its cut end hanging out of it: the strands apart and bare. */
+    val coil = Shape("coil").ring(hob, SNOW, 9.2f, 13.0f, 1.7f, 0f, -1.5f).ring(hob, SNOW, 7.2f, 11.0f, 1.7f, 0.8f, 1.8f).box(INK, -1.9f, 6.6f, -3.8f, 1.9f, 14.2f, 4.2f)
+        .slab(hob, 1.9f, -9f, 1.9f, -17f, 2.6f, 2.6f, 1.6f, 4.5f).slab(INK, 2.3f, -17f, 2.3f, -18.4f, 2.6f, 2.6f, 2.0f, 4.5f).slab(SNOW, 0.8f, -18.4f, 0.7f, -23.5f, 2.6f, 3.2f, 0.7f, 4.5f).slab(SNOW, 0.8f, -18.4f, 0.7f, -23f, 2.6f, 3.2f, 0.7f, 7.0f).slab(SNOW, 0.8f, -18.4f, 0.7f, -22.6f, 2.6f, 3.2f, 0.7f, 2.0f).done(least = 0.6f)
+    /** Lies on the ground, the way out of the fall to -y: snow ploughed off the mountain by the seat of one who slid to a stop, two heels in it. */
+    val skid = Shape("skid").flat(SNOW, floatArrayOf(-1.4f, -46f, 1.2f, -44f, 5.4f, -22f, 7.6f, 2f, 4.0f, 8f, -4.4f, 7.4f, -7.4f, 1f, -5.0f, -24f), 1.0f).box(STONE, -3.6f, -30f, 0.9f, -2.2f, 3f, 1.1f).box(STONE, 2.2f, -27f, 0.9f, 3.6f, 3f, 1.1f).done(true)
     val whip = Shape("whip").box(ROPE, -2.0f, 0f, -2.0f, 2.0f, 0.45f, 2.0f).box(INK, -2.4f, 0.45f, -2.4f, 2.4f, 0.85f, 2.4f).box(YELLOW, -2.0f, 0.85f, -2.0f, 2.0f, 1.3f, 2.0f).done()
     /** The spout goes to +x. */
-    val kettle = Shape("kettle").drum(BRASS, -2.6f, 3.9f, 1.6f, 3.1f).drum(hob, 1.6f, 2.0f, 3.2f, 1.2f).box(BRASS, 3.2f, -0.6f, -0.8f, 6.6f, 1.2f, 0.8f).box(INK, -3.2f, 4.2f, -0.7f, 3.2f, 5.6f, 0.7f).box(INK, -3.4f, 1.2f, -0.7f, -2.0f, 5.6f, 0.7f).box(INK, 2.0f, 1.2f, -0.7f, 3.4f, 5.6f, 0.7f).done()
+    val kettle = Shape("kettle").drum(hob, -2.6f, 3.9f, 1.6f, 3.1f).drum(BRASS, 1.6f, 2.0f, 3.2f, 1.2f).box(hob, 3.2f, -0.6f, -0.8f, 6.6f, 1.2f, 0.8f).box(INK, -3.2f, 4.2f, -0.7f, 3.2f, 5.6f, 0.7f).box(INK, -3.4f, 1.2f, -0.7f, -2.0f, 5.6f, 0.7f).box(INK, 2.0f, 1.2f, -0.7f, 3.4f, 5.6f, 0.7f).done()
     /** Hob's, with its handle to +x; empty. */
     val mug = Shape("mug").drum(hob, -2.6f, 2.3f, 2.6f, 2.5f, INK).box(hob, 2.0f, 1.0f, -0.5f, 4.4f, 1.9f, 0.5f).box(hob, 3.5f, -1.2f, -0.5f, 4.4f, 1.0f, 0.5f).box(hob, 2.0f, -2.0f, -0.5f, 4.4f, -1.2f, 0.5f).done()
-    /** The front of his ski, along y, its top side to +z, round the binding: plain wood, a toe strap that stands up, a long tip that curls, one band of his colour; and at the other end what is left where it snapped. */
-    val half = Shape("half").slab(WOOD, 3.2f, -15f, 3.2f, 15f, 0f, 0f, 0.8f).slab(WOOD, 3.2f, 15f, 3.2f, 20f, 0f, 2.6f, 0.8f).slab(WOOD, 3.2f, 20f, 3.0f, 23.5f, 2.6f, 7.4f, 0.8f).slab(WOOD, 3.0f, 23.5f, 2.2f, 24.6f, 7.4f, 12.4f, 0.8f).slab(WOOD, 2.2f, 24.6f, 1.3f, 24.0f, 12.4f, 14.6f, 0.8f).slab(hob, 3.5f, 8.5f, 3.5f, 12.0f, 0f, 0f, 1.1f)
-        .slab(CANVAS, 1.1f, -15f, 0.1f, -21.0f, 0f, 0.4f, 0.7f, -2.4f).slab(CANVAS, 0.9f, -15f, 0.1f, -17.6f, 0f, 0f, 0.7f, -0.2f).slab(CANVAS, 1.1f, -15f, 0.1f, -23.0f, 0f, 0.9f, 0.7f, 2.2f)
+    /** The front of his ski, along y, its top side to +z, round the binding: his colour, one band of snow, a toe strap that stands up, a long tip that curls; and at the other end the bare wood where it snapped. */
+    val half = Shape("half").slab(hob, 3.2f, -15f, 3.2f, 15f, 0f, 0f, 0.8f).slab(hob, 3.2f, 15f, 3.2f, 20f, 0f, 2.6f, 0.8f).slab(hob, 3.2f, 20f, 3.0f, 23.5f, 2.6f, 7.4f, 0.8f).slab(hob, 3.0f, 23.5f, 2.2f, 24.6f, 7.4f, 12.4f, 0.8f).slab(hob, 2.2f, 24.6f, 1.3f, 24.0f, 12.4f, 14.6f, 0.8f).slab(SNOW, 3.5f, 9.5f, 3.5f, 12.0f, 0f, 0f, 1.1f)
+        .slab(WOOD, 1.1f, -15f, 0.1f, -21.0f, 0f, 0.4f, 0.7f, -2.4f).slab(WOOD, 0.9f, -15f, 0.1f, -17.6f, 0f, 0f, 0.7f, -0.2f).slab(WOOD, 1.1f, -15f, 0.1f, -23.0f, 0f, 0.9f, 0.7f, 2.2f)
         .box(BRASS, -2.6f, -5.0f, 0.6f, 2.6f, 3.0f, 1.3f).box(INK, -4.0f, -0.6f, 0.4f, -3.0f, 1.8f, 3.4f).box(INK, 3.0f, -0.6f, 0.4f, 4.0f, 1.8f, 3.4f).box(INK, -4.0f, -0.6f, 2.6f, 4.0f, 1.8f, 3.6f).done(least = 0.8f)
     /** An open mitten, palm to +z, its fingers down, the thumb out to the side; the origin is in its cuff, which has the climber's own colour and goes round the wrist. By climber, right and left. */
     val palmR = Array(6) { open(-1f, it) }; val palmL = Array(6) { open(1f, it) }

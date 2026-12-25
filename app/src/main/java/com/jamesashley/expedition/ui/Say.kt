@@ -5,11 +5,13 @@ package com.jamesashley.expedition.ui
  * SayCard in Panels.kt; who says a line and where it stands is the caller's. No Compose here.
  */
 object Say {
-    const val LOOK = "Look around the room."
+    const val LOOK = "Look for places to climb."
     const val START = "Start"
-    const val WALK = "Walk over to them."
+    /** On the button until there is a choice of places. */
+    const val SKIP = "Skip"
+    const val WALK = "Walk over, or bring it here."
     const val BRING = "Bring it here"
-    const val CARRY = "Carry the rope to the flag."
+    const val CARRY = "Carry the rope to the far flag."
     const val PALM = "Hold out your open hand."
     fun places(n: Int): String = if (n == 1) "1 place to climb." else "$n places to climb."
 }

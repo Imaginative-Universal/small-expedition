@@ -1,6 +1,7 @@
 package com.jamesashley.expedition.play
 
 import com.jamesashley.expedition.sim.AnchorKind
+import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Run
 import kotlin.math.PI
@@ -12,6 +13,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.tan
 
 /**
  * A mountain as one eye sees it: how far away the nearest drawn rock, snow or cloud is in each direction. Made from the triangles
@@ -134,6 +136,17 @@ internal object CardSpot {
 
     // ---- the result card
 
+    /**
+     * What the result card of [level] stands beside, for [card]: the ledge [goal] of its last leg. On an expedition that ends at home, down at the tent, as high over
+     * that as the last flag stands, so that the card is as high as on the others, but no higher than [OVER_HOME], for the eye that looks at them there must have all of it in view.
+     */
+    fun beside(level: Level, goal: P3, eye: P3): P3 {
+        if (level.legs.last().flag) return goal; val key = level.legs.lastOrNull { it.flag }?.goal; val high = level.ledges.firstOrNull { it.key == key }?.at?.y ?: return goal
+        val off = max(0.1f, hypot(goal.x - eye.x, goal.z - eye.z)); return P3(goal.x, max(goal.y, min(high, eye.y + off * tan(atan2(goal.y - eye.y, off) + OVER_HOME))), goal.z)
+    }
+    /** The most the card's middle is over a party at home, for the eye, radians: 25 degrees, and half the card above that keeps within 40. */
+    private const val OVER_HOME = 0.44f
+
     /** The most from the summit to the far corner of the result card, radians (47 degrees). */
     const val CARD_TURN = 0.82f
     /** As far as the far corner goes while there is a clear place nearer to the summit, radians (40 degrees). */
@@ -170,6 +183,8 @@ internal object CardSpot {
     private const val CLOTH_OUT = 0.09f; private const val CLOTH_UP = 0.11f; private const val CLOTH_R = 0.025f
     private const val NOWHERE = 1e9f
     private val CARD_FARTHER = floatArrayOf(0.46f, 0.43f, 0.40f, 0.50f, 0.54f, 0.58f)
+    /** Where none of those has a place within [CARD_TURN] (a near mountain, much turned, or on a high table): closer than them, or behind them. */
+    private val CARD_BEYOND = floatArrayOf(0.38f, 0.62f, 0.36f, 0.66f, 0.70f)
 
     /**
      * The result card, upright and turned to the eye, with nothing that [sight] knows before it, and nobody of [keep] and not the
@@ -211,15 +226,21 @@ internal object CardSpot {
         best?.let { return it }
         // Nothing clear and in view under the party (a high table): over the summit, a little further off (smaller to the eye), and
         // only then a longer turn, rather than anything in front of the card.
-        for (most in floatArrayOf(ANY_TURN, LAST_TURN)) for (d in if (most == ANY_TURN) CARD_FARTHER else CARD_AWAY) search(sight, d, w, h, summit, clear, floor, ABOVE, most, { i, y, turn, _ -> turn + 0.3f * off(i, d) + 0.2f * abs(y + 0.2f) }, tight = true)?.let { return it }
-        return null
+        fun resort(away: FloatArray, most: Float, keep: List<Ball>, blind: Boolean = false): Spot? {
+            for (d in away) search(sight, d, w, h, summit, keep, floor, ABOVE, most, { i, y, turn, _ -> turn + 0.3f * off(i, d) + 0.2f * abs(y + 0.2f) }, tight = true, blind = blind)?.let { return it }
+            return null
+        }
+        // Never no card: at the last the flag's cloth may be covered, and then what is drawn may stand before the card. Nobody of
+        // [keep] is ever behind it.
+        return resort(CARD_FARTHER, ANY_TURN, clear) ?: resort(CARD_BEYOND, ANY_TURN, clear) ?: resort(CARD_AWAY, LAST_TURN, clear)
+            ?: resort(CARD_BEYOND, LAST_TURN, clear) ?: resort(CARD_FARTHER, LAST_TURN, keep) ?: resort(CARD_AWAY, PI.toFloat(), keep, blind = true)
     }
 
     /**
      * The cheapest clear place [d] from the eye; [price] of the step to the side, the height under the eye, the turn and the share with
      * rock behind. [top]: the highest its middle may be, under the eye.
      */
-    private inline fun search(sight: Sight, d: Float, w: Float, h: Float, look: P3, keep: List<Ball>, floor: Float, top: Float, most: Float, price: (Int, Float, Float, Float) -> Float, /** With less to spare before and round what is drawn. */ tight: Boolean = false, /** Only a place cheaper than this. */ limit: Float = 1e9f): Spot? {
+    private inline fun search(sight: Sight, d: Float, w: Float, h: Float, look: P3, keep: List<Ball>, floor: Float, top: Float, most: Float, price: (Int, Float, Float, Float) -> Float, /** With less to spare before and round what is drawn. */ tight: Boolean = false, /** Only a place cheaper than this. */ limit: Float = 1e9f, /** Whatever is drawn there. */ blind: Boolean = false): Spot? {
         val e = sight.eye; val mid = atan2(-(look.x - e.x), -(look.z - e.z)); var best: Spot? = null
         for (n in 0..2 * STEPS) {
             // From straight at the summit outwards.
@@ -233,7 +254,7 @@ internal object CardSpot {
                 val turn = turn(e, c, w, h, look); val under = best?.cost ?: limit
                 if (turn > most || price(i, y, turn, 0f) >= under || covers(e, c, w, h, keep) > 0) continue
                 if (most == CARD_TURN && turn > EASY_TURN && !inView(e, c, w, h, look)) continue
-                val over = over(sight, c, w, h, nearer = if (tight) TIGHT_NEARER else NEARER, rim = if (tight) TIGHT_RIM else RIM); if (over < 0f) continue
+                val over = if (blind) 0f else over(sight, c, w, h, nearer = if (tight) TIGHT_NEARER else NEARER, rim = if (tight) TIGHT_RIM else RIM); if (over < 0f) continue
                 val cost = price(i, y, turn, over); if (cost < under) best = Spot(c, turn, over, 0, cost)
             }
         }

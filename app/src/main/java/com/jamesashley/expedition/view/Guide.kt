@@ -42,22 +42,22 @@ enum class Act {
 }
 
 /**
- * The hand of light that shows the player what to do: see-through, pale violet, a bright edge all round and a halo that breathes once a second.
+ * The hand of light that shows the player what to do: see-through, pale violet, two thirds as large as a real hand, one line all round and a faint halo that breathes once a second.
  * Nothing else in the game has that color, and no sky or lamp tints it. It always faces the eye, so each pose is baked once as one flat sheet:
  * no part of the hand lies behind another, so none shows through it. All is alpha-blended: adding light shows nothing over a lit room.
  *
  * Use: one for each view, `Guide(root, meshes)`; every frame [draw] with what it should show, or null. The first frames make its meshes, one at a time.
  * Main thread; [root] must not be turned.
  */
-class Guide internal constructor(private val root: Entity, private val meshes: Meshes) {
-    private val body = meshes.keep(glow(WHITE, BODY)); private val edge = meshes.keep(glow(WHITE, EDGE)); private val rim = meshes.keep(glow(WHITE, RIM))
-    private val near = meshes.keep(glow(WHITE, NEAR)); private val far = meshes.keep(glow(WHITE, FAR)); private val friend = meshes.keep(glow(WHITE, FRIEND)); private val beadMat = meshes.keep(glow(WHITE, EDGE))
-    private val mats = arrayOf(body, edge, rim, near, far)
+class Guide internal constructor(private val root: Entity, private val meshes: Meshes, /** Only the open palm is ever asked for: a third fewer meshes to wait for. */ private val palmOnly: Boolean = false) {
+    private val body = meshes.keep(glow(WHITE, BODY)); private val edge = meshes.keep(glow(WHITE, EDGE)); private val halo = meshes.keep(glow(WHITE, HALO))
+    private val friend = meshes.keep(glow(WHITE, FRIEND)); private val beadMat = meshes.keep(glow(WHITE, EDGE))
+    private val mats = arrayOf(body, edge, halo)
     private val hand = Entity().place(PARKED).also { root.addChild(it) }; private val rider = Entity().place(PARKED).also { root.addChild(it) }
     private val poses = Array(POSES) { arrayOfNulls<Entity>(LAYERS) }; private val beads = arrayOfNulls<Entity>(BEADS)
     private var made = 0; private var wait = 0; private var pose = -1; private var strung = false; private var out = true
 
-    private var act: Act? = null; private var at = P3.ZERO; private var to = P3.ZERO; private var clock = 0f; private var shown = 0f; private var beat = 0f; private var need = 0f; private var rim0 = 0f; private var rim1 = 0f; private var low0 = 0f; private var low1 = 0f; private var plan: Reach.Plan? = null; private val pose0 = Reach.Pose()
+    private var act: Act? = null; private var at = P3.ZERO; private var to = P3.ZERO; private var clock = 0f; private var shown = 0f; private var beat = 0f; private var need = 0f; private var rim0 = 0f; private var rim1 = 0f; private var plan: Reach.Plan? = null; private val pose0 = Reach.Pose()
     /** Another way to come would be taken up soon: it is not there, or its round is ending. */
     val renews get() = act.let { it == null || it != Act.Offer && clock % LONG[it.ordinal] > LONG[it.ordinal] - 0.45f }
 
@@ -65,18 +65,18 @@ class Guide internal constructor(private val root: Entity, private val meshes: M
 
     /**
      * Once a frame. [act]: what to show, null for nothing (it fades out by itself); [at] to [to]: from where to where, in [root]'s frame, metres.
-     * [eye]: the player's; [fade] 0..1: the chapter's. [urge] 0..1: how badly help is needed: brighter and larger. [size]: 1 is as large as a real hand; more for something far away.
+     * [eye]: the player's; [fade] 0..1: the chapter's. [urge] 0..1: how badly help is needed: brighter. [size]: 1 for the size it has on the mountain; more for something far away.
      * [edge] and [edgeTo]: for the open palm, how far the ledges at [at] and [to] reach to the side it is on ([side]): only its fingertips touch them, and nobody there is covered.
-     * [plan]: the side it comes from and how near it is drawn ([Reach]), taken up when a round begins; [low] and [lowTo]: how far those ledges reach down in the picture. Null, where nothing can stand in its way: from the right, or from the gap.
+     * [plan]: the side it comes from, what its fingertips touch and how it leans ([Reach]), taken up when a round begins. Null, where nothing can stand in its way: from the right, or from the gap.
      */
-    internal fun draw(act: Act?, at: P3, to: P3, eye: Vector3, dt: Float, fade: Float = 1f, urge: Float = 0f, size: Float = 1f, edge: Float = 0.01f, edgeTo: Float = edge, plan: Reach.Plan? = null, low: Float = 0f, lowTo: Float = 0f) {
+    internal fun draw(act: Act?, at: P3, to: P3, eye: Vector3, dt: Float, fade: Float = 1f, urge: Float = 0f, size: Float = 1f, edge: Float = 0.01f, edgeTo: Float = edge, plan: Reach.Plan? = null) {
         if (meshes.gone) return
         make(); if (!ready) return; beat += dt; if (act != null) need = if (shown <= 0f) urge else need + (urge - need) * min(1f, dt / 0.4f)
         if (act != null && (act != this.act || at.to(this.at) > MOVED || to.to(this.to) > MOVED) && shown > 0f) { shown -= dt / GOES; if (shown > 0f) { paint(eye, fade, need, size); return } }
         if (act != null) {
             val first = shown <= 0f; if (first) { shown = 0f; clock = 0f; this.act = act }
             if (first || clock % LONG[act.ordinal] < 0.05f) this.plan = plan
-            rim0 = edge; rim1 = edgeTo; low0 = low; low1 = lowTo; this.at = at; this.to = to; shown = min(1f, shown + dt / COMES)
+            rim0 = edge; rim1 = edgeTo; this.at = at; this.to = to; shown = min(1f, shown + dt / COMES)
         } else shown -= dt / GOES
         if (shown <= 0f) { shown = 0f; this.act = null; hide(); return }
         val was = clock; clock += dt; val s = STEPS_ON[this.act!!.ordinal]
@@ -107,7 +107,7 @@ class Guide internal constructor(private val root: Entity, private val meshes: M
         // An open palm keeps to the gap: it leaves the first ledge on the side of the second. On the left of a ledge it is a left hand, the same sheet from behind.
         val across = rx * (to.x - at.x) + rz * (to.z - at.z); val left = flat && act != Act.Offer && across < -0.02f; val s = if (left) -1f else 1f
         // As large to the eye far off as on the mountain: a hand across the room would be a speck.
-        val large = size * distant(1f / fl); val big = large * (1f + LARGER * u)
+        val large = size * Reach.distant(1f / fl); val big = large * HAND
         val ty = (if (left) yaw + PI.toFloat() else yaw) / 2; val tp = (if (left) -pitch else pitch) / 2; val turn = Quat(cos(ty) * sin(tp), sin(ty) * cos(tp), -sin(ty) * sin(tp), cos(ty) * cos(tp))
         val d0 = s * (rim0 + TIPS * big); val fits = across * s - rim0 - rim1 - (TIPS + HEEL) * big > LEAST; val d1 = if (act == Act.Fetch || !fits) s * (rim1 + TIPS * big) else -s * (rim1 + HEEL * big)
         // A pinch ends over the target and beside it, so that its ring stays in sight.
@@ -125,7 +125,7 @@ class Guide internal constructor(private val root: Entity, private val meshes: M
             // Before it steps on it stands where the hand begins, afterwards where it ends.
             val g = if (act == Act.Fetch) 1f + (go - 1f) * on else go
             val qx = at.x + (to.x - at.x) * g; val qy = at.y + (to.y - at.y) * g + arc; val qz = at.z + (to.z - at.z) * g
-            rider.move(Vector3(qx + rx * sx + ux * sy + fx * far, qy + uy * sy + fy * far, qz + rz * sx + uz * sy + fz * far), turn, big); friend.setOpacity(FRIEND * k)
+            rider.move(Vector3(qx + rx * sx + ux * sy + fx * far, qy + uy * sy + fy * far, qz + rz * sx + uz * sy + fz * far), turn, large); friend.setOpacity(FRIEND * k)
         } else rider.move(PARKED)
 
         // The rope of light, from the start to the pinch; it stays for a moment when the hand has opened.
@@ -137,53 +137,54 @@ class Guide internal constructor(private val root: Entity, private val meshes: M
                 val v = i.toFloat() / (n + 1); val sag = 0.16f * go * v * (1f - v)
                 // Each as large as its own distance asks, for the rope may run from near the player to the far side of the room.
                 val px = at.x + (ex - at.x) * v; val py = at.y + (ey - at.y) * v - sag; val pz = at.z + (ez - at.z) * v; val ox = eye.x - px; val oy = eye.y - py; val oz = eye.z - pz
-                val own = size * distant(sqrt(ox * ox + oy * oy + oz * oz)); val up = LIFT * own; b.move(Vector3(px + fx * up, py + fy * up, pz + fz * up), turn, own) }
+                val own = size * Reach.distant(sqrt(ox * ox + oy * oy + oz * oz)); val up = LIFT * own; b.move(Vector3(px + fx * up, py + fy * up, pz + fz * up), turn, own) }
             strung = true
         } else string(false)
     }
     private fun glow(k: Float, u: Float) {
-        val breath = 0.5f + 0.5f * sin(beat * TAU); body.setOpacity((BODY + 0.15f * u) * k); edge.setOpacity(EDGE * k); rim.setOpacity(RIM * k)
-        near.setOpacity((NEAR + 0.18f * u) * (0.55f + 0.45f * breath) * k); far.setOpacity((FAR + 0.14f * u) * (0.30f + 0.70f * breath) * k)
+        val breath = 0.5f + 0.5f * sin(beat * TAU); body.setOpacity((BODY + 0.12f * u) * k); edge.setOpacity(EDGE * k); halo.setOpacity((HALO + 0.06f * u) * (0.5f + 0.5f * breath) * k)
     }
-    /** The way it is drawn as [Reach] has found it: all of it [Reach.Plan.pull] of the way from the eye to where it would be, and as much smaller. */
+    /** The way it is drawn as [Reach] has found it: its fingertips on the thing, the rest leaning back toward the eye. On its way, where rock stands before that, it comes nearer and is as much smaller. */
     private fun planned(p: Reach.Plan, act: Act, flat: Boolean, eye: Vector3, go: Float, arc: Float, c: Float, k: Float, u: Float, round: Float, size: Float) {
-        val big = size * (1f + LARGER * u); val e = P3(eye.x, eye.y, eye.z); val o = pose0; val f = p.pull
+        val e = P3(eye.x, eye.y, eye.z); val o = pose0; val f = p.pull(go); val sa = at - p.a.at; val sb = to - p.b.at
         fun put(x: Float, y: Float, z: Float, s: Float) = Vector3(e.x + (x - e.x) * s, e.y + (y - e.y) * s, e.z + (z - e.z) * s)
-        fun at(g: Float, a: Float) = Reach.pose(o, p, flat, Reach.along(at, to, g, a), rim0 + (rim1 - rim0) * g, low0 + (low1 - low0) * g, e, big)
         // Where the climber of light steps on or off: at the ledge's edge, where the fingertips are.
         val on = when (act) { Act.Carry -> smooth((c - 0.95f) / 0.6f) - smooth((c - 3.55f) / 0.6f); Act.Bring -> 1f - smooth((c - 2.55f) / 0.6f); Act.Fetch -> smooth((c - 2.1f) / 0.6f); else -> -1f }
-        var sx = 0f; var sy = 0f; var sz = 0f; if (on >= 0f) { at(if (act == Act.Fetch || go > 0.5f) 1f else 0f, 0f); sx = o.px; sy = o.py; sz = o.pz }
-        at(go, arc)
+        var sx = 0f; var sy = 0f; var sz = 0f; if (on >= 0f) { Reach.pose(o, p, flat, if (act == Act.Fetch || go > 0.5f) 1f else 0f, 0f, e, size * HAND, sa, sb); sx = o.px; sy = o.py; sz = o.pz }
+        Reach.pose(o, p, flat, go, arc, e, size * HAND, sa, sb); val large = o.big / HAND
         val ty = (if (p.left) o.yaw + PI.toFloat() else o.yaw) / 2; val tp = (if (p.left) -o.pitch else o.pitch) / 2; val tr = (if (p.left) -p.roll else p.roll) / 2
         val x = cos(ty) * sin(tp); val y = sin(ty) * cos(tp); val z = -sin(ty) * sin(tp); val w = cos(ty) * cos(tp); val cr = cos(tr); val sr = sin(tr)
+        val qx = x * cr + y * sr; val qy = y * cr - x * sr; val qz = w * sr + z * cr; val qw = w * cr - z * sr
+        // It leans back round the line across its fingertips.
+        val cf = cos(p.from); val sf = sin(p.from); val sl = sin(p.lean / 2); val lw = cos(p.lean / 2); val lx = (o.rx * sf - o.ux * cf) * sl; val ly = -o.uy * cf * sl; val lz = (o.rz * sf - o.uz * cf) * sl
+        val lean = Quat(lw * qx + lx * qw + ly * qz - lz * qy, lw * qy - lx * qz + ly * qw + lz * qx, lw * qz + lx * qy - ly * qx + lz * qw, lw * qw - lx * qx - ly * qy - lz * qz)
         val turn = Quat(cos(o.yaw / 2) * sin(o.pitch / 2), sin(o.yaw / 2) * cos(o.pitch / 2), -sin(o.yaw / 2) * sin(o.pitch / 2), cos(o.yaw / 2) * cos(o.pitch / 2))
         // It comes the last bit from its own side.
-        val come = Reach.COME * (1f - smooth(c / 0.5f)); val cf = cos(p.from) * come; val sf = sin(p.from) * come
-        hand.move(put(o.x + o.rx * cf + o.ux * sf, o.y + o.uy * sf, o.z + o.rz * cf + o.uz * sf, f), Quat(x * cr + y * sr, y * cr - x * sr, w * sr + z * cr, w * cr - z * sr), big * f * (0.9f + 0.1f * round)); glow(k, u)
+        val come = Reach.COME * (1f - smooth(c / 0.5f))
+        // It grows from its fingertips, which stay where they are.
+        val grown = 0.9f + 0.1f * round; hand.move(put(o.px + (o.x - o.px) * grown + o.ax * come, o.py + (o.y - o.py) * grown + o.ay * come, o.pz + (o.z - o.pz) * grown + o.az * come, f), lean, o.big * f * grown); glow(k, u)
         if (on >= 0f) {
             val hop = 0.028f * sin(PI.toFloat() * on)
-            rider.move(put(sx + (o.x - sx) * on, sy + (o.y - sy) * on + hop, sz + (o.z - sz) * on, f * 0.985f), turn, big * f * 0.985f); friend.setOpacity(FRIEND * k)
+            rider.move(put(sx + (o.x - sx) * on, sy + (o.y - sy) * on + hop, sz + (o.z - sz) * on, f * 0.985f), turn, large * f * 0.985f); friend.setOpacity(FRIEND * k)
         } else rider.move(PARKED)
 
         if (act == Act.Tie && c > 1.1f) {
-            val held = 1f - smooth((c - 2.85f) / 0.3f); val b = Reach.along(at, to, go, 0f); val ex = b.x + (o.px - b.x) * held; val ey = b.y + (o.py - b.y) * held; val ez = b.z + (o.pz - b.z) * held
-            val n = (at.to(P3(ex, ey, ez)) / (BEAD * size)).toInt().coerceIn(1, BEADS - 1); beadMat.setOpacity(EDGE * k)
+            val n = (at.to(P3(o.px, o.py, o.pz)) / (BEAD * size)).toInt().coerceIn(1, BEADS - 1); beadMat.setOpacity(EDGE * k)
             for (i in 0 until BEADS) { val m = beads[i] ?: continue; if (i > n) { if (strung) m.move(PARKED); continue }
-                // From the ledge to the hand it comes as much nearer as the hand is.
-                val v = i.toFloat() / (n + 1); val sag = 0.16f * go * v * (1f - v); val s = NEARER + (min(f, NEARER) - NEARER) * v; m.move(put(at.x + (ex - at.x) * v, at.y + (ey - at.y) * v - sag, at.z + (ez - at.z) * v, s), turn, size * s) }
+                // Both ends are where the thing and the hand are; between them it comes a little nearer, clear of the rock.
+                val v = i.toFloat() / (n + 1); val sag = 0.16f * go * v * (1f - v); val s = 1f + (f - 1f) * v - NEARER * sin(PI.toFloat() * v)
+                val px = at.x + (o.px - at.x) * v; val py = at.y + (o.py - at.y) * v - sag; val pz = at.z + (o.pz - at.z) * v; m.move(put(px, py, pz, s), turn, size * Reach.distant(e.to(P3(px, py, pz))) * s) }
             strung = true
         } else string(false)
     }
-    /** How much larger it is [off] metres from the eye: on the mountain not at all, across the room as much as keeps its size to the eye. */
-    private fun distant(off: Float) = 1f + (off / FULL - 1f).coerceAtLeast(0f) * smooth((off - 0.95f) / 0.25f)
     private fun c0(act: Act, c: Float) = if (act == Act.Offer) clock else c
     private fun grip(c: Float, shuts: Float, opens: Float) = smooth((c - shuts) / 0.28f) * (1f - smooth((c - opens) / 0.22f))
     private fun wear(p: Int) { if (p == pose) return; if (pose >= 0) for (e in poses[pose]) e?.move(PARKED); for (e in poses[p]) e?.move(NOWHERE); pose = p }
 
     /** One mesh every few frames, and none while the renderer is short of copies. */
     private fun make() {
-        if (made >= SHEETS || sheets.size < SHEETS || ++wait < APART || !Hold.open()) return
-        wait = 0; val m = made; val mesh = meshes.keep(mesh("guide $m", sheets[m]))
+        if (ready || sheets.size < SHEETS || ++wait < APART || !Hold.open()) return
+        wait = 0; val m = if (palmOnly) made + 3 * LAYERS else made; val mesh = meshes.keep(mesh("guide $m", sheets[m]))
         when {
             m < POSES * LAYERS -> { val e = ModelEntity(mesh, mats[m % LAYERS]).place(PARKED); hand.addChild(e); poses[m / LAYERS][m % LAYERS] = e }
             m < POSES * LAYERS + 1 -> rider.addChild(ModelEntity(mesh, friend).place(NOWHERE))
@@ -211,23 +212,25 @@ class Guide internal constructor(private val root: Entity, private val meshes: M
             MeshResource.createWithRawMesh(raw, name)
         } }
     }
+    /** While something is being loaded anyway: its next mesh. False when there is none left to make, or none can be made now. */
+    internal fun ahead(): Boolean { val was = made; wait = APART; make(); return made > was }
     /** All its meshes are there. */
-    val ready get() = made >= SHEETS
+    val ready get() = made >= if (palmOnly) 3 * LAYERS + 1 else SHEETS
 
     /** One bone of a picture: from a to b with a radius at each end, millimetres, z toward the eye. */
     private class Bone(val ax: Float, val ay: Float, val az: Float, val bx: Float, val by: Float, val bz: Float, val ra: Float, val rb: Float)
 
     internal companion object {
         private val WHITE = Color4(1f, 1f, 1f, 1f); private val NOWHERE = Vector3(0f, 0f, 0f)
-        /** How solid each layer is: the inside; its bright edge; the dark line that holds the edge on snow; the halo's two rings; the climber. */
-        const val BODY = 0.40f; const val EDGE = 0.98f; const val RIM = 0.80f; const val NEAR = 0.46f; const val FAR = 0.24f; private const val FRIEND = 0.92f
-        /** The distance from the eye at which it has its own size, metres. */ private const val FULL = 0.75f
-        private const val LARGER = 0.15f; private const val COMES = 0.25f; private const val GOES = 0.2f; private const val MOVED = 0.03f
+        /** How solid each layer is: the inside; its one line; the halo; the climber. */
+        const val BODY = 0.45f; const val EDGE = 0.95f; const val HALO = 0.16f; private const val FRIEND = 0.92f
+        /** Its size, of a real hand's. */ internal const val HAND = 0.67f
+        private const val COMES = 0.25f; private const val GOES = 0.2f; private const val MOVED = 0.03f
         /** From the middle of the palm to its fingertips and to its other side; so far it has to move at least; so far inside the edge the climber stands. */
         private const val TIPS = 0.075f; private const val HEEL = 0.052f; private const val LEAST = 0.04f; private const val INSIDE = 0.012f
         /** The palm lies this far under a ledge; all is drawn a little nearer to the eye than it is, so that rock does not cut it. */
-        private const val UNDER = 0.045f; private const val PAST = 0.02f; private const val OVER = 0.055f; private const val LIFT = 0.05f; /** How high it goes on its way, metres. */ internal const val ARC = 0.03f; private const val BEAD = 0.024f; /** The rope of light's share of the distance from the eye. */ private const val NEARER = 0.93f
-        private const val POSES = 6; internal const val LAYERS = 5; private const val BEADS = 24; internal const val SHEETS = POSES * LAYERS + 2; private const val APART = 3
+        private const val UNDER = 0.045f; private const val PAST = 0.02f; private const val OVER = 0.055f; private const val LIFT = 0.05f; /** How high it goes on its way, metres. */ internal const val ARC = 0.03f; private const val BEAD = 0.024f; /** So much of its distance the middle of the rope of light comes toward the eye. */ private const val NEARER = 0.06f
+        private const val POSES = 6; internal const val LAYERS = 3; private const val BEADS = 24; internal const val SHEETS = POSES * LAYERS + 2; private const val APART = 3
         /** Seconds of a round, by [Act]. */
         private val LONG = floatArrayOf(3.9f, 4.7f, 3.7f, 3.4f, 3.6f, 3.2f, 1e9f)
         /** When the climber of light lands on the palm in the first round, by [Act]; 0: nobody steps on. */
@@ -241,30 +244,32 @@ class Guide internal constructor(private val root: Entity, private val meshes: M
 
         /** The hand in its own picture, for [Reach]: from, to and both radii of every bone, metres; the open palm or the pinch as it opens. */
         internal fun shape(flat: Boolean) = if (flat) PALM else PINCH
-        private val PALM by lazy { bones(palm(0f)) }; private val PINCH by lazy { bones(pinch(0f)) }
+        private val PALM by lazy { bones(palm(0f)) }; private val PINCH by lazy { bones(pinch(SHUT)) }
         private fun bones(l: List<Bone>) = FloatArray(l.size * 6) { i -> val b = l[i / 6]; 0.001f * when (i % 6) { 0 -> b.ax; 1 -> b.ay; 2 -> b.bx; 3 -> b.by; 4 -> b.ra; else -> b.rb } }
 
         /** For pictures and tests: the sheets, now. */
         internal fun warmed() { begun = true; if (sheets.isEmpty()) sheets = reckon() }
         internal fun reckon(): List<FloatArray> {
             val all = ArrayList<FloatArray>()
-            for (p in 0 until POSES) { val f = Field(if (p < 3) pinch(p / 2f) else palm((p - 3) / 2f), 3.6f, 20f)
-                all += f.sheet(-99f, -LINE, IN); all += f.sheet(-LINE, 0f, PALE); all += f.sheet(0f, 2.6f, DEEP); all += f.sheet(2.6f, 8f, GLOW); all += f.sheet(8f, 17f, GLOW) }
+            for (p in 0 until POSES) { val f = Field(if (p < 3) pinch(SHUT + (1f - SHUT) * p / 2f) else palm((p - 3) / 2f), 3.6f, 13f)
+                all += f.sheet(-99f, -LINE, IN); all += f.sheet(-LINE, 0f, RING); all += f.sheet(0f, 10f, GLOW) }
             val f = Field(climber(), 1.8f, 4f); all += f.sheet(-99f, 0f, PALE) + f.sheet(0f, 1.6f, DEEP)
             val b = Field(listOf(Bone(0f, 0f, 0f, 0.01f, 0f, 0f, 4.2f, 4.2f)), 1.5f, 5.5f); all += b.sheet(-99f, 0f, PALE) + b.sheet(0f, 3.4f, DEEP)
             return all
         }
-        private const val LINE = 2.8f; internal const val QUAD = 16; private val ORDER = intArrayOf(0, 1, 2, 0, 2, 3)
+        private const val LINE = 3.2f; internal const val QUAD = 16; private val ORDER = intArrayOf(0, 1, 2, 0, 2, 3)
         private fun ink(hex: Int) = FloatArray(3) { Math.pow(((hex shr (16 - 8 * it)) and 255) / 255.0, 2.2).toFloat() }
-        private val IN = ink(0xA690FF); private val PALE = ink(0xF1EBFF); private val DEEP = ink(0x5B3BE0); private val GLOW = ink(0x9C84FF)
+        private val IN = ink(0xA48EFF); /** Strong enough for snow, light enough for a night's rock. */ private val RING = ink(0x7A55F2); private val PALE = ink(0xF1EBFF); private val DEEP = ink(0x5B3BE0); private val GLOW = ink(0x9C84FF)
 
+        /** How far the pinch is shut at its widest: it never opens as far as to be taken for a palm. */ private const val SHUT = 0.62f
         /** A right hand from the side, its pinch at the origin; [shut] 0..1. */
         private fun pinch(shut: Float): List<Bone> {
             val o = 1f - shut; val l = ArrayList<Bone>()
             fun line(ra: Float, rb: Float, vararg p: Float) { val n = p.size / 3 - 1; for (i in 0 until n) l += Bone(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], p[i * 3 + 3], p[i * 3 + 4], p[i * 3 + 5], ra + (rb - ra) * i / n, ra + (rb - ra) * (i + 1) / n) }
-            line(9.5f, 7.5f, 86f, 36f, -26f, 95f, 70f, -28f, 92f, 90f, -26f, 86f, 104f, -22f)
-            line(10f, 8f, 74f, 40f, -18f, 72f, 78f, -20f, 61f, 101f, -16f, 50f, 112f, -12f)
-            line(10.5f, 8f, 62f, 38f, -9f, 50f, 70f, -10f, 32f, 87f, -6f, 18f, 92f, -2f)
+            // The other three are folded: open, they would make it look like the palm from afar.
+            line(9.5f, 8.5f, 98f, 22f, -26f, 84f, 39f, -24f, 72f, 26f, -20f)
+            line(10f, 9f, 88f, 28f, -18f, 72f, 43f, -16f, 58f, 28f, -14f)
+            line(10.5f, 9f, 76f, 32f, -9f, 58f, 44f, -8f, 45f, 28f, -6f)
             line(23f, 23f, 66f, 14f, -8f, 86f, 12f, -14f); line(23f, 20f, 72f, 0f, -8f, 92f, -14f, -12f); line(20f, 18f, 92f, -14f, -12f, 124f, -46f, -16f)
             line(11f, 7.5f, 54f, 26f, 2f, 33f + 8f * o, 41f + 5f * o, 6f, 12f + 10f * o, 27f + 20f * o, 4f, 2f + 6f * o, 8f + 28f * o, 0f)
             line(14f, 8f, 70f, -10f, 6f, 36f, -22f - 9f * o, 10f, 3f + 5f * o, -8f - 26f * o, 2f)

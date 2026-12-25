@@ -47,7 +47,7 @@ enum class Deed(val who: Int, val long: Float) {
     /** 4: the cut rope from hand to hand. 5: the lantern lifted; the others look for him. 6: heads down. */
     Pass(-1, 4.0f), Heave(-1, 4.3f), Lookout(-1, 4.2f), Bow(-1, 4.3f),
     /** 7: round the warm fire, and Bram with the kettle. */
-    Warm(-1, 4.3f), Kettle(-1, 4.3f),
+    Warm(-1, 4.3f),
     /** 8: he is held, and they sit down to tea, for as long as the player looks. */
     Seven(-1, 3600f),
     /** A free climb: round the flag hand in hand; one is thrown up in the air, and one cannot look; three times down and hooray. */
@@ -78,7 +78,7 @@ enum class Deed(val who: Int, val long: Float) {
     /** In a gust on a ledge ([Squall]): holds on for two; flies like a flag. */
     Hold(-1, 3600f), Stream(-1, 3600f),
     /** On the summits ([Finale]): holds up what was found, on somebody's shoulders; holds the rope with the others; sits by the fire. */
-    Show(-1, 4.6f), Bear(-1, 4.6f), Hearth(-1, 4.3f), Mug(-1, 4.6f),
+    Show(-1, 4.6f), Hearth(-1, 4.3f), Mug(-1, 4.6f),
     /** All of them on one clock, by the tent, until the mountain comes ([Crew]): one, two, three leaps on the snow, and listen. */
     Stamps(-1, 3600f),
     /** Over the rim ([Larks]): [n] 0 lies at the edge and hauls, 1 hangs by a mitten; then both sit and laugh. */
@@ -96,7 +96,9 @@ enum class Deed(val who: Int, val long: Float) {
     /** Solid ground ([Landfall]): flat on his face, arms round the mountain; and up, as if nothing had been. */
     Ground(-1, 3600f),
     /** The new ground gives ([Slide]): a careful push with the knees, then three leaps, each higher. */
-    Bounce(-1, 3600f);
+    Bounce(-1, 3600f),
+    /** A rope that is no good ([Balk]): tried, slid back from, and a shaken head; or not long enough by so much. */
+    Balk(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

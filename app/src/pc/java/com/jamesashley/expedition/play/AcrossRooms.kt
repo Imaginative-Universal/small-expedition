@@ -44,15 +44,20 @@ class AcrossRooms {
     private enum class Who { Hand, Look }
 
     /** The game round a passage: one main thread that runs what is due once a frame, and a planner whose thoughts arrive as late as they took. */
-    private inner class World(tris: FloatArray, var eye: P3, val sits: Boolean, start: Int = 1, val slow: Float = 0f, val never: Boolean = false, val free: Boolean = false) : Voyage {
+    private inner class World(tris: FloatArray, var eye: P3, val sits: Boolean, start: Int = 1, val slow: Float = 0f, val never: Boolean = false, val free: Boolean = false, val busy: Long = 0L) : Voyage {
         var clock = 0f; private val due = ArrayList<Pair<Float, Runnable>>(); private var late = 0f; private var thinking = false
         private val main = object : CoroutineDispatcher() { override fun dispatch(context: CoroutineContext, block: Runnable) { synchronized(due) { due += (if (thinking) Float.MAX_VALUE else clock) to block } } }
+        /** [busy]: a real thread that has something else to do for so many ms first. */
+        private val real = if (busy > 0) java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r).apply { isDaemon = true } } else null
         override val planner = object : CoroutineDispatcher() { override fun dispatch(context: CoroutineContext, block: Runnable) {
+            if (real != null) { real.execute(block); return }
             val t0 = System.nanoTime(); thinking = true; block.run(); thinking = false; val s = (System.nanoTime() - t0) / 1e9f; late = maxOf(late, s)
             synchronized(due) { for (i in due.indices) if (due[i].first == Float.MAX_VALUE) due[i] = clock + s to due[i].second } } }
         val scope = CoroutineScope(main + Job()); var key: Any? = null
         override val ctx = blank(com.pico.spatial.core.ecs.Entity::class.java).let { root -> SceneContext(blank(android.content.ContextWrapper::class.java), root, blank(com.jamesashley.expedition.kit.audio.Sfx::class.java), blank(com.jamesashley.expedition.kit.platform.Walls::class.java)) { null }.also { c -> c.scope = scope
             SceneContext::class.java.getDeclaredField("targets").let { unsafe.putObject(c, unsafe.objectFieldOffset(it), object : PickTargets(root) { override fun put(k: Any, x: Float, y: Float, z: Float, r: Float) { key = k } }) } } }
+        init { occupy(busy) }
+        fun occupy(ms: Long) { real?.execute { Thread.sleep(ms) } }
         override var room = Furniture(tris, emptyList(), eye); val all = Flags().also { it.take(room) }; override val flags get() = all.all; override var version = 0; override val seated get() = sits; override val plain = never
         override var now = start; override val after get() = if (free) 0 else now + 1; override var climbing = true
         override var stand: Stand? = Camps.suggest(Ground(tris, eye.x, eye.y, eye.z), eye, 0f, Camps.Asks(of(start))).stand
@@ -140,6 +145,28 @@ class AcrossRooms {
 
     @Test fun nextPressedBeforeThePlaceIsChosen_crossesAllTheSame() { val g = change(World(Rooms.virtual(), P3(0f, 1.65f, 0f), false), Who.Hand, "at once", reached = false); assertTrue("$g", g != null && g <= 3f) }
     @Test fun nextPressedWhileThePlaceIsBeingChosen_makesOneMountain() { val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false); w.summit(); w.scope.launch { w.passage.reached() }; w.next(); assertTrue(w.until(4f) { w.begun != null }); assertEquals(true, w.begun); assertEquals(listOf(2), w.aheads) }
+    /** full-24 on the emulator, 2026-12-25: the thread was busy, the time ran out, and that was taken for "there is no other place". */
+    @Test fun search_notFinishedInTime_isNotNowhere() {
+        val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false, busy = 2500L); w.summit(); w.next(); val t = System.nanoTime(); while (w.begun == null && System.nanoTime() - t < 9_000_000_000L) { w.frame(); Thread.sleep(5) }
+        assertEquals("the crossing begins all the same", true, w.begun); assertTrue(w.passage.on)
+    }
+    /** Begun at the last rope: at the summit the answer is there, and Next does not ask from the beginning. */
+    @Test fun search_begunAtTheLastRope_isJoinedAndNotBegunAgain() {
+        val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false, busy = 1200L); val l = w.of(w.now).placed(w.stand!!.foot, w.stand!!.yaw); fun hunt() = Passage::class.java.getDeclaredField("hunt").let { it.isAccessible = true; it.get(w.passage) as Hunt? }
+        w.passage.soon(l.ledge(l.legs.last().goal).at); assertTrue(w.passage.near); repeat(30) { w.frame(); Thread.sleep(5) }; val first = hunt()!!
+        w.summit(); w.next(); repeat(5) { w.frame(); Thread.sleep(5) }; assertTrue("the same search", hunt() === first); assertFalse(first.stopped)
+        val t = System.nanoTime(); while (w.begun == null && System.nanoTime() - t < 5_000_000_000L) { w.frame(); Thread.sleep(5) }; assertEquals(true, w.begun); assertTrue(first.over)
+    }
+    /** At the summit a room that is still being read, or a busy thread, costs nothing: what was found before is taken. */
+    @Test fun search_foundBefore_isTakenWhenTheThreadIsBusy() {
+        val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false, busy = 1L); val l = w.of(w.now).placed(w.stand!!.foot, w.stand!!.yaw); w.passage.soon(l.ledge(l.legs.last().goal).at); repeat(120) { w.frame(); Thread.sleep(5) }
+        w.occupy(4000L); w.summit(); w.next(); val t = System.nanoTime(); while (w.begun == null && System.nanoTime() - t < 3_000_000_000L) { w.frame(); Thread.sleep(5) }
+        assertEquals(true, w.begun); val s = (System.nanoTime() - t) / 1e9; assertTrue("$s s", s < 1.0)
+    }
+    @Test fun search_nobodyWaitsAnyMore_isStopped() {
+        val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false, busy = 600L); w.summit(); w.next(); repeat(20) { w.frame() }; w.passage.end(); val h = Passage::class.java.getDeclaredField("hunt").let { it.isAccessible = true; it.get(w.passage) as Hunt }
+        val t = System.nanoTime(); while (h.ended == 0L && System.nanoTime() - t < 5_000_000_000L) { w.frame(); Thread.sleep(5) }; assertTrue("stopped", h.stopped); assertFalse("not told as finished", h.over); assertTrue("thought for ${h.thought} ms", h.thought < 60.0); assertFalse(w.passage.on)
+    }
     @Test fun aSlowMountain_isWaitedForByTheSix() { val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false, slow = 7f); w.summit(); w.next(); w.until(4f) { w.begun != null }; val p = Player(w, Who.Look); assertTrue(w.until(20f, p::act) { w.acrossAt >= 0f }); repeat(200) { w.frame() }; assertTrue("they stand there", w.passage.on); assertTrue(w.rose < 0f); assertTrue(w.until(12f) { w.rose >= 0f }); assertTrue(w.rose >= w.ready) }
     @Test fun aLostFlag_isReplacedByAnother_andNoneLeftMeansThePresentPlace() {
         val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false); w.summit(); val here = w.stand!!; w.next(); w.until(4f) { w.begun != null }; val first = w.passage.crossing!!.way.flag; w.all.all.remove(first); w.version++; repeat(40) { w.frame() }
@@ -175,7 +202,7 @@ class AcrossRooms {
         val to = (at - w.eye).unit(); w.ctx.look = Vector3(to.x, to.y, to.z); repeat(72 * 2) { w.frame() }; assertTrue(w.passage.trail.found); assertEquals(0, w.passage.trail.n); val heard = w.calls; repeat(72 * 4) { w.frame() }; assertEquals("no more calls", heard, w.calls)
     }
     @Test fun withNocross_theMountainsChangeAsBefore() { val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false, never = true); w.summit(); w.next(); assertTrue(w.until(1f) { w.begun != null }); assertEquals(false, w.begun) }
-    @Test fun whoDoesNothing_isToldAndThenCarriedOn() { val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false); w.summit(); w.next(); w.until(4f) { w.begun != null }; w.ctx.look = Vector3(0f, 0.7f, 0.7f); val t = w.clock; assertTrue(w.until(11f) { w.line != null }); assertEquals("Carry the rope to the flag.", w.line); assertEquals(7f, w.clock - t, 0.3f); assertTrue(w.until(13f) { w.sunkAt >= 0f }); println("nothing done: line after 7 s, all across after %.1f s; heard: ${w.heard}".format(w.sunkAt - t)); assertTrue(w.until(6f) { w.rose >= 0f }) }
+    @Test fun whoDoesNothing_isToldAndThenCarriedOn() { val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false); w.summit(); w.next(); w.until(4f) { w.begun != null }; w.ctx.look = Vector3(0f, 0.7f, 0.7f); val t = w.clock; assertTrue(w.until(11f) { w.line != null }); assertEquals(com.jamesashley.expedition.ui.Say.CARRY, w.line); assertEquals(7f, w.clock - t, 0.3f); assertTrue(w.until(13f) { w.sunkAt >= 0f }); println("nothing done: line after 7 s, all across after %.1f s; heard: ${w.heard}".format(w.sunkAt - t)); assertTrue(w.until(6f) { w.rose >= 0f }) }
 
     private companion object {
         const val DT = 1 / 72f; val ROOMS = (System.getenv("ROOMS") ?: "200").toInt()
