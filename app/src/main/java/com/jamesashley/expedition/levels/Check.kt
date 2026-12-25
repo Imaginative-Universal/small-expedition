@@ -112,7 +112,11 @@ internal fun Bounds.under(p: P3) = degrees(eye.y - p.y, kotlin.math.hypot(p.x - 
 internal fun Bounds.hides(l: LedgeSpec, camp: Boolean, tu: Tuning): Float = (l.at.y - eye.y) / max(Hang.run(l.at, eye, tu), 0.1f) * Hang.run(l.at, rim(l.at, l.out, camp, eye, tu), tu)
 
 /** One thing wrong: in words, and by how much (in units of about a centimetre or a degree, for the nudging tool). */
-class Fault(val text: String, val by: Float) { override fun toString() = text }
+class Fault(words: () -> String, val by: Float, /** Only that somebody led astray lacks rope for the way on. */ val stray: Boolean = false) {
+    /** Made when it is read: Free Climb's maker throws thousands of levels away and reads none of their faults. */
+    val text by lazy(LazyThreadSafetyMode.NONE, words)
+    override fun toString() = text
+}
 
 class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
             /** Leave the palm out when looking for dead ends, except where a leg's own way uses it. */ private val handsOff: Boolean = false,
@@ -129,21 +133,30 @@ class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
         for (i in page.level.legs.indices) leg(page, i, s, out)
         for ((p, q) in page.red) {
             val m = steep(page.level, p, q); val least = tu.climbLimit * b.steepBy
-            if (m < least) out += Fault("$p-$q should be too steep and has ${m.s} (needs ${least.s})", (least - m) * 50)
+            if (m < least) out += Fault({ "$p-$q should be too steep and has ${m.s} (needs ${least.s})" }, (least - m) * 50)
         }
-        for ((p, q) in page.windy) { val l = Hang.length(page.level.ledge(p).at, page.level.ledge(q).at, tu); if (l < b.windyFrom) out += Fault("$p-$q is ${l.s} long, too short for the wind (needs ${b.windyFrom.s})", (b.windyFrom - l) * 100) }
+        for ((p, q) in page.windy) { val l = Hang.length(page.level.ledge(p).at, page.level.ledge(q).at, tu); if (l < b.windyFrom) out += Fault({ "$p-$q is ${l.s} long, too short for the wind (needs ${b.windyFrom.s})" }, (b.windyFrom - l) * 100) }
         for ((p, q) in page.shut) {
             val m = steep(page.level, p, q); val least = tu.climbLimit * b.shutBy
-            if (m < least) out += Fault("$p-$q should be shut and has ${m.s} (needs ${least.s})", (least - m) * 50)
+            if (m < least) out += Fault({ "$p-$q should be shut and has ${m.s} (needs ${least.s})" }, (least - m) * 50)
         }
         return out
+    }
+
+    /** For the maker, whose names are right by themselves: the first thing wrong that is not [Fault.stray]; else what is; null when [page] passes. */
+    fun first(page: Page): Fault? {
+        val out = ArrayList<Fault>(); places(page, out); out.firstOrNull()?.let { return it }
+        val s = Search(page, tu, b, clear)
+        for (i in page.level.legs.indices) { leg(page, i, s, out); out.firstOrNull { !it.stray }?.let { return it } }
+        for ((p, q) in page.red) if (steep(page.level, p, q) < tu.climbLimit * b.steepBy) return Fault({ "$p-$q should be too steep" }, 5f)
+        return out.firstOrNull()
     }
 
     private fun steep(v: Level, p: String, q: String) = Hang.steepest(v.ledge(p).at, v.ledge(q).at, tu)
 
     private fun names(page: Page, out: MutableList<Fault>) {
         val v = page.level; val keys = v.ledges.map { it.key }
-        fun bad(s: String) { out += Fault(s, 100f) }
+        fun bad(s: String) { out += Fault({ s }, 100f) }
         fun known(k: String, what: String) { if (k !in keys) bad("$what names no ledge: $k") }
         if (keys.toSet().size != keys.size) bad("two ledges share a name")
         if (v.legs.isEmpty()) bad("no legs")
@@ -166,91 +179,92 @@ class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
     private fun places(page: Page, out: MutableList<Fault>) {
         val v = page.level; val needed = (listOf(v.camp.key) + v.legs.flatMap { it.way }).toSet(); val least = max(b.apart, 2 * tu.catchR)
         for ((i, p) in v.ledges.withIndex()) {
+            val look = (p.at - b.eye).unit()
             val off = b.x.miss(p.at.x) + b.y.miss(p.at.y) + b.z.miss(p.at.z)
-            if (off > 1e-4f) out += Fault("${p.key} is outside the mountain: ${p.at.s}", off * 100)
-            if (abs(p.out.len() - 1) > 0.01f || abs(p.out.y) > 0.01f) out += Fault("${p.key} faces no level way", 100f)
+            if (off > 1e-4f) out += Fault({ "${p.key} is outside the mountain: ${p.at.s}" }, off * 100)
+            if (abs(p.out.len() - 1) > 0.01f || abs(p.out.y) > 0.01f) out += Fault({ "${p.key} faces no level way" }, 100f)
             for (q in v.ledges.drop(i + 1)) {
-                val d = p.at.to(q.at); if (d < least - 1e-4f) out += Fault("${p.key} and ${q.key} are ${d.s} apart (needs ${least.s})", (least - d) * 100)
+                val d = p.at.to(q.at); if (d < least - 1e-4f) out += Fault({ "${p.key} and ${q.key} are ${d.s} apart (needs ${least.s})" }, (least - d) * 100)
                 if (p.key in needed || q.key in needed) {
-                    val g = angle(b.eye, (p.at - b.eye).unit(), q.at)
-                    if (g < b.look) out += Fault("${p.key} and ${q.key} are ${g.s} degrees apart from the eye (needs ${b.look.s})", b.look - g)
+                    val g = angle(b.eye, look, q.at)
+                    if (g < b.look) out += Fault({ "${p.key} and ${q.key} are ${g.s} degrees apart from the eye (needs ${b.look.s})" }, b.look - g)
                 }
             }
         }
-        for (k in needed) if (k !in page.far) { val d = b.eye.to(v.ledge(k).at); if (d > b.reach) out += Fault("$k is out of reach: ${d.s} from the eye", (d - b.reach) * 100) }
+        for (k in needed) if (k !in page.far) { val d = b.eye.to(v.ledge(k).at); if (d > b.reach) out += Fault({ "$k is out of reach: ${d.s} from the eye" }, (d - b.reach) * 100) }
         val goals = v.legs.map { it.goal }.toSet()
         for (k in needed) {
             val at = v.ledge(k).at; val most = if (k in goals && k != v.camp.key) b.aside else b.wide; val a = b.away(at); val under = b.under(at)
-            if (a > most + 0.01f) out += Fault("$k is ${a.s} degrees aside (at most ${most.s})", a - most)
-            if (under > b.low + 0.01f) out += Fault("$k is ${under.s} degrees under the eye (at most ${b.low.s})", under - b.low)
+            if (a > most + 0.01f) out += Fault({ "$k is ${a.s} degrees aside (at most ${most.s})" }, a - most)
+            if (under > b.low + 0.01f) out += Fault({ "$k is ${under.s} degrees under the eye (at most ${b.low.s})" }, under - b.low)
         }
-        for (k in goals) { val y = v.ledge(k).at.y; if (y > b.top + 1e-4f) out += Fault("$k is a goal and ${y.s} high (at most ${b.top.s})", (y - b.top) * 100) }
+        for (k in goals) { val y = v.ledge(k).at.y; if (y > b.top + 1e-4f) out += Fault({ "$k is a goal and ${y.s} high (at most ${b.top.s})" }, (y - b.top) * 100) }
         for (k in needed) {
             val l = v.ledge(k); val hid = b.hides(l, l === v.camp, tu)
-            if (hid > b.lip) out += Fault("the rim of $k hides %.0f mm of those on it".format(hid * 1000), (hid - b.lip) * 1000) else if (!seen(k)) out += Fault("$k is hidden from the eye by rock", 10f)
+            if (hid > b.lip) out += Fault({ "the rim of $k hides %.0f mm of those on it".format(hid * 1000) }, (hid - b.lip) * 1000) else if (!seen(k)) out += Fault({ "$k is hidden from the eye by rock" }, 10f)
         }
         if (whole) { picture(page, out); end(v, out) }
         v.haul?.let {
-            val h = v.ledge(it.top).at.y - v.ledge(it.bottom).at.y; if (h < b.lift) out += Fault("the basket rises ${h.s} only", (b.lift - h) * 100)
-            if (v.legs.none { l -> l.basket && it.top in l.way }) out += Fault("no leg brings the party and the basket to ${it.top}", 100f)
+            val h = v.ledge(it.top).at.y - v.ledge(it.bottom).at.y; if (h < b.lift) out += Fault({ "the basket rises ${h.s} only" }, (b.lift - h) * 100)
+            if (v.legs.none { l -> l.basket && it.top in l.way }) out += Fault({ "no leg brings the party and the basket to ${it.top}" }, 100f)
         }
     }
 
     /** The way is read at a glance: no two of its ropes cross in the picture, seated or standing, and none runs behind rock. */
     private fun picture(page: Page, out: MutableList<Fault>) {
-        for (x in b.eyes.flatMap { crossings(page, tu, it) }.distinct()) out += Fault("the ropes $x cross in the picture", 8f)
-        for ((p, q) in lines(page)) if (!shown(p, q)) out += Fault("the rope $p-$q runs behind rock", 8f)
+        for (x in b.eyes.flatMap { crossings(page, tu, it) }.distinct()) out += Fault({ "the ropes $x cross in the picture" }, 8f)
+        for ((p, q) in lines(page)) if (!shown(p, q)) out += Fault({ "the rope $p-$q runs behind rock" }, 8f)
     }
 
     /** Where the climb ends: in sight, looked down on a little, and in Free Climb on top. */
     private fun end(v: Level, out: MutableList<Fault>) {
         val end = v.ledge(v.legs.last().goal)
-        val low = b.fitted(v).y - v.summit.at.y; val off = b.below.miss(low); if (off > 1e-4f) out += Fault("${v.summit.key}, the last flag, is ${low.s} under the eye (needs ${b.below.start.s} to ${b.below.endInclusive.s})", off * 100)
+        val low = b.fitted(v).y - v.summit.at.y; val off = b.below.miss(low); if (off > 1e-4f) out += Fault({ "${v.summit.key}, the last flag, is ${low.s} under the eye (needs ${b.below.start.s} to ${b.below.endInclusive.s})" }, off * 100)
         if (v.id != 0) return
-        for (l in v.ledges) if (l !== end && l.at.y > end.at.y - b.over + 1e-4f) out += Fault("${l.key} is as high as ${end.key}, the end", (l.at.y - end.at.y + b.over) * 100)
-        val down = v.legs.indices.filter { v.ledge(v.legs[it].goal).at.y < v.ledge(v.start(it)).at.y - 1e-4f }; if (down.size > 1) out += Fault("legs ${down.map { it + 1 }} all go down (one at most)", 20f)
-        if (v.peaks.none { abs(it.tip.x - end.at.x) <= b.beside && it.tip.y >= end.at.y + b.peak - 1e-4f && it.tip.z < end.at.z }) out += Fault("no peak goes up behind ${end.key}, the end", 5f)
+        for (l in v.ledges) if (l !== end && l.at.y > end.at.y - b.over + 1e-4f) out += Fault({ "${l.key} is as high as ${end.key}, the end" }, (l.at.y - end.at.y + b.over) * 100)
+        val down = v.legs.indices.filter { v.ledge(v.legs[it].goal).at.y < v.ledge(v.start(it)).at.y - 1e-4f }; if (down.size > 1) out += Fault({ "legs ${down.map { it + 1 }} all go down (one at most)" }, 20f)
+        if (v.peaks.none { abs(it.tip.x - end.at.x) <= b.beside && it.tip.y >= end.at.y + b.peak - 1e-4f && it.tip.z < end.at.z }) out += Fault({ "no peak goes up behind ${end.key}, the end" }, 5f)
     }
 
     private fun leg(page: Page, i: Int, s: Search, out: MutableList<Fault>) {
         val v = page.level; val l = v.legs[i]; val n = "leg ${i + 1}"; val start = v.start(i); val ropes = ArrayList<Float>()
-        var from = start
+        var at = start
         for (to in l.way) {
-            val p = v.ledge(from).at; val q = v.ledge(to).at; val hop = from to to
-            if (hop in page.palms) { val d = b.carry.miss(p.to(q)); if (d > 0) out += Fault("$n: $from-$to is ${p.to(q).s} for a palm", d * 100) }
+            val from = at; val p = v.ledge(from).at; val q = v.ledge(to).at; val hop = from to to
+            if (hop in page.palms) { val d = b.carry.miss(p.to(q)); if (d > 0) out += Fault({ "$n: $from-$to is ${p.to(q).s} for a palm" }, d * 100) }
             else {
                 ropes += Hang.length(p, q, tu)
-                if (!clear(from, to)) out += Fault("$n: $from-$to goes through rock", 10f)
-                val low = lowest(p, q); if (low < b.clear) out += Fault("$n: $from-$to hangs down to ${low.s}", (b.clear - low) * 100)
-                if (v.ledge(to).ground == Ground.Snow) out += Fault("$n: $to is snow and takes no rope", 100f)
+                if (!clear(from, to)) out += Fault({ "$n: $from-$to goes through rock" }, 10f)
+                val low = lowest(p, q); if (low < b.clear) out += Fault({ "$n: $from-$to hangs down to ${low.s}" }, (b.clear - low) * 100)
+                if (v.ledge(to).ground == Ground.Snow) out += Fault({ "$n: $to is snow and takes no rope" }, 100f)
                 if (hop in page.zips) {
-                    val need = b.zipFall * b.zipShare * Hang.run(p, q, tu); if (p.y - q.y < need) out += Fault("$n: $from-$to falls ${(p.y - q.y).s}, a zip line needs ${need.s}", (need - p.y + q.y) * 100)
+                    val need = b.zipFall * b.zipShare * Hang.run(p, q, tu); if (p.y - q.y < need) out += Fault({ "$n: $from-$to falls ${(p.y - q.y).s}, a zip line needs ${need.s}" }, (need - p.y + q.y) * 100)
                 } else {
-                    val most = tu.climbLimit * b.climbShare; val m = Hang.steepest(p, q, tu); if (m > most) out += Fault("$n: $from-$to is ${m.s} steep (at most ${most.s})", (m - most) * 50)
+                    val most = tu.climbLimit * b.climbShare; val m = Hang.steepest(p, q, tu); if (m > most) out += Fault({ "$n: $from-$to is ${m.s} steep (at most ${most.s})" }, (m - most) * 50)
                 }
             }
-            from = to
+            at = to
         }
         val ice = v.iceOn(i); val rope = ropes.sum()
         if (ropes.isNotEmpty()) {
             val least = if (ice) ropes.max() * b.iceSlack else rope * page.slack.start
-            if (l.coil < least - 1e-4f) out += Fault("$n: a coil of ${l.coil.s} is short (needs ${least.s})", (least - l.coil) * 100)
+            if (l.coil < least - 1e-4f) out += Fault({ "$n: a coil of ${l.coil.s} is short (needs ${least.s})" }, (least - l.coil) * 100)
             val most = if (ice && ropes.size > 1) rope else rope * page.slack.endInclusive
-            if (l.coil > most) out += Fault("$n: a coil of ${l.coil.s} is too much for ${rope.s} of rope", (l.coil - most) * 100)
+            if (l.coil > most) out += Fault({ "$n: a coil of ${l.coil.s} is too much for ${rope.s} of rope" }, (l.coil - most) * 100)
         }
         // Fewer ropes than the page's: only where the page says so.
-        for (w in s.ways(start, l.goal, l.coil, l.way.size - 1, ice)) if (Other(i, w) !in page.pays) out += Fault("$n: a way with fewer ropes: $start-${w.joinToString("-")}", 5f)
+        for (w in s.ways(start, l.goal, l.coil, l.way.size - 1, ice)) if (Other(i, w) !in page.pays) out += Fault({ "$n: a way with fewer ropes: $start-${w.joinToString("-")}" }, 5f)
         for (o in page.pays) if (o.leg == i) other(v, start, o.way) { m, len, most ->
-            if (m > tu.climbLimit * b.otherShare) out += Fault("$n: by ${o.way} is ${m.s} steep and should work", (m - tu.climbLimit * b.otherShare) * 50)
-            (listOf(start) + o.way).zipWithNext().firstOrNull { (a, z) -> !clear(a, z) }?.let { (a, z) -> out += Fault("$n: by ${o.way}, $a-$z goes through rock", 10f) }
-            val r = if (ice) most else len; if (r > l.coil) out += Fault("$n: by ${o.way} costs ${r.s} and should be paid for by ${l.coil.s}", (r - l.coil) * 100)
+            if (m > tu.climbLimit * b.otherShare) out += Fault({ "$n: by ${o.way} is ${m.s} steep and should work" }, (m - tu.climbLimit * b.otherShare) * 50)
+            (listOf(start) + o.way).zipWithNext().firstOrNull { (a, z) -> !clear(a, z) }?.let { (a, z) -> out += Fault({ "$n: by ${o.way}, $a-$z goes through rock" }, 10f) }
+            val r = if (ice) most else len; if (r > l.coil) out += Fault({ "$n: by ${o.way} costs ${r.s} and should be paid for by ${l.coil.s}" }, (r - l.coil) * 100)
         }
         for (o in page.dear) if (o.leg == i) other(v, start, o.way) { _, len, most ->
-            val r = if (ice) most else len; if (r < l.coil + DEAR) out += Fault("$n: by ${o.way} costs ${r.s} only, against ${l.coil.s}", (l.coil + DEAR - r) * 100)
+            val r = if (ice) most else len; if (r < l.coil + DEAR) out += Fault({ "$n: by ${o.way} costs ${r.s} only, against ${l.coil.s}" }, (l.coil + DEAR - r) * 100)
         }
         // No dead end: from every ledge the party can be led to, the goal can still be reached.
         val palm = Idea.Palm in v.ideas && !(handsOff && from(page, i).none { it in page.palms })
-        for (x in s.stray(start, l.coil, i, palm)) if (!s.on(x, l.goal, l.coil, i, palm)) out += Fault("$n: no way on from $x", 20f)
+        for (x in s.stray(start, l.coil, i, palm)) if (!s.on(x, l.goal, l.coil, i, palm)) out += Fault({ "$n: no way on from $x" }, 20f, stray = true)
     }
 
     private fun lowest(p: P3, q: P3): Float {
@@ -309,9 +323,10 @@ internal class Search(page: Page, private val tu: Tuning, private val b: Bounds,
         return cost[i][j]
     }
 
+    private val d = FloatArray(n); private val done = BooleanArray(n)
     /** Whether [coil] pays for a way in leg [leg]; with ice, ropes are used again behind the party. */
     fun on(from: String, to: String, coil: Float, leg: Int, palm: Boolean): Boolean {
-        val z = ix.getValue(to); val d = FloatArray(n) { NO }; val done = BooleanArray(n); d[ix.getValue(from)] = 0f
+        val z = ix.getValue(to); d.fill(NO); done.fill(false); d[ix.getValue(from)] = 0f
         while (true) {
             var u = -1; for (i in 0 until n) if (!done[i] && d[i] <= coil && (u < 0 || d[i] < d[u])) u = i
             if (u < 0) return false
@@ -323,9 +338,9 @@ internal class Search(page: Page, private val tu: Tuning, private val b: Bounds,
 
     /** Every ledge the party can be led to from [from] with [coil] in leg [leg], itself first. */
     fun stray(from: String, coil: Float, leg: Int, palm: Boolean): List<String> {
-        val seen = linkedSetOf(ix.getValue(from)); val todo = ArrayDeque(seen)
-        while (todo.isNotEmpty()) { val i = todo.removeFirst(); for (j in 0 until n) if ((palm && v.ledges[j].ground != Ground.Snow || step(i, j, leg) <= coil) && seen.add(j)) todo += j }
-        return seen.map { v.ledges[it].key }
+        val out = ArrayList<String>(n); done.fill(false); var next = 0; out += from; done[ix.getValue(from)] = true
+        while (next < out.size) { val i = ix.getValue(out[next++]); for (j in 0 until n) if (!done[j] && (palm && v.ledges[j].ground != Ground.Snow || step(i, j, leg) <= coil)) { done[j] = true; out += v.ledges[j].key } }
+        return out
     }
 
     /** All ways by rope of at most [hops] hops that [coil] pays for. */

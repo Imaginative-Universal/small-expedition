@@ -325,6 +325,8 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         skyNow = level.sky; paintSky(level.sky)
         Log.i(Kit.TAG, "peak: level ${level.id} from the start again")
     }
+    /** The hand of light; made when all else stands. */
+    private var guide: Guide? = null
     private var stillBody: Entity? = null; private var movingBody: Entity? = null; private var patchBody: Entity? = null; private var party: Entity? = null; private val drifts = arrayOfNulls<Prop>(Sky.values().size)
     /** How high the rock is; how far under its place it is now, 0 or less; how much of it is still there when the chapter goes, 1 .. 0. */
     /** The camp stands on the ground until its ledge lifts it. */
@@ -397,27 +399,27 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
 
     // ---- scenery
 
-    private val suns = ArrayList<Prop>(); private var card: Prop? = null; private val clouds = ArrayList<Pair<Prop, P3>>(); private var bolt: Prop? = null; /** The storm's own dark sky. */ private var slate: Prop? = null
+    private val suns = ArrayList<Prop>(); private var card: Prop? = null; private val clouds = ArrayList<Pair<Prop, P3>>(); private var bolt: Prop? = null; private var moon: Prop? = null; /** The storm's own dark sky. */ private var slate: Prop? = null
     private fun sunny(s: Sky) = s == Sky.Dawn || s == Sky.Noon || s == Sky.Dusk
     /** What sky number [i] is the first to bring. */
     private fun weather(i: Int): List<Job> {
         val all = ArrayList<Job>(); val sky = skies[i]
         if (sunny(sky) && (0 until i).none { sunny(skies[it]) }) for (p in arrayOf(Paint.YELLOW, Paint.ROPE, Paint.RED)) all += thing("sun $p", null, { it.scale(0.71f); it.shade = false; Scenery.sun(it, p) }) { suns.add(it) }
         if (sky == Sky.Night) all += thing("night card", null, { Scenery.card(it, mesh, true) }) { card = it }
+        if (sky == Sky.Night) all += thing("moonlit edge", null, { Scenery.moonlit(it, mesh) }) { moon = it }
         if (sky == Sky.Storm) {
             all += thing("storm card", null, { Scenery.card(it, mesh, false) }) { slate = it }
-            for ((n, p) in cloudsAt.withIndex()) all += thing("cloud $n", null, { Scenery.cloud(it, CLOUDS[n], n) }) { clouds.add(it to p) }
+            for ((n, p) in cloudsAt.withIndex()) all += thing("cloud $n", null, { Scenery.cloud(it, CLOUDS[n], n, n >= FAR_CLOUDS) }) { clouds.add(it to p) }
             all += thing("lightning", null, Scenery::lightning) { bolt = it }
         }
         return all
     }
     private fun cloudPlaces(): List<P3> {
-        // Two of the five hang before the mountain, where no ledge is near behind them.
+        // Three far behind the ridge; the near ones hang over the mountain's shoulders, half a metre before those, clear of every ledge and of the last flag.
         val home = rockLevel!!.ledges.map { it.at }
-        fun clear(x: Float, y: Float) = home.minOf { max(abs(it.x - x) - 0.15f, abs(it.y + 0.02f - y) - 0.09f) }
-        val front = (0 until 40).map { P3(-0.42f + 0.21f * (it % 5), top * (0.62f + 0.06f * (it / 5)), 0.27f) }.filter { clear(it.x, it.y) > 0f }.sortedByDescending { clear(it.x, it.y) }
-        val at = arrayListOf(P3(-0.36f, top * 0.80f, -0.20f), P3(0.33f, top * 0.90f, -0.22f), P3(0.0f, top * 1.02f, -0.24f))
-        front.firstOrNull()?.let { a -> at += a; front.firstOrNull { abs(it.x - a.x) > 0.3f }?.let { at += it } }
+        fun clear(x: Float, y: Float) = home.minOf { max(abs(it.x - x) - 0.17f, if (y > it.y) y - it.y - 0.19f else it.y - 0.02f - y - 0.09f) }
+        val at = arrayListOf(P3(-0.34f, top * 0.92f, -0.255f), P3(0.36f, top * 1.00f, -0.260f), P3(0.02f, top * 1.13f, -0.265f))
+        for (side in floatArrayOf(-1f, 1f)) (0 until 30).map { P3(side * (0.26f + 0.06f * (it % 5)), top * (0.80f + 0.08f * (it / 5)), 0.17f) }.maxByOrNull { min(clear(it.x, it.y), 0.02f) - 0.05f * abs(it.x) }?.let { if (clear(it.x, it.y) > 0f) at += it }
         return at
     }
 
@@ -457,6 +459,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         moving.begin(); live.storm = skyNow == Sky.Storm; live.night = night
         if (skyNow != toned) { toned = skyNow; Gale.tones(skyNow, Looks.key(level), live.snow) }; live.leaving = going; live.drop = drop
         meet(); eye = if (drop == 0f) ctx.eye else Vector3(ctx.eye.x, ctx.eye.y - drop, ctx.eye.z)
+        if (guide == null && furnished && risen) { guide = Guide(root, meshes); live.guide = guide }
         live.draw(moving.pen, run, events, dt, eye, this.fade, rise); probe?.invoke(6)
         send(night)
         tell(dt); probe?.invoke(7)
@@ -606,9 +609,10 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
             live.sun(stand, x, rest * (0.55f + 0.45f * up) * climb, back + 0.02f, shown[0] > 0f)
             put(suns[which], x, rest * (0.55f + 0.45f * up) * climb, back + 0.02f, Rise.pop(shown[0]))
         }
+        moon?.let { put(it, 0f, 0f, 0f, if (shown[1] >= 1f && !going) 1f else 0f) }
         card?.let { put(it, 0f, 0f, back, Rise.pop(shown[1], 0.03f)) }; slate?.let { put(it, 0f, 0f, back - 0.006f, Rise.pop(shown[2], 0.03f)) }
         // They close in from both sides, and part to them.
-        for (i in clouds.indices) { val (p, at) = clouds[i]; val gone = 1f - smooth(shown[2]); put(p, at.x + 0.012f * sin(clock * 0.25f + i * 2f) + (if (at.x < 0f) -0.34f else 0.34f) * gone, at.y, at.z, smooth(shown[2] * 2.5f)) }
+        for (i in clouds.indices) { val (p, at) = clouds[i]; val gone = 1f - smooth(shown[2]); put(p, at.x + (if (i < FAR_CLOUDS) 0.010f else 0.030f) * sin(clock * 0.25f + i * 2f) + (if (at.x < 0f) -0.34f else 0.34f) * gone, at.y, at.z, smooth(shown[2] * 2.5f)) }
         bolt?.let { val t = clock % 23f; put(it, 0.36f, top * 1.08f - 0.20f, -0.23f, if (shown[2] >= 1f && t > 20f && t < 20.25f) 1f else 0f) }
     }
 
@@ -668,8 +672,8 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
 
     /** Two seconds of light on what they found, while they hold it up at the top; on 8 that is Hob himself. */
     private fun honour() {
-        val s = cast.scene; val h = cast.held; val hob = s == 8; val k = if (going || s == 0 || !h.on && !hob) 0f else Praise.at(cast.sceneT); live.praise = k
-        if (k > 0f) { if (hob) { val f = cast.figures[Figure.HOB]; live.praised(f.x, f.y + 0.020f, f.z, 1.3f) } else { val m = cast.shown; if (m != null) live.praised(m.x, m.y + 0.008f, m.z, h.size) else live.praised(h.x, h.y + 0.012f, h.z, h.size) } }
+        val s = cast.scene; val h = cast.held; val calls = cast.hailT; val hob = s == 8 || calls >= 0f; val k = if (going) 0f else if (calls >= 0f) Praise.at(calls + Praise.FROM) else if (s == 0 || !h.on && !hob) 0f else Praise.at(cast.sceneT); live.praise = k
+        if (k > 0f) { if (hob) { val f = cast.figures[Figure.HOB]; live.praised(f.x, f.y + 0.020f, f.z, 1.3f, true) } else { val m = cast.shown; if (m != null) live.praised(m.x, m.y + 0.008f, m.z, h.size, false) else live.praised(h.x, h.y + 0.012f, h.z, h.size, false) } }
         val d = 1f - Praise.BACK * k; if (abs(d - landAt) > 0.004f || d == 1f && landAt != 1f) { landAt = d; land.setBaseColor(Color4(d, d, d, 1f)) }
     }
 
@@ -706,6 +710,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         val l = ctx.look; p.look(l.x, l.y, l.z)
     }
 
+    private val beam = FloatArray(4)
     /** Moves the lantern's pool; false when it is not night. */
     private fun night(run: Run, dt: Float): Boolean {
         val p = pool ?: return false; val on = skyNow == Sky.Night && risen && !going
@@ -718,6 +723,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
             for (i in cast.figures.indices) { val f = cast.figures[i]; if (f.visible) { x += f.x; y += f.y; z += f.z; n++ } }
             val at = if (n > 0) P3(x / n, y / n, z / n) else tentAt; if (at != null) { val k = smooth(dark0 - PARTY); val v = ((at - P3(ex, ey, ez)).unit() * (1f - k) + P3(lx, ly, lz) * k).unit(); lx = v.x; ly = v.y; lz = v.z } }
         p.aim(ex, ey, ez, lx, ly, lz, l?.wide ?: WIDE, dt)
+        p.spot(beam); live.beam(ex, ey, ez, beam)
         return true
     }
 
@@ -763,7 +769,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     private var unseen = 0
     private fun send(night: Boolean) {
         var bytes = 0; frames++
-        if (live.cords.changes != drawn) { drawn = live.cords.changes; still.begin(); live.cords.settled(still.pen); toSend = SENDS }
+        if (live.cords.changes != drawn) { drawn = live.cords.changes; still.begin(); live.cords.settled(still.pen, STILL); toSend = SENDS }
         // Before the party is there its mesh is sent empty a few times and then not at all: the camp's own six are still being sent.
         var any = false; for (i in cast.figures.indices) if (cast.figures[i].visible) any = true; if (any) unseen = 0
         // The climbers have one frame and all else the next. When a body goes further than the eye forgives they go in every frame, but beside ropes that have just come to rest only the fastest.
@@ -827,8 +833,8 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         /** Millimetres: the wheel under the pulley's hook; the hook over a ledge and before its middle (sim/Hoist.kt: HIGH, AWAY). */
         private const val AXLE = 24f; private const val HOOK_UP = 130f; private const val HOOK_OUT = 85f
         /** The chair's eye over the foot, metres. */ private const val SEAT_Y = 0.45f
-        private const val CAP = 1150; private const val STILL = 1000; private const val FIGURES = 3400; private const val POOL = 800; /** The same with a line between two skies in it. */ private const val FRONT = 1200; private const val HAND_CAP = 400; private const val QUAD = 64; /** The same of a baked mesh. */ private const val BAKED = 176
-        /** The storm's clouds, mm wide: three behind, two before. */ private val CLOUDS = floatArrayOf(360f, 330f, 390f, 190f, 170f)
+        private const val CAP = 1150; const val STILL = 1000; private const val FIGURES = 3400; private const val POOL = 800; /** The same with a line between two skies in it. */ private const val FRONT = 1200; private const val HAND_CAP = 400; private const val QUAD = 64; /** The same of a baked mesh. */ private const val BAKED = 176
+        /** The storm's clouds, mm wide: three behind, two before. */ private val CLOUDS = floatArrayOf(400f, 370f, 430f, 230f, 210f); private const val FAR_CLOUDS = 3
         /** What brings a new sky is seen this long before the line starts; how long the light lies on the party first, seconds. */ private const val FIRST = 0.9f; private const val PARTY = 3f
         /** The shadow at the foot: directions, its middle and how far it reaches, metres. */ private const val ROUND = 72; private const val FOOT_Z = 0.03f; private const val SOFT = 0.075f
         /** Seconds into the rise at which the props are needed. */ private const val PROPS = 1.95f

@@ -57,7 +57,8 @@ class TipLesson(learned: Float = 0f, private val learns: Boolean = true) {
         if (system && !down) told += dt
         if (!system) down = false
         if (even > low + PART) {
-            if (held >= STAYED && low in LEAST..MOST && (there && from - low >= DEEP || told >= STAYED && from - low >= DEEPER)) learn(low)
+            // Tips no nearer than this hand at rest has them by itself did not touch: noise in a hand that lies beside a ledge.
+            if (held >= STAYED && low in LEAST..MOST && (rested < RESTED || low <= rest - UNDER_REST) && (there && from - low >= DEEP || told >= STAYED && from - low >= DEEPER)) learn(low)
             low = 9f
         }
     }

@@ -81,20 +81,23 @@ class PalmRead {
         val skin = P3(p.palm.x, p.palm.y, p.palm.z) + n * SKIN
         at = at + (skin - at) * follow
         fresh = false
-        val yes = if (on) open > KEEP && level > KEEP_LEVEL else open > START && level > START
+        val yes = if (on) open > KEEP && level > KEEP_LEVEL else open > ENOUGH && level > START
         clock = if (yes == on) 0f else clock + dt
         if (clock >= (if (on) FALLS else RISES)) { on = !on; clock = 0f }
     }
 
     companion object {
-        /** Mean curl of the two most bent fingers: straight at or under the first, not open from the second on. */
-        const val STRAIGHT = 0.10f; const val BENT = 0.28f
+        /**
+         * Mean curl of the two most bent fingers: straight at or under the first, not open from the second on. Real hands (headset, 2026-12-24): the straightest
+         * read 0.10 to 0.26 a finger, never 0; a palm held out under the tent about 0.23, which was not open enough before; at rest 0.35 to 0.85, palm down.
+         */
+        const val STRAIGHT = 0.25f; const val BENT = 0.45f
         /** Thumb to forefinger (HandPose.pinch) from which it is no open hand. */
         const val TOGETHER = 0.75f
         /** The up part of the palm's direction: 0 at the first (57 degrees tilted), 1 from the second on (23 degrees). */
         const val STEEP = 0.55f; const val LEVEL = 0.92f
-        /** How open and how level to begin, and to go on; for how long. */
-        const val START = 0.55f; const val KEEP = 0.20f; const val KEEP_LEVEL = 0.05f; const val RISES = 0.15f; const val FALLS = 0.20f
+        /** How level and how open ([ENOUGH]) to begin, and to go on; for how long. */
+        const val START = 0.55f; const val ENOUGH = 0.50f; const val KEEP = 0.20f; const val KEEP_LEVEL = 0.05f; const val RISES = 0.15f; const val FALLS = 0.20f
         /** Smoothing, s; from the palm's joint to its skin, m; a loss it bridges, s. */
         const val EASE = 0.06f; const val SKIN = 0.015f; const val BLINK = 0.15f
     }

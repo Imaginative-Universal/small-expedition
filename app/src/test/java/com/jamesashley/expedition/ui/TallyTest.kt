@@ -24,13 +24,13 @@ class TallyTest {
         val told = HashSet<String>()
         val t = tally(*tied(3), Event.Rescued(at, 3))
         assertEquals("You caught Dot at dawn.", t.line(card(1), told))
-        assertEquals("Not one wasted rope at dawn.", t.line(card(1), told))
+        assertEquals("You wasted no rope at dawn.", t.line(card(1), told))
         assertEquals("Three ropes tied at dawn.", t.line(card(1), told))
     }
 
     @Test fun nothingIsClaimedThatDidNotHappen() {
         val t = tally(*tied(2), Event.TakenBack(at), Event.GustBlow(at, 1), Event.Slipped(at, 4), Event.Fell(at, 4))
-        assertEquals(listOf("Evan fell on the ridge. Be ready.", "Two ropes tied on the ridge."), t.lines(card(4)))
+        assertEquals(listOf("Evan fell on the ridge.", "Two ropes tied on the ridge."), t.lines(card(4)))
     }
 
     @Test fun whenSomebodyIsBelow_theCardNamesThemInstead() {

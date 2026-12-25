@@ -190,8 +190,8 @@ object Art {
             // Hob, alone on the far peak.
             line(Paint.INK, 0.6f, 87f, 10f, 87f, 2f)
             poly(Paint.RED, 87f, 2f, 93f, 3.8f, 87f, 5.6f)
-            climber(Paint.FELT, 83.4f, 7.2f, 1.5f, rim = Paint.SNOW.hex())
-            poly(Paint.RED, 81.9f, 6.4f, 82.4f, 5.2f, 84f, 4.8f, 85.4f, 5.6f, 85f, 6.6f, 83.4f, 6f)
+            climber(Paint.HOB, 83.4f, 7.2f, 1.5f, rim = Paint.SNOW.hex())
+            poly(Paint.HOB, 81.9f, 6.4f, 82.4f, 5.2f, 84f, 4.8f, 85.4f, 5.6f, 85f, 6.6f, 83.4f, 6f)
         }
 
         // ---- 1. First Rope: a rope droops from the dark peak to the rose one, at dawn.
@@ -395,9 +395,9 @@ object Art {
             val coats = listOf(Paint.ROSE, Paint.PINE, Paint.PLUM, Paint.YELLOW, Paint.BLUE, Paint.RED)
             val at = floatArrayOf(21f, 52f, 29f, 48.6f, 36f, 45.4f, 43f, 40.4f, 50f, 39f, 56f, 36.6f)
             coats.forEachIndexed { i, c -> climber(c, at[i * 2], at[i * 2 + 1] - 0.6f, 2f, rim = Paint.SNOW.hex()) }
-            climber(Paint.FELT, 61f, 24.6f, 2.5f, rim = Paint.SNOW.hex())
-            smooth(Paint.RED.hex(), 57.8f, 23.6f, 58.6f, 21.6f, 61f, 20.8f, 63.4f, 21.6f, 64.2f, 23.6f, 61f, 22.8f)
-            line(Paint.RED, 1.4f, 62.6f, 21.6f, 65.4f, 21.4f, 66.4f, 23.4f)
+            climber(Paint.HOB, 61f, 24.6f, 2.5f, rim = Paint.SNOW.hex())
+            smooth(Paint.HOB.hex(), 57.8f, 23.6f, 58.6f, 21.6f, 61f, 20.8f, 63.4f, 21.6f, 64.2f, 23.6f, 61f, 22.8f)
+            line(Paint.HOB, 1.4f, 62.6f, 21.6f, 65.4f, 21.4f, 66.4f, 23.4f)
             cloud(84f, 47f, 34f)
             for (i in 0 until 46) {
                 val x = (i * 37 % 101).toFloat(); val y = (i * 23 % 59).toFloat()

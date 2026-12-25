@@ -103,6 +103,16 @@ private fun Title(text: String, size: Int = Type.HEADING, spacing: Int = 3) {
     Band(76, 4) { Box(Modifier.width(336.dp).height(4.dp).background(Ink.CyanDim)) }
 }
 
+/** One short line in the room, and under it Start where [start] is given. */
+@Composable
+fun SayCard(words: String, start: (() -> Unit)? = null) {
+    val w = PanelSize.SAY_W; val h = if (start == null) PanelSize.SAY_H else PanelSize.SAY_START_H
+    Card {
+        Band(16, 56) { Text(words, fontSize = Type.SAY.sp, lineHeight = line(Type.SAY), color = Ink.Text, textAlign = TextAlign.Center, maxLines = 1) }
+        if (start != null) Push(Places.start, w, h, Say.START, main = true, onClick = start)
+    }
+}
+
 /** Puts content at [place] on a [cw] x [ch] card. */
 private fun Modifier.at(place: Place, cw: Int, ch: Int) =
     offset((cw / 2f + place.dx - place.w / 2f).dp, (ch / 2f - place.up - place.h / 2f).dp).size(place.w.dp, place.h.dp)
@@ -123,7 +133,7 @@ private fun Push(
     ) { Text(label, fontSize = size.sp, lineHeight = line(size), fontWeight = FontWeight.Bold, fontFamily = Display, letterSpacing = spacing.sp, maxLines = 1) }
 }
 
-/** The name, one line and Begin. No picture: the mountain with the party on it stands under the card (view/TitleView). */
+/** The name, the note Hob left and Find Hob. No picture: the mountain with the party on it stands under the card (view/TitleView). */
 @Composable
 fun TitlePanel(begin: () -> Unit) = TitlePanel(begin, journal = null)
 
@@ -133,8 +143,13 @@ fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?) {
     val w = PanelSize.TITLE_W; val h = PanelSize.TITLE_H
     Card {
         Title("SMALL EXPEDITION", Type.TITLE, 4)
-        Band(90, 36) { Text("Hob went up early. He has not come back.", fontSize = Type.SUB.sp, lineHeight = line(Type.SUB), color = Ink.Text, maxLines = 1) }
-        Push(if (journal == null) Places.begin else Places.beginBesideJournal, w, h, "BEGIN", main = true, spacing = 6, onClick = begin)
+        Box(Modifier.offset(x = 40.dp, y = 94.dp).size(480.dp, 140.dp).background(Ink.Raised).border(2.dp, Ink.Text))
+        listOf("Went up early." to 108, "Back for breakfast." to 144, "Hob" to 188).forEach { (words, top) ->
+            Text(words, Modifier.offset(x = 68.dp, y = top.dp), fontSize = Type.NOTE.sp, lineHeight = line(Type.NOTE), color = Ink.Text, maxLines = 1)
+        }
+        Cuts(remember { FindArt.tea() }, 100f, 60f, Modifier.offset(x = 384.dp, y = 122.dp).size(120.dp, 72.dp))
+        Band(246, 36) { Text("That was yesterday.", fontSize = Type.SUB.sp, lineHeight = line(Type.SUB), color = Ink.Text, maxLines = 1) }
+        Push(if (journal == null) Places.begin else Places.beginBesideJournal, w, h, "FIND HOB", main = true, spacing = 6, onClick = begin)
         if (journal != null) Push(Places.journal, w, h, "Ada's diary", size = Type.MOVE, onClick = journal)
     }
 }
@@ -299,21 +314,18 @@ private fun ResultFace(
         // The longest heading is wider than the frame at full size with its spacing.
         val long = heading.length > 18
         Title(heading, if (long) Type.HEADING_LONG else Type.HEADING, if (long) 2 else 3)
-        val alone = story.isEmpty()
-        val left = if (alone) (PanelSize.RESULT_W - Face.PHOTO_W) / 2 else Face.PHOTO_X
-        Box(Modifier.offset(left.dp, Face.PHOTO_Y.dp).size(Face.PHOTO_W.dp, Face.PHOTO_H.dp)) {
+        Box(Modifier.offset(Face.PHOTO_X.dp, Face.PHOTO_Y.dp).size(Face.PHOTO_W.dp, Face.PHOTO_H.dp)) {
             CompositionLocalProvider(LocalWonCard provides signed) { photo(Modifier.fillMaxSize()) }
             Box(Modifier.fillMaxSize().border(2.dp, Ink.Text))
         }
         if (stamp != null) Landing(stamp, stamped)
         val who = below(there)
         val more = who != null || hob || height != null
-        if (!alone) Column(Modifier.offset(Face.WORDS_X.dp, Face.WORDS_Y.dp).size(Face.WORDS_W.dp, (if (more) Face.WORDS_H else Face.WORDS_BIG_H).dp),
-            verticalArrangement = Arrangement.Center) {
-            Diary(story, big = !more)
-            // Who is writing: without it "we" is nobody.
-            if (signed) Text("Ada", fontSize = Type.SIGN.sp, lineHeight = line(Type.SIGN), fontStyle = FontStyle.Italic, color = Ink.Text,
-                modifier = Modifier.align(Alignment.End))
+        // Ada's line, the whole width under the picture.
+        Band(Face.WORDS_Y, Face.WORDS_H) { Diary(story) }
+        // Who is writing: without it "we" is nobody.
+        if (signed) Box(Modifier.offset(Face.WORDS_X.dp, Face.SIGN_Y.dp).size(Face.WORDS_W.dp, Face.SIGN_H.dp), contentAlignment = Alignment.CenterEnd) {
+            Text("Ada", fontSize = Type.SIGN.sp, lineHeight = line(Type.SIGN), fontStyle = FontStyle.Italic, color = Ink.Text)
         }
         if (height != null) {
             Band(Face.FIGURES_Y, Face.FIGURES_H) {
@@ -371,18 +383,18 @@ private fun Figures(text: String, size: Int) =
 private fun Words(text: String) =
     Text(text, fontSize = Type.BELOW.sp, lineHeight = line(Type.BELOW), fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
 
-/** The one dot that is news, on the last card: his grey parka under the red cap. */
+/** The one dot that is news, on the last card: his turquoise parka and cap. */
 @Composable
 private fun HobIsBack() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Canvas(Modifier.size(48.dp)) {
-            val r = 18.dp.toPx()
-            val at = Offset(size.width / 2f, size.height - r - 2.dp.toPx())
+        Canvas(Modifier.size(30.dp)) {
+            val r = 10.dp.toPx()
+            val at = Offset(size.width / 2f, size.height - r - 1.dp.toPx())
             parka(Paint.hob, at, r, true)
             val cap = Path().apply {
                 moveTo(at.x - r, at.y - r * 0.45f); lineTo(at.x + r * 0.15f, at.y - r * 1.75f); lineTo(at.x + r, at.y - r * 0.45f); close()
             }
-            drawPath(cap, Color(Paint.RED.argb))
+            drawPath(cap, Color(Paint.hob.argb))
             drawPath(cap, Color(Paint.INK.argb), style = Stroke(2.dp.toPx()))
         }
         Words("Hob is coming home.")
@@ -395,7 +407,7 @@ private const val PEN_WAITS_MS = 600L
 
 /** Writes itself a letter at a time; a tap shows it all. The unwritten rest is laid out unseen, so no word jumps. */
 @Composable
-private fun Diary(line: String, big: Boolean) {
+private fun Diary(line: String) {
     var shown by remember(line) { mutableIntStateOf(0) }
     // By the clock, not Compose's frame clock: see the kit's Plate on panels that were parked.
     LaunchedEffect(line) {
@@ -412,16 +424,19 @@ private fun Diary(line: String, big: Boolean) {
             append(line.substring(0, n))
             withStyle(SpanStyle(color = Color.Transparent)) { append(line.substring(n)) }
         },
-        fontSize = (if (big) Type.DIARY_BIG else Type.DIARY).sp, lineHeight = (if (big) Type.DIARY_BIG_LINE else Type.DIARY_LINE).sp, color = Ink.Text, maxLines = 5,
+        fontSize = Type.DIARY.sp, lineHeight = Type.DIARY_LINE.sp, color = Ink.Text, maxLines = 2, textAlign = TextAlign.Center,
         modifier = Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { shown = line.length },
     )
 }
 
-/** Sound and music in steps 0..5 and the hand. Every press calls [change] with all three; the caller keeps them. */
+/**
+ * Sound and music in steps 0..5 and the hand. Every press calls [change] with all three; the caller keeps them. [look]
+ * non-null puts "Look around again" on the card, which starts the guided scan of the room anew.
+ */
 @Composable
 fun SettingsPanel(
     sound: Int, music: Int, leftHanded: Boolean, change: (sound: Int, music: Int, leftHanded: Boolean) -> Unit, done: () -> Unit,
-    move: (() -> Unit)? = null,
+    move: (() -> Unit)? = null, look: (() -> Unit)? = null,
 ) {
     val w = PanelSize.SETTINGS_W; val h = PanelSize.SETTINGS_H
     Card {
@@ -433,7 +448,11 @@ fun SettingsPanel(
         Label("Hand", 276)
         Push(Places.handLeft, w, h, "Left", main = leftHanded) { change(sound, music, true) }
         Push(Places.handRight, w, h, "Right", main = !leftHanded) { change(sound, music, false) }
-        if (move == null) Push(Places.done, w, h, "Done", onClick = done)
+        if (look != null) {
+            if (move != null) Push(Places.moveBesideLook, w, h, "Move the mountain", size = Type.QUIT, onClick = move)
+            Push(if (move == null) Places.lookAlone else Places.lookBesideMove, w, h, "Look around again", size = Type.QUIT, onClick = look)
+            Push(Places.doneCorner, w, h, "Done", size = Type.QUIT, onClick = done)
+        } else if (move == null) Push(Places.done, w, h, "Done", onClick = done)
         else {
             Push(Places.moveMountain, w, h, "Move the mountain", onClick = move)
             Push(Places.doneBesideMove, w, h, "Done", onClick = done)

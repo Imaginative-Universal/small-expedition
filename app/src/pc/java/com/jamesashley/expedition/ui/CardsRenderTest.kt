@@ -130,9 +130,9 @@ class CardsRenderTest {
 
     private val diaries = listOf(
         "Hob left before breakfast. He dropped a mitten. We follow.", "His campfire is cold. He never even finished his tea.",
-        "His other mitten. His hands will be freezing. Best hurry.", "His rope, cut. Something has gone wrong. Nobody said so.",
+        "His other mitten. His hands will be freezing. We should hurry.", "His rope, cut. Something is wrong. Nobody said it out loud.",
         "His lantern, still lit. He is out there in the dark.", "Half of Hob's ski. We did not say much.",
-        "Warm fire. Fitz hurt his foot and rode in the basket.", "Found Hob. Very sorry about the ski. Seven for tea.")
+        "Warm fire. Fitz hurt his foot and rode in the basket.", "Found Hob. Very sorry about the ski. Seven cups of tea.")
     private val names = listOf("First Rope", "The Long Way Down", "A Helping Hand", "The Windy Ridge",
         "The Night Climb", "The Icefall", "The Heavy Load", "The Seventh Climber")
 
@@ -149,13 +149,9 @@ class CardsRenderTest {
         if (stand == null && card.lost == null && card.level in 1..8 && File(dir, "photo-${card.level}.png").exists())
             find(card.level, Face.STAMP_X, Face.STAMP_Y, Face.STAMP_W, Face.STAMP_H, Face.STAMP_TURN)
         val signed = card.lost == null
-        val sign = if (signed) Type.line(Type.SIGN) else 0
         val free = card.free?.takeIf { card.level == 0 && card.lost == null }
-        val more = below(card.there) != null || (card.lost == null && card.level == LAST) || free != null
-        val column = if (more) Face.WORDS_H else Face.WORDS_BIG_H
-        val used = text(words.story, Face.WORDS_X, Face.WORDS_Y, Face.WORDS_W, column - sign, if (more) Type.DIARY else Type.DIARY_BIG,
-            if (more) Type.DIARY_LINE else Type.DIARY_BIG_LINE, 5, left = true)
-        if (signed) text("Ada", Face.WORDS_X + Face.WORDS_W - 50, Face.WORDS_Y + (column - sign - used) / 2 + used, 50, sign, Type.SIGN)
+        text(words.story, Face.WORDS_X, Face.WORDS_Y, Face.WORDS_W, Face.WORDS_H, Type.DIARY, Type.DIARY_LINE, 2)
+        if (signed) text("Ada", Face.WORDS_X + Face.WORDS_W - 60, Face.SIGN_Y, 60, Face.SIGN_H, Type.SIGN)
         val who = below(card.there)
         val hob = card.lost == null && card.level == LAST
         if (free != null) {
@@ -169,11 +165,11 @@ class CardsRenderTest {
                 val label = "Hob is coming home."
                 val tw = g.getFontMetrics(font(Type.BELOW, false, true)).stringWidth(label)
                 val x = (w - 48 - 14 - tw) / 2
-                val cx = x + 24; val cy = Face.BELOW_Y + Face.BELOW_H / 2 + 6; val r = 18
+                val cx = x + 24; val cy = Face.BELOW_Y + Face.BELOW_H / 2 + 4; val r = 10
                 g.color = Color(Paint.hob.argb.toInt(), true); g.fillOval(cx - r, cy - r, r * 2, r * 2)
                 g.color = ink; g.stroke = BasicStroke(2f); g.drawOval(cx - r, cy - r, r * 2, r * 2)
                 val cap = Path2D.Float().apply { moveTo(cx - r.toFloat(), cy - r * 0.45f); lineTo(cx + r * 0.15f, cy - r * 1.75f); lineTo(cx + r.toFloat(), cy - r * 0.45f); closePath() }
-                g.color = red; g.fill(cap); g.color = ink; g.draw(cap)
+                g.color = Color(Paint.hob.argb.toInt(), true); g.fill(cap); g.color = ink; g.draw(cap)
                 text(label, x + 62, Face.BELOW_Y, tw + 2, Face.BELOW_H, Type.BELOW, bold = true, left = true)
             }
         }
@@ -189,10 +185,26 @@ class CardsRenderTest {
         line = SAID.getOrElse(level) { "" })
 
     private val SAID = listOf(
-        "Not one wasted rope on mountain 128.", "You caught Dot at dawn.", "Three good catches on the way down.",
-        "Cora rode your hand at dusk.", "Two gusts, nobody slipped on the ridge.", "Evan fell in the dark. Be ready.",
+        "You wasted no rope on mountain 128.", "You caught Dot at dawn.", "Three good catches going down.",
+        "Cora rode your hand at dusk.", "Nobody fell in two gusts on the ridge.", "Evan fell in the dark.",
         "Five ropes tied on the ice.", "You hauled the basket all the way.",
     )
+
+    /** Every form of the tally's line with every ending (ui/Tally), in both places it can stand, not only the sampled ones. */
+    @Test fun everyTallyLine_fits() {
+        val forms = listOf("You caught Cora", "Seven good catches", "Evan fell", "Nobody fell in three gusts", "Cora rode your hand",
+            "You wasted no rope", "Not a centimeter to spare", "Seven ropes tied", "Seven at the flag")
+        val ends = listOf("at dawn", "going down", "at dusk", "on the ridge", "in the dark", "on the ice", "before nightfall", "in the storm", "on mountain 128")
+        val lines = forms.flatMap { f -> ends.map { "$f $it." } } + "You hauled the basket all the way." + "You hauled the basket in a storm."
+        Sheet("tally-lines", PanelSize.RESULT_W, PanelSize.RESULT_H).run {
+            for (l in lines) {
+                // Alone under the diary on expeditions 1..7; the smaller row on 8 and on Free Climb.
+                if ("mountain" !in l && "in the storm" !in l) text(l, 24, Face.ALONE_Y, w - 48, Face.ALONE_H, Type.FIGURES_ALONE)
+                text(l, 24, Face.FIGURES_Y, w - 48, Face.FIGURES_H, Type.FIGURES)
+            }
+        }
+        assertTrue(cut.joinToString("\n"), cut.isEmpty())
+    }
 
     @Test fun everyResultCard_fits() {
         for (id in 1..7) result("result-$id", won(id))
@@ -269,10 +281,21 @@ class CardsRenderTest {
     @Test fun titleAndSettings_fit() {
         for (more in listOf(false, true)) Sheet(if (more) "title-journal" else "title", PanelSize.TITLE_W, PanelSize.TITLE_H).run {
             title("SMALL EXPEDITION", Type.TITLE, 4)
-            text("Hob went up early. He has not come back.", 16, 90, w - 32, 36, Type.SUB)
-            button(if (more) Places.beginBesideJournal else Places.begin, "BEGIN", main = true, spacing = 6)
+            box(40, 94, 480, 140, Color.WHITE, ink)
+            for ((words, top) in listOf("Went up early." to 108, "Back for breakfast." to 144, "Hob" to 188)) text(words, 68, top, 300, Type.line(Type.NOTE), Type.NOTE, left = true)
+            cuts(FindArt.tea(), 100f, 60f, 384, 122, 120, 72)
+            text("That was yesterday.", 16, 246, w - 32, 36, Type.SUB)
+            button(if (more) Places.beginBesideJournal else Places.begin, "FIND HOB", main = true, spacing = 6)
             if (more) button(Places.journal, "Ada's diary", Type.MOVE)
             save()
+        }
+        for ((name, words) in listOf("look" to Say.LOOK, "one" to Say.places(1), "start" to Say.places(3), "carry" to Say.CARRY, "palm" to Say.PALM)) {
+            val start = name == "start"
+            Sheet("say-$name", PanelSize.SAY_W, if (start) PanelSize.SAY_START_H else PanelSize.SAY_H).run {
+                text(words, 16, 16, w - 32, 56, Type.SAY)
+                if (start) button(Places.start, Say.START, main = true)
+                save()
+            }
         }
         Sheet("settings", PanelSize.SETTINGS_W, PanelSize.SETTINGS_H).run {
             title("SETTINGS", Type.HEADING, 3)
@@ -296,6 +319,13 @@ class CardsRenderTest {
             title("SETTINGS", Type.HEADING, 3)
             button(Places.moveMountain, "Move the mountain")
             button(Places.doneBesideMove, "Done")
+            save()
+        }
+        Sheet("settings-look", PanelSize.SETTINGS_W, PanelSize.SETTINGS_H).run {
+            title("SETTINGS", Type.HEADING, 3)
+            button(Places.moveBesideLook, "Move the mountain", Type.QUIT)
+            button(Places.lookBesideMove, "Look around again", Type.QUIT)
+            button(Places.doneCorner, "Done", Type.QUIT)
             save()
         }
         assertTrue(cut.joinToString("\n"), cut.isEmpty())

@@ -5,7 +5,12 @@ import kotlin.math.sqrt
 
 /** The palette in linear light, three floats a paint, in the order of view/Paint.kt; [parkas] are paints by climber id. */
 class Paints(srgb: IntArray, val parkas: IntArray) {
-    val linear = FloatArray(srgb.size * 3) { ((srgb[it / 3] shr (16 - 8 * (it % 3)) and 255) / 255f).pow(2.2f) }
+    private val all = srgb + intArrayOf(HOB, SKIN)
+    val linear = FloatArray(all.size * 3) { ((all[it / 3] shr (16 - 8 * (it % 3)) and 255) / 255f).pow(2.2f) }
+    /** Hob's own, on him and on everything of his that is found, and on nothing and nobody else: view/Paint's sixteenth, or as long as it has none the same colour here. */
+    val hob = if (srgb.size > POSTER) POSTER else srgb.size
+    /** Faces: warmer and lighter than canvas, which looks grey under a grey sky. */
+    val skin = srgb.size + 1
     /** Snow: fur and cuffs, never part of a mitten. */
     val snow = 8
     /** Ink: boots. */
@@ -14,6 +19,8 @@ class Paints(srgb: IntArray, val parkas: IntArray) {
     val canvas = 9
     /** What they take out while they wait, one set for all. */
     val toys by lazy { Toys(this) }
+
+    companion object { /** The poster's own colours. */ const val POSTER = 15; const val HOB = 0x22DCDC; const val SKIN = 0xFFEBCD }
 }
 
 /** The faces a head can wear, in the order of [Rig.faces]. */
@@ -35,7 +42,7 @@ enum class Bone(val up: Int) {
  * [idx] four corners a face; [plane] unit normal and how far out it lies; [rgb] linear colour with the baked shade;
  * [shines] faces that take no light (the lantern's glass); [least] the light all of it gets at least, over [Light.floor].
  */
-class Flesh(val bone: Int, val name: String, val pts: FloatArray, val idx: IntArray, val plane: FloatArray, val rgb: FloatArray, val shines: BooleanArray, val least: Float = 0f) {
+class Flesh(val bone: Int, val name: String, val pts: FloatArray, val idx: IntArray, val plane: FloatArray, val rgb: FloatArray, val shines: BooleanArray, val least: Float = 0f, /** Takes the sky's tint only in part: [Figure.write]. */ val skin: Boolean = false) {
     val faces get() = shines.size
     /** The middle of the box round it, from the bone's pivot. */
     val mid = FloatArray(3) { q -> var a = 1e9f; var b = -1e9f; for (i in q until pts.size step 3) { a = minOf(a, pts[i]); b = maxOf(b, pts[i]) }; (a + b) / 2f }
@@ -103,7 +110,8 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
                 p === tip -> out += flesh(Bone.Tip, p, 1f, null, parka, paints)
                 p.name.startsWith("pack.lantern") -> out += flesh(Bone.Lamp, p, 1f, null, parka, paints)
                 base == "torso" -> out += flesh(Bone.Torso, p, 1f, null, parka, paints)
-                base == "head" -> out += flesh(Bone.Head, p, 1f, null, parka, paints)
+                base == "head" -> { val face = BooleanArray(p.faces) { p.name == base && p.paint[it] == paints.canvas }
+                    out += flesh(Bone.Head, p, 1f, BooleanArray(p.faces) { !face[it] }, parka, paints); if (face.any { it }) out += flesh(Bone.Head, p, 1f, face, parka, paints, true) }
                 base == "pack" -> out += flesh(Bone.Pack, p, 1f, null, parka, paints)
                 base == "scarf1" -> out += flesh(Bone.Scarf1, p, 1f, null, parka, paints)
                 base == "scarf2" -> out += flesh(Bone.Scarf2, p, 1f, null, parka, paints)
@@ -155,7 +163,7 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
     private fun sq(a: FloatArray, o: Int) = a[o] * a[o] + a[o + 1] * a[o + 1] + a[o + 2] * a[o + 2]
 
     /** The [only] faces of a part, on the bone, mirrored in x for [side] -1; equal corners are kept once. */
-    private fun flesh(bone: Bone, p: Sxm.Part, side: Float, only: BooleanArray?, parka: Int, paints: Paints): Flesh {
+    private fun flesh(bone: Bone, p: Sxm.Part, side: Float, only: BooleanArray?, parka: Int, paints: Paints, skin: Boolean = p.name.startsWith("face_")): Flesh {
         val o = bone.ordinal * 3; val pts = ArrayList<Float>(); val seen = HashMap<Triple<Int, Int, Int>, Int>()
         val fs = (0 until p.faces).filter { only == null || only[it] }
         val idx = IntArray(fs.size * 4); val plane = FloatArray(fs.size * 4); val rgb = FloatArray(fs.size * 3)
@@ -173,10 +181,11 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
             // How far out: the nearest corner, so a face that is not quite flat is never left out too soon.
             var d = 1e9f; for (k in 0..3) { val c = idx[i * 4 + k] * 3; d = minOf(d, pts[c] * plane[i * 4] + pts[c + 1] * plane[i * 4 + 1] + pts[c + 2] * plane[i * 4 + 2]) }
             plane[i * 4 + 3] = d
-            val c = (if (p.paint[f] == sack) paints.canvas else if (p.paint[f] == Sxm.PARKA) parka else p.paint[f]) * 3; val k = p.shade[f] / 200f
+            val own = if (p.paint[f] == Sxm.PARKA) parka else p.paint[f]
+            val c = (if (p.paint[f] == sack) paints.canvas else if (skin && own == paints.canvas) paints.skin else if (id == Figure.HOB && (own == RED || own == FELT)) paints.hob else own) * 3; val k = p.shade[f] / 200f
             for (q in 0..2) rgb[i * 3 + q] = paints.linear[c + q] * k
         }
-        return Flesh(bone.ordinal, p.name, pts.toFloatArray(), idx, plane, rgb, shines, if (p.name.startsWith("face_")) FACE_LIGHT else 0f)
+        return Flesh(bone.ordinal, p.name, pts.toFloatArray(), idx, plane, rgb, shines, if (skin) FACE_LIGHT else 0f, skin)
     }
 
     companion object {
@@ -184,7 +193,9 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
         /** The smallest piece a far figure keeps, corner to corner, mm. */
         private const val FAR_PIECE = 6f
         /** A face is never in the shade: at 0.7 m it is some 30 pixels high, and dark eyes on dull skin are lost. The sky's tint still falls on it. */
-        private const val FACE_LIGHT = 0.86f
+        private const val FACE_LIGHT = 0.95f
+        /** What Hob's model has for his parka and for his cap. */
+        private const val RED = 0; private const val FELT = 13
         /** From Ada's hip to her shoulder. */
         private const val ADA_CHEST = 7f
     }

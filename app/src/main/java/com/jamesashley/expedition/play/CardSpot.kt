@@ -159,12 +159,23 @@ internal object CardSpot {
      * where something drawn is so near that there is no other place.
      */
     private val CARD_AWAY = floatArrayOf(0.46f, 0.43f, 0.40f)
+    /**
+     * At home beside the summit: the distances tried (a little further off it needs less room there), the step round from the
+     * summit that is wanted and the most that still counts, radians (25 and 31 degrees), and how far over or under the summit's
+     * own height its middle may be, metres.
+     */
+    private val AWAY_HOME = floatArrayOf(0.46f, 0.50f, 0.54f, 0.43f)
+    private const val HOME = 0.44f; private const val HOME_MOST = 0.55f; private const val HOME_HEIGHT = 0.07f
+    /** The last flag's cloth, as balls no card covers: so far to each side of the summit and over it, metres. */
+    private const val CLOTH_OUT = 0.09f; private const val CLOTH_UP = 0.11f; private const val CLOTH_R = 0.025f
+    private const val NOWHERE = 1e9f
     private val CARD_FARTHER = floatArrayOf(0.46f, 0.43f, 0.40f, 0.50f, 0.54f, 0.58f)
 
     /**
-     * The result card, upright and turned to the eye, with nothing that [sight] knows before it and nobody of [keep] behind it.
-     * Of the clear places it takes the one nearest to the line from the eye to the mountain's middle, which is before the mountain
-     * and low, over plain rock, under the party on the [summit]; [side] only breaks a tie. Its far corner within [CARD_TURN] of the
+     * The result card, upright and turned to the eye, with nothing that [sight] knows before it, and nobody of [keep] and not the
+     * flag behind it. Its home is beside the [summit], at its height, on the side with more free room. Only where there is no such
+     * place: the clear one nearest to the line from the eye to the mountain's middle, which is before the mountain and low, over
+     * plain rock, under the party; [side] only breaks a tie. Its far corner within [CARD_TURN] of the
      * summit, past 40 degrees only if still wholly [inView], and none of it below [floor], the height of the mountain's foot, where
      * the table is. Where there is no such place: further off, higher, or turned further, rather than anything in front of the card.
      */
@@ -173,7 +184,21 @@ internal object CardSpot {
         // How far round, level, from the line to the mountain's middle the card's further side edge is, [i] steps from the summit.
         val summitward = atan2(-dx, -dz)
         fun off(i: Int, d: Float): Float { val r = summitward + i * STEP - sight.ahead; return abs(atan2(sin(r), cos(r))) + atan2(w / 2, d) }
+        // The flag's cloth reaches further than the pole, to whichever side the wind turns it: not to be covered either.
+        val across = max(0.1f, hypot(dx, dz)); val rx = -dz / across; val rz = dx / across
+        val clear = keep + listOf(-CLOTH_OUT, CLOTH_OUT).map { Ball(summit + P3(rx * it, CLOTH_UP, rz * it), CLOTH_R) }
+        // Its home (the art director's rule): beside the summit, on the side with more free room, its middle at about the summit's
+        // height and a hand's width or so from the party. Everywhere else only where that would cover somebody, the find or the flag.
         var best: Spot? = null
+        for (d in AWAY_HOME) {
+            val home = { i: Int, y: Float, _: Float, over: Float ->
+                val beside = abs(i * STEP); val height = abs(y - rise * d)
+                if (beside > HOME_MOST || height > HOME_HEIGHT) NOWHERE
+                else beside + 3f * max(0f, beside - HOME) + 1.5f * height / d + 0.5f * over + 0.1f * off(i, d) + abs(d - AWAY_HOME[0]) + if (i * side < 0f) 0.02f else 0f
+            }
+            search(sight, d, w, h, summit, clear, floor, min(ABOVE, rise * d + HOME_HEIGHT), CARD_TURN, home, limit = best?.cost ?: NOWHERE)?.let { best = it }
+        }
+        best?.let { return it }
         for (d in CARD_AWAY) {
             // Its top just under the party as the eye sees them; its middle never over the summit.
             val low = (rise * d - h / 2 - 0.03f).coerceIn(-0.55f, -0.16f)
@@ -181,12 +206,12 @@ internal object CardSpot {
                 val round = off(i, d)
                 round + 3f * max(0f, round - CENTRE) + 0.3f * turn + 0.4f * abs(y - max(low, -0.22f)) + 0.05f * over + 2f * (CARD_AWAY[0] - d) + if (i * side < 0f) 0.02f else 0f
             }
-            search(sight, d, w, h, summit, keep, floor, rise * d, CARD_TURN, near, limit = best?.cost ?: 1e9f)?.let { best = it }
+            search(sight, d, w, h, summit, clear, floor, rise * d, CARD_TURN, near, limit = best?.cost ?: 1e9f)?.let { best = it }
         }
         best?.let { return it }
         // Nothing clear and in view under the party (a high table): over the summit, a little further off (smaller to the eye), and
         // only then a longer turn, rather than anything in front of the card.
-        for (most in floatArrayOf(ANY_TURN, LAST_TURN)) for (d in if (most == ANY_TURN) CARD_FARTHER else CARD_AWAY) search(sight, d, w, h, summit, keep, floor, ABOVE, most, { i, y, turn, _ -> turn + 0.3f * off(i, d) + 0.2f * abs(y + 0.2f) }, tight = true)?.let { return it }
+        for (most in floatArrayOf(ANY_TURN, LAST_TURN)) for (d in if (most == ANY_TURN) CARD_FARTHER else CARD_AWAY) search(sight, d, w, h, summit, clear, floor, ABOVE, most, { i, y, turn, _ -> turn + 0.3f * off(i, d) + 0.2f * abs(y + 0.2f) }, tight = true)?.let { return it }
         return null
     }
 

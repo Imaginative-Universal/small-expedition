@@ -75,6 +75,14 @@ class HardTest {
             assertEquals("gaze $gaze", 1f, p.run.basket!!.up, 0f); assertTrue("$n strokes", n in 5..12); assertEquals(tu.haulNotches, p.all<Event.Hauled>().count { it.up })
         }
     }
+    @Test fun aLighterLoad_comesUpWithLessRope_andTheGhostHandShowsLess() {
+        fun up(weight: Float): Pair<Float, Float> {
+            val p = trek(level(steep, listOf(Leg("lip", 1.5f, listOf("stair", "lip"), basket = true)), setOf(Idea.Haul), haul = Haul("lip", "camp", weight))); p.stroke(1, false, .12f); val got = p.run.basket!!.up; p.release(1); p.rest(1)
+            p.hand("camp", "stair"); p.hand("stair", "lip"); assertTrue(p.until(40f) { p.allAt("lip") }); p.wait(9f); val c = p.run.cue!!; return got to c.at.y - c.to!!.y
+        }
+        val one = up(1f); val light = up(.6f); assertEquals(one.first / .6f, light.first, .02f); assertEquals(one.second * .6f, light.second, .01f)
+    }
+    @Test fun theHandle_hangsUnderThePulley_toItsRight() { val b = heavy().run.basket!!; assertTrue("${b.handle} ${b.pulley}", b.handle.x > b.pulley.x + .02f); assertEquals(.22f, b.pulley.y - b.handle.y, .01f) }
     @Test fun letGo_itSlipsBackToTheNotch_andNoFurther() {
         val p = heavy(); p.stroke(1, false, .30f); val up = p.run.basket!!.up; assertTrue(up > .2f); p.release(1); p.rest(1); p.wait(4f); val b = p.run.basket!!; assertTrue("${b.up}", b.up < up); assertEquals(b.notch, b.up, 1e-4f); assertTrue(b.notch > 0f); assertTrue(p.all<Event.Hauled>().any { !it.up }); assertFalse(b.held)
     }

@@ -24,13 +24,16 @@ class CrewTest {
         val c = Crew(rigs); c.play(1f); assertEquals(6, c.figures.count { it.visible && it.size > 0.9f }); assertTrue(c.figures.count { it.wave > 0f } >= 2); assertEquals(1f, c.raft, 0.001f)
     }
 
+    /** The open hand comes first; only when none has come for a long while they show the tent, for a pinch. */
+    @Test fun step_noHandComes_askForItFirstAndTheTentLater() { val c = Crew(rigs); c.play(3.5f); assertTrue(c.figures.count { it.deed == Deed.Please } >= 5); var tent = false; c.play(9f) { tent = tent || c.heave > 0f || c.figures.any { it.pointing != null } }; assertFalse(tent); c.play(9f) { tent = tent || c.heave > 0f || c.figures.any { it.pointing != null } }; assertTrue(tent) }
+
     @Test fun step_waiting_clearOfEachOtherAndOnTheRaft() {
         val c = Crew(rigs); c.play(9f) { t -> if (t > 0.8f) for (a in c.figures) { assertTrue(kotlin.math.abs(a.x) < Crew.RAFT_U && kotlin.math.abs(a.z - rest.z) < Crew.RAFT_V)
             for (b in c.figures) if (b.id > a.id) assertTrue("${a.id} and ${b.id}", hypot(a.x - b.x, a.z - b.z) > 0.030f) } }
     }
 
     @Test fun heave_bramLifts_comesUpAndDrops() {
-        val c = Crew(rigs); var most = 0f; c.play(5.5f) { most = maxOf(most, c.heave) }; assertTrue("$most", most > 0.9f); assertEquals(0f, c.heave, 0.001f)
+        val c = Crew(rigs); var most = 0f; c.play(18f) { most = maxOf(most, c.heave) }; assertTrue("$most", most > 0.9f); assertEquals(0f, c.heave, 0.001f)
     }
 
     @Test fun step_carried_threeHangOnAndThreeRunBelow() {

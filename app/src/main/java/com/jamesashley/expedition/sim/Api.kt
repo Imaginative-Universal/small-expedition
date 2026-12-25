@@ -172,8 +172,17 @@ class Hover(val hand: Int, val target: Target, val id: Int, val at: P3)
 
 /** [Look]: at night, "look here": the light is wanted at [Cue.at], no hand. */
 enum class CueKind { Coil, Anchor, Rope, GhostHand, Look }
-/** The "hand here" pulse (rule 13). GhostHand plays pinch, pull and release from [at] to [to]. */
-class Cue(val kind: CueKind, val at: P3, val to: P3? = null, /** GhostHand: an open palm that carries them from [at] to [to], instead of a pinch. */ val flat: Boolean = false)
+/**
+ * The "hand here" pulse (rule 13). GhostHand plays pinch, pull and release from [at] to [to]. So does Anchor where it has a [to]: straight up
+ * for somebody who hangs (pinch and lift, no rope), and with [flat] for those the palm is to fetch from [at].
+ */
+class Cue(val kind: CueKind, val at: P3, val to: P3? = null, /** GhostHand: an open palm that carries them from [at] to [to], instead of a pinch. */ val flat: Boolean = false) {
+    /**
+     * How strongly it is to be drawn, 0..1. It rises with time and with every try that comes to nothing, and never falls while the leg is
+     * unsolved, but it is 0 for as long as the player is doing the right thing (an open palm comes near, the right ring is lit).
+     */
+    var strength = 1f; internal set
+}
 
 enum class GustStage { None, Warn, Blow }
 /** [clock]: seconds into the stage. [side] -1 from the player's left, 1 from the right. [strength] 0..1. */
@@ -288,6 +297,11 @@ interface Run {
 interface Hands {
     /** A pinch closed at [at] with the eye at [eye] looking along the unit vector [look]. */
     fun grab(hand: Int, at: P3, eye: P3, look: P3): Grab
+    /**
+     * The system's look-and-pinch on a thing it names: [at] is that thing's place, not the fingers'. As [grab], but taken for a look:
+     * short and without a pull, on a ledge, it calls the carved hand.
+     */
+    fun point(hand: Int, at: P3, eye: P3, look: P3): Grab = grab(hand, at, eye, look)
     /** Every frame for both hands, pinching or not; [at] null while the hand is not tracked. */
     fun move(hand: Int, at: P3?, eye: P3, look: P3)
     /** A tracked hand was seen to open. Never called because a hand was lost. */

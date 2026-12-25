@@ -65,8 +65,8 @@ class TalesTest {
     }
 
     @Test fun step_iceGroans_firstStampsListensPoints_thenAllTiptoe() {
-        val p = ice(); p.run(4.2f); val who = p.seen.indices.first { p.seen[it].isNotEmpty() }; assertEquals(listOf(Deed.Stamp, Deed.Ear, Deed.Alarm), p.seen[who].toList()); assertEquals("only one", 1, p.seen.count { it.isNotEmpty() }); p.run(1f); assertTrue(p.c.figures.take(6).all { it.crack > 0f && it.deed == null })
-        p.run(6f); assertEquals("once for each ledge", 3, p.seen[who].size)
+        val p = ice(); p.run(2.95f); val who = p.seen.indices.first { p.seen[it].isNotEmpty() }; assertEquals(listOf(Deed.Stamp, Deed.Ear, Deed.Alarm), p.seen[who].toList()); assertEquals("only one", 1, p.seen.count { it.isNotEmpty() }); p.run(0.4f); assertTrue("then the sneeze", p.until(5f) { p.c.figures.none { it.deed != null } }); p.run(0.2f); assertTrue(p.c.figures.take(6).all { it.crack > 0f && it.deed == null })
+        p.run(6f); assertEquals("once for each ledge", 3, p.seen[who].count { it != Deed.Hush })
     }
 
     @Test fun step_iceFallsBehindThem_theyLookAtTheHoleThenAtEachOther() {
@@ -115,6 +115,17 @@ class TalesTest {
     }
 
     /** Only drawing: the rules' own people are not touched. */
+    /** Bram on the ice of 6: once, the whole of it, a mitten on his nose in time; and over in the frame he is wanted. */
+    @Test fun step_onIce_sneezeHeldBackAndNobodyDelayed() {
+        val p = ice(); assertTrue(p.until(6f) { p.c.figures[Figure.BRAM].deed == Deed.Achoo }); val m = FloatArray(3); var near = 9f; var t = 0f; var helpers = 0
+        while (p.c.figures[Figure.BRAM].deed == Deed.Achoo) { p.tick(); t += dt; val b = p.c.figures[Figure.BRAM]; if (b.deedT in Sneeze.NOSE + 0.1f..Sneeze.OUT - 0.1f) for (f in p.c.figures) if (f.deed == Deed.Hush && f.deedN == 1) { helpers = 1 shl f.id
+            val o = Bone.Head.ordinal * 12; val x = b.bones; val y = 5f; val hx = x[o + 3] + x[o + 1] * y; val hy = x[o + 7] + x[o + 5] * y; val hz = x[o + 11] + x[o + 9] * y; for (r in listOf(true, false)) { f.mitten(r, m, 0); near = minOf(near, hypot(hypot(m[0] - hx, m[1] - hy), m[2] - hz)) } } }
+        println("the sneeze: $t s, mitten ${near * 1000} mm from the middle of his head"); assertEquals(Sneeze.LONG, t, 0.1f); assertTrue("somebody helps", helpers != 0); assertTrue("${near * 1000} mm", near < 0.022f); assertTrue("${p.worst} m/s", p.worst < 0.6f)
+        assertTrue(p.men.all { it.state == ClimberState.Wait && it.walked == 0f }); assertFalse("once a mountain", p.until(9f) { p.c.figures[Figure.BRAM].deed == Deed.Achoo })
+        val q = ice(); q.until(6f) { q.c.figures[Figure.BRAM].deed == Deed.Achoo }; q.run(0.8f); q.men[Figure.BRAM].state = ClimberState.Walk; q.men[Figure.BRAM].rope = 1; q.tick(); assertTrue("in that frame", q.c.figures.none { it.deed == Deed.Achoo || it.deed == Deed.Hush })
+        q.men[Figure.BRAM].state = ClimberState.Wait; q.men[Figure.BRAM].rope = -1; assertTrue("the next ice has it", q.until(6f) { q.c.figures[Figure.BRAM].deed == Deed.Achoo })
+    }
+
     @Test fun step_stories_leaveTheRulesAlone() { for (p in listOf(zip(), ice(), load(), load(0.3f))) { val at = p.men.map { it.at }; p.run(6f); for ((i, m) in p.men.withIndex()) { assertSame(at[i], m.at); assertEquals(ClimberState.Wait, m.state); assertEquals(0f, m.walked, 0f); assertEquals(-1, m.rope) } } }
 
     @Test fun step_otherExpeditions_noCapNoKingNoPole() { for (level in listOf(1, 3, 5, 8)) { val p = Party(level); p.run(8f); p.gust(GustStage.Warn, 1f); p.run(1f); assertEquals(-1, p.c.capOn); assertTrue("$level: ${p.seen.toList()}", p.seen.all { s -> s.all { it == Deed.Offer || it == Deed.Base } }) } }

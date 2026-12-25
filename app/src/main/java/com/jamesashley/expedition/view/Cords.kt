@@ -37,8 +37,16 @@ internal class Cords(private val budget: Int) {
     /** How far along the wind pushes for each metre up: signed as [gale]. */
     val along get() = if (gale > 0f) 0.8f else -0.8f
     private var taken = IntArray(16); private var many = 0
+    private val force get() = ((abs(gale) - BOW) / (1f - BOW)).coerceIn(0f, 1f)
+    /** How much of the wind gets at [r], 1 .. 0: a hand that holds it stills it within a sixth of a second. */
+    private fun free(r: Rope): Float { for (i in strands.indices) if (strands[i].rope.id == r.id) return 1f - smooth(strands[i].grip); return 1f }
     /** How far the wind lifts the middle of [r] now, metres. */
-    fun push(r: Rope): Float { val f = ((abs(gale) - BOW) / (1f - BOW)).coerceIn(0f, 1f); return f * if (busy(r.id)) min(0.010f, r.length * 0.03f) else min(0.030f, r.length * 0.07f) }
+    fun push(r: Rope): Float = force * free(r) * if (busy(r.id)) min(0.010f, r.length * 0.03f) else min(0.030f, r.length * 0.07f)
+    /** How far [r] bucks at [u] of its way, metres up: two waves that run along it with the wind. 0 at both ends, and in a hand that holds it. */
+    fun buck(r: Rope, u: Float): Float {
+        val k = force * free(r); if (k <= 0f) return 0f; val v = if ((r.b.at.x - r.a.at.x) * along >= 0f) u else 1f - u
+        return k * min(BUCK, r.length * 0.06f) * 4f * u * (1f - u) * (0.65f * sin(t * 13f - v * 9f + r.id) + 0.35f * sin(t * 29f - v * 17f))
+    }
     /** Who is on a rope this frame. */
     fun load(run: Run) { many = 0; for (i in run.climbers.indices) { val q = run.climbers[i].rope; if (q >= 0) { if (many == taken.size) taken = taken.copyOf(many * 2); taken[many++] = q } } }
     private fun busy(id: Int): Boolean { for (i in 0 until many) if (taken[i] == id) return true; return false }
@@ -46,7 +54,7 @@ internal class Cords(private val budget: Int) {
     private var fade = 1f
 
     /** A rope as the view knows it: how long it has been still, and what is left of the twang of being tied. */
-    private class Strand(val rope: Rope) { var calm = 0f; var twang = 1f; var seen = true; var settled = false; var fresh = false }
+    private class Strand(val rope: Rope) { var calm = 0f; var twang = 1f; var seen = true; var settled = false; var fresh = false; /** How firmly a hand holds it, 0..1. */ var grip = 0f }
     private val strands = ArrayList<Strand>()
     /** Count of changes to the set of settled ropes: draw [settled] again when it differs. */
     var changes = 0
@@ -54,7 +62,7 @@ internal class Cords(private val budget: Int) {
     /** Set by the owner once the settled ropes have surely reached the screen: until then new ones are drawn here too. */
     fun shown() { for (i in strands.indices) strands[i].fresh = false }
 
-    /** Points and tones for one cord; the signs borrow them for the dashed rope of the ghost hand. */
+    /** Points and tones for one cord. */
     val pts = FloatArray((MAX_PIECES + 1 + 2 * ON_SNOW) * 3)
     val tone = ByteArray(MAX_PIECES + 2 * ON_SNOW)
     private val tones = FloatArray(TONES * 6)
@@ -121,12 +129,12 @@ internal class Cords(private val budget: Int) {
 
     private fun knot(pen: Pen, o: Int, rad: Float, c: Paint = Paint.ROPE) { pen.paint(c, if (c == Paint.ROPE) 0.85f else 1f); pen.ball(pts[o], pts[o + 1], pts[o + 2], rad, rad, rad, 5, 2) }
 
-    /** The ropes that hang still, for a mesh of their own that is sent only when [changes] moves. Seen from any side. */
-    fun settled(pen: Pen) {
+    /** The ropes that hang still, for a mesh of their own with [room] quads that is sent only when [changes] moves. Seen from any side. */
+    fun settled(pen: Pen, room: Int) {
         pen.reset()
         var all = 0f
         for (i in strands.indices) if (strands[i].settled) all += strands[i].rope.length
-        val piece = max(PIECE, all * SIDES / (budget - strands.size * (if (strands.size <= FEW) 56f else 36f) - 20f).coerceAtLeast(50f))
+        val piece = piece(all, strands.size, room)
         for (i in strands.indices) {
             val s = strands[i]; if (!s.settled) continue
             val c = sample(s.rope, piece, false, rides(s.rope), s.rope.a.at, s.rope.b.at)
@@ -141,7 +149,7 @@ internal class Cords(private val budget: Int) {
             val r = run.ropes[i]; var s: Strand? = null
             for (j in strands.indices) if (strands[j].rope.id == r.id) { s = strands[j]; break }
             if (s == null) { s = Strand(r); strands.add(s) }
-            s.seen = true; s.twang = max(0f, s.twang - dt / 0.6f)
+            s.seen = true; s.twang = max(0f, s.twang - dt / 0.6f); s.grip = (s.grip + (if (r.held) dt else -dt) / 0.16f).coerceIn(0f, 1f)
             val still = !r.held && !r.loose && r.tug < 0.01f && abs(r.sway) < 0.0004f && s.twang == 0f && fade >= 1f && abs(gale) < BOW && r.wasted <= 0f && ice(r) <= 0f && !(hover != null && hover.target == Target.Rope && hover.id == r.id)
             // A swaying rope passes the middle often: calm only when it has stayed there.
             s.calm = if (still) s.calm + dt else 0f
@@ -189,9 +197,9 @@ internal class Cords(private val budget: Int) {
                 pts[k * 3 + 1] += env * (shake + writhe * sin(t * 21f + u * 14f)); pts[k * 3] += env * writhe * cos(t * 17f + u * 11f)
             }
             // The wind bows a rope up and along; one with people on it leans less, and they with it ([PeakLive]).
-            val force = ((abs(gale) - BOW) / (1f - BOW)).coerceIn(0f, 1f)
+            val force = force * free(r)
             if (force > 0f) { val high = push(r)
-                for (k in lo + 1 until hi) { val u = (k - lo).toFloat() / (hi - lo); val env = 4f * u * (1f - u); pts[k * 3] += env * high * along; pts[k * 3 + 2] += env * high; pts[k * 3 + 1] += env * high + 0.0022f * force * env * sin(t * 19f - u * 16f) } }
+                for (k in lo + 1 until hi) { val u = (k - lo).toFloat() / (hi - lo); val env = 4f * u * (1f - u); pts[k * 3] += env * high * along; pts[k * 3 + 2] += env * high; pts[k * 3 + 1] += env * high + buck(r, u) } }
             race(pen, force, r.id)
             val h = run.hover
             // Take this one back: it swells and shrinks 1.5 times a second, its knots yellow.
@@ -270,12 +278,6 @@ internal class Cords(private val budget: Int) {
         pen.shade = was
     }
 
-    /** The first [n] pieces of what stands in [pts], thin and dashed: a rope that is only shown. */
-    fun dashed(pen: Pen, n: Int, k: Float) {
-        for (i in 0 until n) tone[i] = if (i % 3 == 2) -1 else GHOST.toByte()
-        cord(pen, pts, n + 1, GHOST_R * k * fade, 4, 0f, tone, tones)
-    }
-
     /** Rule 8: those close together on one rope are joined, waist to waist; [waist] writes where a climber's is. */
     fun line(pen: Pen, run: Run, waist: (id: Int, to: FloatArray, o: Int) -> Unit) {
         val cs = run.climbers
@@ -297,7 +299,9 @@ internal class Cords(private val budget: Int) {
     }
     private fun roped(c: Climber) = c.rope >= 0 && (c.state == ClimberState.Walk || c.state == ClimberState.Crouch)
 
-    private companion object {
+    companion object {
+        /** How long the pieces of [ropes] still ropes, [all] metres together, must be to fit into [room] quads with their ends and knots. */
+        fun piece(all: Float, ropes: Int, room: Int) = max(PIECE, all * SIDES / (room - ropes * (if (ropes <= FEW) 56f else 36f) - 20f).coerceAtLeast(50f))
         /** The second strand of a rope is this much darker than the first (art bible, section 2). */
         /** So dark that a rope has 3 to 1 on any rock and snow: the bright strand on dark rock, this one on sunlit rock and on snow. */
         /** In a colour of four bytes 0.01 would round up. */
@@ -311,7 +315,7 @@ internal class Cords(private val budget: Int) {
         const val PIECE = 0.010f; const val SIDES = 4; const val SEEN_SIDES = 2.8f; /** A quarter turn a piece with four sides: the two strands run round the rope as in a laid one. */ const val LAY = -TAU / 4
         const val MAX_PIECES = 96; const val GONE_PIECES = 16; const val GONE_TIME = 0.32f; /** The same for one that flies back to a coil elsewhere. */ const val BACK_TIME = 1.1f; private const val PI = 3.1415927f
         /** From this much wind on the ropes bow. */
-        const val BOW = 0.5f; /** Scraps of snow on one rope. */ private const val RACERS = 9
+        const val BOW = 0.5f; /** How far a rope bucks in a full gust, metres. */ const val BUCK = 0.014f; /** Scraps of snow on one rope. */ private const val RACERS = 9
         const val LAID = 0; const val STEEP = 1; const val BAR = 2; const val GHOST = 3; const val GHOST_STEEP = 4; const val PALE = 5; /** The haul's rope, white and blue: no way for a climber. */ const val HAUL = 6; const val TONES = 7
     }
 }

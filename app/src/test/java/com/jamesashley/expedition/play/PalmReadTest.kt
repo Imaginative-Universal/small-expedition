@@ -38,12 +38,19 @@ class PalmReadTest {
 
     @Test fun test_palm_other_hands_are_not() {
         assertFalse("palm down, reaching", Hand(false).show(up(roll = 0f)).on)
-        assertFalse("relaxed, palm up", Hand(false).show(up(0.3f)).on)
-        assertFalse("half relaxed", Hand(false).show(up(0.22f)).on)
+        assertFalse("relaxed, palm up", Hand(false).show(up(0.4f)).on)
         assertFalse("fist", Hand(false).show(up(1f)).on)
         assertFalse("pinching, palm up", Hand(false).show(FakePose.pinch(wrist).also { it.roll = PI.toFloat() }).on)
         assertFalse("a stop hand", Hand(false).show(FakePose.palm(wrist)).on)
         assertFalse("on its side", Hand(false).show(up(roll = PI.toFloat() / 2)).on)
+    }
+
+    /** As the headset read real hands on 2026-12-24: the straightest, and one held out under the tent, slightly cupped. */
+    @Test fun test_palm_a_real_open_hand_counts() {
+        for (c in floatArrayOf(0.10f, 0.19f, 0.23f, 0.27f)) assertTrue("$c", Hand(false).show(up(c)).on)
+        // The simulation lets nobody stand on a hand that reads less than its palmFlat: a cupped one held a bit askew must do.
+        val r = Hand(false).show(up(0.27f, PI.toFloat() * 0.85f)); assertTrue("cupped and 27 degrees askew: ${r.flat}", r.flat >= com.jamesashley.expedition.sim.Tuning().palmFlat)
+        assertFalse("the same, palm down, as every one of 347 readings at rest or at work", Hand(false).show(up(0.19f, 0f)).on)
     }
 
     @Test fun test_palm_takes_a_moment_and_survives_a_tremble() {
@@ -52,7 +59,7 @@ class PalmReadTest {
         assertTrue("fingers sag", h.show(up(0.19f), 0.6f).on)
         assertTrue("tilted 35 degrees", h.show(up(roll = PI.toFloat() * 0.8f), 0.6f).on)
         assertTrue("and that reads as less level", h.palm.flat < 0.8f)
-        assertFalse("closed", h.show(up(0.5f), 0.6f).on)
+        assertFalse("closed", h.show(up(0.6f), 0.6f).on)
     }
 
     @Test fun test_palm_lost_is_bridged_for_a_blink_only() {

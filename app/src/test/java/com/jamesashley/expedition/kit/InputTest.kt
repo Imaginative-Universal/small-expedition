@@ -15,6 +15,14 @@ import org.junit.Test
 
 /** The system's look-and-pinch as one state, the hand told again and again, and the fake hand through the real pinch. */
 class InputTest {
+    /** The runtime calls a fingertip in a ball a pinch (Poke): with hands seen it is none, nor are its drag and its tap; a real one right after it is. */
+    @Test fun test_pinch_a_fingertip_that_touches_is_none() {
+        val s = SystemPinch(); assertFalse(s.pointer("ring", true, true)); assertFalse(s.press("ring", "drag")); s.frame(dt); assertFalse(s.down)
+        assertTrue("fingers that close there", s.pointer("ring", false, true)); s.frame(dt); assertTrue(s.down); s.lift(); s.frame(dt); assertFalse(s.down)
+        s.out(); s.tap("ring"); s.frame(dt); assertFalse("its tap", s.down)
+        val t = SystemPinch(); assertTrue("no hand is seen", t.pointer("ring", true, false)); t.frame(dt); assertTrue(t.down)
+    }
+
     private val dt = 0.011f
 
     @Test fun test_system_pinch_down_carried_up() {

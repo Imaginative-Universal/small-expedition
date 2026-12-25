@@ -84,7 +84,7 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     }
 
     /** Once a frame: [tent] where the tent is, [held] in a hand, [hot]: a pinch now would take it; [offer] where the mountain would stand; [fade] 0..1 the chapter coming in or going.
-     * [palm]: the middle of the player's open palm while they ride on it: no cloud under them then; [showPalm]: where a ghost hand lies open, palm up, to show that; [settling] 0..1:
+     * [palm]: the middle of the player's open palm while they ride on it: no cloud under them then; [showPalm]: where the guide hand lies open, palm up, to show that; [settling] 0..1:
      * how nearly the palm has been still long enough, the outline under it grows firmer with it. [normal], [ahead], [right]: the way out of that palm, the way its fingers point
      * (none: away from the player), whether it is the right one; [near]: the middle of the hand that is nearest to the waiting tent, whatever it does.
      * [mark]: where the camp of that [offer] is, right under the hand (play/CampPlacer.campOf): a small cloud is drawn small about this, not about its foot. [nowhere]: they are carried where no mountain
@@ -133,14 +133,16 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     private var riding = 0f; private var firm = 0f
     /** How much of their cloud is there. */
     private fun under() = smooth(crew?.raft ?: 0f) * (1f - smooth(riding))
-    /** The hand that shows how: it comes up from below and stays, open, palm up, under them and a little nearer, where their cloud hides none of it; the ring closes on it. Then once more. */
+    /** The hand of light that shows how: it opens and stays, palm up, under them and a little nearer, where their cloud hides none of it; the ring closes on it. Then once more. */
     private fun ghost(pen: Pen, at: P3?, dt: Float, k: Float) {
-        shows = (shows + (if (at != null) dt / 0.3f else -dt / 0.15f)).coerceIn(0f, 1f); if (at != null) { gx = at.x; gy = at.y; gz = at.z } else if (shows <= 0f) { beat = 0f; return }
-        beat += dt; val c = beat % SHOW; val s = smooth(shows) * smooth(c / 0.3f) * (1f - smooth((c - SHOW + 0.3f) / 0.3f)) * k; if (s < 0.02f) return
-        val a = atan2(ctx.eye.x - gx, ctx.eye.z - gz); val low = 0.050f + 0.10f * (1f - smooth(c / 0.9f)); val x = gx + sin(a) * NEARER; val z = gz + cos(a) * NEARER; val y = gy - low
-        pen.frame(x, y, z, sin(a), cos(a), 0.001f * s); Mitts.open(pen); pen.reset(); pen.shade = false
-        if (c > 0.8f) call(pen, x, y + 0.02f, z, false, s)
+        shows = (shows + (if (at != null) dt / 0.3f else -dt / 0.15f)).coerceIn(0f, 1f); if (at != null) { gx = at.x; gy = at.y; gz = at.z }
+        val a = atan2(ctx.eye.x - gx, ctx.eye.z - gz); val p = P3(gx + sin(a) * NEARER, gy - LOWER, gz + cos(a) * NEARER)
+        guide.draw(if (at != null) Act.Offer else null, p, p, ctx.eye, dt, k)
+        if (shows <= 0f || !guide.ready) { beat = 0f; return }
+        beat += dt; val c = beat % SHOW; val s = smooth(shows) * smooth(c / 0.3f) * (1f - smooth((c - SHOW + 0.3f) / 0.3f)) * k; pen.shade = false
+        if (c > 0.8f && s > 0.02f) call(pen, p.x, p.y + 0.02f, p.z, false, s)
     }
+    private val guide by lazy { Guide(root, meshes) }
     private var gloves: Gloves? = null
     private var shows = 0f; private var beat = 0f; private var gx = 0f; private var gy = 0f; private var gz = 0f
 
@@ -357,7 +359,7 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     fun dispose() { val first = !meshes.gone; meshes.close(root); if (first) people?.close(); people = null; crew = null }
 
     private companion object {
-        /** Once up of the hand that shows how and its stay, seconds; how much nearer than the tent it lies, metres. */ const val SHOW = 4.2f; const val NEARER = 0.075f
+        /** Once up of the hand that shows how and its stay, seconds; how much nearer than the tent it lies, metres. */ const val SHOW = 4.2f; const val NEARER = 0.075f; /** And how far under it. */ const val LOWER = 0.050f
         /** The waiting cloud's shadow lies this far under it, metres. */ const val UNDER = 0.028f
         const val CAP = 800; const val PEOPLE = 2800; const val OFFER = 0.72f; const val BIG = 1.55f; const val GONE = 2.6f
         /** Put down: when it has landed, and when the poles are up, seconds. */

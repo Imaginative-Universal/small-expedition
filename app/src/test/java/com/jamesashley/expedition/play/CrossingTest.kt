@@ -1,0 +1,90 @@
+package com.jamesashley.expedition.play
+
+import com.jamesashley.expedition.kit.platform.Rooms
+import com.jamesashley.expedition.kit.platform.Soup
+import com.jamesashley.expedition.levels.Levels
+import com.jamesashley.expedition.sim.Base
+import com.jamesashley.expedition.sim.P3
+import com.pico.spatial.core.math.Vector3
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.random.Random
+
+/** The rope across the room, by four people: one with their hands who walks, one with looks only, one who never leaves the chair, one who does nothing. */
+class CrossingTest {
+    private val dt = 1 / 72f
+    private class Sum { var asked = 0; var none = 0; var floor = 0; var peg = 0; var longest = 0f; var thrown = 0; val fails = ArrayList<String>()
+        override fun toString() = "$asked crossings done, $floor to bare floor, $peg over a peg, $thrown thrown by the six, longest wait and way %.1f s; $none rooms without a second place${if (fails.isEmpty()) "" else "; FAILED: ${fails.take(5)} (${fails.size})"}".format(longest) }
+
+    private fun furnished(seed: Int): FloatArray { val rnd = Random(seed); fun r(a: Float, b: Float) = a + rnd.nextFloat() * (b - a)
+        val s = Soup(); fun p(x: Float, y: Float, z: Float) = Vector3(x, y, z)
+        val half = r(1f, 3f)
+        s.quad(p(-half, 0f, -half), p(half, 0f, -half), p(half, 0f, half), p(-half, 0f, half))
+        for ((x, z) in listOf(1f to 0f, -1f to 0f, 0f to 1f, 0f to -1f)) { val a = p(x * half - z * half, 0f, z * half + x * half); val b = p(x * half + z * half, 0f, z * half - x * half); s.quad(a, b, p(b.x, 2.6f, b.z), p(a.x, 2.6f, a.z)) }
+        repeat(6) { s.box(r(-1.8f, 1.8f), 0f, r(-1.8f, 1.8f).let { z -> if (abs(z) < 0.5f) z + 1f else z }, r(0.1f, 0.6f), r(0.3f, 1.4f), r(0.1f, 0.5f)) }; return s.result() }
+
+    /** The way from the first mountain, for a player at [eye]; the summit's coil is over the foot. */
+    private fun first(tris: FloatArray, eye: P3, seated: Boolean): Triple<Furniture, Flags, Way?> {
+        val f = Furniture(tris, emptyList(), eye); val flags = Flags(); flags.take(f)
+        // Where the game stands today: the best place without asking.
+        val g = com.jamesashley.expedition.kit.platform.Ground(tris, eye.x, eye.y, eye.z); val now = Camps.suggest(g, eye, 0f, Camps.Asks(Levels.of(1))).stand
+        val coil = P3(now.foot.x + 0.02f, now.foot.y + 0.42f, now.foot.z - 0.03f)
+        return Triple(f, flags, Ways.pick(f, flags.all, coil, now.foot, null, eye, P3(0f, -0.2f, -1f), seated, Camps.Asks(Levels.of(2))))
+    }
+
+    private enum class Who { Hand, Look, Seated, Nobody }
+    /** One crossing; returns seconds. The hand moves 0.6 m a second at most, whoever walks 0.9; a look turns 120 degrees a second. */
+    private fun cross(w: Way, start: P3, who: Who, sum: Sum): Float {
+        val c = Crossing(w); val d = Doing(); var eye = start; var look = (P3(w.line[0], w.line[1], w.line[2]) - eye).unit(); var hand = eye + P3(0.15f, -0.4f, -0.25f); var ties = 0; val down = BooleanArray(6); var s = 0f
+        while (!c.done && s < 60f) { s += dt; val end = P3(c.ex, c.ey, c.ez); val goal = w.end
+            if (who != Who.Nobody && s > 1.5f) {
+                val held = c.phase == Crossing.Phase.Held; val to = if (held) goal else end; look = (look + ((to - eye).unit() - look) * (dt / 0.15f).coerceAtMost(1f)).unit(); val aim = Tour.angle(eye, look, to) < 4f
+                if (who == Who.Look) { d.closed[2] = if (held) !c.hot || c.since < 0.4f else c.phase == Crossing.Phase.Waits && aim && s % 1f > 0.3f }
+                else {
+                    // The arm is 0.65 m long; whoever stands walks toward it, whoever sits holds it out that way.
+                    val shoulder = eye + P3(0f, -0.2f, 0f); val v = to - shoulder; val want = if (v.len() > 0.65f) shoulder + v.unit() * 0.6f else to
+                    if (who == Who.Hand && v.len() > 0.65f) eye = eye + P3(v.x, 0f, v.z).unit() * (0.9f * dt)
+                    val m = want - hand; hand = if (m.len() < 1.2f * dt) want else hand + m.unit() * (1.2f * dt); d.seen[0] = true; d.x[0] = hand.x; d.y[0] = hand.y; d.z[0] = hand.z
+                    // From the chair, an end out of the arm's reach is taken with the look.
+                    d.closed[0] = if (held) !c.hot || c.since < 0.4f || (who == Who.Hand && hand.to(goal) > 0.2f && c.since < 8f) else c.phase == Crossing.Phase.Waits && (hand.to(end) < 0.06f || who == Who.Seated && aim && m.len() < 0.02f) && s % 1f > 0.3f
+                }
+            }
+            c.step(dt, eye, look, d); if (c.tied) ties++; if (c.landed >= 0) down[c.landed] = true }
+        sum.asked++; if (c.by == Crossing.By.Six) sum.thrown++; if (w.peg != null) sum.peg++; if (w.flag.piece.label == Label.Floor) sum.floor++; sum.longest = maxOf(sum.longest, s)
+        if (!c.done || ties != 1 || down.any { !it }) sum.fails += "$who ${c.phase} ties $ties landed ${down.count { it }}"
+        if (who != Who.Nobody && c.by == Crossing.By.Six) sum.fails += "$who had to be helped"
+        return s
+    }
+
+    private fun all(who: Who, eye: P3, seated: Boolean): Sum { val sum = Sum()
+        for (i in 0 until ROOMS) { val (f, _, w) = first(furnished(i), eye, seated); if (w == null) { sum.none++; continue }; check(f, w, eye, seated, "$who $i"); cross(w, eye, who, sum) }
+        println("$who: $sum"); assertEquals(emptyList<String>(), sum.fails); return sum }
+    private fun check(f: Furniture, w: Way, eye: P3, seated: Boolean, name: String) {
+        for (i in 0 until Ways.POINTS) assertTrue("$name: the rope is clear", f.clear(w.line[i * 3], w.line[i * 3 + 1], w.line[i * 3 + 2], Across.CLEAR))
+        val d = hypot(w.stand.foot.x - eye.x, w.stand.foot.z - eye.z); if (seated) assertTrue("$name: $d m from the chair", d < 1.2f) }
+
+    @Test fun test_a_hand_carries_it_across_every_room() { val s = all(Who.Hand, P3(0f, 1.65f, 0f), false); assertTrue("${s.longest}", s.longest < 25f) }
+    @Test fun test_a_look_and_a_pinch_are_enough_in_every_room() { all(Who.Look, P3(0f, 1.65f, 0f), false) }
+    @Test fun test_whoever_never_leaves_the_chair_gets_only_places_by_turning() { all(Who.Seated, P3(0f, 1.15f, 0f), true) }
+    @Test fun test_whoever_does_nothing_is_carried_on_after_twenty_seconds() { val s = all(Who.Nobody, P3(0f, 1.15f, 0f), true); assertEquals(s.asked, s.thrown); assertTrue("${s.longest}", s.longest < 26f) }
+
+    @Test fun test_help_comes_after_ten_seconds_or_a_rope_let_go_elsewhere() {
+        val eye = P3(0f, 1.65f, 0f); val w = first(Rooms.virtual(), eye, false).third; assertNotNull(w); val c = Crossing(w!!); val d = Doing(); val away = P3(0f, 1f, 0f); var s = 0f
+        while (s < 9.9f) { c.step(dt, eye, away, d); s += dt }; assertTrue(!c.help); repeat(20) { c.step(dt, eye, away, d) }; assertTrue(c.help)
+        val e = Crossing(w); repeat(5) { e.step(dt, eye, away, d) }; d.seen[0] = true; d.x[0] = e.ex; d.y[0] = e.ey; d.z[0] = e.ez; e.step(dt, eye, away, d); d.closed[0] = true; e.step(dt, eye, away, d); assertEquals(Crossing.Phase.Held, e.phase); d.y[0] += 0.3f; repeat(30) { e.step(dt, eye, away, d) }
+        d.closed[0] = false; repeat(60) { e.step(dt, eye, away, d) }; assertEquals(Crossing.Phase.Waits, e.phase); assertTrue("shown at once after a miss", e.help)
+        // A pinch from before the menu does not take it.
+        val h = Crossing(w); d.x[0] = h.ex; d.y[0] = h.ey; d.z[0] = h.ez; d.closed[0] = true; h.hold(); repeat(30) { h.step(dt, eye, away, d) }; assertEquals(Crossing.Phase.Waits, h.phase)
+    }
+    /** Three mountains and more: another place each time, and not the one they just came from while there is a third. */
+    @Test fun test_the_journey_goes_round_the_room() {
+        val eye = P3(0f, 1.65f, 0f); val (f, flags, w) = first(Rooms.virtual(), eye, false); var now = w!!; var before: Flag? = null; val names = ArrayList<Int>(); names += now.flag.number
+        for (id in 3..8) { val coil = now.stand.foot + P3(0f, 0.42f, 0f); val at = now.flag; val n = Ways.pick(f, flags.all, coil, now.stand.foot, before, P3(now.stand.foot.x, 1.65f, now.stand.foot.z), P3(0f, -0.2f, -1f), false, Camps.Asks(Levels.of(id))); assertNotNull("no way on from ${now.flag.number} to expedition $id", n); assertTrue(n!!.flag !== at); before = at; now = n; names += n.flag.number }
+        println("made-up room, expeditions 2 to 8 on flags $names"); assertTrue(names.toSet().size >= 3)
+    }
+    private companion object { val ROOMS = (System.getenv("ROOMS") ?: "200").toInt() }
+}

@@ -17,10 +17,12 @@ class RawMeshDescriptorBuilder : AutoCloseable { private var s = 0; private var 
 class RawMesh(val d: Desc) : AutoCloseable { val vb: ByteBuffer = ByteBuffer.allocate(d.stride * d.v).order(ByteOrder.nativeOrder())
     fun populateVertexBuffer(i: Int, f: (ByteBuffer) -> Boolean) = f(vb.duplicate().order(ByteOrder.nativeOrder())); fun populateIndicesBuffer(f: (ByteBuffer) -> Boolean) = f(ByteBuffer.allocate(d.v * 6 + 64)); override fun close() {}
     companion object { fun create(d: Desc) = RawMesh(d) } }
-class MeshResource(val raw: RawMesh, val name: String) { fun close() {}; fun updateRawMeshVertexBuffer(i: Int, f: (ByteBuffer) -> Boolean) = if (!weigh) f(raw.vb) else raw.vb.duplicate().order(ByteOrder.nativeOrder()).let { b -> val used = Used(b); f(b) && sent(used.bytes(raw.vb), name) }; companion object { fun createWithRawMesh(r: RawMesh, n: String) = MeshResource(r, n) } }
+class MeshResource(val raw: RawMesh, val name: String) { fun close() {}; fun updateRawMeshVertexBuffer(i: Int, f: (ByteBuffer) -> Boolean) = if (refuse) false else if (!weigh) f(raw.vb) else raw.vb.duplicate().order(ByteOrder.nativeOrder()).let { b -> val used = Used(b); f(b) && sent(used.bytes(raw.vb), name) }; companion object { fun createWithRawMesh(r: RawMesh, n: String) = MeshResource(r, n) } }
 
 /** Bytes given to updates since somebody set it to 0: whole buffers, as the SDK takes them. */
 var sentBytes = 0
+/** True: no upload is taken, as when the renderer has no free copy. */
+var refuse = false
 /** False: nothing is counted, and nothing allocated for it. */
 var weigh = true
 val sentBy = HashMap<String, Int>()

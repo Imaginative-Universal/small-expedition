@@ -314,7 +314,7 @@ abstract class Actor(internal val game: TheGame) {
 
     /** Pinches [from]: with the hand at it, or by looking at it with the hand held clear. */
     internal suspend fun take(a: Arm, from: Anchor, far: Boolean): Boolean {
-        look = { from.at }
+        look = { from.at }; ahead()
         val spot = if (far) freeSpot(a.k) else from.at
         a.want = 0f; a.send { spot }
         arrive(a); looked(); pause(if (far) 0.3f else 0.12f)
@@ -334,9 +334,12 @@ abstract class Actor(internal val game: TheGame) {
         loosen(a)
     }
 
+    /** At night the eyes go first and the hand follows, so that a film shows what carries the light. */
+    private suspend fun ahead() { if (run.lantern != null) pause(EYES_FIRST) }
+
     internal suspend fun tieNear(from: Anchor, to: Anchor): Boolean {
         if (!take(right, from, false)) return false
-        look = { to.at }
+        look = { to.at }; ahead()
         right.send { to.at }; arrive(right)
         await(0.5f) { run.pull?.target?.id == to.id }
         letGo(right)
@@ -539,7 +542,7 @@ abstract class Actor(internal val game: TheGame) {
 
     internal companion object {
         /** Seconds to close or open the fingers; seconds of travel per metre; how fast the eyes turn. */
-        const val PINCH = 0.2f; const val PACE = 1.5f; const val GLANCE = 0.07f; const val RISING = 3.6f
+        const val PINCH = 0.2f; const val PACE = 1.5f; const val GLANCE = 0.07f; const val RISING = 3.6f; const val EYES_FIRST = 0.6f
         /** From the shoulder to the pinch point with a little lean, metres. */
         const val REACH = 0.80f
     }

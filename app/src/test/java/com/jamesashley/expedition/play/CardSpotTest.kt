@@ -22,8 +22,8 @@ import kotlin.math.sqrt
 /**
  * The cards beside a mountain, judged by the triangles that are drawn and not by the picture CardSpot decides by: every expedition, and
  * Free Climb's mountains (FREE of them, 24 here, 200 by hand), on a table, a wall and a cloud, near and far (from 0.63 m), seated and
- * standing, turned up to 35 degrees either way from the player, for both hands. The mountains are shared out over three classes
- * ([CardSpotTest], [CardSpotSecondTest], [CardSpotThirdTest]), so that no one of them holds up a build for long.
+ * standing, turned up to 35 degrees either way from the player, for both hands. The mountains are shared out over four classes
+ * ([CardSpotTest], [CardSpotSecondTest], [CardSpotThirdTest], [CardSpotFourthTest]), so that no one of them holds up a build for long.
  */
 abstract class CardSpotCases(private val part: Int) {
     private class Tally { val worst = Collections.synchronizedList(ArrayList<Float>()); val over = Collections.synchronizedList(ArrayList<Float>()); val faults = Collections.synchronizedList(ArrayList<String>()); val ms = Collections.synchronizedList(ArrayList<Float>()); val low = AtomicInteger(); val sides = AtomicInteger() }
@@ -116,9 +116,10 @@ abstract class CardSpotCases(private val part: Int) {
         val gx = sy * uz - sz * uy; val gy = sz * ux - sx * uz; val gz = sx * uy - sy * ux; val g = (dx * gx + dy * gy + dz * gz) / q; if (g < 0f || b + g > 1f) return -1f
         return (vx * gx + vy * gy + vz * gz) / q
     }
-    private companion object { const val MM = 0.0008f; const val PARTS = 3 }
+    private companion object { const val MM = 0.0008f; const val PARTS = 4 }
 }
 
 class CardSpotTest : CardSpotCases(0)
 class CardSpotSecondTest : CardSpotCases(1)
 class CardSpotThirdTest : CardSpotCases(2)
+class CardSpotFourthTest : CardSpotCases(3)

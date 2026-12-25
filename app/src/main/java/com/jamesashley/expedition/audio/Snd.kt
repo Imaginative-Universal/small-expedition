@@ -196,6 +196,11 @@ internal enum class Snd(
     /** Hob, close by, quicker; he breaks off on the third note: somebody is there. */
     WHISTLED(0.64f, 0.16f, peak = 0.5f, priority = 5, wobble = 0f, make = { whistled(intArrayOf(86, 91, 95), floatArrayOf(0.01f, 0.20f, 0.39f), 0.62f, 0.6f) }),
 
+    /** Hob, alone on his ledge, with all the voice he has: his three notes, D, G, B, and he stays on the last. Nobody has heard him speak before. */
+    HAIL(1.10f, 0.36f, gapMs = 2000, priority = 6, wobble = 0f, make = { utter(FOLK[6], "o 5.4 5.4 .15|_ 0 0 .04|o 10.4 10.4 .16|_ 0 0 .03|o-a 13.4 14.4 .16|a 14.4 14.4 .36|a-o 14.4 11.4 .16".split("|").map { Syllable(it) }) }),
+    /** Dot, for every hand's breadth he comes up: "one!" It is made on G; the haul takes it up the scale. */
+    COUNT(0.17f, 0.20f, gapMs = 200, priority = 3, wobble = 0f, make = { utter(FOLK[3], "i 4.3 4.3 .05|e 4.3 5.3 .09".split("|").map { Syllable(it) }) }),
+
     // On the player's hand: tiny, and near.
     /** Three of them at once, when the hand is too fast. */
     OH(0.42f, 0.15f, gapMs = 1000, make = { for ((p, y) in listOf(2 to "u-o 3 8 .16|o 8 5 .16", 5 to "o 0 5 .14|o 5 3 .16", 1 to "u-o 1 5 .15|o 5 3 .22")) utter(FOLK[p], y.split("|").map { Syllable(it) }) }),
@@ -264,7 +269,7 @@ internal enum class Snd(
     CANVAS(0.45f, 0.26f, make = { noise(0f, 0.10f, 0.5f, 300f, 2400f) { x -> x * x }; noise(0.09f, 0.26f, 0.9f, 160f, 1700f) { x -> (1f - x) * (1f - x) * (1f - x) }; tone(0.09f, 118f, 0.8f, 0.06f, 0.004f) }),
 
     /** "Here! Here! Take it!" Ada, on Bram's shoulders, with the rope's end over her head: the one call of the first minute that nobody may miss. */
-    HERE(1.12f, 0.31f, gapMs = 2000, priority = 5, wobble = 0.02f, make = { utter(FOLK[0], "i 7 12 .15|_ 0 0 .07|i 7 12 .15|_ 0 0 .08|e-a 9 16 .22|a-i 16 12 .34".split("|").map { Syllable(it) }) }),
+    HERE(1.12f, 0.36f, gapMs = 2000, priority = 5, wobble = 0.02f, make = { utter(FOLK[0], "i 7 12 .15|_ 0 0 .07|i 7 12 .15|_ 0 0 .08|e-a 9 16 .22|a-i 16 12 .34".split("|").map { Syllable(it) }) }),
 
     // 7: Fitz and the lantern.
     /** It goes over, and round, and round, and lies. */
@@ -285,6 +290,29 @@ internal enum class Snd(
     DRIFT(3f, 0.26f, peak = 0.6f, seam = 0.8f, make = { noise(0f, 3.8f, 0.55f, 260f, 1250f) { x -> 0.72f + 0.28f * sin(TAU * 3.8f / 3f * 2f * x) }; whistle(0f, 3.8f, 0.30f, 520f, 900f, 0.16f) }),
     /** One step of what is on its way: D of the band's middle, played up from there ([Tentside]). */
     BUD(0.9f, 0.17f, gapMs = 200, priority = 3, wobble = 0f, make = { box(0f, 74, 0.45f); tone(0.004f, 293.7f, 0.30f, 0.16f, 0.02f); tone(0f, 1174.7f, 0.05f, 0.10f, 0.01f) }),
+
+    // The room (Roomside).
+    /** A contour line that is being drawn, a soft pencil over paper, with a grain of the music's notes in it. Level and pitch follow how fast. */
+    CONTOUR(2f, 0.20f, peak = 0.5f, seam = 0.4f, make = {
+        noise(0f, 2.4f, 0.60f, 450f, 1700f) { x -> val a = abs(sin(TAU * 21f * x)); (0.35f + 0.65f * a * a) * (0.75f + 0.25f * sin(TAU * 2.4f * x)) }
+        for (i in 0 until 26) tone(i * 0.09f + 0.02f * rnd.nextFloat(), floatArrayOf(587.3f, 784f, 987.8f)[rnd.nextInt(3)], 0.05f + 0.05f * rnd.nextFloat(), 0.02f, 0.004f)
+    }),
+    /** A long rope drawn tight, D of the band's bass; slack it is played lower. */
+    HUM(2f, 0.24f, peak = 0.5f, seam = 0.4f, make = { each(0f, 2.4f) { _, t -> (0.8f + 0.2f * sin(TAU * 1.5f * t)) * (0.42f * sin(TAU * 146.8f * t) + 0.30f * sin(TAU * 293.9f * t) + 0.16f * sin(TAU * 440.8f * t) + 0.06f * sin(TAU * 734.5f * t)) } }),
+    /** Tied, and it rings from one end of the room to the other. */
+    TWANG(1.2f, 0.30f, gapMs = 400, priority = 4, wobble = 0f, make = { wood(0f, 440f, 0.4f); tone(0f, 146.8f, 0.8f, 0.32f, 0.003f); tone(0f, 293.7f, 0.5f, 0.24f, 0.003f); tone(0.002f, 440.5f, 0.25f, 0.15f); tone(0.002f, 587.3f, 0.14f, 0.10f) }),
+
+    // 6: Bram has to sneeze, on ice that groans.
+    /** "ah", and again. */
+    AH(0.36f, 0.19f, gapMs = 100, priority = 4, wobble = 0f, make = { utter(FOLK[1], "a -3 1 .16|a-o 1 -1 .17".split("|").map { Syllable(it) }) }),
+    /** "aaaAAAH", up and up; it does not end, it is ended: a mitten. */
+    AHH(0.57f, 0.26f, gapMs = 400, priority = 5, wobble = 0f, make = { utter(FOLK[1], "a -1 3 .20|a 3 11 .37".split("|").map { Syllable(it) }) }),
+    /** The mitten, and what is left of it behind. */
+    NOSE(0.20f, 0.22f, gapMs = 400, priority = 5, wobble = 0f, make = { noise(0f, 0.06f, 0.7f, 140f, 900f) { x -> (1f - x) * (1f - x) }; utter(FOLK[1], "_ 0 0 .03|m 6 2 .11".split("|").map { Syllable(it) }) }),
+    /** Six breaths let go of at last. */
+    RELIEF(0.75f, 0.18f, gapMs = 1000, priority = 4, make = { noise(0f, 0.72f, 0.7f, 320f, 1700f) { x -> (if (x < 0.15f) x / 0.15f else (1f - x) / 0.85f).let { it * sqrt(it) } }; utter(FOLK[1], "_ 0 0 .08|o 1 -5 .40".split("|").map { Syllable(it) }) }),
+    /** And Evan. */
+    TSCHI(0.20f, 0.14f, gapMs = 1000, priority = 5, wobble = 0f, make = { utter(FOLK[4], "i 13 16 .05|_ 0 0 .11".split("|").map { Syllable(it) }); noise(0.05f, 0.10f, 0.8f, 1900f, 5200f) { x -> (1f - x) * (1f - x) } }),
 
     // From one mountain to the next.
     /** The old one goes down into the snow. */

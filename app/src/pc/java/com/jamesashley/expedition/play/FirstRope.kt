@@ -77,6 +77,8 @@ private class Tracker(private val p: Person, private val left: Boolean) {
     val reader = PinchReader(TipLesson(p.before, System.getenv("NOLESSON") == null)); var lost = false; private set
     /** The same joints without any lesson: what a resting hand may read as. */
     private val plain = PinchReader()
+    /** The forefinger's tip. */
+    var tip = P3.ZERO; private set
     /** Frames at rest that read closed only because of a lesson, or because of a thing beside the hand. */
     var wrong = 0; private set
     var first = ""
@@ -88,7 +90,7 @@ private class Tracker(private val p: Person, private val left: Boolean) {
         lost = out > 0f; if (lost) { plain.read(dt, null, null, null); return reader.read(dt, null, null, null) }
         val h = shape.of(pose); val w = pose.wrist
         fun at(j: Vector3, n: Int) = Vector3(j.x + w.x + e[n][0], j.y + w.y + e[n][1], j.z + w.z + e[n][2])
-        val i = at(h.tip, 0); val t = at(h.thumb, 1); val m = at(h.palm, 2); plain.read(dt, i, t, m)
+        val i = at(h.tip, 0); tip = P3(i.x, i.y, i.z); val t = at(h.thumb, 1); val m = at(h.palm, 2); plain.read(dt, i, t, m)
         return reader.read(dt, i, t, m, thing = thing, system = system).also { if (rests && reader.closed && !plain.closed) { wrong++; if (wrong == 1) first = reader.lesson.let { l -> "rest reads closed: gap %.0f touch %.0f rest %.0f closes %.0f opens %.0f mm, at a thing $thing, left $left".format(reader.gap * 1000, l.touch * 1000, l.rest * 1000, l.closes * 1000, l.opens * 1000) } } }
     }
 }
@@ -136,6 +138,8 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     // Expedition 3 begins with a way over the open palm and asks for no rope at all; its way has one, from the turret to the knob: that one.
     val third = level.id == 3; val leg = if (third) 1 else 0
     val run = Trek(level, room, eye0, tu, startLeg = leg)
+    // As Climb does it. Until 2026-12-24 this was missing: those without eye tracking (a fifth) were played with the narrow cone of those who have it.
+    run.byEyes = p.eyes
 
     val ruled = Kinder(run, tu)
     val root = blank(com.pico.spatial.core.ecs.Entity::class.java)
@@ -171,7 +175,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     fun say(s: String) { if (story) told.add("%6.2f %s".format(clock, s)) }
 
     val un = IntArray(5); var wants = false; var idle0 = 0; var goal: Anchor? = null
-    var things = 0; var least = 9f
+    var things = 0; var least = 9f; var poke: Any? = null; var heard = false
     fun frame() {
         val dt = (1f / fps) * p.f(0.8f, 1.25f); clock += dt; ctx.time += dt
         val eye = eye0 + P3(0.004f * sin(clock * 1.1f), 0.003f * sin(clock * 0.8f), 0.004f * sin(clock * 0.7f))
@@ -190,6 +194,9 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         if (last[0] != null || last[1] != null) { handsAt = ctx.time; ctx.handsLive = true } else if (ctx.time - handsAt > HANDS_LAPSE) ctx.handsLive = false
         ctx.pinches[0] = last[0]; ctx.pinches[1] = last[1]
         ctx.pinch.frame(dt); for (k in 0..1) grabber.pinch(k, last[k])
+        // The runtime's Poke, as the headset showed it: a fingertip in a ball is told of as a pinch that lasts until it is out again. POKE=take: as the game heard it before.
+        if (seen && last[main] != null && !sys) { val t = trackers[main].tip; val b = balls.said.firstOrNull { it.at.to(t) <= it.r }
+            if (poke == null && b != null) { poke = b.key; heard = ctx.pinch.pointer(b.key, System.getenv("POKE") != "take", true); if (heard) say("a fingertip in the ball of ${b.key} takes it") } else if (poke != null && b?.key != poke) { poke = null; if (heard) ctx.pinch.lift(); ctx.pinch.out() } }
         balls.said.clear()
         when (stage) { 0 -> placer.update(dt); 1 -> grabber.wait(run); else -> { grabber.feed(ruled); ruled.late(dt); run.step(dt) } }
         if (story) Log.lines.get()?.let { l -> l.filter { it.startsWith("grab: ") && !it.contains(" at ") || it.startsWith("camp: tent") }.forEach { say("   log $it") }; l.clear() }
@@ -214,7 +221,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
             val n = balls.said.minByOrNull { deg(it.at) }
             say("the system's pinch on $k; eyes known ${p.eyes}; ring %.1f deg off the look, %.2f m away; %d balls; ".format(deg(gaze), gaze.to(e), balls.said.size) + (n?.let { "nearest ${it.key} %.1f deg off, %.3f m from the ring, r %.3f".format(deg(it.at), it.at.to(gaze), it.r) } ?: "none"))
         }
-        if (k != null) { ctx.pinch.press(k, "drag"); sys = true }
+        if (k != null) { if (seen) ctx.pinch.pointer(k, false, true); ctx.pinch.press(k, "drag"); sys = true }
     }
     fun lift() { if (sys) { ctx.pinch.lift(); sys = false } }
 

@@ -23,7 +23,7 @@ internal object Looks {
         4 -> if (sky == Sky.Noon) Look(Paint.BLUE, 0.42f, Paint.BLUE, 0f, 0.15f, 0.35f) else null
         6 -> if (sky == Sky.Dawn) Look(Paint.ICE, 0.75f, Paint.ICE, 0.25f, 0.80f, 0.70f) else null
         7 -> if (sky == Sky.Dusk) Look(Paint.PLUM, 0.40f, Paint.SNOW, 0.10f, 0.24f, 0.15f, Paint.ROSE, 0.30f, 0.22f) else null
-        8 -> when (sky) { Sky.Storm -> Look(Paint.FELT, 0.90f, Paint.FELT, 0.50f, 0.70f, 0.70f); Sky.Dawn -> Look(Paint.STONE, 0.85f, Paint.YELLOW, 0.22f, 0.50f, 0f); else -> null }
+        8 -> when (sky) { Sky.Storm -> Look(Paint.INK, 0.40f, Paint.FELT, 0.50f, 0.60f, 0.50f); Sky.Dawn -> Look(Paint.STONE, 0.85f, Paint.YELLOW, 0.22f, 0.50f, 0f); else -> null }
         else -> if (level >= FREE) FAMILIES[level - FREE] else null
     }
     /** What the colours of [level] are asked by: its number, or for Free Climb the family its seed draws. */
@@ -53,10 +53,10 @@ internal object Looks {
 
     private fun of(p: Paint, channel: Int) = when (channel) { 0 -> p.r; 1 -> p.g; else -> p.b }
     /**
-     * What a sky's rock and snow are darker than [Tones] has them. 8's lit rock under its storm: with the light as it was the rope had 2.8 to 1 on it, not 3.
+     * What a sky's rock and snow are darker than [Tones] has them. 8's rock under its storm is blue-black: the ropes, the snow and grey Hob stand out on it.
      * The night of 5, 8 and Free Climb: so that the lantern's pool is what one sees.
      */
     fun dim(level: Int, sky: Sky, paint: Int, band: Int): Float { val rock = paint == Paint.STONE.ordinal; val snow = paint == Paint.SNOW.ordinal
-        return if (level == 8 && sky == Sky.Storm && rock && band == Tones.LIGHT) 0.84f else if (sky == Sky.Night && (level == 5 || level == 8 || level >= FREE) && (rock || snow)) (if (rock) 0.72f else 0.62f) else 1f }
+        return if (level == 8 && sky == Sky.Storm && rock) (if (band == Tones.LIGHT) 0.42f else 0.36f) else if (sky == Sky.Night && (level == 5 || level == 8 || level >= FREE) && (rock || snow)) (if (rock) 0.72f else 0.62f) else 1f }
     private const val R = 0.2126f; private const val G = 0.7152f; private const val B = 0.0722f
 }

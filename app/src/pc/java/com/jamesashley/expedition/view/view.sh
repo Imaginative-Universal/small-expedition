@@ -31,10 +31,10 @@ jar() { cygpath -m "$(find $G/$1 -name "$2" ! -name '*sources*' | sort | tail -1
 CP="$K/kotlin-stdlib.jar;$(jar org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm 'kotlinx-coroutines-core-jvm-*.jar');$(jar junit/junit 'junit-4.13.2.jar');$(jar org.hamcrest/hamcrest-core 'hamcrest-core-1.3.jar')"
 mkdir -p $OUT shots/view
 [ -n "${KEEP:-}" ] || { rm -rf $OUT; mkdir -p $OUT
-"$J" -Xmx1400m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
+bash tools/studio/java.sh -Xmx1400m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
   org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -module-name expedition -cp "$CP" -d $OUT $X/Dyn.kt $X/BakeMesh.kt $X/Solids.kt \
   $(find ${VIEW:-$P/view} ${LAND:-$P}/sim ${LAND:-$P}/terrain ${LAND:-$P}/levels ${LAND:-$P}/figure ${PCVIEW:-$H/view} ${FILM:-$H/film} -name '*.kt' ! -name Snapshot.kt ! -name Bench.kt) ${TESTS:-$T/PeakChecks.kt $T/PeakTest.kt} || { echo "VIEW: DOES NOT COMPILE"; exit 1; }; }
-run() { "$J" -Xmx1500m -Djava.awt.headless=true -cp "$OUT;$CP" "$@"; }
+run() { bash tools/studio/java.sh -Xmx1500m -Djava.awt.headless=true -cp "$OUT;$CP" "$@"; }
 case ${1:-} in
   strips) run com.jamesashley.expedition.film.StripsKt "shots/view/$2.png" "$2" "${3:-Top}" ;;
   title) run com.jamesashley.expedition.film.TitlePicKt shots/view/title.png ;;

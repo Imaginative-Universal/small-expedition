@@ -12,9 +12,9 @@ A wide flat-topped wall with stepped blue ice blocks, like a frozen staircase.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| left block | -27, 58, -11 | -25, -9 | 24 |
+| left block | -26, 59, -12 | -24, -10 | 24 |
 | mid block | 1, 57, -13 | 1, -11 | 24 |
-| right block | 27, 65, -10 | 27, -8 | 24 |
+| right block | 21, 67, -10 | 21, -8 | 24 |
 
 The way as the player sees it from the chair: `production/qa/evidence/m5/ways-from-the-seat.jpg`.
 
@@ -25,22 +25,23 @@ Final numbers, proven in the real rock on 2026-12-24.
 |---|---|---|---|---|---|
 | camp | -28 | 9 | 19 | Rock | start |
 | ice1 | 0 | 16 | 23 | Ice | the lesson |
-| r1 | 24 | 30 | 22 | Rock | flag 1 |
-| ice2 | 6 | 34 | 14 | Ice | crossing back left |
-| ice3 | -15 | 36 | 23 | Ice | crossing |
-| r2 | -30 | 52 | 9 | Rock | flag 2 |
+| r1 | 24 | 29 | 22 | Rock | flag 1 |
+| ice2 | 7 | 33 | 12 | Ice | crossing back left |
+| ice3 | -15 | 37 | 23 | Ice | crossing |
+| r2 | -30 | 51 | 8 | Rock | flag 2 |
 | ice4 | -1 | 53 | 15 | Ice | last run |
-| summit | 28 | 54 | 11 | Rock | flag 3 |
+| summit | 19 | 57 | 6 | Rock | flag 3 |
 
 ## Legs
 | Leg | goal | coil (m) | way | rope needed in all | ropes' worth |
 |---|---|---|---|---|---|
 | 1 | r1 | 0.47 | camp, ice1, r1 | 0.57 | one and a half |
-| 2 | r2 | 0.41 | r1, ice2, ice3, r2 | 0.69 | two |
-| 3 | summit | 0.36 | r2, ice4, summit | 0.60 | one |
+| 2 | r2 | 0.41 | r1, ice2, ice3, r2 | 0.71 | two |
+| 3 | summit | 0.37 | r2, ice4, summit | 0.53 | one |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-ice1 0.53. ice1-r1 0.82. r1-ice2 0.40. ice2-ice3 0.32. ice3-r2 0.98. r2-ice4 0.33. ice4-summit 0.33. also in leg 2: r1-ice3-r2, 0.66 m. too dear in leg 1: camp-r1, 0.58 m. too dear in leg 2: r1-r2, 0.62 m. too dear in leg 3: r2-summit, 0.61 m.
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-ice1 0.53. ice1-r1 0.78. r1-ice2 0.40. ice2-ice3 0.41. ice3-r2 0.87. r2-ice4 0.37. ice4-summit 0.40. also in leg 2: r1-ice3-r2, 0.66 m. too dear in leg 1: camp-r1, 0.58 m. too dear in leg 2: r1-r2, 0.62 m. too dear in leg 3: r2-summit, 0.51 m.
 
+- The goal is 3 cm higher than it was and nearer to the middle, so that the organ pipes have room under the flag. At 28 to the side its rim would hide the feet of those who cheer.
 - No wrong way any more: the icicle over the middle was one near-equal ledge too many, and the top row has one ledge of ice instead of two, so that both ends stay within 25 degrees of the middle.
 - Short cut: r1 straight to ice3 with one rope. One fewer ledge to crack. It uses most of the coil, so take it back fast.
 

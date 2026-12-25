@@ -5,6 +5,9 @@ import kotlin.math.pow
 
 /** One breath of the snow that swells, seconds: view/Swell.kt. */
 internal const val BREATH = 1.9f
+/** One leap of the six who wait, and three of them with the listening after, seconds: figure/Plays.kt (LEAP, STAMPS). */
+internal const val LEAP = 0.62f
+internal const val ROUND = 3.1f
 
 /** The six round the folded tent, before there is a mountain (figure/Crew.kt). Read once a frame, after they have moved. */
 internal interface Camp {
@@ -17,6 +20,8 @@ internal interface Camp {
     /** They stand about and wait for the mountain, instead of going in; [boo]: it comes, and they jump. */
     val stays: Boolean get() = false
     val boo: Boolean get() = false
+    /** Seconds on the one clock by which they leap on the snow while they wait, three times and then listen ([LEAP], [ROUND]); below 0 while they do not. */
+    val leaps: Float get() = -1f
     /** They ride on the player's open hand; they hold on there, for it goes too fast. */
     val aboard: Boolean get() = false
     val clings: Boolean get() = false
@@ -61,12 +66,12 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
         if (!carried && !down && c.calls >= 0f && clock >= calledAt) { calledAt = clock + CALLS; forget(); soon(0.12f, Snd.HITHER, DOT, 1f, 1f); soon(2.9f, Word.HELLO.by(BRAM), BRAM, 1f, 0.7f) }
         if (c.aboard && !down) aboard(c)
         else if (carried && clock >= carriedAt) { carriedAt = clock + CARRIED; when (turn++ % 3) { 0 -> soon(0f, Word.WORRY.by(BRAM), BRAM, 1f, 0.7f); 1 -> soon(0f, Word.WHOOP.by(DOT), DOT, 1f, 0.5f); else -> soon(0f, Word.JOY.by(FITZ), FITZ, 1f, 0.7f) } }
-        if (down && !inside && !c.boo && c.down >= HOP) promise(dt) else { waits = -1f; step = 0 }
+        if (down && !inside && !c.boo && c.down >= HOP) promise(dt, c.leaps) else { waits = -1f; step = 0 }
         hush = if (holds || down && c.down < STANDS || waits >= FIRST_BUD) 1f else 0f
         if (!carried && !down && c.calls < 0f && c.lift >= 0f && lift < 0f) heave()
         if (down && !inside) {
             if (c.boo) { inside = true; forget(); soon(0f, Snd.GASP, DOT, 1f, 1f); for (i in 0 until 6) soon(LEAPT + 0.05f * i, Snd.STEP, IN[i], 1.1f, 1f) }
-            else if (c.stays) { cold += dt; if (cold - dt < SHIVERS && cold >= SHIVERS) soon(0f, Snd.CHATTER, EVAN, 1f, 0.8f) }
+            else if (c.leaps >= 0f) {} else if (c.stays) { cold += dt; if (cold - dt < SHIVERS && cold >= SHIVERS) soon(0f, Snd.CHATTER, EVAN, 1f, 0.8f) }
             else if (c.down >= GO_IN) { inside = true; for (i in 0 until 6) soon(0.05f + 0.10f * i, Snd.STEP, IN[i], 1f, 1f) }
         }
         held = carried; set = down; lift = c.lift
@@ -74,13 +79,25 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
     }
 
     /** Up the chord that wants to go home, D E F# A C, and then to and fro on its last two, once as the snow breathes in and once as it breathes out, for as long as it takes: the mountain comes up in G ([Snd.RISE]). */
-    private fun promise(dt: Float) {
+    private fun promise(dt: Float, leaps: Float) {
         waits = if (waits < 0f) 0f else waits + dt
+        // They leap as if to wake it: six pairs of boots as one, a bell under each landing, and while they listen one that answers.
+        if (leaps >= 0f) {
+            for (k in 0..3) {
+                val at = if (k < 3) (k + 0.76f) * LEAP else ANSWERS; val c = leaps % ROUND; if (c < at || c - dt >= at) continue
+                if (k < 3) { soon(0f, Snd.CRUNCH, BRAM, 0.80f, 1.5f); soon(0f, Snd.PUFF, BRAM, 0.80f, 0.30f + 0.08f * k) }
+                bud(if (k < 3) 1f else 0.7f)
+            }
+            return
+        }
         if (step == 0) stepAt = FIRST_BUD
         if (waits < stepAt) return
+        bud(1f); stepAt += if (step < CHORD.size) BREATH / 4 else BREATH / 2
+    }
+
+    private fun bud(gain: Float) {
         val k = if (step < CHORD.size) step else CHORD.size - 1 - (step - CHORD.size + 1) % 2
-        soon(0f, Snd.BUD, ADA, 2f.pow(CHORD[k] / 12f), if (step < CHORD.size) 0.6f + 0.1f * step else 0.6f)
-        step++; stepAt += if (step < CHORD.size) BREATH / 4 else BREATH / 2
+        soon(0f, Snd.BUD, ADA, 2f.pow(CHORD[k] / 12f), gain * if (step < CHORD.size) 0.6f + 0.1f * step else 0.6f); step++
     }
 
     /** The times are those of Crew.up: it trembles from 0.6 s, comes up at 1.5 and drops at 2.05. */
@@ -139,7 +156,7 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
         const val CALLS = 9f; const val SQUEALS = 3f; const val STANDS = 0.68f; /** The tent lands (CampView.HOP); is the mountain not there so long after that, the bells begin. */ const val HOP = 0.40f; const val FIRST_BUD = 0.78f; /** All six are on the hand. */ const val LANDED = 0.75f
         /** By climber: the turn in which they jump (Crew.ORDER), and how light they are. */
         val LEAPS = intArrayOf(2, 1, 3, 0, 5, 4); val SMALL = floatArrayOf(1f, 0.82f, 1.06f, 1.28f, 0.95f, 1.02f)
-        val CHORD = intArrayOf(0, 2, 4, 7, 10)
+        val CHORD = intArrayOf(0, 2, 4, 7, 10); /** Into the listening. */ const val ANSWERS = 2.50f
         val GREETS = intArrayOf(5, 0, 4, 2); val IN = intArrayOf(3, 1, 0, 2, 5, 4)
     }
 }

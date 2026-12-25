@@ -83,7 +83,7 @@ abstract class Dyn(val cap: Int, private val quadsPerShape: Int, centre: Vector3
 
     /** Collapses what was drawn recently but not now, and uploads. False if the upload was refused. */
     fun end(): Boolean {
-        if (!open || System.nanoTime() < holdUntil) return false
+        if (!open || !Uploads.open()) return false
         // Shapes in use now or in any of the last four uploads are written (the rest of the buffer stays zero), so a
         // double- or triple-buffered vertex buffer never keeps a stale tail.
         var used = n
@@ -98,9 +98,9 @@ abstract class Dyn(val cap: Int, private val quadsPerShape: Int, centre: Vector3
         val ok = runCatching { mesh.updateRawMeshVertexBuffer(0) { bb -> bb.asFloatBuffer().put(buf, 0, floats); true } }.getOrDefault(false)
         val ms = (System.nanoTime() - t0) / 1_000_000
         // No free buffer yet (the renderer is not drawing, as just after launch): each try blocks the main thread for
-        // 500 ms, so leave every mesh alone for a moment. The next upload has the newest shapes anyway.
+        // 500 ms, so leave every mesh alone for a moment ([Uploads]). The next upload has the newest shapes anyway.
+        Uploads.after(ms * 1_000_000L, ok)
         if (ms > 100) {
-            holdUntil = System.nanoTime() + HOLD_NS
             Log.w(Kit.TAG, "dyn: upload blocked $ms ms (ok=$ok, cap $cap); holding uploads")
         }
         if (ok) { hist[hi] = n; hi = (hi + 1) % hist.size; if (whole > 0) whole-- }
@@ -112,9 +112,6 @@ abstract class Dyn(val cap: Int, private val quadsPerShape: Int, centre: Vector3
 
     companion object {
         internal const val STRIDE = 11
-        private const val HOLD_NS = 200_000_000L
-        /** No mesh uploads before this time (System.nanoTime). Main thread only. */
-        private var holdUntil = Long.MIN_VALUE
         private var slowUntil = Long.MIN_VALUE
         private var lastOpen = Long.MIN_VALUE
         private var open = true

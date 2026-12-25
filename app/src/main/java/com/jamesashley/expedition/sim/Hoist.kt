@@ -11,6 +11,8 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
     var up = 0f; private set
     val done get() = up >= 1f
     private var notch = 0
+    /** Metres of rope from the start to the top: what weighs less comes up with less. */
+    val pull = tu.haulPull * (trek.level.haul?.weight ?: 1f)
     private val out = P3(top.normal.x, 0f, top.normal.z).unit()
     private val pulley = top.at + out * AWAY + P3(0f, HIGH, 0f)
     private val from = P3(bottom.normal.x, 0f, bottom.normal.z).unit().let { bottom.at + it * STANDS + P3(0f, tu.rimUp, 0f) }
@@ -68,7 +70,7 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
         }
         return true
     }
-    fun letGo(h: Int) { holds[h] = false; if (hand == h) { hand = if (holds[1 - h]) 1 - h else -1; if (hand >= 0) was = trek.hands[hand].at else if (trek.breath <= 0f && up * tu.haulNotches - notch > SLIPS) w.events.add(Event.Hauled(at, false)) } }
+    fun letGo(h: Int) { holds[h] = false; if (hand == h) { hand = if (holds[1 - h]) 1 - h else -1; if (hand >= 0) was = trek.hands[hand].at else if (trek.breath <= 0f && up * tu.haulNotches - notch > SLIPS) { w.events.add(Event.Hauled(at, false)); trek.failed() } } }
     /** Somebody has pulled at it: the lesson is over. */
     var known = false; private set
 
@@ -81,7 +83,7 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
         if (done) { back(dt); return }
         val floor = notch / tu.haulNotches.toFloat()
         if (hand >= 0) {
-            val h = trek.hands[hand]; if (h.tracked) { val d = was.y - h.at.y; handle += h.at - was; if (handle.y < rest.y - LOWEST) handle = P3(handle.x, rest.y - LOWEST, handle.z); was = h.at; up = (up + d / tu.haulPull).coerceIn(floor, 1f) }
+            val h = trek.hands[hand]; if (h.tracked) { val d = was.y - h.at.y; handle += h.at - was; if (handle.y < rest.y - LOWEST) handle = P3(handle.x, rest.y - LOWEST, handle.z); was = h.at; up = (up + d / pull).coerceIn(floor, 1f) }
         } else { if (trek.breath <= 0f) up = maxOf(floor, up - tu.haulSlip * dt); back(dt) }
         val n = (up * tu.haulNotches + 1e-3f).toInt()
         if (n >= tu.haulNotches) up = 1f
@@ -92,7 +94,7 @@ internal class Hoist(private val trek: Trek, val top: Ledge, val bottom: Ledge) 
 
     private companion object {
         /** Metres: the pulley before and over the ledge; the basket before the middle of its ledges, and over the upper one; the handle beside, before and under the pulley. */
-        /** Degrees the handle may be further from the look, while it is all that is missing. */ const val FAVOUR = 2f; /** Far enough from the ring, degrees. */ const val APART = 5f; const val AWAY = 0.085f; const val HIGH = 0.13f; const val STANDS = 0.036f; const val LANDS = 0.005f; const val ASIDE = 0.05f; const val FRONT = 0.035f; const val HANGS = 0.14f
+        /** Degrees the handle may be further from the look, while it is all that is missing. */ const val FAVOUR = 2f; /** Far enough from the ring, degrees. */ const val APART = 5f; const val AWAY = 0.085f; const val HIGH = 0.13f; const val STANDS = 0.036f; const val LANDS = 0.005f; const val ASIDE = 0.05f; const val FRONT = 0.035f; const val HANGS = 0.22f
         /** Most of a swing out, and what the basket keeps from the rock, metres; how quickly the handle runs back; the part of a notch that is worth a sound. */
         const val MOST = 0.16f; const val CLEAR = 0.03f; const val BACK = 14f; /** The knob goes no lower under its place, metres; the rope above it can be pulled on. */ const val LOWEST = 0.30f; const val SLIPS = 0.25f
     }

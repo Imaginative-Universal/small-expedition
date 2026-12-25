@@ -15,6 +15,8 @@ class LookAt {
                 "back" -> Draw.view(m, "${v.id}-back", com.jamesashley.expedition.sim.P3(-0.75f, 0.60f, -0.95f), com.jamesashley.expedition.sim.P3(0f, 0.28f, -0.05f))
                 // As a cloud on the ceiling or in the room is hung: the eye 2.4 degrees under the flag's tip.
                 "cloudeye" -> { val g = Shape.goal(v); val y = g.y + Shape.FLAG - (0.75f - g.z) * 0.0425f; Draw.view(m, "${v.id}-cloudeye", com.jamesashley.expedition.sim.P3(0f, y, 0.80f), com.jamesashley.expedition.sim.P3(0f, y - 0.24f, 0f), cloud = true, ropes = true, fov = 82f) }
+                // One ledge as large as life, from the seat's own direction: NEAR="knee" or the second ledge of the page.
+                "near" -> { val l = v.ledges.firstOrNull { it.key == System.getenv("NEAR") } ?: v.ledges[2]; val eye = com.jamesashley.expedition.sim.P3(0f, 0.45f, 0.75f); val d = (l.at - eye).unit(); Draw.view(m, "${v.id}-near", l.at - d * 0.42f + com.jamesashley.expedition.sim.P3(0f, 0.06f, 0f), l.at, ropes = true, fov = 34f) }
                 "close" -> Draw.view(m, "${v.id}-close", com.jamesashley.expedition.sim.P3(0f, 0.45f, 0.62f), com.jamesashley.expedition.sim.P3(0f, 0.30f, 0f), fov = 44f) }
         }
     }

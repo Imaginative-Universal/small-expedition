@@ -132,6 +132,8 @@ internal class Ledge(override val id: Int, override var kind: AnchorKind, overri
     /** Its place in the world's list, and how many ropes tie here. */
     var ix = 0
     var ties = 0
+    /** Only a palm leads on now, and no rope from here gets to any other ledge: it neither lights nor gives one. */
+    var barren = false
     var reach: Reach? = null
     var waitAt: Ledge? = null; var waitAge = -1
     /** Where a rope toward [to] ends here. Holds in the room and the slice's stones have no rim. */

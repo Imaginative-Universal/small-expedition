@@ -138,17 +138,21 @@ internal class Tint {
         }
         return this
     }
-    /** The lantern's pool: noon's tones, warmer (art bible, section 3). Rock and ice have colours of their own: their blue, warmed, turns olive. */
-    fun lamp(): Tint {
-        set(Sky.Noon); for (i in rgb.indices) rgb[i] *= when (i % 3) { 0 -> 1.10f; 1 -> 0.92f; else -> 0.62f }
-        for ((p, c) in listOf(Paint.STONE to LAMP_ROCK, Paint.ICE to LAMP_ICE)) for (i in 0..11) rgb[p.ordinal * 12 + i] = ((c[i / 3] shr (16 - 8 * (i % 3)) and 255) / 255f).pow(2.2f)
+    /** The lantern's light where the eyes rest: noon's tones, warmer, and the rock in amber (art bible, section 3). Rock and ice have colours of their own: their blue, warmed, turns olive. */
+    fun lamp(): Tint = warm(LAMP_ROCK, LAMP_ICE, 1f)
+    /** The step round that: ochre, plainly darker, plainly not night. */
+    fun ember(): Tint = warm(EMBER_ROCK, EMBER_ICE, 0.46f)
+    private fun warm(rock: IntArray, ice: IntArray, k: Float): Tint {
+        set(Sky.Noon); for (i in rgb.indices) rgb[i] *= if (k == 1f) when (i % 3) { 0 -> 1.10f; 1 -> 0.86f; else -> 0.50f } else k * when (i % 3) { 0 -> 1.10f; 1 -> 0.74f; else -> 0.33f }
+        for ((p, c) in listOf(Paint.STONE to rock, Paint.ICE to ice)) for (i in 0..11) rgb[p.ordinal * 12 + i] = ((c[i / 3] shr (16 - 8 * (i % 3)) and 255) / 255f).pow(2.2f)
         return this
     }
 
     companion object {
         private val PAINTS = Paint.values()
         /** Light, middle, shade and deep, sRGB. */
-        private val LAMP_ROCK = intArrayOf(0xC79468, 0x99694C, 0x68463C, 0x412E33); private val LAMP_ICE = intArrayOf(0xF4E6CC, 0xD3BFA9, 0x9A8684, 0x5F5661)
+        private val LAMP_ROCK = intArrayOf(0xE3A84A, 0xC98A35, 0xA86C2C, 0x855026); private val LAMP_ICE = intArrayOf(0xF6E6C2, 0xDDC59A, 0xB89A78, 0x8A7460)
+        private val EMBER_ROCK = intArrayOf(0x8A5F2B, 0x6F4A25, 0x5C3C24, 0x4A3126); private val EMBER_ICE = intArrayOf(0xB9A684, 0x9C8768, 0x7C6952, 0x5D4F45)
         /** The one tint of figures, tent and props within the lantern's pool. */
         val GLOW = floatArrayOf(1f, 0.92f, 0.70f)
         /** The one tint of figures, tent and props under a sky. */

@@ -55,7 +55,7 @@ class Climb(private val the: TheGame) : Chapter() {
 
     override fun hand(i: Int, p: Pinch?) { if (shown != null && p != null && since > CARD_SOONEST && !closed[i]) hasty = true; closed[i] = p != null; grabber.pinch(i, p) }
     override fun autoplay(t: Float, dt: Float) = the.auto.climb(run, dt)
-    override fun paused() = run.cancel()
+    override fun paused() = run.pause()
 
     /** What the display shows a second: fewer frames than that for long, and the view draws less ([com.jamesashley.expedition.view.Thrift]). */
     private val hertz by lazy { (ctx.context.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.refreshRate ?: 0f).also { Log.i(Kit.TAG, "climb: the display says %.0f frames a second".format(it)) } }
@@ -68,19 +68,19 @@ class Climb(private val the: TheGame) : Chapter() {
         if (view.risen) { grabber.feed(run); palms.feed(run, dt); run.step(dt) } else grabber.wait(run)
         val t1 = System.nanoTime()
         events.clear(); run.drain(events)
-        for (e in events) say(e)
+        for (e in events) { say(e); tally.saw(e) }
         view.draw(run, events, dt, game.fade)
         if (!drawn) { drawn = true; the.between.end() }
         val t2 = System.nanoTime()
         the.sounds.climb(run, events, dt, view.cast)
         if (ctx.autoplay) the.auto.saw(run, events)
-        if (view.risen) { hint(dt); up += dt; if (!early && up > EARLY) { early = true; the.trip.ahead(ctx.scope, the.trip.stand!!.on) } }
+        if (view.risen) { hint(dt); words(dt); up += dt; if (!early && up > EARLY) { early = true; the.trip.ahead(ctx.scope, the.trip.stand!!.on) } }
         run.result?.let {
             if (it !== shown) { shown = it; since = 0f; the.over(it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
             // The next mountain is made while they cheer.
             val was = since; since += dt
             // First what they do up there, alone; then the card, or sooner for whoever pinches.
-            if (!carded && (since >= (if (it.dusk) CARD_DUSK else CARD_AFTER) || hasty && since > CARD_SOONEST)) { carded = true; the.showResult(run, it) }
+            if (!carded && (since >= (if (it.dusk) CARD_DUSK else CARD_AFTER) || hasty && since > CARD_SOONEST)) { carded = true; the.showResult(run, it, tally) }
             if (was < NEXT_AFTER && since >= NEXT_AFTER && !it.dusk && the.trip.id == mine) ctx.scope.launch {
                 val e = the.trip.after; the.trip.think(e)
                 if (the.trip.id == mine) the.mountains.prepare(e, Camps.fit(the.trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), the.trip.levelOf(e)))
@@ -93,7 +93,22 @@ class Climb(private val the: TheGame) : Chapter() {
         }
     }
 
+    // ---- Words, where the guide hand alone has not worked.
+
+    private val palmLate = com.jamesashley.expedition.ui.LateLine()
+    private var palmSaid = false
+    /** Expedition 3: the hand showing an open palm for 10 s and nobody on the player's. Hands only: eyes hold nothing out. */
+    private fun words(dt: Float) {
+        val cue = run.cue
+        val showing = mine == 3 && ctx.handsLive && run.result == null && cue != null && cue.flat && (run.palm?.aboard ?: 0) == 0
+        val late = palmLate.step(dt, showing, cue?.to)
+        if (late != palmSaid) { palmSaid = late; the.say(if (late) com.jamesashley.expedition.ui.Say.PALM else null, cue?.at) }
+    }
+
     // ---- The wordless card for a player who does nothing.
+
+    /** What happened here, for the card's one line. */
+    private val tally = com.jamesashley.expedition.ui.Tally()
 
     /** The expedition climbed here: once the card has been pressed the trip is already at the next. */
     private var mine = -1
@@ -105,7 +120,8 @@ class Climb(private val the: TheGame) : Chapter() {
         // The first gust of the windy ridge says at once what a hand can do about it.
         if (!windTold && mine == 4 && run.gust.stage == GustStage.Warn) { windTold = true; windy = WIND_SHOWS; hinted = true; the.showHint(Hint.Gust) }
         if (windy > 0f) { windy -= dt; if (windy <= 0f || run.result != null) { windy = 0f; hinted = false; the.hideHint() }; return }
-        val busy = events.any { it is Event.Grabbed || it is Event.Tied || it is Event.TakenBack } || run.pull != null || run.result != null
+        // Only what gets on ends the wait: pulls that spring back do not, for whoever repeats them is the one who needs the card.
+        val busy = events.any { it is Event.Tied || it is Event.TakenBack || it is Event.SteppedOnPalm } || run.result != null
         val going = run.climbers.any { it.state != ClimberState.Wait && it.state != ClimberState.Tent }
         quiet = if (busy || going) 0f else quiet + dt
         if (!hinted && quiet > HINT_AFTER) { hinted = true; the.showHint(hintFor(run)) }
@@ -140,7 +156,7 @@ class Climb(private val the: TheGame) : Chapter() {
     }
 
     override fun dispose() {
-        the.climbing.value = false; the.hideHint(); the.sounds.quiet(); mountain?.let { the.mountains.keep(it) }; the.hideResult()
+        the.climbing.value = false; the.hideHint(); the.say(null); the.sounds.quiet(); mountain?.let { the.mountains.keep(it) }; the.hideResult()
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 

@@ -170,6 +170,11 @@ class CardRopesTest {
             val s = after(e, pos, eye, 1f)
             val name = if (k < 8) "Expedition ${k + 1}" else "Free Climb"
             if (s != null) println("$name: far corner ${side(eye, s.at)} degrees to the side of the mountain's middle, ${Math.toDegrees(s.turn.toDouble()).toInt()} from the summit, middle %.2f under the eye; before it none of the six, flags: ${others(e, eye, s.at)}; hides: ${hidden(e, eye, s.at)}".format(eye.y - s.at.y))
+            if (s != null) {
+                val round = atan2(-(s.at.x - eye.x), -(s.at.z - eye.z)) - atan2(-(e.top.x - eye.x), -(e.top.z - eye.z))
+                val height = s.at.y - eye.y - (e.top.y - eye.y) / hypot(e.top.x - eye.x, e.top.z - eye.z) * hypot(s.at.x - eye.x, s.at.z - eye.z)
+                println("$name: its middle ${Math.toDegrees(abs(atan2(sin(round), cos(round))).toDouble()).roundToInt()} degrees round from the summit, %.2f m over its height".format(height))
+            }
             val r = Raster(cw, ch); scene.draw(r, Eye(eye, e.top, 2f * ACROSS), shot, false)
             val im = BufferedImage(cw, ch, BufferedImage.TYPE_INT_RGB); r.into(im, 0, 0)
             if (s != null) {
@@ -207,7 +212,9 @@ class CardRopesTest {
         val ledges = e.level.ledges.filter { behind(it.at) }.map { it.key }; if (ledges.isNotEmpty()) out += "ledges ${ledges.joinToString()}"
         val ropes = e.run.ropes.count { r -> (0..40).any { behind(r.at(it / 40f)) } }; if (ropes > 0) out += "$ropes of ${e.run.ropes.size} ropes, in part"
         if (behind(e.level.camp.at + P3(0f, 0.035f, 0f))) out += "the tent"
-        if (behind(e.top + P3(0f, 0.08f, 0f))) out += "THE LAST FLAG"
+        // The pole, and the cloth to either side of it as this eye sees it (view/PeakLive: 0.11 to a side, up to 0.135).
+        val x = eye.x - e.top.x; val z = eye.z - e.top.z; val l = hypot(x, z); val right = P3(z / l, 0f, -x / l)
+        if (listOf(-0.09f, 0f, 0.09f).any { behind(e.top + right * it + P3(0f, 0.11f, 0f)) }) out += "THE LAST FLAG"
         return if (out.isEmpty()) "rock or nothing" else out.joinToString("; ")
     }
 

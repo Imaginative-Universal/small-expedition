@@ -68,6 +68,14 @@ class Sounds(private val ctx: SceneContext) {
      */
     fun camp(dt: Float, crew: Crew, held: Boolean, down: Float) { val fresh = crew !== round.crew; round.crew = crew; round.held = held; round.down = down; director.camp(dt, round, fresh) }
 
+    /**
+     * The room: contour lines that run, a flag on each piece of furniture, the long rope, and the six on it ([Wayfare] says what each means). Once a frame beside [title] or [climb], for as
+     * long as any of it goes on; when it is not called any more it falls silent. [fresh] in the first frame of a scan and of a crossing.
+     *
+     * Example: `the.sounds.across(dt, tour, fresh = first)`
+     */
+    internal fun across(dt: Float, way: Wayfare, fresh: Boolean = false) = director.across(dt, way, fresh)
+
     /** The climb ends or the scene goes: loops stop. The music goes on into whatever comes next, and stops by itself if nothing does. */
     fun quiet() { director.quiet(); watch.cast = null }
 

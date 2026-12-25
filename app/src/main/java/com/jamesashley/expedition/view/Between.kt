@@ -3,10 +3,12 @@ package com.jamesashley.expedition.view
 import android.util.Log
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.SceneContext
+import com.jamesashley.expedition.kit.scene.PARKED
 import com.jamesashley.expedition.kit.scene.Pen
 import com.jamesashley.expedition.kit.scene.Solids
 import com.jamesashley.expedition.kit.scene.TAU
 import com.jamesashley.expedition.kit.scene.flat
+import com.jamesashley.expedition.kit.scene.move
 import com.jamesashley.expedition.kit.scene.place
 import com.jamesashley.expedition.kit.scene.smooth
 import com.jamesashley.expedition.sim.Base
@@ -30,9 +32,11 @@ class Between(private val ctx: SceneContext) {
     fun build() {
         ctx.root.addChild(root); val e = ctx.eye
         val s = Solids(CAP, Vector3(e.x, e.y - 0.4f, e.z), Vector3(3f, 2.2f, 3f), "between"); meshes.keep(s.mesh)
-        root.addChild(ModelEntity(s.mesh, meshes.keep(flat())).place(Vector3(0f, 0f, 0f))); solids = s
+        val b = ModelEntity(s.mesh, meshes.keep(flat())).place(PARKED); body = b; root.addChild(b); solids = s
     }
 
+    /** What carries the mesh, and whether it is in its place: it is taken away without an upload, for those may be refused for seconds. */
+    private var body: Entity? = null; private var here = false
     private var title: TitleView? = null; private var camping = false; private var waited = 0f
     /** The title chapter goes: its [view] stands on until the camp is there ([end]) and is closed here. Its root must be the game's, not the chapter's. */
     fun take(view: TitleView) { title?.dispose(); title = view; camping = false; waited = 0f }
@@ -51,10 +55,11 @@ class Between(private val ctx: SceneContext) {
         camp?.let { v -> if (!rising) v.stay(dt) else if (v.leave(dt)) { v.dispose(); camp = null } }
         val s = solids ?: return; if (meshes.gone) return
         val at = stand
-        if (at == null) { if (sent < SENDS) { sent++; s.begin(); s.go() }; return }
+        // Nothing is left to see from the moment the body is away, taken or not; what the uploads must clear is counted only when they were taken.
+        if (at == null) { if (sent < SENDS) { s.begin(); if (s.go()) sent++ }; return }
         t += dt; if (t > LONGEST) going = true
         size = (size + if (going) -dt / OUT else dt / IN).coerceIn(0f, 1f)
-        if (going && size <= 0f) { stand = null; sent = 0; return }
+        if (going && size <= 0f) { stand = null; sent = 0; body?.move(PARKED); here = false; return }
         s.begin(); val pen = s.pen; pen.reset(); pen.eye(ctx.eye); pen.shade = false
         val k = smooth(size); val y = at.foot.y + if (at.on == Base.Cloud) 0.010f else 0f
         pen.frame(at.foot.x, y, at.foot.z, sin(at.yaw), cos(at.yaw), k)
@@ -63,7 +68,7 @@ class Between(private val ctx: SceneContext) {
         whirl(pen, at, y, k)
         // The flag, as tall as a planted one on a summit and a half more.
         pen.frame(at.foot.x, y + 0.026f, at.foot.z, sin(at.yaw), cos(at.yaw), 0.0015f * k); pen.paint(Paint.INK); pen.tube(0f, -8f, 0f, 0f, 80f, 0f, 1.3f, 1.1f, 5, 2); PeakLive.flag(pen, 1f, 1f, 0.35f, t, 0)
-        pen.shade = true; pen.reset(); s.go()
+        pen.shade = true; pen.reset(); if (s.go() && !here) { here = true; body?.move(Vector3(0f, 0f, 0f)) }
     }
     /** Flakes climb round the place where the mountain was: wide at the foot, narrow where the summit stood. */
     private fun whirl(pen: Pen, at: Stand, y: Float, k: Float) {

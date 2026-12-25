@@ -64,7 +64,7 @@ internal object Scenery {
         // Four sheets, each a little wider and one step lighter than the one before it, all of them dark: the sky ends thinly, and never looks like a wall of snow round a cave.
         for (q in 3 downTo 0) {
             val out = STEP * q; val z = -1.5f * q
-            if (!stars) pen.paint(Paint.STONE, 0.13f + 0.06f * q) else if (q == 0) pen.paint(Paint.INK, 0.45f) else if (q == 1) pen.paint(Paint.INK, 0.80f) else { val b = if (q == 2) Tones.DEEP else Tones.SHADE; pen.color(Paint.SNOW.r * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 0), Paint.SNOW.g * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 1), Paint.SNOW.b * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 2)) }
+            if (!stars) { val k = 1f + 0.22f * q; pen.color(0.090f * k, 0.135f * k, 0.180f * k) } else if (q < 2) { val k = 1f + 0.35f * q; pen.color(0.018f * k, 0.066f * k, 0.182f * k) } else { val b = if (q == 2) Tones.DEEP else Tones.SHADE; pen.color(Paint.SNOW.r * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 0), Paint.SNOW.g * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 1), Paint.SNOW.b * Tones.of(Sky.Night, Paint.SNOW.ordinal, b, 2)) }
             fun px(i: Int): Float { val a = LOW + span * i / (n - 1); return x(i) + cos(a) * out * (1f + 0.35f * sin(i * 0.9f + q * 2f)) }
             fun py(i: Int): Float { val a = LOW + span * i / (n - 1); return (y(i) + sin(a) * out * (1f + 0.35f * sin(i * 0.9f + q * 2f))).coerceAtLeast(0f) }
             for (i in 0 until n - 1) pen.quad(0f, cy * 1000f, z, px(i), py(i), z, px(i + 1), py(i + 1), z, 0f, cy * 1000f, z, 0f, 0f, 1f)
@@ -85,15 +85,55 @@ internal object Scenery {
             pen.quad(a[0], a[1], 1.5f, b[0], b[1], 1.5f, c[0], c[1], 1.5f, d[0], d[1], 1.5f, 0f, 0f, 1f)
         }
     }
+    /**
+     * The moon's light along the rock's edge against the sky, as one sees it from the chair, and round the arch's hole: a thin pale band on every
+     * facet that ends there, mm in the mountain's frame. Edges with more rock behind them stay dark.
+     */
+    fun moonlit(pen: Pen, m: RockMesh) {
+        val ex = 0f; val ey = 0.42f; val ez = 0.85f; val seen = HashMap<Long, Int>(); pen.shade = false
+        fun front(f: Int) = (ex - m.pos[f * 9]) * m.normal[f * 3] + (ey - m.pos[f * 9 + 1]) * m.normal[f * 3 + 1] + (ez - m.pos[f * 9 + 2]) * m.normal[f * 3 + 2] > 0f
+        fun corner(f: Int, k: Int): Long { val o = f * 9 + k * 3; fun q(v: Float): Long = (Math.round(v * 2000f).toLong() and 0xFFFFFL)
+            return (q(m.pos[o]) shl 40) or (q(m.pos[o + 1]) shl 20) or q(m.pos[o + 2]) }
+        fun side(f: Int, k: Int): Long { val a = corner(f, k); val b = corner(f, (k + 1) % 3); return minOf(a, b) * -7046029254386353131L + maxOf(a, b) }
+        // Whether the look past (x, y, z) meets no rock at all, before or behind.
+        fun sky(x: Float, y: Float, z: Float): Boolean {
+            val dx = x - ex; val dy = y - ey; val dz = z - ez
+            for (f in 0 until m.count) {
+                val o = f * 9; val p = m.pos; val ax = p[o + 3] - p[o]; val ay = p[o + 4] - p[o + 1]; val az = p[o + 5] - p[o + 2]; val cx = p[o + 6] - p[o]; val cy = p[o + 7] - p[o + 1]; val cz = p[o + 8] - p[o + 2]
+                val hx = dy * cz - dz * cy; val hy = dz * cx - dx * cz; val hz = dx * cy - dy * cx; val det = ax * hx + ay * hy + az * hz; if (abs(det) < 1e-9f) continue
+                val sx = ex - p[o]; val sy = ey - p[o + 1]; val sz = ez - p[o + 2]; val u = (sx * hx + sy * hy + sz * hz) / det; if (u < 0f || u > 1f) continue
+                val qx = sy * az - sz * ay; val qy = sz * ax - sx * az; val qz = sx * ay - sy * ax; val v = (dx * qx + dy * qy + dz * qz) / det; if (v < 0f || u + v > 1f) continue
+                if ((cx * qx + cy * qy + cz * qz) / det > 0f) return false
+            }
+            return true
+        }
+        for (f in 0 until m.count) if (m.paint[f].toInt() == Paint.STONE.ordinal && front(f)) for (k in 0..2) seen.merge(side(f, k), 1, Int::plus)
+        for (f in 0 until m.count) if (m.paint[f].toInt() == Paint.STONE.ordinal && front(f)) for (k in 0..2) {
+            if (seen[side(f, k)] != 1) continue
+            val o = f * 9; val a = o + k * 3; val b = o + (k + 1) % 3 * 3; val c = o + (k + 2) % 3 * 3
+            val x = m.pos[b] - m.pos[a]; val y = m.pos[b + 1] - m.pos[a + 1]; val z = m.pos[b + 2] - m.pos[a + 2]; val l = kotlin.math.sqrt(x * x + y * y + z * z); if (l < 0.004f || m.pos[a + 1] < 0.20f) continue
+            // Into the facet, from the edge toward the corner across; only an edge that looks up, or to the moon's side.
+            var ix = m.pos[c] - m.pos[a]; var iy = m.pos[c + 1] - m.pos[a + 1]; var iz = m.pos[c + 2] - m.pos[a + 2]; val u = (ix * x + iy * y + iz * z) / (l * l); ix -= x * u; iy -= y * u; iz -= z * u
+            val d = kotlin.math.sqrt(ix * ix + iy * iy + iz * iz); if (d < 1e-4f) continue; if (iy / d > -0.25f && !(ix / d > 0.6f && iy / d < 0.35f)) continue
+            if (!sky((m.pos[a] + m.pos[b]) / 2 - ix / d * 0.004f, (m.pos[a + 1] + m.pos[b + 1]) / 2 - iy / d * 0.004f, (m.pos[a + 2] + m.pos[b + 2]) / 2 - iz / d * 0.004f)) continue
+            val w = minOf(RIM, d * 0.9f) / d; val nx = m.normal[f * 3] * 0.0008f; val ny = m.normal[f * 3 + 1] * 0.0008f; val nz = m.normal[f * 3 + 2] * 0.0008f; val up = 1000f
+            pen.color(0.33f, 0.47f, 0.66f)
+            pen.quad((m.pos[a] + nx) * up, (m.pos[a + 1] + ny) * up, (m.pos[a + 2] + nz) * up, (m.pos[b] + nx) * up, (m.pos[b + 1] + ny) * up, (m.pos[b + 2] + nz) * up,
+                (m.pos[b] + nx + ix * w) * up, (m.pos[b + 1] + ny + iy * w) * up, (m.pos[b + 2] + nz + iz * w) * up, (m.pos[a] + nx + ix * w) * up, (m.pos[a + 1] + ny + iy * w) * up, (m.pos[a + 2] + nz + iz * w) * up, m.normal[f * 3], m.normal[f * 3 + 1], m.normal[f * 3 + 2])
+        }
+        pen.shade = true
+    }
+    /** How wide the moon's band is, metres. */
+    private const val RIM = 0.0035f
     private const val MOON = 46; /** How much wider each sheet is, mm. */ private const val STEP = 3.5f
 
-    /** A storm cloud of flat card, [w] mm wide: stone, with a paler lower edge. */
-    fun cloud(pen: Pen, w: Float, turn: Int) {
+    /** A storm cloud of flat card, [w] mm wide, with a paler lower edge: the [near] ones blue-black, the far ones a hazy step lighter. */
+    fun cloud(pen: Pen, w: Float, turn: Int, near: Boolean) {
         val at = if (turn % 2 == 0) floatArrayOf(-0.30f, 0.02f, 0.17f, -0.02f, 0.07f, 0.24f, 0.28f, 0.02f, 0.18f) else floatArrayOf(-0.27f, 0.01f, 0.19f, 0.05f, 0.05f, 0.21f, 0.33f, 0f, 0.14f)
         pen.shade = false
         for (k in 0..1) {
             pen.push(); pen.shift(0f, if (k == 0) -w * 0.035f else 0f, k * 1.5f)
-            if (k == 0) pen.color(Paint.SNOW.r * 0.36f, Paint.SNOW.g * 0.42f, Paint.SNOW.b * 0.48f) else pen.paint(Paint.STONE, 0.5f)
+            if (k == 0) { if (near) pen.color(0.30f, 0.38f, 0.46f) else pen.color(0.44f, 0.50f, 0.56f) } else if (near) pen.color(0.030f, 0.048f, 0.075f) else pen.color(0.170f, 0.225f, 0.280f)
             for (i in 0..2) pen.disc(at[i * 3] * w, at[i * 3 + 1] * w, i * 0.3f, at[i * 3 + 2] * w, at[i * 3 + 2] * w * 0.72f, 12)
             pen.quad(-0.47f * w, -0.10f * w, 0.9f, 0.47f * w, -0.10f * w, 0.9f, 0.40f * w, 0.03f * w, 0.9f, -0.40f * w, 0.03f * w, 0.9f, 0f, 0f, 1f)
             pen.pop()

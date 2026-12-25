@@ -21,6 +21,6 @@ internal object Lighter {
 
     private fun keep(f: Flesh, which: (Int) -> Boolean): Flesh {
         val k = (0 until f.faces).filter(which)
-        return Flesh(f.bone, f.name, f.pts, IntArray(k.size * 4) { f.idx[k[it / 4] * 4 + it % 4] }, FloatArray(k.size * 4) { f.plane[k[it / 4] * 4 + it % 4] }, FloatArray(k.size * 3) { f.rgb[k[it / 3] * 3 + it % 3] }, BooleanArray(k.size) { f.shines[k[it]] }, f.least)
+        return Flesh(f.bone, f.name, f.pts, IntArray(k.size * 4) { f.idx[k[it / 4] * 4 + it % 4] }, FloatArray(k.size * 4) { f.plane[k[it / 4] * 4 + it % 4] }, FloatArray(k.size * 3) { f.rgb[k[it / 3] * 3 + it % 3] }, BooleanArray(k.size) { f.shines[k[it]] }, f.least, f.skin)
     }
 }

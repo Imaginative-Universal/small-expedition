@@ -5,6 +5,7 @@ import com.jamesashley.expedition.kit.platform.PinchReader
 import com.jamesashley.expedition.kit.platform.TipLesson
 import com.jamesashley.expedition.kit.platform.TipPinch
 import com.pico.spatial.core.math.Vector3
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,6 +70,12 @@ class TipPinchTest {
             val r = PinchReader(TipLesson(learned)); r.at(75f, 0.5f, false)
             assertFalse("taught $learned, sinks to $mm mm at nothing", r.at(mm.toFloat(), 20f, false)!!.closed)
         }
+    }
+
+    /** Person 101 of the first rope, 2026-12-24: 43 mm at rest beside a ledge, noise down to 35, and the hand had "learned" to pinch there. */
+    @Test fun test_lesson_noise_in_a_resting_hand_beside_a_thing_is_none() {
+        fun dip(rest: Float, low: Float) = TipLesson().also { l -> repeat(144) { l.see(dt, rest, rest + 0.007f, true, false, false) }; repeat(12) { l.see(dt, low, rest + 0.007f, true, false, false) }; repeat(4) { l.see(dt, low + 0.014f, rest + 0.007f, true, false, false) } }.lessons
+        assertEquals("8 mm nearer than at rest", 0, dip(0.043f, 0.035f)); assertEquals("a pinch the tracker shows at 35 mm", 1, dip(0.060f, 0.035f))
     }
 
     @Test fun test_lesson_a_fist_learns_nothing_from_the_other_hands_pinch() {

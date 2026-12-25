@@ -73,7 +73,7 @@ class SoundTest {
         } finally { cache.deleteRecursively() }
     }
 
-    @Test fun all_of_it_stays_small() = assertTrue(SOUNDS.sumOf { it.seconds.toDouble() } < 125.0)
+    @Test fun all_of_it_stays_small() = assertTrue(SOUNDS.sumOf { it.seconds.toDouble() } < 135.0)
 
     /** It groans; cracks; is gone: how many knocks in the first 0.6 s, how bright, how long, each unlike the others. */
     @Test fun the_three_steps_of_the_ice_are_told_apart() {

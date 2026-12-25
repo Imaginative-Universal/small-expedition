@@ -9,7 +9,7 @@ import kotlin.math.pow
 enum class Paint(val srgb: Int) {
     RED(0xD62B1F), BLUE(0x1F6FC0), YELLOW(0xFFC914), PLUM(0x8A4FB0), PINE(0x1E9E5A), ROSE(0xF0629A),
     ROPE(0xFF7A00), STONE(0x5E7487), SNOW(0xF8FAFB), CANVAS(0xF0E2BF), BRASS(0xB58A2C), INK(0x152F4A),
-    ICE(0x9ED9E8), FELT(0x8C9296), WOOD(0x9A5B34);
+    ICE(0x9ED9E8), FELT(0x8C9296), WOOD(0x9A5B34), HOB(0x22DCDC);
 
     val r = linear(srgb shr 16 and 255)
     val g = linear(srgb shr 8 and 255)
@@ -20,7 +20,7 @@ enum class Paint(val srgb: Int) {
         /** Parkas by climber id: Ada, Bram, Cora, Dot, Evan, Fitz. */
         val parkas = arrayOf(RED, BLUE, YELLOW, PLUM, PINE, ROSE)
         /** The seventh's, id 6. */
-        val hob = FELT
+        val hob = HOB
     }
 }
 

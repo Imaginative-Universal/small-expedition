@@ -36,8 +36,8 @@ class MeetingTest {
 
     @Test fun step_onlyOneThere_sheHoldsHim() { val c = Cast(Kit.rigs); c.play(found(0..0), 0f, 2.2f); assertEquals(Deed.Hug, c.figures[0].deed) }
 
-    @Test fun step_rulesWaitForTheLast_hobLooksDownUntilThen() {
-        val c = Cast(Kit.rigs); val r = found(); c.play(r, 9f, 2f); assertEquals(0f, c.meetT, 0f); assertEquals(Face.Worry, c.figures[6].face); c.play(r, 0f, 1.2f); assertFalse(c.figures[6].face == Face.Worry)
+    @Test fun step_rulesWaitForTheLast_hobCallsUntilThen() {
+        val c = Cast(Kit.rigs); val r = found(); c.play(r, 9f, 2f); assertEquals(0f, c.meetT, 0f); assertEquals(Face.Joy, c.figures[6].face); val m = FloatArray(3); c.figures[6].mitten(true, m, 0); assertTrue("arms up", m[1] > 0.035f); c.play(r, 0f, 0.8f); assertEquals(Face.Open, c.figures[6].face)
     }
 
     @Test fun step_wholeMoment_nobodyJumpsNorStandsInAnother() {

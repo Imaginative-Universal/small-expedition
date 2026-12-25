@@ -71,6 +71,8 @@ class Toys(private val paints: Paints) {
         fun done(bright: Boolean = false, least: Float = 0f) = Flesh(0, name, pts.toFloatArray(), idx.toIntArray(), plane.toFloatArray(), rgb.toFloatArray(), BooleanArray(idx.size / 4) { bright }, least)
     }
 
+    /** Hob's things have his colour. */
+    private val hob = paints.hob
     /** Of radius 1. */
     val ball = Shape("ball").ball(SNOW).done()
     /** The lamp on a hood, of radius 1. */
@@ -100,14 +102,21 @@ class Toys(private val paints: Paints) {
     val star = Shape("star").flat(YELLOW, floatArrayOf(0f, -5.2f, 1.9f, 0f, 0f, 5.2f, -1.9f, 0f)).flat(YELLOW, floatArrayOf(-5.2f, 0f, 0f, -1.9f, 5.2f, 0f, 0f, 1.9f)).done(true)
     /** A piece of rope as thick as the real ones, one long, upward ([Offer]); and its bound end. */
     val strand = Shape("strand").box(ROPE, -1.8f, 0f, -1.8f, 1.8f, 0.7f, 1.8f).box(WOOD, -1.6f, 0.7f, -1.6f, 1.6f, 1f, 1.6f).done()
+    /** The same of Hob's own rope ([Cord]). */
+    val his = Shape("his").box(hob, -1.8f, 0f, -1.8f, 1.8f, 0.7f, 1.8f).box(SNOW, -1.6f, 0.7f, -1.6f, 1.6f, 1f, 1.6f).done()
     val whip = Shape("whip").box(ROPE, -2.0f, 0f, -2.0f, 2.0f, 0.45f, 2.0f).box(INK, -2.4f, 0.45f, -2.4f, 2.4f, 0.85f, 2.4f).box(YELLOW, -2.0f, 0.85f, -2.0f, 2.0f, 1.3f, 2.0f).done()
     /** The spout goes to +x. */
-    val kettle = Shape("kettle").drum(BRASS, -2.6f, 3.9f, 1.6f, 3.1f).drum(INK, 1.6f, 1.4f, 2.8f, 1.0f).box(BRASS, 3.2f, -0.6f, -0.8f, 6.6f, 1.2f, 0.8f).box(INK, -3.2f, 4.2f, -0.7f, 3.2f, 5.6f, 0.7f).box(INK, -3.4f, 1.2f, -0.7f, -2.0f, 5.6f, 0.7f).box(INK, 2.0f, 1.2f, -0.7f, 3.4f, 5.6f, 0.7f).done()
+    val kettle = Shape("kettle").drum(BRASS, -2.6f, 3.9f, 1.6f, 3.1f).drum(hob, 1.6f, 2.0f, 3.2f, 1.2f).box(BRASS, 3.2f, -0.6f, -0.8f, 6.6f, 1.2f, 0.8f).box(INK, -3.2f, 4.2f, -0.7f, 3.2f, 5.6f, 0.7f).box(INK, -3.4f, 1.2f, -0.7f, -2.0f, 5.6f, 0.7f).box(INK, 2.0f, 1.2f, -0.7f, 3.4f, 5.6f, 0.7f).done()
     /** Hob's, with its handle to +x; empty. */
-    val mug = Shape("mug").drum(RED, -2.6f, 2.3f, 2.6f, 2.5f, INK).box(RED, 2.0f, 1.0f, -0.5f, 4.4f, 1.9f, 0.5f).box(RED, 3.5f, -1.2f, -0.5f, 4.4f, 1.0f, 0.5f).box(RED, 2.0f, -2.0f, -0.5f, 4.4f, -1.2f, 0.5f).done()
-    /** The front half of his ski, upright, broken off below: broad, for it is shown across the room. */
-    val half = Shape("half").slab(WOOD, 3.4f, 0f, 3.4f, 13.0f, 0f, 0f).slab(SNOW, 3.7f, 4.0f, 3.7f, 8.4f, 0f, 0f, 1.1f).slab(RED, 3.4f, 13.0f, 3.2f, 17.0f, 0f, 0.8f).slab(RED, 3.2f, 17.0f, 0.9f, 22.5f, 0.8f, 3.6f).slab(SNOW, 4.3f, 12.4f, 4.1f, 17.3f, -0.5f, 0.3f, 0.8f).slab(SNOW, 4.1f, 17.3f, 1.3f, 23.6f, 0.3f, 3.1f, 0.8f)
-        .slab(CANVAS, 0.8f, 0f, 0.1f, -4.6f, 0f, 0f, 0.7f, -2.5f).slab(CANVAS, 0.8f, 0f, 0.1f, -2.4f, 0f, 0f, 0.7f, 0f).slab(CANVAS, 0.8f, 0f, 0.1f, -5.4f, 0f, 0f, 0.7f, 2.4f).done(least = 0.8f)
+    val mug = Shape("mug").drum(hob, -2.6f, 2.3f, 2.6f, 2.5f, INK).box(hob, 2.0f, 1.0f, -0.5f, 4.4f, 1.9f, 0.5f).box(hob, 3.5f, -1.2f, -0.5f, 4.4f, 1.0f, 0.5f).box(hob, 2.0f, -2.0f, -0.5f, 4.4f, -1.2f, 0.5f).done()
+    /** The front of his ski, along y, its top side to +z, round the binding: plain wood, a toe strap that stands up, a long tip that curls, one band of his colour; and at the other end what is left where it snapped. */
+    val half = Shape("half").slab(WOOD, 3.2f, -15f, 3.2f, 15f, 0f, 0f, 0.8f).slab(WOOD, 3.2f, 15f, 3.2f, 20f, 0f, 2.6f, 0.8f).slab(WOOD, 3.2f, 20f, 3.0f, 23.5f, 2.6f, 7.4f, 0.8f).slab(WOOD, 3.0f, 23.5f, 2.2f, 24.6f, 7.4f, 12.4f, 0.8f).slab(WOOD, 2.2f, 24.6f, 1.3f, 24.0f, 12.4f, 14.6f, 0.8f).slab(hob, 3.5f, 8.5f, 3.5f, 12.0f, 0f, 0f, 1.1f)
+        .slab(CANVAS, 1.1f, -15f, 0.1f, -21.0f, 0f, 0.4f, 0.7f, -2.4f).slab(CANVAS, 0.9f, -15f, 0.1f, -17.6f, 0f, 0f, 0.7f, -0.2f).slab(CANVAS, 1.1f, -15f, 0.1f, -23.0f, 0f, 0.9f, 0.7f, 2.2f)
+        .box(BRASS, -2.6f, -5.0f, 0.6f, 2.6f, 3.0f, 1.3f).box(INK, -4.0f, -0.6f, 0.4f, -3.0f, 1.8f, 3.4f).box(INK, 3.0f, -0.6f, 0.4f, 4.0f, 1.8f, 3.4f).box(INK, -4.0f, -0.6f, 2.6f, 4.0f, 1.8f, 3.6f).done(least = 0.8f)
+    /** Two open mittens, palm to +z, the fingers down, the thumb out to the side: the guide hand's little brothers. */
+    val palmR = open(-1f); val palmL = open(1f)
+    private fun open(s: Float): Flesh { fun f(vararg v: Float): FloatArray { if (s > 0f) return v; val n = v.size / 2; return FloatArray(v.size) { val k = n - 1 - it / 2; if (it % 2 == 0) -v[k * 2] else v[k * 2 + 1] } }
+        return Shape(if (s > 0f) "palmL" else "palmR").flat(SNOW, f(1.6f, 0.4f, 1.9f, -2.6f, 5.6f, -7.0f, 7.4f, -5.6f), 0.7f).flat(SNOW, f(-2.6f, 1.6f, -3.2f, -3.0f, -3.0f, -8.0f, -1.5f, -10.4f, 1.3f, -10.4f, 2.9f, -8.0f, 3.2f, -3.0f, 2.6f, 1.6f), 0.7f).flat(STONE, f(-3.0f, 4.0f, -3.0f, 1.6f, 3.0f, 1.6f, 3.0f, 4.0f), 0.7f).done(true) }
     val cup = Shape("cup").drum(RED, -2.0f, 1.7f, 2.0f, 2.5f, WOOD).done()
     /** One millimetre long, downward. */
     val tea = Shape("tea").box(WOOD, -0.6f, -1f, -0.6f, 0.6f, 0f, 0.6f).done()
@@ -129,7 +138,7 @@ class Toys(private val paints: Paints) {
     val wax = Shape("wax").box(YELLOW, -2f, -1.4f, -1f, 2f, 1.4f, 1f).done()
 
     /** Hob's first mitten, upright on its cuff; the one that is found later is the view's. */
-    val mitten = Shape("mitten").drum(SNOW, -1.6f, 3.0f, 0.9f, 3.3f).drum(RED, 0.9f, 2.5f, 4.0f, 3.4f).drum(RED, 4.0f, 3.4f, 7.2f, 3.0f).drum(RED, 7.2f, 3.0f, 8.8f, 1.5f).thin(0.66f).box(RED, 2.4f, 2.0f, -1.2f, 4.6f, 5.6f, 1.2f).done()
+    val mitten = Shape("mitten").drum(SNOW, -1.6f, 3.0f, 0.9f, 3.3f).drum(hob, 0.9f, 2.5f, 4.0f, 3.4f).drum(hob, 4.0f, 3.4f, 7.2f, 3.0f).drum(hob, 7.2f, 3.0f, 8.8f, 1.5f).thin(0.66f).box(hob, 2.4f, 2.0f, -1.2f, 4.6f, 5.6f, 1.2f).done()
 
     private companion object { // view/Paint.kt's order
         const val RED = 0; const val BLUE = 1; const val YELLOW = 2; const val PINE = 4; const val ROPE = 6; const val STONE = 7; const val SNOW = 8; const val CANVAS = 9; const val BRASS = 10; const val INK = 11; const val ICE = 12; const val WOOD = 14

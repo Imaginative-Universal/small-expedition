@@ -32,9 +32,9 @@ object Gallery {
     /** As levels/Pages.kt has them: the longest lines the cards must hold. */
     private val diaries = listOf(
         "Hob left before breakfast. He dropped a mitten. We follow.", "His campfire is cold. He never even finished his tea.",
-        "His other mitten. His hands will be freezing. Best hurry.", "His rope, cut. Something has gone wrong. Nobody said so.",
+        "His other mitten. His hands will be freezing. We should hurry.", "His rope, cut. Something is wrong. Nobody said it out loud.",
         "His lantern, still lit. He is out there in the dark.", "Half of Hob's ski. We did not say much.",
-        "Warm fire. Fitz hurt his foot and rode in the basket.", "Found Hob. Very sorry about the ski. Seven for tea.")
+        "Warm fire. Fitz hurt his foot and rode in the basket.", "Found Hob. Very sorry about the ski. Seven cups of tea.")
 
     private fun entries(done: Int) = List(8) { JournalEntry(it + 1, names[it], it < done, diary = diaries[it]) }
 
@@ -63,8 +63,8 @@ object Gallery {
 
     /** What a climb of each expedition might have said of itself ([Tally]); 0: Free Climb. */
     private val SAID = listOf(
-        "Not one wasted rope on mountain 3.", "You caught Dot at dawn.", "Three good catches on the way down.",
-        "Cora rode your hand at dusk.", "Two gusts, nobody slipped on the ridge.", "Evan fell in the dark. Be ready.",
+        "You wasted no rope on mountain 3.", "You caught Dot at dawn.", "Three good catches going down.",
+        "Cora rode your hand at dusk.", "Nobody fell in two gusts on the ridge.", "Evan fell in the dark.",
         "Five ropes tied on the ice.", "You hauled the basket all the way.",
     )
 
@@ -80,6 +80,10 @@ object Gallery {
 
     val cards: List<GalleryCard> = listOf(
         title("title-first", null), title("title-journal", {}),
+        GalleryCard("say-look", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.LOOK) },
+        GalleryCard("say-start", PanelSize.SAY_W, PanelSize.SAY_START_H) { SayCard(Say.places(3), {}) },
+        GalleryCard("say-carry", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.CARRY) },
+        GalleryCard("say-palm", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.PALM) },
         journal("journal-new", 0, 0), journal("journal-three", 3, 0), journal("journal-all", 8, 4),
         journalWithPhotos("journal-photos-three", 3, 0), journalWithPhotos("journal-photos-all", 8, 12),
     ) + (1..7).map { result("result-$it", won(it)) } + listOf(
@@ -91,6 +95,7 @@ object Gallery {
         result("result-storm", ResultCard(8, List(7) { it < 3 }, 0.30f, 210f, lost = Lost.Storm)),
         settings("settings", 4, 3, false), settings("settings-off-left", 0, 5, true),
         GalleryCard("settings-move", PanelSize.SETTINGS_W, PanelSize.SETTINGS_H) { SettingsPanel(3, 3, false, { _, _, _ -> }, {}, {}) },
+        GalleryCard("settings-look", PanelSize.SETTINGS_W, PanelSize.SETTINGS_H) { SettingsPanel(3, 3, false, { _, _, _ -> }, {}, {}, {}) },
     ) + Hint.entries.flatMap { idea -> listOf(hint(idea, false), hint(idea, true)) }
 }
 

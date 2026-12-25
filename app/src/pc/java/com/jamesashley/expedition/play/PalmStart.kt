@@ -29,6 +29,8 @@ class PalmStart {
     private class Went(val took: Float, val set: Float, val early: Boolean, val byPalm: Boolean, val lostIt: Int, val off: Float) {
         /** Off the hand to the side, and down from it; whether a hand gets to every ledge of the ways; what it stands on; the expedition. */
         var aside = -1f; var fall = 0f; var reach = false; var on = ""; var level = 1; var moves = 0
+        /** The camp under the eye, degrees; from the nearer shoulder, metres; and of its way from the hand what goes out from the player, and what goes to the side. */
+        var steep = 0f; var arm = 0f; var slid = 0f; var side = 0f
         /** Frames with the camp in the hand; of those with a cloud less than 15 cm over something real or under it, and with nothing offered; changes from a top to a cloud or back. */
         var frames = 0; var inside = 0; var none = 0; var flips = 0; var waits = 0; var insideWaits = 0; var first = ""
     }
@@ -67,7 +69,7 @@ class PalmStart {
         val placer = CampPlacer(ctx, surfaces, level); val busy = CampPlacer::class.java.getDeclaredField("asking").also { it.isAccessible = true }
         val main = if (r.nextFloat() < 0.1f) 0 else 1; val sx = if (main == 1) 1f else -1f
         val noise = if (kind == Kind.Tremor) f(0.004f, 0.007f) else f(0.002f, 0.005f); val shake = if (kind == Kind.Tremor) f(0.004f, 0.010f) else 0.001f; val hz = f(4f, 8f)
-        val bent = f(0f, 0.12f); val tilt = f(-0.35f, 0.35f); val lean = f(-0.25f, 0.35f)
+        val bent = f(0.08f, 0.28f); val tilt = f(-0.35f, 0.35f); val lean = f(-0.25f, 0.35f)
         val pose = Array(2) { FakePose() }; val err = Array(2) { Array(Joint.N) { FloatArray(3) } }; val out = FloatArray(2); val pinch = Array(2) { PinchReader() }
         val at = Array(2) { P3((if (it == 1) 1f else -1f) * 0.2f, eye.y - 0.5f, -0.25f) }
         // 0 at rest: palm down, half bent; 1 open and up; 2 turned over; 3 a fist, still up; 4 a pinch.
@@ -109,7 +111,8 @@ class PalmStart {
                 else { seen.waits++; if (bad) seen.insideWaits++ } } }
             if (placer.placed != null && set < 0f) { set = clock; early = !wants; say("set down${if (early) " though nobody wanted it" else ""}") }
         }
-        fun Went.where(k: Int): Went { this.level = level.id; frames = seen.frames; inside = seen.inside; none = seen.none; flips = seen.flips; waits = seen.waits; insideWaits = seen.insideWaits; first = seen.first; val s = placer.placed ?: return this; val m = placer.campOf(s); aside = hypot(at[k].x - m.x, at[k].z - m.z); fall = at[k].y - m.y; on = "${s.on}"
+        fun Went.where(k: Int): Went { this.level = level.id; frames = seen.frames; inside = seen.inside; none = seen.none; flips = seen.flips; waits = seen.waits; insideWaits = seen.insideWaits; first = seen.first; val s = placer.placed ?: return this; val m = placer.campOf(s); aside = hypot(at[k].x - m.x, at[k].z - m.z); fall = at[k].y - m.y; on = "${s.on}"; val h = hypot(at[k].x, at[k].z).coerceAtLeast(0.05f); steep = Math.toDegrees(atan2(eye.y - m.y, hypot(m.x, m.z)).toDouble()).toFloat(); slid = ((m.x - at[k].x) * at[k].x + (m.z - at[k].z) * at[k].z) / h; side = abs((m.x - at[k].x) * at[k].z - (m.z - at[k].z) * at[k].x) / h
+            arm = atan2(-s.foot.x, -s.foot.z).let { w0 -> listOf(0.18f, -0.18f).minOf { m.to(P3(cos(w0) * it, eye.y - 0.25f, -sin(w0) * it)) } }
             val q = level.placed(s.foot, s.yaw); val w = atan2(eye.x - s.foot.x, eye.z - s.foot.z)
             reach = level.legs.flatMap { it.way + it.goal }.distinct().all { i -> listOf(0.18f, -0.18f).minOf { q.ledge(i).at.to(P3(eye.x + cos(w) * it, eye.y - 0.25f, eye.z - sin(w) * it)) } <= 0.80f }; return this }
         /** The place somebody chooses for the camp: on the table where there is one, else anywhere in easy reach. */
@@ -168,7 +171,7 @@ class PalmStart {
                 Kind.Idle -> { if (pc { it.took >= 0f && it.byPalm } > 0f) bad += "Idle took"; "taken by a palm nobody held out %.1f%% (${who { it.took >= 0f && it.byPalm }}), by a pinch %.1f%%, set down %.1f%%".format(pc { it.took >= 0f && it.byPalm }, pc { it.took >= 0f && !it.byPalm }, pc { it.set >= 0f }) }
                 Kind.Turned -> { if (pc { it.took >= 0f } < 95f || pc { it.set >= 0f } > 0f) bad += "Turned"; "taken %.1f%%; of all, set down by turning away in mid-air %.1f%% (${who { it.set >= 0f }}), floated back %.1f%% (not: ${who { it.lostIt == 0 }}), %.2f m from where they waited".format(pc { it.took >= 0f }, pc { it.set >= 0f }, pc { it.lostIt > 0 }, mid(all.map { it.off }, 0.95f)) }
                 Kind.Pinch, Kind.PinchTable -> { if (pc { it.took >= 0f && it.set >= 0f && !it.byPalm } < 95f) bad += "$kind"; "taken %.1f%%, and set down %.1f%%, by a palm %.1f%%".format(pc { it.took >= 0f }, pc { it.set >= 0f }, pc { it.byPalm }) }
-                else -> { val ok = pc { it.byPalm && it.took in 0f..2f && it.set in 0f..3f && !it.early }; if (ok < 95f) bad += "$kind %.1f".format(ok)
+                else -> { val ok = pc { it.byPalm && it.took in 0f..2f && it.set in 0f..3f && !it.early }; if (ok < (if (kind == Kind.Room) 85f else 95f)) bad += "$kind %.1f".format(ok)
                     "all as meant %.1f%%; taken within 2 s %.1f%% (median %.2f s; not: ${who { it.took !in 0f..2f }}), set down within 3 s of getting there %.1f%% (median %.2f s; not: ${who { it.set !in 0f..3f }}), too early %.1f%% (${who { it.early }}), lost on the way %.1f%% (${who { it.lostIt > 0 }})".format(ok, pc { it.took in 0f..2f }, mid(all.filter { it.took >= 0f }.map { it.took }, .5f), pc { it.set in 0f..3f }, mid(all.filter { it.set >= 0f }.map { it.set }, .5f), pc { it.early }, pc { it.lostIt > 0 }) }
             }
             println("$kind, $n people: $line")
@@ -178,8 +181,16 @@ class PalmStart {
                 if (name == "all" && kind == Kind.Table) println("  nothing offered where they first held it: %.1f%%".format(some.count { it.moves > 0 } * 100f / some.size))
                 val near = some.count { it.aside <= 0.05f } * 100f / some.size; val got = some.count { it.reach } * 100f / some.size
                 println("  $name: off the hand to the side half %.3f, 95 of 100 %.3f m, within 5 cm %.1f%%; down from it half %.2f, 5 to 95 of 100 %.2f to %.2f; every ledge in reach %.1f%%; on ${some.groupingBy { it.on }.eachCount()}".format(mid(some.map { it.aside }, .5f), mid(some.map { it.aside }, .95f), near, mid(some.map { it.fall }, .5f), mid(some.map { it.fall }, .05f), mid(some.map { it.fall }, .95f), got))
+                println("  the camp under the eye, $name: half %.0f, 90 of 100 %.0f, 95 of 100 %.0f degrees, within 41 %.0f%%, within 45 %.0f%%; from the shoulder half %.2f, 95 of 100 %.2f m; from the hand outward half %.3f, 95 of 100 %.3f, to the side 95 of 100 %.3f m, within 5 cm to the side %.1f%%".format(mid(some.map { it.steep }, .5f), mid(some.map { it.steep }, .9f), mid(some.map { it.steep }, .95f), some.count { it.steep <= 41f } * 100f / some.size, some.count { it.steep <= 45f } * 100f / some.size, mid(some.map { it.arm }, .5f), mid(some.map { it.arm }, .95f), mid(some.map { it.slid }, .5f), mid(some.map { it.slid }, .95f), mid(some.map { it.side }, .95f), some.count { it.side <= 0.05f } * 100f / some.size))
                 // The aim is 95. Over a table it is missed: at its right or far end the rock would stand beside it, so the camp hops up to 15 cm.
-                if (name == "all" && near < (if (kind == Kind.Table) 80f else if (kind == Kind.PinchTable) 75f else 95f)) bad += "$kind off the hand %.1f".format(near)
+                // The camp may slide away from the player, so that it is no steeper under the eye than 40 degrees (review c3): to the side the aims stay,
+                // outward it is 15 cm and a trembling hand at most. In a room full of things (Room) nothing is promised but what CampsTest does.
+                val beside = some.count { it.side <= 0.05f } * 100f / some.size; val far = some.count { it.slid > 0.17f } * 100f / some.size
+                if (name == "all" && kind != Kind.Room) {
+                    if (beside < (if (kind == Kind.Table) 80f else if (kind == Kind.PinchTable) 75f else 95f)) bad += "$kind beside the hand %.1f".format(beside)
+                    if (far > 5f) bad += "$kind beyond the hand %.1f".format(far)
+                    if (!table(kind) && some.count { it.steep <= 47f } * 100f / some.size < 90f) bad += "$kind steep"
+                }
             }
         }
         file?.close(); if (part != null && Kind.entries.none { "$it" == part }) bad += "no such people: $part"

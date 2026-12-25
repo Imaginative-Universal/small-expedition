@@ -55,7 +55,22 @@ class CampsTest {
 
     /** Where the tent stands for what is offered at [p]; the mark of a mountain nobody has named unless [a] says. */
     private fun camp(p: Camps.Pick?, a: Camps.Asks = Camps.Asks()) = Camps.mark(a, p!!.stand)
-    private fun aside(m: P3, p: P3) = hypot(m.x - p.x, m.z - p.z)
+    /** How far the camp at [m] is from the hand at [p], but for what it may slide straight away from the player, who is at the origin (test_the_camp_slides...). */
+    private fun aside(m: P3, p: P3): Float { val d = hypot(p.x, p.z).coerceAtLeast(0.05f); val out = ((m.x - p.x) * p.x + (m.z - p.z) * p.z) / d; val side = ((m.x - p.x) * p.z - (m.z - p.z) * p.x) / d
+        return hypot(side, if (out < 0f) out else max(0f, out - Camps.SLIDES)) }
+
+    /** No camp at the lowest edge of the view (review c3): 40 degrees under the eye, or as near to it as an arm allows, and out of the hand by 15 cm at most. */
+    @Test fun test_the_camp_slides_out_from_under_the_chin() {
+        val bed = P3(0f, 1.45f, 0f); fun steep(eye: P3, m: P3) = Math.toDegrees(kotlin.math.atan2(eye.y - m.y, hypot(m.x, m.z)).toDouble())
+        val g = ground(bed, room { box(0f, 0f, -1.3f, 0.9f, 0.86f, 1.0f) }); val a = Camps.Asks(Levels.of(1))
+        for (x in floatArrayOf(-0.16f, -0.05f, 0.05f)) for (d in floatArrayOf(0.42f, 0.48f, 0.54f, 0.60f)) {
+            val hand = P3(x, 0.95f, -d); val p = Camps.near(g, bed, hand, true, null, a)!!; val m = camp(p, a); val was = steep(bed, P3(hand.x, m.y, hand.z)); val now = steep(bed, m); val out = hypot(m.x, m.z) - hypot(hand.x, hand.z)
+            println("bed, hand $x $d: %.0f degrees where the hand is, %.0f now, %.2f m out".format(was, now, out))
+            assertEquals(Base.Top, p.stand.on); assertTrue("$p: $now degrees", now < 48.0 && now < was + 0.5); assertTrue("$p: $out m out", out in -0.05f..0.17f)
+        }
+        // A hand that is far enough out already chooses the very place.
+        val hand = P3(-0.1f, 0.62f, -0.62f); val m = camp(Camps.near(ground(seated, room()), seated, hand, true)!!); assertEquals(0f, hypot(m.x - hand.x, m.z - hand.z), 0.031f)
+    }
 
     @Test fun test_suggest_seated_at_a_table_stands_on_it() {
         val g = ground(seated, room { box(0f, 0f, -0.75f, 0.6f, 0.72f, 0.35f) })

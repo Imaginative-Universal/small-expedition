@@ -171,9 +171,8 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
         when (scene) {
             // On his shoulders, the mitten as high as it goes; the others leap for it.
             1 -> { val l = pick(cora); val b = pick(bram); arc(if (b < 0) count else count - 1); if (b >= 0) { at(b, mid, Deed.Base, 1, 0f); on(l, b, 1, Deed.Show, 0) } else at(l, mid, Deed.Show, 0, 0f); key(0.30f, l, ABOVE); key(4.05f, l, DOWN); rest(1 shl mid, Deed.Leap, 0.15f); if (b >= 0) homes(); return l }
-            // Large and cold in the middle, his mug held high behind it; a few on this side, a few on that.
-            2 -> { val l = pick(dot); raiser = pick(fitz); val order = (0 until N).filter { free[it] }.sortedBy { across(fromU[it], fromV[it]) }; seen(raiser, findA, findD - 26f, Deed.Mug, 0, 0f); val left = if (findA > (lo + hi) / 2f) order.size / 2 else (order.size + 1) / 2; seen(l, findA + (if (findA > (lo + hi) / 2f) -27f else 27f), findD - 6f, Deed.Touch, 0, 0.75f, 1.2f); val own = if (findA > (lo + hi) / 2f) -1f else 1f
-                for ((k, i) in order.withIndex()) { free[i] = false; val s = if (k < left) -1f else 1f; val q = if (k < left) k else order.size - 1 - k; val w = if (s == own) 14f else 0f; seen(i, findA + s * (w + TWOS[(q % 3) * 2]), findD + TWOS[(q % 3) * 2 + 1], Deed.Round, 1 + q, 0.40f) }; settle(24f); homes(); return l }
+            // His mug held high over the cold fire, in the middle; Dot, beside him, tries the ashes; the others on either side.
+            2 -> { raiser = pick(fitz); val l = pick(dot); arc(count, 0, 25f); at(raiser, mid, Deed.Mug, 0, 0f); val k = if (mid > (count - 1) / 2) mid - 1 else mid + 1; if (count > 1) at(l, k.coerceIn(0, count - 1), Deed.Touch, 0, 0.75f, 1.2f); rest((1 shl mid) or (1 shl k), Deed.Round, 0.25f); settle(24f); homes(); return if (l >= 0) l else raiser }
             // Two towers, and on top the two mittens come together.
             3 -> { if (count < 4) { arc(count, 1); val l = at(pick(cora), mid, Deed.Pair, 1, 1f, 0.8f); key(0.35f, l, RIGHT); key(3.85f, l, DOWN); rest(1 shl mid, Deed.Clap, 0.22f); return l }
                 val l = pick(cora); val o = pick(ada); val b = pick(fitz); val g = pick(bram); val s = if (across(fromU[b], fromV[b]) >= across(fromU[g], fromV[g])) 1f else -1f; val m = (lo + hi) / 2f; val d = findD - 22f; seen(b, m + s * GATE, d, Deed.Base, 1, 0f); seen(g, m - s * GATE, d, Deed.Base, 2, 0f)
@@ -186,14 +185,12 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
             5 -> { if (count < 4) { arc(count); val l = at(pick(bram), mid, Deed.Heave, 0, 1f, 0.75f); key(0.2f, l, ABOVE); key(4.05f, l, DOWN); rest(1 shl mid, Deed.Lookout, 0.5f); return l }
                 val l = pick(dot); val b = pick(bram); val m = pick(ada); arc(count - 2); at(b, mid, Deed.Base, 1, 0f); on(m, b, 1, Deed.Mid, 3); on(l, b, 2, Deed.Show, 0); key(0.40f, l, ABOVE); key(4.05f, l, DOWN); rest(1 shl mid, Deed.Lookout, 0.35f)
                 for (i in 0 until N) if (deed[i] == Deed.Lookout) { aimU[i] = toU[i] * 3f + 60f * tu; aimV[i] = toV[i] * 3f + 60f * tv }; homes(); return l }
-            // The half of it, upright like a flag, and all the others close about her.
-            6 -> { val l = pick(ada); raiser = l; val m = findA.coerceIn(min(lo + 34f, 0f), max(hi - 34f, 0f)); seen(l, m, findD - 17f, Deed.Bow, 0, 0f); val order = (0 until N).filter { free[it] }.sortedBy { across(fromU[it], fromV[it]) }
-                for ((k, i) in order.withIndex()) { free[i] = false; val q = if (order.size > 1) k * 4f / (order.size - 1) - 2f else 1f; seen(i, m + 16f * q, findD - 40f + 2.5f * q * q, Deed.Bow, 1 + k, 0.25f) }; settle(17f); homes(); return l }
-            // Down round it, soles to the fire.
-            7 -> { val order = (0 until N).filter { free[it] && it != bram }.sortedBy { across(fromU[it], fromV[it]) }; val l = pick(bram); raiser = l; val n = order.size + 1; val h = order.size / 2; val mid0 = findA.coerceIn(min(lo + 42f, 0f), max(hi - 42f, 0f))
-                for (k in 0 until n) { val i = if (k == h) l else order[if (k < h) k else k - 1]; free[i] = false; val w = if (n > 1) (k / (n - 1f) - 0.5f) * 2.7f else 0f; seen(i, mid0 + 47f * sin(w), findD + 2f - 38f * cos(w), if (k == h) Deed.Kettle else Deed.Hearth, if (k < h) h - k else k - h, if (k == h) 0f else 0.22f) }; settle(25f); homes(); return l }
+            // The half of it, upright like a flag, over the middle of the row; all of them side by side, hoods down, no face behind another.
+            6 -> { val l = pick(ada); raiser = l; arc(count, (count - 1) / 2); at(l, mid, Deed.Bow, 0, 0f); rest(1 shl mid, Deed.Bow, 0.12f); settle(17f); homes(); return l }
+            // Down in a half round behind it, soles to the fire, and Bram in the middle with the kettle.
+            7 -> { val l = pick(bram); raiser = l; arc(count, 0, 27f); at(l, mid, Deed.Kettle, 0, 0f); rest(1 shl mid, Deed.Hearth, 0.18f); settle(25f); homes(); return l }
             8 -> { fun on(i: Int, x: Float, z: Float, n: Int, look: Float) = part(i, x * big, z * big, Deed.Seven, n, look, 2.2f, 0f, 11f * big)
-                val l = on(pick(hob), 0f, 11f, 0, 0f); on(pick(cora), 15f, 10f, 1, 0.5f); on(pick(dot), -14f, 10f, 2, 0.5f); on(pick(ada), -28f, -11f, 3, 0.4f); on(pick(bram), -6f, -15f, 4, 0f); on(pick(evan), 18f, -14f, 5, 0f); on(pick(fitz), 5f, -36f, 6, 0f); return l }
+                val l = on(pick(hob), 0f, 11f, 0, 0f); on(pick(cora), 17f, 9f, 1, 0.2f); on(pick(dot), -16f, 9f, 2, 0.2f); on(pick(ada), -28f, -11f, 3, 0.4f); on(pick(bram), -6f, -15f, 4, 0f); on(pick(evan), 18f, -14f, 5, 0f); on(pick(fitz), 5f, -36f, 6, 0f); return l }
             TOSS -> { // she lies across the view, so that a face is seen and not two boots
                 val d0 = 11f; val cu = d0 * tu; val cv = d0 * tv; val l = part(pick(dot), cu, cv, Deed.Tossed, 0, 1f, 3.0f, cu + 300f * tv, cv - 300f * tu); lead0 = l
                 fun by(i: Int, a: Float, d: Float, n: Int) { if (i < 0) return; seen(i, a * big, d0 + d * big, Deed.Toss, n, 0.7f, 3.65f); aimU[i] = cu; aimV[i] = cv }
@@ -260,7 +257,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
     }
     private fun raised(all: List<Figure>) {
         if (raiser < 0) return; val f = all[raiser]; f.mitten(false, hand, 0); f.mitten(true, hand, 3)
-        val x = (hand[0] + hand[3]) / 2; val y = (hand[1] + hand[4]) / 2 + (if (scene == 6) 0.024f else 0.013f) * f.big; val z = (hand[2] + hand[5]) / 2; val p = sight; if (p == null || abs(p.x - x) + abs(p.y - y) + abs(p.z - z) > 0.003f) sight = P3(x, y, z)
+        val x = (hand[0] + hand[3]) / 2; val y = (hand[1] + hand[4]) / 2 + (if (scene == 6) 0.003f else 0.013f) * f.big; val z = (hand[2] + hand[5]) / 2; val p = sight; if (p == null || abs(p.x - x) + abs(p.y - y) + abs(p.z - z) > 0.003f) sight = P3(x, y, z)
     }
     private fun look() { val p = sight; if (p == null || abs(p.x - held.x) + abs(p.y - held.y) + abs(p.z - held.z) > 0.003f) sight = P3(held.x, held.y + 0.004f, held.z) }
     private fun where(n: Int, all: List<Figure>, o: FloatArray) {
@@ -301,7 +298,7 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
         private val TIP = floatArrayOf(0f, 1.15f, 0.25f, 1.15f, 0.5f, 0f, 0f, 0.25f, 0f); private val LARGE = floatArrayOf(1f, 2.0f, 1.5f, 1.6f, 1.6f, 1.25f, 1f, 1.5f, 1f)
         private const val RIGHT = 0; private const val BOTH = 1; private const val ABOVE = 2; private const val DOWN = 3; private const val LEFT = 4
         /** Scene 2: at each side of the cold fire, across from it and nearer, mm. Scene 3: how far each tower is from the middle. */
-        private val TWOS = floatArrayOf(46f, -4f, 32f, -26f, 56f, -28f); private const val GATE = 19f
+        private const val GATE = 19f
 
         /** The scene for expedition [id]; a free climb, 0, gets one of three, by the mountain's seed and by when it was won, so not the same each time. */
         fun sceneOf(id: Int, seed: Int, seconds: Float, count: Int) = if (id in 1..8) id else if (count < 5) HURRAH else RING + (seed * 31 + (seconds * 10f).toInt()).mod(3)

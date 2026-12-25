@@ -31,7 +31,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     val busy get() = aboard.isNotEmpty() || touch != null && boarders(touch!!) || woodWay < 1f && woodTo != null
     private var quiet = 0f; private var riders = 0
     /** Where the hand is if somebody has stood on it for `palmHint` and neither it nor they have moved on. */
-    val stuck: P3? get() = if (quiet >= tu.palmHint && aboard.isNotEmpty() && !trek.farewell) at else null
+    val stuck: P3? get() = if (quiet >= (tu.palmHint - trek.fails * tu.trekFail).coerceAtLeast(SOON) && aboard.isNotEmpty() && !trek.farewell) at else null
     private fun rests(dt: Float) {
         val moves = if (who == WOOD) woodWay < 1f || next != null else who < 0 || open[who].speed > MOVES
         quiet = if (aboard.isEmpty() || aboard.size != riders || moves) 0f else quiet + dt; riders = aboard.size
@@ -84,6 +84,7 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
             if (open[who].at == null) { if (trek.breath <= 0f) lost += dt; gap = true; if (lost > tu.lossGrace) { if (w.phase == Phase.Done) underneath() else { setBack(); who = -1 } } else return }
         }
         lost = 0f
+        if (who == WOOD && aboard.isNotEmpty()) relieve(dt)
         if (aboard.isEmpty()) {
             who = -1; var least = REACH
             for (k in 0..1) { val p = open[k].at ?: continue; for (l in w.ledges) { val d = l.at.to(p); if (d < least) { least = d; who = k } } }
@@ -97,6 +98,13 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
             val flat = ((o.flat - tu.palmTilt) / (tu.palmFlat - tu.palmTilt)).coerceIn(0f, 1f); val calm = ((tu.palmFast - o.speed) / (tu.palmFast - tu.palmCalm)).coerceIn(0f, 1f)
             steady += (flat * calm - steady) * (1 - exp(-dt / SMOOTH))
         }
+    }
+    private var relief = 0f
+    /** An open palm held to the carved hand takes them over from it: they glide onto it. */
+    private fun relieve(dt: Float) {
+        val k = if (woodWay < 1f || w.phase == Phase.Done) -1 else (0..1).firstOrNull { val o = open[it]; o.at.let { p -> p != null && (p.to(at) <= tu.palmTouch || woodTo.let { l -> l != null && l.at.to(p) <= tu.palmTouch }) } && o.flat >= tu.palmFlat && o.speed <= tu.palmCalm / 2 } ?: -1
+        relief = if (k < 0) 0f else relief + dt; if (relief < tu.palmDwell) return
+        relief = 0f; who = k; gap = true; steady = 1f; wood = null; woodTo = null; next = null; asked = null
     }
     /** Slow enough to step on or off. */
     private fun still() = if (who == WOOD) woodWay >= 1f else open[who].speed <= tu.palmCalm / 2
@@ -160,6 +168,8 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
     }
     /** The end, and the hand that held them has gone: the carved one is there in its place, so that nobody falls out of the last scene. */
     private fun underneath() { who = WOOD; wood = at; woodTo = w.goal; woodWay = 1f; next = null }
+    /** An open hand of the player's own comes near [p]. */
+    fun near(p: P3): Boolean { for (o in open) if (o.at.let { it != null && it.to(p) <= tu.palmNear }) return true; return false }
     /** An open hand of the player's own is to be seen. */
     val offered get() = open[0].at != null || open[1].at != null
     private fun toward(l: Ledge) = P3(trek.eye.x - l.at.x, 0f, trek.eye.z - l.at.z).unit()
@@ -184,6 +194,6 @@ internal class Carry(private val trek: Trek, val on: Boolean) {
         /** Metres: how near the mountain a hand counts; beyond the touch before a ledge is left; between two on the palm; a catch. */
         const val REACH = 0.30f; const val LEAVE = 0.03f; const val SEAT = 0.026f; const val CATCH = 0.10f
         /** Steady enough to walk on; how far the carved hand swings out, of its way. */
-        const val STAND = 0.5f; /** Faster than this a hand is on its way, metres a second. */ const val MOVES = 0.05f; const val BULGE = 0.18f
+        const val STAND = 0.5f; /** Least seconds until the ghost palm shows where a hand that rests is to go. */ const val SOON = 1f; /** Faster than this a hand is on its way, metres a second. */ const val MOVES = 0.05f; const val BULGE = 0.18f
     }
 }

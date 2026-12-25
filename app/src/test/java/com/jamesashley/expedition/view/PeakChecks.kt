@@ -5,8 +5,11 @@ import com.jamesashley.expedition.figure.Paints
 import com.jamesashley.expedition.figure.Rig
 import com.jamesashley.expedition.figure.Sxm
 import com.jamesashley.expedition.kit.scene.Pen
+import com.jamesashley.expedition.sim.Cue
+import com.jamesashley.expedition.sim.CueKind
 import com.jamesashley.expedition.sim.Ground
 import com.jamesashley.expedition.sim.Level
+import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Sky
 import com.jamesashley.expedition.sim.rope
 import com.jamesashley.expedition.terrain.Massif
@@ -37,7 +40,29 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
     }
 
     /** The colours of the eight are their own, but as light as the terrain says: all contrast stays. */
-    @Test fun glove_whileTheyPlayOnTheHand_waitsUntilHelpIsDue() {
+    /** The open palm is shown as an open palm, the pull as a pull; a pinch only where a pinch is wanted. */
+    @Test fun guide_everyCue_showsItsOwnGesture() {
+        val a = P3(0f, 1f, 0f); val b = P3(.2f, 1.1f, 0f); fun g(flat: Boolean, to: P3 = b) = Cue(CueKind.GhostHand, a, to, flat)
+        assertEquals(Act.Carry, Signs.act(g(true), false, true)); assertEquals(Act.Bring, Signs.act(g(true), true, true)); assertEquals(Act.Fetch, Signs.act(g(true), false, false))
+        assertEquals(Act.Tie, Signs.act(g(false), false, true)); assertEquals(Act.Pull, Signs.act(g(false, a + P3(0f, -.05f, 0f)), false, false)); assertEquals(Act.Hold, Signs.act(Cue(CueKind.Rope, a), false, false))
+        for (k in listOf(CueKind.Coil, CueKind.Anchor, CueKind.Look)) assertEquals(null, Signs.act(Cue(k, a), false, true)); assertEquals(null, Signs.act(null, true, true))
+    }
+    /** Seen from the eye no two parts of the hand lie over each other in any pose: the areas of its layers add up to the area they cover. */
+    @Test fun guide_noPartOfTheHand_showsThroughAnother() {
+        val all = Guide.reckon(); assertEquals(Guide.SHEETS, all.size)
+        for (p in 0 until 6) {
+            val n = 700; val hits = ByteArray(n * n); var sum = 0.0
+            for (l in 0 until Guide.LAYERS) { val s = all[p * Guide.LAYERS + l]
+                for (q in 0 until s.size / Guide.QUAD) for (h in 0..1) { val o = q * Guide.QUAD; val k = if (h == 0) intArrayOf(0, 1, 2) else intArrayOf(0, 2, 3)
+                    val x = FloatArray(3) { (s[o + k[it] * 4] + .16f) * 2000f }; val y = FloatArray(3) { (s[o + k[it] * 4 + 1] + .17f) * 2000f }; val w = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]); if (w == 0f) continue; sum += kotlin.math.abs(w) / 2.0
+                    fun e(i: Int, j: Int, px: Float, py: Float) = ((x[j] - x[i]) * (py - y[i]) - (y[j] - y[i]) * (px - x[i])) * if (w > 0) 1f else -1f
+                    for (py in y.minOrNull()!!.toInt()..y.maxOrNull()!!.toInt()) for (px in x.minOrNull()!!.toInt()..x.maxOrNull()!!.toInt()) { val cx = px + .5137f; val cy = py + .4731f; if (e(0, 1, cx, cy) > .001f && e(1, 2, cx, cy) > .001f && e(2, 0, cx, cy) > .001f) { val i = py * n + px; hits[i]++; org.junit.Assert.assertTrue("pose $p layer $l covers a place twice", hits[i] < 2) } } } }
+            val covered = hits.count { it > 0 }.toDouble(); assertEquals("pose $p", covered, sum, covered * 0.02)
+        }
+    }
+
+    /** They greet for a moment; then help is not held back, whatever they do on the hand. */
+    @Test fun guide_whileTheyPlayOnTheHand_waitsForAMomentOnly() {
         val a = com.jamesashley.expedition.figure.Aboard.values()
         for (m in a) assertEquals("$m", m.name !in setOf("Greet", "Show", "Doze"), Signs.free(m, 0f))
         for (m in a) { org.junit.Assert.assertTrue("$m", Signs.free(m, Signs.HELP)); assertEquals("$m", Signs.free(m, 0f), Signs.free(m, Signs.HELP - 0.1f)) }
@@ -183,7 +208,7 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
     @Test fun scenery_everyLevel_drawsOnlyFiniteQuads() {
         var n = 0; val pen = Pen { p, c -> n++; assertTrue(p.all { it.isFinite() } && c.all { it.isFinite() && it >= 0f }) }
         for ((_, r) in rocks) Scenery.card(pen, r.mesh, true)
-        Scenery.peg(pen); Scenery.cloud(pen, 180f, 1); Scenery.lightning(pen); Scenery.rays(pen); assertTrue("$n", n > 100)
+        Scenery.peg(pen); Scenery.cloud(pen, 180f, 1, false); Scenery.cloud(pen, 180f, 0, true); Scenery.lightning(pen); Scenery.rays(pen); assertTrue("$n", n > 100)
     }
 
     /** Under 68 frames a second for three seconds: the first step; three more: the second, and no third; a good second in between counts anew. */
@@ -226,6 +251,12 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
         val m = one0().second.mesh; val u = Umbra(m, com.jamesashley.expedition.sim.Sky.Dawn, 0.03f); val sum = FloatArray(2)
         u.fit(foot, board); for (i in 0 until Umbra.ROUND) for ((k, q) in floatArrayOf(Umbra.LONGEST, 0.8f).withIndex()) { val r = u.reach(i, q); sum[k] += r; val a = 6.2831855f * i / Umbra.ROUND; org.junit.Assert.assertTrue("direction $i: $r", board.beyond(kotlin.math.cos(a) * r, 0.03f + kotlin.math.sin(a) * r) <= 0.002f) }
         org.junit.Assert.assertTrue("${sum[0]} then ${sum[1]}", sum[0] > sum[1] * 1.05f); u.fit(foot, null); for (i in 0 until Umbra.ROUND) org.junit.Assert.assertTrue(u.reach(i, Umbra.LONGEST) <= 0.25f + Litter.NEAR + 1e-4f)
+    }
+    /** k18: on 5 the last rope ended in the air, for the still ropes were measured for a larger mesh than theirs. */
+    @org.junit.Test fun stillRopesFitTheirMesh() {
+        var knot = 0; val pen = Pen { _, _ -> knot++ }; pen.paint(Paint.ROPE); pen.ball(0f, 0f, 0f, 0.003f, 0.003f, 0.003f, 5, 2)
+        for (n in 1..14) for (long in floatArrayOf(0.12f, 0.35f, 0.62f)) { val piece = Cords.piece(n * long, n, PeakView.STILL); val laid = if (n <= Cords.FEW) Cords.ON_SNOW else 1
+            val quads = n * ((kotlin.math.ceil(long / piece).toInt().coerceIn(3, Cords.MAX_PIECES) + 2 * laid) * Cords.SIDES + 2 * knot); assertTrue("$n ropes of $long m: $quads", quads <= PeakView.STILL) }
     }
     @org.junit.Test fun oneBlockHoldsAllUploads() {
         val ms = 1_000_000L; Hold.reset()

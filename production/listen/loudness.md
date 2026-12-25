@@ -1,36 +1,36 @@
 # Loudness
 
-Made by `bash tools/studio/audio.sh listen`. The files are the game's own code playing climbs by the test bot, made on the PC;
-the volume is as in the game with both settings at full, so turn the PC up rather than expect a loud file. The owner has listened to `hand` and `first` as they were on 24 December, before the steps were thinned: "sound good".
+Made by `bash tools/studio/audio.sh listen`. In these files a test bot plays the game on the PC. The volume is the same as in the game with
+both settings at full, so turn up the PC if a file is quiet. The owner has listened to earlier versions of `hand` and `first` (December 24): "sound good".
 
-| What, and the one question | | Peak, dBFS | Average, LUFS |
+| What it is, and the question | File | Peak, dBFS | Average, LUFS |
 |---|---|---|---|
-| The six, the open hand, the wait for the mountain, and Ada with the rope. *Do you want to go on?* | `hand.m4a` | -13.0 | -27.1 |
-| The title and the whole first expedition, to the summit and after it. *Does it still sound as good as when you first heard it?* | `first.m4a` | -8.4 | -26.0 |
-| What the music says as each of the eight finds is held up, one after another. *From which one on do you know whose tune it is?* | `finds.m4a` | -15.4 | -28.6 |
-| Expedition 2, to the summit. *Which sound would you turn down first?* | `climb.m4a` | -7.9 | -25.2 |
-| Expedition 4 in the wind, somebody hangs on a rope. *Eyes shut: do you hear when they need you, and from which side?* | `help.m4a` | -7.7 | -23.2 |
-| A minute of expedition 8, with Hob found in it. *Is the storm big without being tiring?* | `storm.m4a` | -6.5 | -24.7 |
-| The last summit, and the song after it. *Would you stay until it is over?* | `summit8.m4a` | -10.5 | -26.0 |
+| The start of the game: the six climbers, your open hand, the wait for the mountain, and Ada holding up the rope. *Do you want to keep playing?* | `hand.m4a` | -12.1 | -27.2 |
+| The title and the whole first expedition, up to the summit and a little after. *Does it still sound as good as the first time?* | `first.m4a` | -8.4 | -26.0 |
+| The short tune you hear as each of the eight finds is held up, one after another. *At which find do you know whose tune it is?* | `finds.m4a` | -15.4 | -28.6 |
+| Expedition 2, up to the summit. *Which sound would you turn down first?* | `climb.m4a` | -7.9 | -25.2 |
+| Expedition 4 in the wind. A climber hangs from a rope and calls. *With your eyes closed, can you tell when they need you, and from which side?* | `help.m4a` | -7.7 | -23.2 |
+| One minute of expedition 8, the storm. Hob is found. *Does finding Hob feel like the big moment?* | `storm.m4a` | -5.7 | -24.1 |
+| The last summit and the song after it. *Would you stay until the song is over?* | `summit8.m4a` | -9.3 | -26.0 |
 
-**What is masked.** Best moment of each call or word against what sounds at the same time, 200 Hz to 4 kHz, dB. Above 0 it is the louder one.
+**What can be drowned out.** The clearest moment of each call or word, compared with everything else playing then (200 Hz to 4 kHz, dB). Above 0, the call or word is louder.
 
-| File | | How many | Middle one | Weakest |
+| File | Compared | Count | Median | Weakest |
 |---|---|---|---|---|
-| launch | voices over the music | 29 | +3.5 | -14.6 at 31 s |
-| launch | voices over the wind and the rest | 29 | +5.7 | -15.3 at 31 s |
-| storm | calls for help over all else | 1 | +9.8 | +9.8 at 48 s |
-| storm | voices over the music | 50 | +6.1 | -14.7 at 51 s |
-| storm | voices over the wind and the rest | 50 | -2.3 | -17.1 at 46 s |
+| launch | voices over the music | 32 | -1.5 | -16.2 at 45 s |
+| launch | voices over the wind and the rest | 32 | -0.1 | -17.3 at 37 s |
+| storm | calls for help over all else | 1 | +9.7 | +9.7 at 48 s |
+| storm | voices over the music | 48 | +5.9 | -14.9 at 52 s |
+| storm | voices over the wind and the rest | 48 | -0.8 | -18.9 at 37 s |
 | trouble | calls for help over all else | 17 | +11.5 | +4.6 at 32 s |
 | trouble | voices over the music | 76 | +4.4 | -12.4 at 94 s |
 | trouble | voices over the wind and the rest | 76 | -1.2 | -21.9 at 81 s |
-| expedition8 | voices over the music | 45 | +5.9 | -10.5 at 37 s |
-| expedition8 | voices over the wind and the rest | 45 | +1.5 | -22.5 at 18 s |
+| expedition8 | voices over the music | 43 | +6.9 | -9.7 at 57 s |
+| expedition8 | voices over the wind and the rest | 43 | +1.9 | -22.5 at 18 s |
 | change | voices over the music | 4 | +10.6 | +4.6 at 12 s |
 | change | voices over the wind and the rest | 4 | +10.5 | +6.0 at 15 s |
 
-More than 6 dB from the middle of their group: flutter_2 -6.2, here +9.8, miffed +9.8. Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
+More than 6 dB from the median of their group: flutter_2 -6.2, here +9.8, miffed +9.8. Peak and average of each sound at half a meter. The last column is the difference from the median of its group.
 
 | Sound | Peak, dBFS | Average, dB | From its group |
 |---|---|---|---|
@@ -93,9 +93,10 @@ More than 6 dB from the middle of their group: flutter_2 -6.2, here +9.8, miffed
 | groan | -14.3 | -30.1 | +1.3 |
 | tick | -18.4 | -32.8 | -1.3 |
 | tick 2 | -18.4 | -31.5 | -0.1 |
-| **The haul** | | -33.0 | |
-| ratchet | -15.5 | -31.7 | +1.3 |
-| slipback | -16.8 | -34.3 | -1.3 |
+| **The haul** | | -31.7 | |
+| ratchet | -15.5 | -31.7 | +0.0 |
+| slipback | -16.8 | -34.3 | -2.5 |
+| count | -18.4 | -26.6 | +5.2 |
 | **Ice** | | -30.2 | |
 | ice groan | -14.3 | -29.0 | +1.2 |
 | ice crack | -12.8 | -31.2 | -1.0 |
@@ -144,12 +145,24 @@ More than 6 dB from the middle of their group: flutter_2 -6.2, here +9.8, miffed
 | **Somebody** | | -33.0 | |
 | shy | -24.4 | -33.6 | -0.6 |
 | shy waves | -23.6 | -32.4 | +0.6 |
-| **Hob, far and near** | | -29.0 | |
-| whistle | -24.4 | -31.5 | -2.5 |
-| whistled | -21.9 | -26.5 | +2.5 |
+| **Hob, far and near** | | -26.5 | |
+| whistle | -24.4 | -31.5 | -5.1 |
+| whistled | -21.9 | -26.5 | +0.0 |
+| hail | -13.3 | -21.4 | +5.0 |
 | **The wait for the mountain** | | -31.5 | |
 | drift | -16.1 | -29.4 | +2.1 |
 | bud | -19.8 | -33.7 | -2.1 |
+| **The room** | | -29.6 | |
+| twang | -14.9 | -29.6 | +0.0 |
+| **The room's loops, at full speed** | | -31.1 | |
+| contour | -20.0 | -34.2 | -3.2 |
+| hum | -18.4 | -27.9 | +3.2 |
+| **The sneeze** | | -29.3 | |
+| ah | -18.9 | -29.3 | -0.0 |
+| ahh | -16.1 | -25.3 | +4.0 |
+| nose | -17.6 | -26.8 | +2.6 |
+| relief | -19.3 | -29.3 | +0.0 |
+| tschi | -21.5 | -33.1 | -3.8 |
 | **From one mountain to the next** | | -27.8 | |
 | sink | -13.8 | -26.0 | +1.8 |
 | rise | -13.8 | -29.6 | -1.8 |

@@ -23,12 +23,11 @@ class FreeLong {
         assertTrue("two alike: ${least.min()}", least.min() > ALIKE)
     }
 
-    @Test fun fortySeeds_standInTheirRock() {
-        val bad = (0 until minOf(40, many)).toList().onTwo { i -> val p = Free.page(i, 1 + i % 10); i to Rock(p).faults().filter { "rock" in it.text } }.filter { it.second.isNotEmpty() }
-        // One out of sight, or cut off by rock alone, is no dead end in play (full-game-rules.md, "No dead ends", 6); a rope of the way that cannot be tied is.
+    /** The finished rock cuts no rope of a way and hides neither rope nor climber: the maker refuses such a mountain. */
+    @Test fun fourHundredSeeds_standInTheirRock() {
+        val n = minOf(400, many); val bad = (0 until n).toList().onTwo { i -> i to Rock(Free.page(i, 1 + i % 10)).faults().filter { "rock" in it.text } }.filter { it.second.isNotEmpty() }
         bad.forEach { println("free ${it.first} stage ${1 + it.first % 10}: ${it.second}") }
-        assertEquals(0, bad.count { b -> b.second.any { "through rock" in it.text } })
-        assertTrue("ropes behind rock on ${bad.size} of 40", bad.count { b -> b.second.any { "behind rock" in it.text } } <= 2)
+        assertEquals("of $n", 0, bad.size)
     }
     /** Closer than this two ways count as the same, metres. The closest pairs of 100 rows (34 and 39 mm) were looked at: other ideas, sky and landmark, no likeness. */
     private companion object { const val ALIKE = 0.03f }

@@ -36,10 +36,10 @@ fun metres(y: Float): Int = (y * 100f + 0.5f).toInt().coerceAtLeast(1)
 
 /** Under the photograph of a Free Climb: the height, and whether it beats what was there. */
 fun heightLine(f: FreeClimb): String = when {
-    f.best <= 0 -> "${f.metres} metres up. Your first."
-    f.metres > f.best -> "${f.metres} metres up. Your highest yet."
-    f.metres == f.best -> "${f.metres} metres up. Level with your highest."
-    else -> "${f.metres} metres up. Your highest is ${f.best}."
+    f.best <= 0 -> "${f.metres} meters up. Your first."
+    f.metres > f.best -> "${f.metres} meters up. Your highest yet."
+    f.metres == f.best -> "${f.metres} meters up. That ties your highest."
+    else -> "${f.metres} meters up. Your highest is ${f.best}."
 }
 
 /**
@@ -49,33 +49,33 @@ fun heightLine(f: FreeClimb): String = when {
 internal val FREE_LINES = listOf(
     "Bram made pancakes at the top. One got away.",
     "Cora knitted the whole way. It is a very long scarf now.",
-    "Dot threw the first snowball. Nobody has owned up to more.",
-    "Evan looked over the edge. He would rather not have.",
-    "Fitz had tea ready. Then Fitz had a nap.",
+    "Dot threw the first snowball. Nobody will admit to the rest.",
+    "Evan looked over the edge. He wishes he had not.",
+    "Fitz had tea ready. Then Fitz took a nap.",
     "I wrote this sitting on Bram. He said it was fine.",
-    "Good ledges. Fitz slept on two of them.",
-    "Evan says he saw the sea. We let him have it.",
-    "Dot did the last bit upside down.",
-    "Bram carried the pan. We did not ask why.",
+    "The ledges were good enough for Fitz to sleep on.",
+    "Evan says he could see the ocean from the top.",
+    "Dot climbed the last part upside down.",
+    "Bram carried a frying pan all the way up.",
     "Cora says one of us needs a new hat. She means Evan.",
-    "Nobody fell off. Dot tried a small one for practice.",
-    "The flag is up. My axe is somewhere lower down.",
-    "Fitz poured six cups. Five of us were quick enough.",
-    "Cold at the top. Cora had spare mittens. Just the one pair.",
-    "Evan wore his goggles for the view. They were fogged.",
+    "Dot practiced falling, but only a very short way.",
+    "I left my axe somewhere lower down.",
+    "Fitz poured six cups and Bram drank two of them.",
+    "Cold at the top. Cora had spare mittens. Just one pair.",
+    "Evan's goggles fogged up, so he missed the view.",
     "Bram sat on his pack and would not get off it.",
     "Dot built a little climber from snow. It ties better knots.",
-    "Cora did a turn on the summit. Then another, to be sure.",
-    "We all agreed it was higher than it looked. Except Fitz.",
-    "I counted six going up and six at the top. A good day.",
-    "Fitz asked if we were there yet. We were.",
-    "Bram tossed a pancake to the next peak. Nearly.",
+    "Cora did a twirl on the summit. Then another, to be sure.",
+    "Everyone except Fitz thought it was higher than it looked.",
+    "I counted six people at the top, so everybody made it.",
+    "Fitz asked if we were there yet just as we arrived.",
+    "Bram tried to toss a pancake to the next mountain.",
     "Evan held the rope and looked brave for almost a minute.",
-    "Cora has named the mountain. It is called Dennis.",
-    "Dot wants to go again. The rest want to sit down.",
-    "Quiet at the top. Somebody was eating the biscuits.",
-    "My diary got wet. Today was probably very good.",
-    "Six mugs, one kettle, no complaints worth writing down.",
+    "Cora named the mountain. It is called Dennis.",
+    "Dot wants to climb it again today.",
+    "Quiet at the top. Somebody was eating the cookies.",
+    "My diary got wet, so I am writing this from memory.",
+    "We all had tea and nobody complained.",
     "Fitz woke up at the summit and took the credit.",
 )
 
@@ -110,8 +110,8 @@ fun freeRecord(metres: Int, inARow: Int): String =
 
 fun cardWords(c: ResultCard): CardWords {
     when (c.lost) {
-        Lost.Dusk -> return CardWords("THE LIGHT IS GONE", c.line, "Try again", "Everyone is safe at camp. The flag can wait.")
-        Lost.Storm -> return CardWords("THE STORM WINS TODAY", c.line, "Try again", "Everyone is safe in the tent. We go again.")
+        Lost.Dusk -> return CardWords("IT GOT DARK", c.line, "Try again", "Everyone is safe at camp.")
+        Lost.Storm -> return CardWords("STOPPED BY THE STORM", c.line, "Try again", "Everyone is safe in the tent.")
         null -> {}
     }
     val f = c.free

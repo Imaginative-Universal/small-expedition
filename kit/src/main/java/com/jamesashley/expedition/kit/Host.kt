@@ -57,6 +57,7 @@ import com.pico.spatial.ui.foundation.dsl.DefaultStage
 import com.pico.spatial.ui.foundation.dsl.SpatialAppScope
 import com.pico.spatial.ui.foundation.gesture.TargetEntity
 import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
+import com.pico.spatial.ui.foundation.gesture.data.InteractionKind
 import com.pico.spatial.ui.foundation.gesture.detectSpatialPointerEvent
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import com.pico.spatial.ui.platform.LengthUnit
@@ -347,13 +348,13 @@ private fun Host(make: () -> FuiScene) {
             .pointerInput(Unit) {
                 // The pinch going down and up. The drag below starts only once the hand has moved a little, so a rope could not
                 // be held still by it. Never consumed: the tap and the drag see it too.
-                var id = 0L
+                var id = 0L; var tip = 0L
                 detectSpatialPointerEvent(context, targetedToEntity = TargetEntity.any()) { events ->
                     val c = ctxHolder[0]
                     if (c != null) for (e in events) {
                         touched[0] = true
-                        if (e.isDownEvent()) { if (!menuOpen) c.targets.keyOf(e.targetedEntity)?.let { k -> val took = c.pinch.press(k, "pointer"); if (took) id = e.pointerId.value; Log.i(Kit.TAG, "system pinch: down on $k (${e.kind})${if (took) "" else ", another is down already"}") } }
-                        else if (e.isUpEvent() && e.pointerId.value == id) c.pinch.lift()
+                        if (e.isDownEvent()) { if (!menuOpen) c.targets.keyOf(e.targetedEntity)?.let { k -> val finger = e.kind == InteractionKind.Poke && c.handsLive; val took = c.pinch.pointer(k, finger, c.handsLive); if (took) id = e.pointerId.value; if (finger) tip = e.pointerId.value; Log.i(Kit.TAG, "system pinch: down on $k (${e.kind})${if (took) "" else if (finger) ", only a fingertip: not heard" else ", another is down already"}") } }
+                        else if (e.isUpEvent()) { if (e.pointerId.value == id) c.pinch.lift(); if (e.pointerId.value == tip) c.pinch.out() }
                     }
                     false
                 }

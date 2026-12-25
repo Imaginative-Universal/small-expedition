@@ -11,37 +11,8 @@ import com.pico.spatial.core.ecs.resource.Material
 import com.pico.spatial.core.math.Vector3
 import kotlin.math.sqrt
 
-/** Woollen hands: the ghost hand that shows a pinch, and the autoplay's hands for screenshots. */
+/** Woollen hands: the autoplay's hands for screenshots. */
 internal object Mitts {
-    /**
-     * A right hand whose pinch is the frame's origin, in millimetres: the fingers come down from the player's side (+z) and
-     * above. [closed] 0 open .. 1 pinching.
-     */
-    fun ghost(pen: Pen, closed: Float) {
-        val gap = 24f * (1f - closed)
-        pen.paint(Paint.SNOW)
-        pen.push(); pen.shift(26f, 30f, 62f); pen.turnX(0.45f); pen.turnY(0.3f); pen.ball(0f, 0f, 0f, 37f, 20f, 42f, 9, 4); pen.pop()
-        // Four fingers in one mitten, bent once; then the thumb from below.
-        pen.tube(16f, 38f, 30f, 2f, 28f + gap * 0.9f, 4f, 21f, 14f, 8); pen.tube(2f, 28f + gap * 0.9f, 4f, 0f, 7f + gap * 0.7f, 0f, 14f, 7.5f, 8, 2)
-        pen.ball(2f, 28f + gap * 0.9f, 4f, 14f, 14f, 14f, 8, 3)
-        pen.paint(Paint.SNOW, 0.86f)
-        pen.tube(8f, 10f, 56f, -3f, 1f - gap * 0.4f, 26f, 14f, 10f, 7); pen.tube(-3f, 1f - gap * 0.4f, 26f, 0f, -6f - gap * 0.5f, 1f, 10f, 7f, 7, 2)
-        cuff(pen, 35f, 38f, 90f, 0.22f, 0.29f, 0.93f, 24f)
-    }
-
-    /**
-     * A right hand lying open, palm up, in millimetres: the frame's origin is the middle of the palm's skin, the fingers point away (-z), a little apart and
-     * a little bent up at their ends, the thumb to the right.
-     */
-    fun open(pen: Pen) {
-        // Flat white as paper, or it would pass for the player's own glove.
-        val was = pen.shade; pen.shade = false; pen.paint(Paint.SNOW, 0.93f); pen.ball(0f, -14f, 4f, 43f, 14f, 46f, 10, 4)
-        for (i in 0..3) { pen.paint(Paint.SNOW, if (i % 2 == 0) 1f else 0.86f); val x = -30f + 20f * i; val out = (i - 1.5f) * 6f; val long = if (i == 0) 0.78f else if (i == 3) 0.92f else 1f
-            pen.tube(x, -13f, -30f, x + out, -11f, -30f - 44f * long, 11.5f, 10.5f, 8, 0); pen.tube(x + out, -11f, -30f - 44f * long, x + 1.5f * out, -2f, -30f - 76f * long, 10.5f, 8f, 8, 2) }
-        pen.paint(Paint.SNOW, 0.86f); pen.tube(30f, -13f, 22f, 62f, -7f, -6f, 13f, 11f, 8, 0); pen.tube(62f, -7f, -6f, 72f, 0f, -28f, 11f, 8f, 8, 2); pen.shade = was
-        cuff(pen, 0f, -14f, 56f, 0f, 0f, 1f, 27f)
-    }
-
     /** Hand [k] (0 left, 1 right) from the kit's joints [jp], in metres. Nothing where the hand is not there. */
     fun hand(pen: Pen, jp: Array<Vector3?>, k: Int) {
         val b = k * Joint.N

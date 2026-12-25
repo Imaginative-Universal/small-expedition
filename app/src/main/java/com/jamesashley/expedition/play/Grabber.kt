@@ -140,7 +140,7 @@ class Grabber(private val ctx: SceneContext) {
         // The hand that is not seen; with both in view, the main one gives way.
         val m = main; stand = if (now[m] != null && now[1 - m] == null) 1 - m else m; from = at; resting = false
         to.move(stand, at, eye, look)
-        val took = to.grab(stand, at, eye, look)
+        val took = to.point(stand, at, eye, look)
         Log.i(Kit.TAG, "grab: the system's pinch (${s.by}) on $key took $took, hands ${if (ctx.handsLive) "seen" else "not seen"}")
     }
 

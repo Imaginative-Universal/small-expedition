@@ -36,7 +36,7 @@ class Tally {
 
     /**
      * Every true line for [card], the one most worth saying first. A tied rope that was taken back, or came off by itself,
-     * counts as wasted. A recoiled pull counts too, so "not one wasted rope" is only said when nothing came back at all.
+     * counts as wasted. A recoiled pull counts too, so "you wasted no rope" is only said when nothing came back at all.
      */
     internal fun lines(card: ResultCard): List<String> {
         // Not all up: the card names who is below in this place, and the heading says the rest.
@@ -46,14 +46,14 @@ class Tally {
         val out = ArrayList<String>()
         if (catches == 1) out += "You caught ${name(caught)} $at."
         if (catches > 1) out += "${count(catches)} good catches $at."
-        if (fell >= 0 && catches == 0) out += "${name(fell)} fell $at. Be ready."
+        if (fell >= 0 && catches == 0) out += "${name(fell)} fell $at."
         val steady = slips == 0 && fell < 0
-        if (gusts > 0 && steady) out += "${count(gusts)} ${if (gusts == 1) "gust" else "gusts"}, nobody slipped $at."
+        if (gusts > 0 && steady) out += "Nobody fell in ${count(gusts).lowercase()} ${if (gusts == 1) "gust" else "gusts"} $at."
         if (palm >= 0) out += "${name(palm)} rode your hand $at."
         if (hauled && card.level == 7) out += "You hauled the basket all the way."
         if (hauled && card.level == LAST) out += "You hauled the basket in a storm."
-        if (steady && wasted == 0 && tied > 0) out += "Not one wasted rope $at."
-        if (card.ropeLeft < 0.05f) out += "Not a centimetre spare $at."
+        if (steady && wasted == 0 && tied > 0) out += "You wasted no rope $at."
+        if (card.ropeLeft < 0.05f) out += "Not a centimeter to spare $at."
         out += if (tied > 0) "${count(tied)} ${ropes(tied)} tied $at." else "${count(up)} at the flag $at."
         return out
     }
@@ -76,7 +76,7 @@ class Tally {
         /** The words that make a line this expedition's own; each is true of its mountain. */
         fun tail(card: ResultCard): String = when (card.level) {
             1 -> "at dawn"
-            2 -> "on the way down"
+            2 -> "going down"
             3 -> "at dusk"
             4 -> "on the ridge"
             5 -> "in the dark"

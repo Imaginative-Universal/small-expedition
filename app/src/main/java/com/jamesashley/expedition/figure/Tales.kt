@@ -1,6 +1,7 @@
 package com.jamesashley.expedition.figure
 
 import com.jamesashley.expedition.sim.Anchor
+import com.jamesashley.expedition.sim.Basket
 import com.jamesashley.expedition.sim.Climber
 import com.jamesashley.expedition.sim.ClimberState
 import com.jamesashley.expedition.sim.GustStage
@@ -70,18 +71,25 @@ internal class Tales {
         for (i in all.indices) { val n = all[i].id; if (n < N) { on[n] = false; dread[n] = false; thumb[n] = false; hauls[n] = false; hail[n] = false; pushed[n] = false; walked[n] = 0f; turned[n] = false } }
         fear(run, dt, all)
         val quiet = !elsewhere && run.result == null && run.still <= 0f && run.phase != Phase.Done; val still = quiet && run.gust.stage == GustStage.None && run.gustIn > 1f; val calm = still && run.phase != Phase.Camp
-        larks.step(run, dt, all, still, helper, helped, figures); val lark = larks.kind
+        val begs = plea.step(run, dt, all, still, player)
+        val toil = run.basket.let { it != null && away(run, all, it) }; larks.step(run, dt, all, still && !toil && !sneeze.on && !begs, helper, helped, figures); val lark = larks.kind
         if (calm && (level == 2 || lark == Lark.Brink) && (run.leg == 0 || clock[Figure.EVAN] >= 0f)) brink(run, dt, all, arriving)
         val b = run.basket; if (level == 7 && b != null && run.result == null) patient.step(run, dt, all, b, still, run.gust.stage != GustStage.None)
         load(run, dt, all, calm, lark == Lark.King, arriving)
-        if (calm) { listen(run, dt, all); gape(run, dt, all) }
+        if (level == 6) { if (sneeze.step(run, dt, all, calm && holeT > 3.4f && lark == null && heard != 0 && (ice < 0 || iceT > 2.8f))) ice = -1 }
+        if (calm && !begs) { if (!sneeze.on) listen(run, dt, all); gape(run, dt, all) }
         wind(run, dt, all, figures, player, level == 4 || lark == Lark.Cap, lark == Lark.Keep)
         if (quiet) squall.step(run, dt, all)
-        offer?.step(run, dt, all, still, ex, ez)
+        offer?.step(run, dt, all, still && !begs, ex, ez)
         for (i in all.indices) { val c = all[i]; val n = c.id; if (n >= N) continue
             if (!on[n]) { deed[n] = null; clock[n] = -1f; home(c, n, dt, run.result == null) }
             if (relief[n] > 0f) relief[n] -= dt; lastWalked[n] = c.walked }
     }
+
+    /** Only the open palm helps, and they say so. */
+    val plea = Plea(this)
+    /** Bram has to sneeze, on the ice of 6. */
+    val sneeze = Sneeze(this)
 
     // ---- who may
 
@@ -173,7 +181,8 @@ internal class Tales {
         falls = if (b.up < up - 1e-5f) falls + dt else 0f; up = b.up; if (falls > 0.12f) slipFor = 0.55f else slipFor -= dt; slips = slipFor > 0f && b.up < 1f
         if (!calm || b.up >= 1f) return
         if (king && run.leg == 0 && b.up <= 0f && !b.held) { throne(run, dt, all, b.at, arriving); return }
-        if (b.up <= 0f) return
+        val far = away(run, all, b); if (b.up <= 0f && !far) return
+        if (b.notch > notch + 0.01f) cheer = 0f else cheer += dt; notch = b.notch
         // Those above and those below, as far as the rules leave them standing: their cheer for a notch would hide the work.
         for (i in all.indices) { val c = all[i]; val k = c.id; if (k >= N || on[k] || c.rope >= 0 || c.state != ClimberState.Wait && c.state != ClimberState.Cheer) continue
             if (offY[k] > 0f) offY[k] = max(0f, offY[k] - 0.25f * dt) // whoever sat on it is down again
@@ -188,7 +197,31 @@ internal class Tales {
                 val bx = c.at.x - b.at.x; val bz = c.at.z - b.at.z; val d = sqrt(bx * bx + bz * bz).coerceAtLeast(0.001f)
                 if (slips) { toward(c, b.at.x, b.at.z, 0.8f); play(k, Deed.Eek, dt, k) }
                 else if (b.at.y - c.at.y < 0.045f && d < 0.09f) { if (go(c, b.at.x + bx / d * 0.030f, c.at.y, b.at.z + bz / d * 0.030f, RUNS, dt)) { toward(c, b.at.x, b.at.z, 0.4f); play(k, Deed.Shove, dt, k) } else play(k, null, dt) }
-                else { toward(c, b.at.x, b.at.z, 0.7f); play(k, Deed.Shade, dt, k) } } }
+                else { toward(c, b.at.x, b.at.z, 0.7f); play(k, Deed.Shade, dt, k) } }
+            else if (far) afar(run, c, b, dt) }
+    }
+    private var notch = 0f; private var cheer = 9f
+    /** Expedition 8: all of them are at the top but Hob, who sits in the basket: nothing is left but to get him up. */
+    private fun away(run: Run, all: List<Climber>, b: Basket): Boolean {
+        if (run.level?.id != 8 || run.still > 0f || find(all, Figure.HOB) == null || run.legGoal() == null) return false; val g = run.legGoal()!!
+        for (i in all.indices) if (all[i].id != Figure.HOB && far(all[i].at, g.at) < 0.09f && kotlin.math.abs(all[i].at.y - g.at.y) < 0.02f) return true
+        return false
+    }
+    /** The flag they are at or on the way to: the lowest that is not planted. */
+    private fun Run.legGoal(): Anchor? { var best: Anchor? = null; val l = anchors; for (i in l.indices) { val a = l[i]; if (a.flag > 0 && !a.planted && (best == null || a.flag < best.flag)) best = a }; return best }
+    /** On another ledge than the basket's: Dot counts, Evan and Ada lie at the edge and look for him, Bram, Cora and Fitz pull in the air for all they are worth. */
+    private fun afar(run: Run, c: Climber, b: Basket, dt: Float) {
+        val k = c.id; if (slips && (k == Figure.EVAN || k == Figure.DOT)) { toward(c, b.at.x, b.at.z, 1.2f); play(k, Deed.Eek, dt, k); return }
+        if (!stageAt(run, c)) return
+        // Side by side as the player sees them, whoever looks for him on the side the basket comes up.
+        val vx = ex - ax; val vz = ez - az; val l = sqrt(vx * vx + vz * vz).coerceAtLeast(0.01f); val nx = vx / l; val nz = vz / l; val s = if ((b.at.x - ax) * nz - (b.at.z - az) * nx > 0f) 1f else -1f
+        val a = PLACES[k * 2] * s; val d = PLACES[k * 2 + 1]
+        if (!go(c, ax + nz * a + nx * d, c.at.y, az - nx * a + nz * d, RUNS, dt)) { play(k, null, dt); return }
+        when (k) {
+            Figure.DOT -> { toward(c, b.at.x, b.at.z, 2.2f); play(k, Deed.Count, dt); since[k] = cheer }
+            Figure.ADA, Figure.EVAN -> { toward(c, b.at.x, b.at.z, 0.7f); play(k, if (k == Figure.ADA) Deed.Reach else Deed.Shade, dt, k) }
+            else -> { toward(c, b.pulley.x, b.pulley.z, 1.1f); play(k, null, dt); hauls[k] = true }
+        }
     }
     internal fun stageAt(run: Run, c: Climber): Boolean { var best: Anchor? = null; var least = 0.12f; val l = run.anchors; for (i in l.indices) { val d = far(l[i].at, c.at); if (d < least) { least = d; best = l[i] } }; if (best != null) stage(run, best); return best != null }
 
@@ -285,6 +318,8 @@ internal class Tales {
         private const val MEET = 0.95f; private const val SHOVED = 2.1f; private const val SCARED = 2.9f; private const val SHRUGGED = 4.3f
         /** The tent's front pole on the camp's ledge, metres: PeakView.TENT_U, TENT_V and half the tent. */
         const val POLE_U = -0.040f; const val POLE_V = 0.001f
+        /** Where each of the six works while Hob comes up, m: across the player's view toward the basket's side, and nearer to them. */
+        private val PLACES = floatArrayOf(0.052f, 0.018f, -0.032f, 0.020f, -0.011f, 0.004f, 0.031f, 0.022f, 0.010f, 0.022f, -0.052f, 0.006f)
         /** Over the basket's floor, as Troop has it for whoever really rides. */
         const val ON_LOAD = 0.012f
         const val RELIEF = 2.8f

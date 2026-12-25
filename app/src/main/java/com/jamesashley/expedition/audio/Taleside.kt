@@ -2,9 +2,13 @@ package com.jamesashley.expedition.audio
 
 import com.jamesashley.expedition.sim.P3
 
+/** Seconds into Bram's sneeze: the mitten; they breathe again (NOSE, OUT in figure/Sneeze.kt). */
+internal const val NOSED = 1.45f
+internal const val RELIEVED = 2.25f
+
 /**
  * One moment that can be heard in the small stories of single expeditions (figure/Tales.kt, poses in Plays.kt): seconds into a climber's [Tale], when it is seen;
- * [snd] of the figure itself, or [word] in their own voice; [one]: a crowd does it together, and one of them is enough.
+ * [snd] of the figure itself, or [word] in their own voice; [one]: a crowd does it together, and one of them is enough; [only]: of all who have a part in it, this climber.
  */
 internal enum class Tale(vararg val beats: Beat) {
     /** 2: Dot looks down the zip line, and cannot wait; Bram pushes, Evan digs in his heels; at the edge; round the pole; safe again. */
@@ -35,6 +39,11 @@ internal enum class Tale(vararg val beats: Beat) {
     /** In a gust on a ledge: he holds on for two; she flies like a flag, and after the fright she likes it. */
     Hold(Beat(0.45f, Snd.HEAVE, 0.95f, 0.8f)),
     Stream(Beat(1.20f, word = Word.WHOOP, gain = 0.6f)),
+    /** 6: "ah", "ah", "AAAH", and a mitten; nothing, for as long as they hold their breath; out with it; and then Evan's (figure/Sneeze.kt). */
+    Achoo(Beat(0.05f, Snd.AH, 1f, 0.6f), Beat(0.45f, Snd.AH, 1.14f, 0.9f), Beat(0.88f, Snd.AHH), Beat(NOSED, Snd.NOSE)),
+    Hush(Beat(RELIEVED, Snd.RELIEF, one = true), Beat(3.0f, Snd.TSCHI, only = 4)),
+    /** Any mountain: over the edge, and up again by the mitten; that was funny. */
+    Rim(Beat(0.05f, Snd.OH, 1.1f, one = true), Beat(0.62f, Snd.HEAVE, 1.05f, one = true), Beat(1.70f, Snd.GIGGLE, one = true)),
     /** Any mountain: two mittens together over a rim; two with one map, and one of them sits down. */
     Clasp(Beat(0.32f, Snd.PAT, 1.2f, 0.7f, one = true)),
     Mine(Beat(0.5f, word = Word.WORRY, gain = 0.6f, one = true), Beat(2.88f, Snd.PUFF, 1.2f, 0.5f, one = true)),
@@ -46,7 +55,7 @@ internal enum class Tale(vararg val beats: Beat) {
     Top(Beat(0.70f, word = Word.WHOOP, gain = 0.6f)),
     Heap(Beat(0.02f, Snd.PUFF, 0.85f, 0.9f, one = true), Beat(0.75f, Snd.GIGGLE, one = true));
 
-    class Beat(val at: Float, val snd: Snd? = null, val rate: Float = 1f, val gain: Float = 1f, val word: Word? = null, val one: Boolean = false)
+    class Beat(val at: Float, val snd: Snd? = null, val rate: Float = 1f, val gain: Float = 1f, val word: Word? = null, val one: Boolean = false, val only: Int = -1)
 }
 
 /**
@@ -60,13 +69,17 @@ internal class Taleside(private val there: (Sound, P3) -> Unit, private val say:
 
     fun reset() { was.fill(null); wasT.fill(0f); clock = 0f; cap = false; last.fill(-99f); spotted = 99f; alone = -1f }
 
+    /** Seconds into Bram's sneeze; below 0 while he need not. */
+    var nose = -1f; private set
+
     /** Once a frame. [busy]: trouble, or music that ends: they go on without a sound. */
     fun step(dt: Float, show: Show, busy: Boolean) {
-        clock += dt
+        clock += dt; nose = -1f; if (!busy) for (i in 0 until MOST) if (show.tale(i) == Tale.Achoo) nose = show.taleT(i)
         for (i in 0 until MOST) {
             val d = show.tale(i); val t = if (d == null) 0f else show.taleT(i); val from = if (d == was[i] && t >= wasT[i]) wasT[i] else -1f; was[i] = d; wasT[i] = t
             if (d == null || busy || d == Tale.Base && show.offers) continue // under Ada he does not groan: it is she who is to be heard
             for ((k, b) in d.beats.withIndex()) if (from < b.at && t >= b.at && t < b.at + 0.3f) {
+                if (b.only >= 0 && b.only != i) continue
                 if (b.one) { val n = d.ordinal * BEATS + k; if (clock - last[n] < TOGETHER) continue; last[n] = clock }
                 say(b.snd ?: b.word!!.by(i), i, b.rate, b.gain)
             }
@@ -80,7 +93,7 @@ internal class Taleside(private val there: (Sound, P3) -> Unit, private val say:
     }
 
     companion object {
-        const val MOST = 7; const val TOGETHER = 6f; const val BEATS = 3
+        const val MOST = 7; const val TOGETHER = 6f; const val BEATS = 4
         /** Seconds after it has come out that it waves, and until it does so again (figure/Guest.kt). */
         const val WAVES = 0.95f; const val AGAIN = 5.2f
     }

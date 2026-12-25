@@ -15,7 +15,7 @@ fun main(a: Array<String>) {
     fun shot(root: com.pico.spatial.core.ecs.Entity, at: P3, wide: Float, more: ((Pen) -> Unit)? = null) { r.start(Eye(seat, at, wide), 0xA7A096); paintAll(root, r)
         more?.invoke(Pen { p, c -> val k = Ink.pack(c[0], c[1], c[2]); r.tri(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], k, true); r.tri(p[0], p[1], p[2], p[6], p[7], p[8], p[9], p[10], p[11], k, true) }); r.into(im, n % 4 * w, n / 4 * h); n++ }
     var done = false; val eye = Vector3(seat.x, seat.y, seat.z)
-    playThrough(5, 0f) { st, _, root, _, _ -> if (!done && st.run.leg == 1) { done = true; val c = st.run.climbers[0].at; val s = Signs(Cords(200)); shot(root, FOOT + P3(0f, .28f, 0f), 60f) { p -> s.cue(p, eye, Cue(CueKind.Look, c), .5f, 1f) }; val s2 = Signs(Cords(200)); shot(root, c, 16f) { p -> s2.cue(p, eye, Cue(CueKind.Look, c), .5f, 1f) } } }
+    playThrough(5, 0f) { st, _, root, _, _ -> if (!done && st.run.leg == 1) { done = true; val c = st.run.climbers[0].at; val s = Signs(); shot(root, FOOT + P3(0f, .28f, 0f), 60f) { p -> s.cue(p, eye, Cue(CueKind.Look, c), .5f, 1f) }; val s2 = Signs(); shot(root, c, 16f) { p -> s2.cue(p, eye, Cue(CueKind.Look, c), .5f, 1f) } } }
     // The bot takes its ropes back before the ice goes, so the fall is told to the drawing: one end reported as gone, then the rope is.
     done = false
     playThrough(6, 0f) { st, _, root, _, _ -> val run = st.run; val rope = run.ropes.firstOrNull { it.a.at.to(run.coilOn.at) > .1f && it.b.at.to(run.coilOn.at) > .1f }

@@ -82,7 +82,15 @@ enum class Deed(val who: Int, val long: Float) {
     /** All of them on one clock, by the tent, until the mountain comes ([Crew]): one, two, three leaps on the snow, and listen. */
     Stamps(-1, 3600f),
     /** Over the rim ([Larks]): [n] 0 lies at the edge and hauls, 1 hangs by a mitten; then both sit and laugh. */
-    Rim(-1, 2.5f);
+    Rim(-1, 2.5f),
+    /** Hob has seen the player's rope ([Meeting]): up, and both arms over his head, for as long as it takes; and each of the six in their own way ([n]: who) when they see him. */
+    Hail(-1, 3600f), Sight(-1, 1.7f),
+    /** While the basket is on its way up and they stand elsewhere ([Tales]): a leap and a cheer for every hand's breadth. */
+    Count(-1, 3600f),
+    /** On ice, where nobody dares to make a sound ([Sneeze]): it comes, and is held back; and what the others do about it ([n] 1: has the mitten on his nose, 2: has one too, a small one). */
+    Achoo(-1, 3600f), Hush(-1, 3600f),
+    /** Only the player's open palm helps ([Plea], [Crew]): mittens out flat, palm up ([n] 0 both, 1 one that the other pats, 2 with somebody on them); heads shaken at a rope; a boot in the empty air. */
+    Please(-1, 3600f), Nope(-1, 3600f), Void(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch
@@ -261,7 +269,7 @@ internal class Deeds(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         }
     }
 
-    fun face(d: Deed, t: Float, n: Int = 0): Face = if (d.tale) plays.face(d, t) else if (d.greet) greets.face(d, t) else if (d.rite) rites.face(d, t, n) else when (d) {
+    fun face(d: Deed, t: Float, n: Int = 0): Face = if (d.tale) plays.face(d, t, n) else if (d.greet) greets.face(d, t) else if (d.rite) rites.face(d, t, n) else when (d) {
         Deed.Axe -> if (t < 2.2f) Face.Effort else Face.Open
         Deed.Sit -> if (t < 1.8f) Face.Effort else Face.Open
         Deed.Pancake, Deed.Twirl, Deed.Snowball, Deed.Handstand, Deed.Stretch -> if (d == Deed.Stretch && t < 1.6f) Face.Effort else Face.Joy

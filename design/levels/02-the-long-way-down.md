@@ -3,18 +3,19 @@
 Sky: Noon. Time: 75 s. Ideas: Zip. Four flags. Positions in cm, mountain frame.
 
 ## The one idea
-**A rope that runs downhill is a zip line.**
+**A rope that runs downhill is a zip line.** And, once: **what you cannot climb to, you can reach from above.**
 
 First 20 seconds: the tent stands high on the left and the first flag flies low on the right. One rope down, and it is a slide: Ada looks, jumps on, and whoops past. Nothing else is going on.
 
+The decision, at the rib: flag 3 waves right over their heads. The straight rope turns red and springs back; expedition 1 taught that. The only ledge left is higher than the flag. Climb past it, then slide down to it.
+
 ## Silhouette and peaks
-Two peaks with a deep saddle: a tall one on the right, a low one on the left.
+Two blocks with a gorge between them: the tent and the crown on the left one, the rib, the nest and the top on the right one. The second slide crosses the gorge.
 
 | Peak | tip (x,y,z) | footX, footZ | radius |
 |---|---|---|---|
-| the summit | -3, 71, -10 | -3, -8 | 26 |
-| right horn | 33, 58, -10 | 31, -8 | 22 |
-| left stump, behind the tent | -33, 46, -8 | -33, -6 | 22 |
+| behind the top | 15, 71, -10 | 15, -8 | 26 |
+| behind the crown | -31, 58, -7 | -31, -5 | 22 |
 
 The way as the player sees it from the chair: `production/qa/evidence/m5/ways-from-the-seat.jpg`.
 
@@ -23,46 +24,43 @@ Final numbers, proven in the real rock on 2026-12-24.
 
 | key | x | y | z | ground | for |
 |---|---|---|---|---|---|
-| camp | -34 | 36 | 15 | Rock | start, high on the left: the first rope is a slide |
-| meadow | 25 | 13 | 21 | Rock | flag 1, end of the slide |
-| rib | 2 | 31 | 8 | Rock | flag 2 |
-| crown | 30 | 46 | 9 | Rock | flag 3 |
-| top | -3 | 59 | 4 | Rock | flag 4, the highest |
+| camp | -36 | 31 | 12 | Rock | start, high on the left: the first rope is a slide |
+| meadow | 25 | 14 | 21 | Rock | flag 1, end of the slide |
+| rib | 11 | 27 | 8 | Rock | flag 2, close under flag 3 |
+| nest | -4 | 44 | 5 | Rock | flag 3: too steep from the rib, reached from above |
+| crown | -30 | 51 | 8 | Rock | the way there: higher than the flag |
+| top | 15 | 58 | 4 | Rock | flag 4, the highest |
 
 ## Legs
 | Leg | goal | coil (m) | way | rope used | note |
 |---|---|---|---|---|---|
-| 1 | meadow | 0.88 | camp, meadow | 0.66 | the slide |
-| 2 | rib | 0.48 | meadow, rib | 0.32 |  |
-| 3 | crown | 0.45 | rib, crown | 0.32 |  |
-| 4 | top | 0.52 | crown, top | 0.36 |  |
+| 1 | meadow | 0.88 | camp, meadow | 0.67 | the slide |
+| 2 | rib | 0.45 | meadow, rib | 0.23 |  |
+| 3 | nest | 0.82 | rib, crown, nest | 0.76 | up past the flag, then down to it |
+| 4 | top | 0.46 | nest, top | 0.24 |  |
 
-Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-meadow zip, falls 23 over 59. meadow-rib 0.95. rib-crown 0.82. crown-top 0.72. meadow-crown 2.67 (too steep to walk). rib-top 4.44 (too steep to walk).
+Checks, from the code (`levels/Pages.kt`, judged by `levels/Check.kt`; steepest slope, limit 1.11, 1.00 on a way): camp-meadow zip, falls 17 over 62. meadow-rib 0.87. rib-crown 1.00. crown-nest zip, falls 7 over 26. nest-top 0.93. rib-nest 1.26 (red). meadow-nest 1.24 (cannot be walked back). rib-top 5.54 (cannot be walked back). too dear in leg 3: rib-camp-nest, 0.85 m.
 
-- One ride, at the start; from the meadow it is a climb to the highest ledge, so nobody asks why the last flag is lower than the one before.
-- No short cut: meadow to crown and rib to top are too steep.
+- Wrong way: rib to nest, straight up. Red.
+- Back by the tent and across to the nest costs more rope than the coil has.
+- The last flag is the highest: nobody asks why it is lower than the one before.
 
 ## Beats
-The table is the first sketch, kept for its jokes; places and order are those of the tables above.
+| What happens | Hands | |
+|---|---|---|
+| Six file out, squinting in the sun. | one rope down | |
+| **Zip.** Whoops in a row. Evan goes last and shoots off the end. Flag 1. | greet, or catch him | first thrill |
+| Up to the rib. Flag 2. | one rope | |
+| Flag 3 waves right above. All look up. | straight up: red, it springs back | the question |
+| The crown, over there, higher than the flag. | one rope up, past it | the thought |
+| **Zip**, over the gorge, down to the flag. Flag 3. | one rope down | the answer |
+| The top. A cold campfire. Cora holds her hands over it anyway. Flag 4. | one rope | |
 
-The film's bot, careful: 43 s by hand, 34 s by gaze. Four flags instead of three, so that the hands string the long rope while the party climbs to the crown; the times below are the sketch's.
-
-| s | What happens | Hands | |
-|---|---|---|---|
-| 0 | Six file out, squinting in the sun. | pull camp to perch | |
-| 8 | Flag 1. The meadow flag appears below. | pull down | |
-| 13 | **Zip.** Five whoops in a row. | greet | first thrill |
-| 19 | Evan goes last and shoots off the end. He swings in a slow arc. | **pinch to catch him** | joke and tension |
-| 24 | Flag 2. Hollow flag appears, far left. | string meadow to rib | |
-| 30 | They climb. | string rib to crown | |
-| 42 | Stand on the crown, all looking down. Dot hops with joy. | pull the long rope across | |
-| 52 | **The long zip**, right past the player's face. Scarves fly. | hand ready | best moment |
-| 58 | Evan flies again, further. | catch him (or he lands in snow and trots back) | |
-| 66 | Flag 3. Cold campfire. Cora holds her hands over it anyway. | - | |
+Times by the film's bot: `production/qa/levels-report.md`.
 
 ## Gaze and pinch only
 String as before. To catch Evan: look at him, pinch. His arc is slow (4 s or more), so there is time (provisional).
 
 ## The find
-`campfire` at `hollow`, cold, with one tin mug.
+`campfire` at `top`, cold, with one tin mug.
 Diary: "His campfire is cold. He never even finished his tea."

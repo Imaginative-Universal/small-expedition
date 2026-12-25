@@ -30,7 +30,7 @@ internal interface Sound {
 
 /** What a climber can say. There are no words in it: only pitch, mouth and breath. */
 internal enum class Word(val level: Float, val priority: Int, val gapMs: Long) {
-    HELLO(0.24f, 2, 400), WORRY(0.24f, 2, 400), JOY(0.24f, 3, 60), WHOOP(0.26f, 4, 300), THANKS(0.25f, 3, 300);
+    HELLO(0.24f, 2, 400), WORRY(0.24f, 2, 400), JOY(0.24f, 3, 60), WHOOP(0.29f, 4, 300), THANKS(0.25f, 3, 300);
 
     /** This word as climber [who] (0..6) says it. */
     fun by(who: Int): Sound = SPOKEN[who.coerceIn(0, FOLK.size - 1) * values().size + ordinal]
@@ -105,7 +105,7 @@ internal val TAKES: Array<Array<Sound>?> = Array(SOUNDS.size) { i -> val s = SOU
 
 /** Those of the first minute: the title's air, the six at the tent ([Tentside]), the first ropes, the first steps, the first flag. */
 private val EARLY: List<Sound> = listOf<Sound>(Snd.BED, Snd.HITHER, Snd.SKIN, Snd.GRAB, Snd.PAYOUT, Snd.CLINK, Snd.RECOIL, Snd.DRY, Snd.STEP, Snd.SNAP, Snd.CRUNCH) +
-    (0..5).map { Word.HELLO.by(it) } + Snd.PUFF + Snd.GIGGLE + Snd.BREATH + Snd.POLES + Snd.CANVAS + Snd.DRIFT + Snd.BUD + Snd.TITTER + Snd.HERE + Snd.KNOCK + Snd.STRAIN + Word.WORRY.by(1) + Word.WHOOP.by(3) + Word.WORRY.by(4) + Snd.FLUTTER + Snd.HORN + (0..5).map { Word.JOY.by(it) }
+    (0..5).map { Word.HELLO.by(it) } + Snd.PUFF + Snd.GIGGLE + Snd.BREATH + Snd.POLES + Snd.CANVAS + Snd.DRIFT + Snd.BUD + Snd.CONTOUR + Snd.TITTER + Snd.HERE + Snd.KNOCK + Snd.STRAIN + Word.WORRY.by(1) + Word.WHOOP.by(3) + Word.WORRY.by(4) + Snd.FLUTTER + Snd.HORN + (0..5).map { Word.JOY.by(it) }
 
 /** [SOUNDS] in the order they are made; the first [FIRST] are the first minute's. */
 internal val ORDER: List<Sound> = EARLY + SOUNDS.filter { it !in EARLY }
@@ -116,8 +116,8 @@ private class Spoken(who: Int, word: Word, at: Int) : Sound {
     private val said = person.says[word.ordinal].split("|").map { Syllable(it) }
     override val label = "${word.name.lowercase()}_${person.name}"
     override val seconds = said.sumOf { it.len.toDouble() }.toFloat() + 0.03f
-    /** Ada's joy is the longest and fullest of them, and she is glad all day: as loud as the others then. */
-    override val level = word.level * (if (who == 0 && word == Word.JOY) 0.72f else 1f)
+    /** Ada's joy is the longest and fullest of them, and she is glad all day: nearer to the others then. */
+    override val level = word.level * (if (who == 0 && word == Word.JOY) 0.85f else 1f)
     override val peak = 0.6f
     override val gapMs = word.gapMs
     override val priority = word.priority

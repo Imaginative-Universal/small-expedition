@@ -14,19 +14,19 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
- * The lantern's pool (art bible, section 3): where the look falls on the rock, the facets round that place are drawn again
- * a hair above it in the lamp's tones, which mix back to the night at the rim. A change of colour, not of light. Where the
+ * The lantern's light (art bible, section 3): where the look falls on the rock, its facets are drawn again a hair above it in two
+ * warm steps, amber and then ochre, each facet whole, so that the light ends on the rock's own edges. A change of colour, not of light. Where the
  * look meets nothing the pool stays on the rock nearest to it. All in the mountain's frame inside; told and asked in the root's.
  */
 internal class Pool(private val rock: Body, private val m: RockMesh, private val stand: Stand, private val band: ByteArray, level: Int) {
     private val c = cos(stand.yaw); private val s = sin(stand.yaw)
-    private val night = Tint().set(Sky.Night, level).rgb; private val lamp = Tint().lamp().rgb
+    private val night = Tint().set(Sky.Night, level).rgb; private val amber = Tint().lamp().rgb; private val ochre = Tint().ember().rgb
     /** The middle of each facet and how far its corners are from it. */
     private val mid = FloatArray(m.count * 4)
     private var px = 0f; private var py = 0f; private var pz = 0f; private var known = false
-    /** Full light within [r0] of the lit place, a ring of half light to [r1], none beyond: two sheets of paper with clear edges, metres. */
+    /** For all that is not rock: full light within [r0] of the lit place, none beyond [r1], metres. */
     private var r0 = 0.09f; private var r1 = 0.11f
-    private val a = FloatArray(9); private var ex = 0f; private var ey = 0f; private var ez = 0f
+    private var ex = 0f; private var ey = 0f; private var ez = 0f
 
     init {
         for (f in 0 until m.count) {
@@ -45,12 +45,12 @@ internal class Pool(private val rock: Body, private val m: RockMesh, private val
         // The way through the rock's shape is dear: asked every third frame, glided to in between.
         if (!known || turn++ % 3 == 0) seek(P3(c * lookX - s * lookZ, lookY, s * lookX + c * lookZ), wide)
         val k = if (known) (dt / 0.06f).coerceAtMost(1f) else 1f; known = true
-        px += (tx - px) * k; py += (ty - py) * k; pz += (tz - pz) * k
+        px += (tx - px) * k; py += (ty - py) * k; pz += (tz - pz) * k; glow(dt)
     }
     private var sentX = 9f; private var sentY = 9f; private var sentZ = 9f; private var sentAt = 0f; private var seen = 0f
     /** The light or the eye has moved since this last said so: half a millimetre, or a centimetre. */
     fun stirred(): Boolean {
-        val e = ex + ey + ez
+        val e = ex + ey + ez; if (restless) return true
         if (kotlin.math.abs(px - sentX) + kotlin.math.abs(py - sentY) + kotlin.math.abs(pz - sentZ) < 0.0005f && power == sentAt && kotlin.math.abs(e - seen) < 0.01f) return false
         sentX = px; sentY = py; sentZ = pz; sentAt = power; seen = e; return true
     }
@@ -74,60 +74,44 @@ internal class Pool(private val rock: Body, private val m: RockMesh, private val
     private fun at(x: Float, y: Float, z: Float): Float { val d = sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz)); return power * (1f - smooth((d - r0 * power) / ((r1 - r0) * power).coerceAtLeast(1e-3f))) }
     private fun far(x: Float, y: Float, z: Float) = sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz))
 
+    /** How warm each facet is now, 0 night .. 1 ochre .. 2 amber, and which of the three it goes to. */
+    private val warm = FloatArray(m.count); private val goal = ByteArray(m.count); private var restless = true
+    /**
+     * Lets every facet go to its step: amber where the eyes rest and the rock faces them, ochre round that and where it turns away, night beyond.
+     * Always whole facets, so the light ends where the rock has its edges. One near a border keeps its step, or it would flicker with every breath.
+     */
+    private fun glow(dt: Float) {
+        restless = false; val r = r1 * power; val step = 2f * dt / TURN
+        for (f in 0 until m.count) {
+            val o = f * 4; val x = mid[o] - px; val y = mid[o + 1] - py; val z = mid[o + 2] - pz; val reach = r + mid[o + 3]; val was = goal[f].toInt(); var to = 0
+            if (power >= 0.05f && x * x + y * y + z * z < reach * reach) {
+                val dx = ex - mid[o]; val dy = ey - mid[o + 1]; val dz = ez - mid[o + 2]; val face = (dx * m.normal[f * 3] + dy * m.normal[f * 3 + 1] + dz * m.normal[f * 3 + 2]) / sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.05f)
+                val near = 1f - max(0f, sqrt(x * x + y * y + z * z) - 0.4f * mid[o + 3]) / r
+                to = if (near > 0.52f - (if (was == 2) KEEP else 0f) && face > 0.42f - (if (was == 2) KEEP else 0f)) 2 else if (near > 0.10f - (if (was >= 1) KEEP else 0f) && face > 0.05f - (if (was >= 1) KEEP else 0f)) 1 else 0
+            }
+            goal[f] = to.toByte(); val w = warm[f]; if (w == to.toFloat()) continue
+            restless = true; warm[f] = if (w < to) min(to.toFloat(), w + step) else max(to.toFloat(), w - step)
+        }
+    }
+
     fun draw(to: Slim, fade: Float) {
-        if (fade < 0.999f || power < 0.05f) return; val r1 = r1 * power
+        if (fade < 0.999f) return
         // Lifted toward the eye, all by the same way: facets that meet still meet, and no night shows between them.
         var ux = ex - px; var uy = ey - py; var uz = ez - pz; val ul = UP / sqrt(ux * ux + uy * uy + uz * uz).coerceAtLeast(0.05f); ux *= ul; uy *= ul; uz *= ul
         for (f in 0 until m.count) {
-            val o = f * 4; val x = mid[o] - px; val y = mid[o + 1] - py; val z = mid[o + 2] - pz; val far = r1 + mid[o + 3]
-            if (x * x + y * y + z * z > far * far) continue
-            val nx = m.normal[f * 3]; val ny = m.normal[f * 3 + 1]; val nz = m.normal[f * 3 + 2]
-            if ((ex - mid[o]) * nx + (ey - mid[o + 1]) * ny + (ez - mid[o + 2]) * nz < -0.04f) continue
-            for (k in 0..2) { a[k * 3] = m.pos[f * 9 + k * 3] + ux; a[k * 3 + 1] = m.pos[f * 9 + k * 3 + 1] + uy; a[k * 3 + 2] = m.pos[f * 9 + k * 3 + 2] + uz }
-            split(to, (m.paint[f] * 4 + band[f]) * 3, Tint.open(m.shade[f * 3]), a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], 0)
+            val w = warm[f]; if (w <= 0f) continue; if (to.full) return
+            val t = (m.paint[f] * 4 + band[f]) * 3; val open = Tint.open(m.shade[f * 3]); val k = min(w, 1f); val l = max(0f, w - 1f)
+            fun mix(q: Int): Float { val a = night[t + q] + (ochre[t + q] - night[t + q]) * k; return (a + (amber[t + q] - a) * l) * open }
+            to.color(mix(0), mix(1), mix(2))
+            for (c in 0..3) { val i = f * 9 + min(c, 2) * 3; root(to, c, m.pos[i] + ux, m.pos[i + 1] + uy, m.pos[i + 2] + uz) }
+            to.done()
         }
     }
+    private fun root(to: Slim, k: Int, x: Float, y: Float, z: Float) = to.point(k, stand.foot.x + c * x + s * z, stand.foot.y + y, stand.foot.z - s * x + c * z)
+    /** The lit place, in the root's frame, and how wide the light is there. */
+    fun spot(to: FloatArray) { to[0] = stand.foot.x + c * px + s * pz; to[1] = stand.foot.y + py; to[2] = stand.foot.z - s * px + c * pz; to[3] = r1 * power }
 
-    /** Cuts the longest side until none is over 3 cm, so that the pool's rim is round. */
-    private fun split(to: Slim, tone: Int, open: Float, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, cx: Float, cy: Float, cz: Float, deep: Int) {
-        val ab = (bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az); val bc = (cx - bx) * (cx - bx) + (cy - by) * (cy - by) + (cz - bz) * (cz - bz); val ca = (ax - cx) * (ax - cx) + (ay - cy) * (ay - cy) + (az - cz) * (az - cz)
-        if (deep < 5 && max(ab, max(bc, ca)) > SIDE * SIDE) {
-            if (ab >= bc && ab >= ca) { val x = (ax + bx) / 2; val y = (ay + by) / 2; val z = (az + bz) / 2; split(to, tone, open, ax, ay, az, x, y, z, cx, cy, cz, deep + 1); split(to, tone, open, x, y, z, bx, by, bz, cx, cy, cz, deep + 1) }
-            else if (bc >= ca) { val x = (cx + bx) / 2; val y = (cy + by) / 2; val z = (cz + bz) / 2; split(to, tone, open, ax, ay, az, bx, by, bz, x, y, z, deep + 1); split(to, tone, open, ax, ay, az, x, y, z, cx, cy, cz, deep + 1) }
-            else { val x = (ax + cx) / 2; val y = (ay + cy) / 2; val z = (az + cz) / 2; split(to, tone, open, ax, ay, az, bx, by, bz, x, y, z, deep + 1); split(to, tone, open, x, y, z, bx, by, bz, cx, cy, cz, deep + 1) }
-            return
-        }
-        if (to.full) return
-        one[0] = ax; one[1] = ay; one[2] = az; one[3] = far(ax, ay, az); one[4] = bx; one[5] = by; one[6] = bz; one[7] = far(bx, by, bz); one[8] = cx; one[9] = cy; one[10] = cz; one[11] = far(cx, cy, cz)
-        // Under [Thrift] one bright sheet as far as the light counts, and no ring.
-        val i = (if (Thrift.on) r1 else r0) * power; val o = r1 * power
-        emit(to, two, cut(one, 3, i, true, two), tone, open, 1f)
-        if (Thrift.on) return
-        val n = cut(one, 3, i, false, two); if (n > 2) emit(to, tri, cut(two, n, o, true, tri), tone, open, RIM)
-    }
-    /** Corners as x, y, z and how far from the pool's middle. */
-    private val one = FloatArray(12); private val two = FloatArray(32); private val tri = FloatArray(32)
-    /** What of the [n]-sided [from] is nearer than [limit], or farther, into [into]. */
-    private fun cut(from: FloatArray, n: Int, limit: Float, near: Boolean, into: FloatArray): Int {
-        var c = 0
-        for (k in 0 until n) {
-            val a = k * 4; val b = (k + 1) % n * 4; val da = from[a + 3]; val db = from[b + 3]
-            if ((da <= limit) == near) { for (q in 0..3) into[c * 4 + q] = from[a + q]; c++ }
-            if ((da <= limit) != (db <= limit)) { val u = (limit - da) / (db - da); for (q in 0..3) into[c * 4 + q] = from[a + q] + (from[b + q] - from[a + q]) * u; c++ }
-        }
-        return c
-    }
-    private fun emit(to: Slim, p: FloatArray, n: Int, tone: Int, open: Float, l: Float) {
-        var k = 1
-        while (k < n - 1) {
-            if (to.full) return
-            to.color((night[tone] + (lamp[tone] - night[tone]) * l) * open, (night[tone + 1] + (lamp[tone + 1] - night[tone + 1]) * l) * open, (night[tone + 2] + (lamp[tone + 2] - night[tone + 2]) * l) * open)
-            put(to, 0, p, 0); put(to, 1, p, k); put(to, 2, p, k + 1); put(to, 3, p, min(k + 2, n - 1)); to.done(); k += 2
-        }
-    }
-    private fun put(to: Slim, k: Int, p: FloatArray, i: Int) { val x = p[i * 4]; val y = p[i * 4 + 1]; val z = p[i * 4 + 2]; to.point(k, stand.foot.x + c * x + s * z, stand.foot.y + y, stand.foot.z - s * x + c * z) }
-
-    private companion object { const val FAR = 2.5f; const val UP = 0.0010f; const val SIDE = 0.03f
-        /** The rule's light ends at 1.6 of its width and is enough at 0.4 of its strength; the bright sheet's share of that, and how bright the ring round it is. */
-        const val WALK = 1.36f; const val INNER = 0.86f; const val RIM = 0.38f }
+    private companion object { const val FAR = 2.5f; const val UP = 0.0010f; /** Seconds a facet takes from night to amber. */ const val TURN = 0.22f; /** How far past a border a facet keeps its step. */ const val KEEP = 0.05f
+        /** The rule's light ends at 1.6 of its width and is enough at 0.4 of its strength: the share of that which the look has. */
+        const val WALK = 1.36f; const val INNER = 0.86f }
 }

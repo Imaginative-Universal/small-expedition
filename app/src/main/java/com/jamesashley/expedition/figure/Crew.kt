@@ -17,7 +17,7 @@ class Perch(var at: P3 = P3.ZERO, var normal: P3 = P3.UP, var ahead: P3 = P3(0f,
 
 /**
  * The six before there is a mountain: the first thing the game shows. They stand round the folded tent where it waits, look at the player, wave and point
- * at it, and Bram tries to lift it with Dot on top. Taken, three hang on to it and three run along below, where it would be put down; put down, they
+ * at it, ask for an open hand with their own flat mittens, and when none has come after [LIFT_AT] seconds Bram tries to lift the tent with Dot on top. Taken, three hang on to it and three run along below, where it would be put down; put down, they
  * jump clear, pull it up, cheer and go in: out of it they come when their mountain is there. An open palm ([Perch]) takes them all: the rolled tent lies along
  * it with Dot on top, the others sit and stand round it, hold on when it goes fast and show the way. A hand that is only near ([near]) they call over. Everything about it is given in metres in the room; whoever
  * draws the tent says each frame where it is ([step]) and draws [figures], the ground under them ([raft]) and the tent as they move it ([heave]).
@@ -191,6 +191,8 @@ class Crew(rigs: List<Rig>) {
         val p = (own - 1.9f + i * 1.3f) % 6.4f
         // Dot is on top of it: she waves for as long as anybody looks.
         if (i == Figure.DOT) { if (p < 3.4f) f.wave = 1f; return }
+        // First of all the hand, all of them at once: look, like this, flat! Bram does not touch the tent until that has had its time.
+        val ask = wait - ASKS_AT; if (ask in 0f..ASKS_TO) { val q = ask % 5.2f - 0.06f * ORDER[i]; if (q in 0f..3.6f) { f.deed = Deed.Please; f.deedT = q; f.deedN = if (i % 2 == 0) Plea.BOTH else Plea.PATS } else if (q > 3.6f) { f.deed = Deed.Come; f.deedT = q - 3.6f; f.deedN = i }; return }
         if (p < 1.8f && i % 2 == 0) { f.deed = Deed.Come; f.deedT = p; f.deedN = i } else if (p < 1.5f) f.wave = 1f else if (p in 2.2f..4.6f && i != Figure.BRAM) { f.gazing = null; f.pointing = goods }
     }
 
@@ -206,7 +208,7 @@ class Crew(rigs: List<Rig>) {
         const val BOO = 0.27f
         /** The top of the folded tent, metres; the pace of those who run, m/s, and how far they jump rather than run. */
         private const val TOP = 0.035f; private const val PACE = 0.25f; private const val FAR = 0.30f
-        private const val POP = 0.09f; private const val LIFT_AT = 1.7f; private const val LIFT_EVERY = 6.5f; private const val LIFT = 3.6f
+        private const val POP = 0.09f; private const val LIFT_AT = 14f; /** They ask for the hand from then on, for so long, seconds. */ private const val ASKS_AT = 1.9f; private const val ASKS_TO = 11.6f; private const val LIFT_EVERY = 6.5f; private const val LIFT = 3.6f
         /** Their size on the hand; the top of the roll there, and its origin before the palm's middle, metres. */
         const val ON_HAND = 1.2f; private const val ON_ROLL = 0.0245f; private const val ROLL = -0.002f
         /** They call a hand that is nearer to the tent than this, until it is further than that, metres; m/s: faster than this they hold on, until it is slower than that; so near the outline is all they see, metres. */

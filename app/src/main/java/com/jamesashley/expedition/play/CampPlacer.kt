@@ -264,6 +264,8 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
     private fun letGo() {
         val s = past.firstOrNull()?.second ?: Camps.near(room.ground, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), tent, by == By.Hand || by == By.Palm, offer, asks)?.stand
         if (s == null) { drop("no mountain fits here"); return }
+        // The outline of a table ahead shows the way; the hand chooses the place, so it has to get there, as an open palm has.
+        if (by == By.Hand) { val m = campOf(s); val d = hypot(m.x - tent.x, m.z - tent.z); if (d > Camps.HOP + BEFORE_IT) { drop("the place is %.2f m from the hand".format(d)); return } }
         held = false; nowhere = false; placed = s; offer = s; val m = campOf(s)
         Log.i(Kit.TAG, "camp: placed on ${say(s)}, by $by, the camp %.2f m aside and %.2f under the hand, foot %.2f under the eye, %.2f m away, the room from ${room.source}".format(hypot(m.x - tent.x, m.z - tent.z), tent.y - m.y, ctx.eye.y - s.foot.y, hypot(s.foot.x - ctx.eye.x, s.foot.z - ctx.eye.z)))
     }
@@ -587,11 +589,50 @@ internal object Camps {
      * another is clearly better.
      */
     fun near(g: Ground?, eye: P3, tent: P3, reached: Boolean, was: Stand? = null, asks: Asks = Asks()): Pick? {
+        val far = out(g, eye, tent, reached, was, asks); if (far === tent) return at(g, eye, tent, reached, was, asks)
+        val p = at(g, eye, far, reached, was, asks)?.takeIf { val hop = hypot(mark(asks, it.stand), tent); hop <= SLIDES + 0.02f || it.stand.on == Base.Top && was === it.stand || hop <= SLIDES + 0.05f && was != null && was.foot.to(it.stand.foot) < 0.04f }
+        if (p != null && p.stand.on == Base.Top) return p
+        // Not off the table for it, and nothing further out: where the hand is.
+        val q = at(g, eye, tent, reached, was, asks); return if (p == null || q != null && q.stand.on == Base.Top) q else p
+    }
+
+    /**
+     * Where the camp of a hand at [tent] is to be: right there, but no steeper under the eye than [EASY], or it lies at the lowest edge of the view with
+     * the first rope's start; so it slides away from the player, by [SLIDES] at most, and no further than a seated arm gets with ease.
+     */
+    private fun out(g: Ground?, eye: P3, tent: P3, reached: Boolean, was: Stand?, asks: Asks): P3 {
+        var y = Float.NaN
+        if (was != null && was.on == Base.Top) y = was.foot.y else g?.eachLevel(tent.x, tent.z) { h -> if (h < tent.y + UP && eye.y - h in HIGH..LOW_HAND && !(h <= y)) y = h }
+        val v = if (y.isNaN()) below(asks, eye, tent, reached, Base.Cloud) - Bank.CAMP else eye.y - y
+        val up = v - 0.25f; val easy = min(v / EASY, sqrt(max(0f, HANDY * HANDY - up * up - 0.01f)))
+        val dx = tent.x - eye.x; val dz = tent.z - eye.z; val d = hypot(dx, dz); if (d < 0.05f || d >= easy) return tent
+        val k = min(easy - d, SLIDES) / d; return P3(tent.x + dx * k, tent.y, tent.z + dz * k)
+    }
+    /** The tangent of 40 degrees; from a shoulder to the camp, metres; how far it slides. */
+    private const val EASY = 0.839f; private const val HANDY = 0.72f; const val SLIDES = HOP
+
+    private fun at(g: Ground?, eye: P3, tent: P3, reached: Boolean, was: Stand?, asks: Asks): Pick? {
         if (g != null) onTop(g, eye, tent, reached, was, asks)?.let { return keep(it, was) }
+        if (g != null && was != null && holds(g, eye, tent, was, asks)) return Pick(was, 0f, "as before")
         val wall = if (g != null) atWall(g, eye, tent, reached, asks) else null; val air = if (wall == null || reached) inAir(g, eye, tent, reached, was, asks) else null
         // A wall is better than a cloud, but not worth more of a hop than 5 cm when a cloud finds room right there.
         return (if (wall == null || air != null && air.cost - CLOUD < (hypot(mark(asks, wall.stand), tent) - 0.05f) * FAR_HOP - (if (was?.on == Base.Wall) KEEPS else if (was?.on == Base.Cloud) -KEEPS else 0f)) air else wall)?.let { keep(it, was) }
     }
+
+    /**
+     * A top or a wall offered until now, where a hair decides whether it still would be: it is, until the hand has clearly left it. So the offer does not go
+     * to and fro between that and a cloud.
+     */
+    private fun holds(g: Ground, eye: P3, tent: P3, was: Stand, asks: Asks): Boolean {
+        val f = was.foot; val d = hypot(f, eye); val hop = hypot(mark(asks, was), tent); if (d < CLOSE - 0.02f || d > FAR + 0.04f || eye.y - f.y !in HIGH - 0.02f..LOW_HAND + 0.02f) return false
+        return when (was.on) {
+            Base.Top -> hop <= LEAVES + 0.05f && tent.y > f.y - UP - 0.03f && g.cover(f.x, f.z, f.y, was.yaw, WIDE, DEEP) > ENOUGH - 0.15f
+            Base.Wall -> hop <= 0.05f + KEEPS / FAR_HOP && abs(tent.y - f.y) < DOWN_WALL
+            else -> false
+        }
+    }
+    /** How far over or under a wall camp's foot a hand still means it. */
+    private const val DOWN_WALL = 0.40f
 
     /** The height of a cloud's or a wall's foot under the eye for a hand that holds the tent [tent]. */
     private fun below(asks: Asks, eye: P3, tent: P3, reached: Boolean, on: Base) = if (reached) (eye.y - tent.y + raft(on)).coerceIn(asks.under, asks.low) else asks.under

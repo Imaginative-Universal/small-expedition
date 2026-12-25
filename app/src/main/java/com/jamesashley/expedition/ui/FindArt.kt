@@ -1,6 +1,9 @@
 package com.jamesashley.expedition.ui
 
 import com.jamesashley.expedition.view.Paint
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /*
  * What Hob left, one object an expedition, large, for a won result card while its photograph is not there. As Art's pictures:
@@ -12,7 +15,7 @@ object FindArt {
         when (id) {
             1 -> it.mitten(1f, Paint.CANVAS)
             2 -> it.campfire(warm = false)
-            3 -> it.mitten(-1f, Paint.BLUE)
+            3 -> it.mitten(-1f, Paint.ROSE)
             4 -> it.cutRope()
             5 -> it.lantern()
             6 -> it.skiTip()
@@ -21,6 +24,9 @@ object FindArt {
         }
     }.cuts
 
+    /** Hob's mug alone, on nothing: beside the note he left, on the title. */
+    fun tea(): List<Cut> = Art.Sheet().also { it.mug(46f, 30f, 44f, Paint.HOB) }.cuts
+
     private fun argb(p: Paint) = 0xFF000000.toInt() or p.srgb
 
     private fun Art.Sheet.ground(sky: Paint) {
@@ -28,17 +34,17 @@ object FindArt {
         smooth(argb(Paint.SNOW), -8f, 49f, 24f, 46.5f, 52f, 49f, 80f, 45.5f, 108f, 48f, 108f, 66f, -8f, 66f)
     }
 
-    /** Hob's red mitten, lying in the snow; [way] -1 the other hand. */
+    /** Hob's turquoise mitten, lying in the snow; [way] -1 the other hand. */
     private fun Art.Sheet.mitten(way: Float, sky: Paint) {
         ground(sky)
         fun x(v: Float) = 50f + way * (v - 50f)
         fun shape(argb: Int, vararg p: Float) = smooth(argb, *FloatArray(p.size) { if (it % 2 == 0) x(p[it]) else p[it] })
         shape(argb(Paint.INK), 36f, 40f, 35f, 22f, 40f, 9f, 52f, 6.5f, 63f, 10f, 66.5f, 22f, 67f, 30f, 73f, 24f, 80f, 23f, 82f, 29f, 76f, 38f, 67f, 46f, 65f, 54f, 36f, 54f)
-        shape(argb(Paint.RED), 38.5f, 39f, 37.5f, 23f, 42f, 11.5f, 52f, 9f, 61f, 12f, 64f, 22.5f, 64.5f, 35f, 74f, 26.5f, 78.5f, 25.5f, 79.5f, 29f, 74.5f, 36.5f, 64.5f, 45f, 62.5f, 52f, 38.5f, 52f)
+        shape(argb(Paint.HOB), 38.5f, 39f, 37.5f, 23f, 42f, 11.5f, 52f, 9f, 61f, 12f, 64f, 22.5f, 64.5f, 35f, 74f, 26.5f, 78.5f, 25.5f, 79.5f, 29f, 74.5f, 36.5f, 64.5f, 45f, 62.5f, 52f, 38.5f, 52f)
         // The knitted cuff.
         poly(Paint.INK, x(34f), 42.5f, x(67f), 42.5f, x(67f), 56f, x(34f), 56f)
         poly(Paint.SNOW, x(36f), 44.5f, x(65f), 44.5f, x(65f), 54f, x(36f), 54f)
-        for (i in 0..5) line(Paint.RED, 1.4f, x(39.5f + i * 4.4f), 45.5f, x(39.5f + i * 4.4f), 53f)
+        for (i in 0..5) line(Paint.HOB, 1.4f, x(39.5f + i * 4.4f), 45.5f, x(39.5f + i * 4.4f), 53f)
         for (i in 0..2) line(Paint.SNOW, 1.1f, x(43f + i * 6f), 22f, x(46f + i * 6f), 26f, x(49f + i * 6f), 22f)
     }
 
@@ -58,29 +64,31 @@ object FindArt {
         line(Paint.INK, 5f, 61f, 39f, 54f, 41.3f); line(Paint.INK, 5f, 33f, 39f, 40f, 41.3f)
         for ((i, x) in floatArrayOf(24f, 36f, 49f, 61f, 70f).withIndex()) stone(x, 52f + (i % 2) * 1.5f, 5.6f)
         if (warm) {
-            // Hob's kettle, still on the boil.
-            disc(Paint.INK, 82f, 40f, 10.6f); disc(Paint.BRASS, 82f, 40f, 9f)
-            poly(Paint.INK, 71f, 45f, 93f, 45f, 91f, 52f, 73f, 52f); poly(Paint.BRASS, 73f, 45f, 91f, 45f, 89.5f, 50.5f, 74.5f, 50.5f)
-            line(Paint.INK, 3.6f, 74f, 40f, 66.5f, 32f); line(Paint.BRASS, 1.8f, 74f, 40f, 66.5f, 32f)
-            line(Paint.INK, 1.8f, 74f, 33f, 77f, 24f, 87f, 24f, 90f, 33f)
-            line(Paint.SNOW, 2.2f, 65f, 27f, 61f, 22f, 65f, 17f, 61f, 11f)
+            // Hob's kettle, still on the boil, large in front: brass, with his turquoise lid.
+            line(Paint.INK, 3.4f, 71f, 29f, 74f, 12f, 90f, 12f, 93f, 29f)
+            line(Paint.INK, 5.4f, 70f, 40f, 59f, 27f); line(Paint.BRASS, 3f, 70f, 40f, 59f, 27f)
+            poly(Paint.INK, 70f, 25f, 94f, 25f, 99f, 52f, 65f, 52f); poly(Paint.BRASS, 71.8f, 27f, 92.2f, 27f, 96.6f, 50f, 67.4f, 50f)
+            smooth(argb(Paint.INK), 71f, 27f, 74f, 20f, 82f, 17.5f, 90f, 20f, 93f, 27f, 82f, 28.6f)
+            smooth(argb(Paint.HOB), 73.2f, 25.8f, 75.6f, 21.4f, 82f, 19.4f, 88.4f, 21.4f, 90.8f, 25.8f, 82f, 26.8f)
+            disc(Paint.INK, 82f, 17f, 3f); disc(Paint.HOB, 82f, 17f, 1.8f)
+            line(Paint.SNOW, 2.2f, 58f, 23f, 54f, 18f, 58f, 13f, 54f, 7f)
         } else {
-            // His tea, never finished, with ice on it.
-            mug(82f, 45f, 14f)
-            poly(Paint.ICE, 75f, 38f, 89f, 38f, 88.7f, 41f, 75.3f, 41f)
+            // His mug, large in front: the tea never finished, with ice on it.
+            mug(77f, 38f, 24f, Paint.HOB)
+            poly(argb(Paint.ICE), *ellipse(74f, 26.4f, 4f, 1.6f))
         }
     }
 
     /** A coil and the end that was cut: its three strands apart. */
     private fun Art.Sheet.cutRope() {
-        ground(Paint.BLUE)
+        ground(Paint.STONE)
         for (i in 0..3) {
             val coil = ellipse(33f + i * 1.6f, 39f - i * 3.2f, 21f - i * 1.4f, 10f - i * 0.6f)
             val round = FloatArray(coil.size + 2) { coil[it % coil.size] }
-            line(Paint.INK, 5.6f, *round); line(Paint.ROPE, 3.6f, *round)
+            line(Paint.INK, 5.6f, *round); line(Paint.HOB, 3.6f, *round)
         }
         val tail = floatArrayOf(51f, 34f, 60f, 24f, 68f, 22f, 74f, 27f)
-        line(Paint.INK, 6.4f, *tail); line(Paint.ROPE, 4.2f, *tail)
+        line(Paint.INK, 6.4f, *tail); line(Paint.HOB, 4.2f, *tail)
         for ((x, y) in listOf(88f to 24f, 89f to 33f, 83f to 41f)) { line(Paint.INK, 3f, 74f, 27f, x, y); line(Paint.SNOW, 1.6f, 74f, 27f, x, y) }
         line(Paint.INK, 2.4f, 71.5f, 24f, 71f, 31f)
     }
@@ -102,47 +110,71 @@ object FindArt {
         poly(Paint.BRASS, 40f, 23f, 42f, 23f, 42f, 45f, 40f, 45f); poly(Paint.BRASS, 58f, 23f, 60f, 23f, 60f, 45f, 58f, 45f)
     }
 
-    /** The front half of his ski, broken off, standing in the snow. */
+    /** The front half of his ski, held level as it is at the top: curled turquoise tip, the binding, and the snapped end. */
     private fun Art.Sheet.skiTip() {
         ground(Paint.ROSE)
-        val wood = floatArrayOf(36f, 50f, 60f, 18f, 66f, 9f, 72f, 6f, 78f, 8f)
-        line(Paint.INK, 11f, *wood); line(Paint.WOOD, 7.6f, *wood)
-        // Its red tip.
-        line(Paint.RED, 7.6f, 64f, 12f, 66f, 9f, 72f, 6f, 78f, 8f)
-        line(Paint.SNOW, 1.6f, 42f, 42f, 60f, 18f)
-        // Splinters at the break.
-        poly(Paint.INK, 30f, 49f, 35f, 45f, 34f, 52f, 40f, 48f, 39f, 56f, 43f, 53f, 42f, 58f, 30f, 58f)
-        poly(Paint.CANVAS, 33f, 50f, 34f, 49.5f, 33.6f, 53f, 38f, 50.5f, 37.6f, 55f)
-        smooth(argb(Paint.SNOW), 18f, 58f, 30f, 52.5f, 42f, 54.5f, 56f, 58f, 40f, 63f)
+        // The curl, then the board, broken off in splinters on the left.
+        val curl = floatArrayOf(70f, 33f, 80f, 31.5f, 86f, 26f, 87f, 18f)
+        line(Paint.INK, 12f, *curl)
+        poly(Paint.INK, 10f, 27f, 22f, 29f, 17f, 31.5f, 74f, 27f, 74f, 39f, 13f, 39f, 20f, 35f, 9f, 33f)
+        poly(Paint.WOOD, 15f, 29.6f, 23.5f, 30.4f, 21f, 31.2f, 66f, 29.4f, 66f, 36.6f, 19f, 36.6f, 23f, 34.4f, 15f, 32.8f)
+        line(Paint.HOB, 8f, 65f, 33f, *curl)
+        line(Paint.SNOW, 1.4f, 26f, 31.6f, 62f, 31.6f)
+        // The binding: a plate, its toe piece and the strap.
+        poly(Paint.INK, 34f, 21f, 40f, 21f, 40f, 24f, 52f, 24f, 52f, 29f, 34f, 29f)
+        poly(Paint.FELT, 35.5f, 22.5f, 38.5f, 22.5f, 38.5f, 25.5f, 50.5f, 25.5f, 50.5f, 28f, 35.5f, 28f)
+        line(Paint.INK, 2.6f, 42f, 24f, 45f, 18f, 49f, 24f)
+        smooth(argb(Paint.SNOW), 6f, 54f, 24f, 50f, 46f, 52.5f, 70f, 49.5f, 94f, 53f, 50f, 60f)
     }
 
-    /** Hob, found: large, in his felt parka and red cap, one red mitten, his tea in the bare hand; and a mug each for the seven. */
+    /** Hob, found: large, in his turquoise parka, cap and scarf, one mitten, his tea in the bare hand; and a mug each for the seven. */
     private fun Art.Sheet.hob() {
         ground(Paint.PINE)
         // Legs and boots, parka, scarf.
         line(Paint.INK, 5f, 44f, 42f, 42f, 52f); line(Paint.INK, 5f, 56f, 42f, 58f, 52f)
-        poly(Paint.INK, 37f, 26f, 63f, 26f, 68f, 45f, 32f, 45f); poly(Paint.FELT, 39f, 27.5f, 61f, 27.5f, 65.5f, 43f, 34.5f, 43f)
+        poly(Paint.INK, 37f, 26f, 63f, 26f, 68f, 45f, 32f, 45f); poly(Paint.HOB, 39f, 27.5f, 61f, 27.5f, 65.5f, 43f, 34.5f, 43f)
         // One arm down with his one mitten, one up with the tea in the bare hand.
-        line(Paint.INK, 7.6f, 40f, 30f, 29f, 40f); line(Paint.FELT, 5f, 40f, 30f, 29f, 40f); disc(Paint.INK, 28f, 41f, 4.6f); disc(Paint.RED, 28f, 41f, 3.4f)
-        line(Paint.INK, 7.6f, 60f, 30f, 72f, 33f); line(Paint.FELT, 5f, 60f, 30f, 72f, 33f); disc(Paint.INK, 73f, 33f, 3.8f); disc(Paint.CANVAS, 73f, 33f, 2.6f)
-        mug(77.5f, 27f, 9f)
-        poly(Paint.RED, 40f, 25f, 60f, 25f, 59f, 30f, 41f, 30f); poly(Paint.RED, 52f, 29f, 58f, 29f, 59f, 37f, 53f, 37f)
+        line(Paint.INK, 7.6f, 40f, 30f, 29f, 40f); line(Paint.HOB, 5f, 40f, 30f, 29f, 40f); disc(Paint.INK, 28f, 41f, 4.6f); disc(Paint.HOB, 28f, 41f, 3.4f)
+        line(Paint.INK, 7.6f, 60f, 30f, 72f, 33f); line(Paint.HOB, 5f, 60f, 30f, 72f, 33f); disc(Paint.INK, 73f, 33f, 3.8f); disc(Paint.CANVAS, 73f, 33f, 2.6f)
+        mug(77.5f, 27f, 9f, Paint.HOB)
+        poly(Paint.HOB, 40f, 25f, 60f, 25f, 59f, 30f, 41f, 30f); poly(Paint.HOB, 52f, 29f, 58f, 29f, 59f, 37f, 53f, 37f)
         // A bare face, glad and a little sheepish, under the cap with its slack tip.
         disc(Paint.INK, 50f, 17f, 11.4f); disc(Paint.CANVAS, 50f, 17f, 10f)
         disc(Paint.INK, 46f, 16.5f, 1.2f); disc(Paint.INK, 54f, 16.5f, 1.2f)
         disc(Paint.ROSE, 43.6f, 20f, 1.7f); disc(Paint.ROSE, 56.4f, 20f, 1.7f)
         line(Paint.INK, 1f, 46.5f, 21.5f, 50f, 23f, 53.5f, 21.5f)
         smooth(argb(Paint.INK), 38f, 14f, 40f, 6f, 50f, 2.4f, 60f, 5f, 70f, 8f, 72f, 14f, 66f, 11f, 62f, 14.5f, 50f, 11.5f)
-        smooth(argb(Paint.RED), 39.6f, 12.6f, 41.6f, 7f, 50f, 3.8f, 59f, 6f, 69f, 9f, 70f, 12f, 65f, 9.6f, 60f, 12.4f, 50f, 10f)
+        smooth(argb(Paint.HOB), 39.6f, 12.6f, 41.6f, 7f, 50f, 3.8f, 59f, 6f, 69f, 9f, 70f, 12f, 65f, 9.6f, 60f, 12.4f, 50f, 10f)
         for ((i, x) in floatArrayOf(12f, 23f, 34f, 63f, 74f, 85f).withIndex()) mug(x, 52f - (i % 2), 7f)
     }
 
-    /** A red mug of tea, [w] wide, its middle at [x], its foot a little under [y] + half its width. */
-    private fun Art.Sheet.mug(x: Float, y: Float, w: Float) {
-        val h = w / 2
-        line(Paint.INK, 2.4f, x + h, y - h * 0.4f, x + h * 1.6f, y, x + h, y + h * 0.5f)
-        poly(Paint.INK, x - h - 1f, y - h - 1f, x + h + 1f, y - h - 1f, x + h, y + h + 1f, x - h, y + h + 1f)
-        poly(Paint.RED, x - h, y - h, x + h, y - h, x + h - 0.8f, y + h, x - h + 0.8f, y + h)
-        poly(Paint.WOOD, x - h, y - h, x + h, y - h, x + h - 0.2f, y - h + 1.6f, x - h + 0.2f, y - h + 1.6f)
+    /**
+     * A mug of tea, [w] wide, its middle at [x], half its width above and below [y]: rounded foot, the open top with the tea
+     * in it, a ring of a handle, an ink edge. Red is the six's; Hob's is his own colour. No steam: the caller draws it.
+     */
+    private fun Art.Sheet.mug(x: Float, y: Float, w: Float, paint: Paint = Paint.RED) {
+        val h = w / 2; val top = y - h; val foot = y + h
+        val edge = maxOf(0.7f, w * 0.055f); val lip = w * 0.14f; val round = w * 0.24f
+        // The handle first: the body covers where it joins.
+        val ring = ellipse(x + h + w * 0.05f, y + w * 0.04f, w * 0.25f, w * 0.28f)
+        val closed = FloatArray(ring.size + 2) { ring[it % ring.size] }
+        line(Paint.INK, w * 0.13f + edge * 2, *closed); line(paint, w * 0.13f, *closed)
+        fun body(e: Float): FloatArray {
+            val r = round + e
+            val out = ArrayList<Float>()
+            fun corner(cx: Float, cy: Float, from: Int) {
+                for (i in 0..6) {
+                    val a = (from + i * 15) * PI / 180
+                    out.add(cx + r * cos(a).toFloat()); out.add(cy + r * sin(a).toFloat())
+                }
+            }
+            out.add(x - h - e); out.add(top); out.add(x + h + e); out.add(top)
+            corner(x + h - round, foot - round, 0); corner(x - h + round, foot - round, 90)
+            return out.toFloatArray()
+        }
+        poly(argb(Paint.INK), *body(edge)); poly(argb(paint), *body(0f))
+        fun oval(p: Paint, cy: Float, rx: Float, ry: Float) = poly(argb(p), *ellipse(x, cy, rx, ry))
+        oval(Paint.INK, top, h + edge, lip + edge); oval(paint, top, h, lip)
+        oval(Paint.INK, top, h * 0.84f, lip * 0.74f); oval(Paint.WOOD, top + lip * 0.12f, h * 0.76f, lip * 0.6f)
     }
 }

@@ -1,0 +1,30 @@
+package com.jamesashley.expedition.ui
+
+/*
+ * The short lines that stand in the room by themselves (design/across-the-room.md, and the guide hand's words). The card is
+ * SayCard in Panels.kt; who says a line and where it stands is the caller's. No Compose here.
+ */
+object Say {
+    const val LOOK = "Look around the room."
+    const val START = "Start"
+    const val CARRY = "Carry the rope to the flag."
+    const val PALM = "Hold out your open hand."
+    fun places(n: Int): String = if (n == 1) "1 place to climb." else "$n places to climb."
+}
+
+/** A line that stands now; [start] non-null puts the button Start under it. */
+data class Spoken(val line: String, val start: (() -> Unit)? = null)
+
+/**
+ * Words for a hint that alone has not worked: true once [step] has had its hint shown for [after] seconds in which
+ * nothing got further. A change of [progress], or the hint going away, begins the wait anew.
+ */
+class LateLine(private val after: Float = 10f) {
+    private var waited = 0f
+    private var mark: Any? = null
+
+    fun step(dt: Float, hinting: Boolean, progress: Any?): Boolean {
+        if (!hinting || progress != mark) { waited = 0f; mark = progress } else waited += dt
+        return hinting && waited >= after
+    }
+}

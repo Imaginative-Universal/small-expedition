@@ -206,6 +206,12 @@ data class Tuning(
     /** Each try in a stretch that comes to nothing takes so many seconds off that, down to the second. A rope that had to come back counts twice. Safe: 1.5-4, 1.5-3. */
     val trekFail: Float = 2.5f,
     val trekLeast: Float = 2f,
+    /** How strongly a hint begins, what each failed try adds, and seconds in view until it is at its strongest by itself. Safe: 0.2-0.5, 0.1-0.25, 10-30. */
+    val hintFrom: Float = 0.35f,
+    val hintTry: Float = 0.13f,
+    val hintGrow: Float = 20f,
+    /** How near the ghost palm an open hand counts as the right way, metres. Safe: 0.2-0.4. */
+    val palmNear: Float = 0.30f,
     /** The same on a stretch without a flag, the way home: nothing else says where to. Safe: 1.5-4. */
     val homeIdle: Float = 2.5f,
     /** Seconds somebody stands on a hand that does nothing until the ghost palm shows where to. Safe: 3-6. */

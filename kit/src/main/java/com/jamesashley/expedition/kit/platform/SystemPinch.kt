@@ -42,8 +42,23 @@ class SystemPinch {
         quiet = 0f
         // The drag of a pinch the pointer has already told of.
         if (next != null || now?.over == false) return false
+        if (poked && (way == "drag" || way == "tap")) return false
         next = Told(k, way); return true
     }
+    /**
+     * The pointer went down on [k], [finger]: only because a fingertip got into its ball, which the runtime calls Poke. With hands [seen] that is no pinch: on
+     * the headset (2026-12-24) it took a rope 14 times from fingers that were still open, let it go after 0.1 to 0.9 s, and the pinch the player then made was
+     * spent. The fingers tell of themselves. Its drag and its tap are not heard either. With no hand seen it is all there is, and counts.
+     */
+    fun pointer(k: Any, finger: Boolean, seen: Boolean): Boolean {
+        if (finger && seen) { touching = true; touched = 0f; return false }
+        return press(k, "pointer")
+    }
+    /** That fingertip is out again. */
+    fun out() { touching = false; touched = 0f }
+    private var touching = false; private var touched = 99f
+    private val poked get() = touching && touched < STALE || !touching && touched < TOLD
+
     /** The pinch that is down is on [k]. */
     fun holds(k: Any) = (next ?: now)?.let { !it.over && it.key == k } == true
     /** It was carried on by [d] metres. */
@@ -54,7 +69,7 @@ class SystemPinch {
 
     /** Once a frame, before anybody reads it. */
     fun frame(dt: Float) {
-        val n = now; val s = next
+        val n = now; val s = next; touched += dt
         since = if (n != null) 0f else since + dt
         if (n != null) {
             held += dt; quiet += dt

@@ -42,6 +42,15 @@ class FinaleTest {
         }
     }
 
+    /** While they show it: how much of a face is behind somebody else's hood, as the player sees it, over all six and the worst of them. */
+    @Test fun step_showing_noFaceBehindAnother() {
+        for (id in 1..7) for (turn in listOf(-1.18f, -0.8f, -0.4f, 0f, 0.4f, 0.8f, 1.18f)) { val (r, c) = won(id, turn); while (c.sceneT < 2.2f) c.tick(r); val f = c.figures.filter { it.id < 6 }
+            val at = f.map { val o = Bone.Head.ordinal * 12; val u = 7f * Kit.rigs[it.id].size; P3(it.bones[o + 3] + it.bones[o + 1] * u, it.bones[o + 7] + it.bones[o + 5] * u, it.bones[o + 11] + it.bones[o + 9] * u) }; val eye = P3(0f, 0.05f, 0.6f); var worst = 99f; var who = ""
+            for (i in f.indices) for (j in f.indices) if (i != j && at[j].to(eye) < at[i].to(eye) - 0.002f) { val a = (at[i] - eye).unit(); val b = (at[j] - eye).unit(); val d = a.to(b) * 600f; if (d < worst) { worst = d; who = "${Rig.NAMES[f[i].id]} behind ${Rig.NAMES[f[j].id]}" } }
+            // A face is 18 mm wide on the summit, and a hood 24.
+            assertTrue("$id turned $turn: $who, $worst mm", worst > (if (kotlin.math.abs(turn) > 1f) 11f else 15f)) }
+    }
+
     /** Behind the party there is the flag, and nobody stands in what was found, before the scene or in it. */
     @Test fun step_flagAndFind_nobodyStandsInThem() {
         for (id in 1..7) for (turn in listOf(-1.18f, -0.8f, -0.5f, 0f, 0.5f, 0.8f, 1.18f)) { val (r, c) = won(id, turn); val res = r.result; r.result = null; r.phase = Phase.Climb; r.leg = 1; c.until(r, 1f); val s = kotlin.math.sin(turn); val k = kotlin.math.cos(turn); val x = k * c.findU + s * c.findV; val z = -s * c.findU + k * c.findV

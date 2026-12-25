@@ -48,6 +48,9 @@ internal class Watch : Show {
     override val capFlies get() = cast?.capFlies ?: false
     override val capOn get() = cast?.capOn ?: -1
     override val offers get() = cast?.offers ?: false
+    override val hail get() = cast?.hailT ?: -1f
+    override val hob: P3? get() = cast?.figures?.getOrNull(Figure.HOB)?.let { P3(it.x, it.y, it.z) }
+    override val counts get() = cast?.figures?.getOrNull(Figure.DOT)?.deed == Deed.Count
     override val teased get() = cast?.lark == Lark.Keep
     private var out = 0f
     /** Drawn with one of the figures. */
@@ -72,7 +75,8 @@ internal class Round : Camp {
     override val clings get() = crew?.let { it.aboard && it.clings } ?: false
     override val calls get() = crew?.calls ?: -1f
     override fun at(who: Int): P3? = crew?.figures?.getOrNull(who)?.let { if (it.visible) P3(it.x, it.y, it.z) else null }
-    override val stays: Boolean get() = crew?.figures?.any { it.visible && it.state == ClimberState.Wait && (it.deed == Deed.Cold || it.deed == Deed.High || it.deed == Deed.Stamp || it.deed == Deed.Boo) } ?: false
+    override val stays: Boolean get() = crew?.figures?.any { it.visible && it.state == ClimberState.Wait && (it.deed == Deed.Cold || it.deed == Deed.High || it.deed == Deed.Stamp || it.deed == Deed.Stamps || it.deed == Deed.Boo) } ?: false
+    override val leaps: Float get() { for (f in crew?.figures ?: return -1f) if (f.visible && f.deed == Deed.Stamps) return f.deedT; return -1f }
     override val boo: Boolean get() = crew?.figures?.any { it.deed == Deed.Boo } ?: false
     override val lift: Float get() { val b = crew?.figures?.getOrNull(Figure.BRAM) ?: return -1f; return if (b.deed == Deed.Lift) b.deedT else -1f }
 }

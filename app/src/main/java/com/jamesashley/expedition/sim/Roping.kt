@@ -65,6 +65,8 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         var lost = 0f; var back = false
         var cord: Cord? = null; var cordT = 0f; var mayTake = false; var spent = false
         var climber: Walker? = null
+        /** The pinch named a thing that was looked at ([Hands.point]). */
+        var looked = false
     }
 
     override var time = 0f; internal set
@@ -144,32 +146,39 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
 
     override fun grab(hand: Int, at: P3, eye: P3, look: P3): Grab {
         val look = meant(look); val h = hands[hand]; this.eye = eye; this.look = look; if (h.mode != Mode.Open) drop(h)
-        h.at = at; h.from = at; h.tracked = true; h.closed = true; h.lost = 0f; h.back = false; if (!counts) idle = 0f; ghostHand = false
+        h.at = at; h.from = at; h.tracked = true; h.closed = true; h.lost = 0f; h.back = false; h.looked = named; if (!counts) { idle = 0f; ghostHand = false }
         if (w.phase == Phase.Done) return Grab.Nothing
-        if (special(hand, at, eye, look)) { h.mode = Mode.Special; return Grab.Hold }
-        val kind = pick(at, eye, look); if (kind != null) byFingers = !pickFar
+        if (special(hand, at, eye, look)) { h.mode = Mode.Special; if (!keeps) ghostHand = false; return Grab.Hold }
+        val kind = pick(at, eye, look); if (kind != null) byFingers = !pickFar && !named
         // Fingers on an anchor win over a rope the other hand pulls from afar: a resting fist can read as a pinch.
         pulling?.let { if (kind == Target.Anchor && !pickFar && it.far && it.hand != hand) recoil() }
         // A climber in the fingers waves, whatever else the pinch takes: a coil or a ledge is nearly always near (rule 16).
         val greeted = if (kind == Target.Climber) false else greet(at)
         if (kind == Target.Rope) {
-            val r = pickCord!!; idle = 0f; h.mode = Mode.Hold; h.cord = r; h.cordT = pickT; h.spent = false
+            val r = pickCord!!; if (serves(r)) { idle = 0f; ghostHand = false }; h.mode = Mode.Hold; h.cord = r; h.cordT = pickT; h.spent = false
             h.mayTake = weather.stage == GustStage.None && !party.crossed(r); r.held = true
             w.events.add(Event.Grabbed(r.at(pickT), Target.Rope)); return Grab.Hold
         }
         if (kind == Target.Climber) {
-            val c = pickClimber!!; idle = 0f; h.mode = Mode.Lift; h.climber = c; c.fell = c.at; party.taken(c)
+            val c = pickClimber!!; idle = 0f; ghostHand = false; h.mode = Mode.Lift; h.climber = c; c.fell = c.at; party.taken(c)
             w.events.add(Event.Grabbed(c.at, Target.Climber)); return Grab.Lift
         }
+        if (kind == Target.Anchor && pulling == null && refuses(pickLedge!!)) {
+            val a = pickLedge!!; failed(); if (pickFar || named) summoned(a); w.events.add(Event.DryClick(at)); return Grab.Nothing
+        }
         if (kind == Target.Anchor && pulling == null) {
+            if (!keeps) ghostHand = false
             val a = pickLedge!!; h.mode = Mode.Pull; val p = Tow(hand, pickFar, a, tu, w.zips); pulling = p
             p.goal = if (pickFar) a.at else at; if (pickFar) aimed(a.at); p.to(p.goal); w.events.add(Event.Grabbed(a.at, Target.Anchor)); aim(p, 0f); return Grab.Pull
         }
         if (greeted) return Grab.Greet
-        missed()
+        missed(); failed()
         w.events.add(Event.DryClick(at)); if (!tied && ++dry >= DRY) ghostHand = true
         return Grab.Nothing
     }
+
+    private var named = false
+    override fun point(hand: Int, at: P3, eye: P3, look: P3): Grab { named = true; try { return grab(hand, at, eye, look) } finally { named = false } }
 
     private fun greet(at: P3): Boolean {
         var who: Walker? = null; var near = tu.grabClimber
@@ -198,8 +207,21 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     internal open fun asked(r: Cord) {}
     /** A pull has been let go and tied nothing. */
     internal open fun failed() {}
+    /** [a] gives no rope now, and why is known to who has tried; a look-and-pinch there calls the carved hand. */
+    internal open fun refuses(a: Ledge) = false
+    internal open fun summoned(a: Ledge) {}
+    /** No rope can lead on from [a]: its ring does not light. */
+    internal open fun mute(a: Ledge) = false
+    /** A hint that is there stays, whatever they pull at. */
+    internal open val keeps get() = false
+    /** Holding [r] is of use now; else it is one more try. */
+    internal open fun serves(r: Cord) = true
+    /** A new stretch: the wait for the ghost hand begins anew. */
+    internal fun afresh() { ghostHand = false; idle = 0f }
     /** A try does not begin the wait for the ghost hand anew: only a rope does, or a hand at something else than a ledge. */
     internal open val counts get() = false
+    /** All stands still for a moment: the wait goes on after it. */
+    internal open val rests get() = false
 
     /**
      * Before the first rope of a climb ([forgives]): a hand that tracking lost and that comes back open right at a ledge has let go there, and ties
@@ -226,7 +248,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
 
     /** Holds, takings back, lifts, and hands lost for longer than the grace. */
     private fun hold(dt: Float) {
-        if (pulling == null && idling) { idle += dt; if (idle >= patience) ghostHand = true } else if (pulling == null || !counts) idle = 0f
+        if (idling && (pulling == null || counts)) { idle += dt; if ((pulling == null || keeps) && idle >= patience) ghostHand = true } else if (!rests) idle = 0f
         for (h in hands) {
             if (!h.tracked) { h.lost += dt; if (h.lost > tu.lossGrace) drop(h); continue }
             val r = h.cord
@@ -310,7 +332,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         for (h in hands) {
             if (h.closed || !h.tracked || (best != null && !bestFar)) continue
             val b = wants(h.at, eye, l); if (b != null) { val far = b.to(h.at) > tu.handZone; if (best == null || !far) { best = Hover(h.id, Target.Basket, 0, b); bestFar = far }; continue }
-            val k = pick(h.at, eye, l) ?: continue; if ((k == Target.Anchor && pulling != null) || (best != null && pickFar)) continue
+            val k = pick(h.at, eye, l) ?: continue; if ((k == Target.Anchor && (pulling != null || mute(pickLedge!!))) || (best != null && pickFar)) continue
             val id: Int; val at: P3
             when (k) { Target.Anchor -> { id = pickLedge!!.id; at = pickLedge!!.at }; Target.Rope -> { id = pickCord!!.id; at = pickCord!!.at(pickT) }; else -> { id = pickClimber!!.id; at = pickClimber!!.at } }
             best = Hover(h.id, k, id, at); bestFar = pickFar

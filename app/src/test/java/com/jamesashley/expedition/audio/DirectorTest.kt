@@ -217,6 +217,28 @@ class DirectorTest {
         r.still = 0f; b.turn(); repeat(30) { d.climb(r, emptyList(), DT) }; d.climb(r, listOf(Event.Zipped(P3.ZERO, 2, true)), DT); repeat(30) { d.climb(r, emptyList(), DT) }; assertNotNull("and all is heard again", b[Word.WHOOP.by(2)])
     }
 
+    /** He jumps up: his call, alone; then six voices, one after the other; then all stands still, and his tune. The storm goes on until then. */
+    @Test fun hob_calls_first_and_the_six_answer() {
+        val band = Desk(); val b = Book(); val r = Fake(); val d = Director(b, Head, band) {}; r.level = mountain(8, Sky.Storm, Leg("a", 1f, listOf("a"))); r.time = 1f; r.climbers = List(6) { Soul(it) }
+        val s = object : Show { override val scene = 0; override val sceneT = 0f; override fun idle(who: Int): Idle? = null; override fun idleT(who: Int) = 0f; override var hail = -1f; override val hob = P3(0.2f, 0.3f, -0.5f) }
+        fun step(seconds: Float, vararg e: Event) { d.climb(r, e.toList(), DT, s); repeat((seconds * 60).toInt() - 1) { if (s.hail >= 0f) s.hail += DT; d.climb(r, emptyList(), DT, s) } }
+        fun joys() = (0..5).filter { b[Word.JOY.by(it)] != null }
+        step(2f); assertEquals(null, b[Snd.HAIL]); b.turn(); band.struck.clear(); s.hail = 0f; step(0.2f); assertEquals(1, b.all.count { it.sound === Snd.HAIL }); assertTrue(b[Snd.HAIL]!!.pan > 0f)
+        step(0.5f, Event.Waved(P3.ZERO, 2)); assertEquals("nobody speaks into it", null, b[Word.HELLO.by(2)]); assertTrue("the storm is not cut", band.struck.isEmpty() && band.level > 0.1f)
+        assertEquals(emptyList<Int>(), joys()); step(1.3f); assertEquals("all six answer", 6, joys().size); assertEquals(1, b.all.count { it.sound === Snd.HAIL }); assertEquals(null, b[Snd.WHISTLED])
+        r.climbers = List(7) { Soul(it) }; r.still = 3f; s.hail = -1f; step(1f); assertEquals(1, b.all.count { it.sound === Snd.WHISTLED })
+    }
+
+    /** With him in the basket: a count for every notch, never lower than the last, a pull at every other, one greeting near the top. */
+    @Test fun dot_counts_him_up() {
+        val b = Book(); val r = Fake(); val d = Director(b, Head, Still) {}; r.climbers = List(7) { Soul(it) }
+        val s = object : Show { override val scene = 0; override val sceneT = 0f; override fun idle(who: Int): Idle? = null; override fun idleT(who: Int) = 0f; override var counts = false }
+        fun notch(up: Float) { r.basket = Basket(up, P3.ZERO, P3.ZERO, P3.ZERO, up, false); d.climb(r, listOf(Event.Hauled(P3.ZERO, true)), DT, s); repeat(60) { d.climb(r, emptyList(), DT, s) } }
+        notch(0.1f); assertEquals(null, b[Snd.COUNT]); s.counts = true; for (i in 1..8) notch(i / 8f)
+        val counts = b.all.filter { it.sound === Snd.COUNT }; assertEquals(8, counts.size); assertTrue(counts.zipWithNext().all { (x, y) -> y.rate >= x.rate }); assertEquals(2f, counts.last().rate / counts.first().rate, 0.01f)
+        assertEquals(4, b.all.count { it.sound === Snd.HEAVE }); assertNotNull(b[Word.HELLO.by(0)])
+    }
+
     /** Someone on a palm, as figure/Aloft.kt has them. */
     private class Hand : Show {
         override val scene = 0; override val sceneT = 0f; override fun idle(who: Int): Idle? = null; override fun idleT(who: Int) = 0f
@@ -310,6 +332,15 @@ class DirectorTest {
             c.boo = true; val n = b.all.size; wait(2f); assertEquals(0, b.all.drop(n).count { it.sound === Snd.BUD }); if (!late) assertTrue(buds.isEmpty()); assertFalse("the snow is still", b[Snd.DRIFT]!!.on)
             assertEquals("nobody cheers into the gasp", 0, b.all.drop(n).count { it.sound.label.startsWith("joy") })
         }
+    }
+
+    /** Three leaps and a listening: six boots as one each time, a bell with each and one after; never teeth, never steps into the tent, and the gasp when it comes. */
+    @Test fun they_leap_to_wake_it() {
+        val b = Book(); val d = Director(b, Head, Still) {}
+        val c = object : Camp { override var lift = -1f; override var held = false; override var down = 0f; override var leaps = -1f; override val stays get() = leaps >= 0f; override var boo = false; override fun at(who: Int) = P3(0.1f * who - 0.3f, 0f, -0.5f) }
+        fun wait(seconds: Float) { repeat((seconds * 60).toInt()) { c.down += DT; c.leaps = if (c.boo || c.down < 0.75f) -1f else c.down - 0.75f; d.title(DT); d.camp(DT, c, false) } }
+        wait(0.75f + ROUND); assertEquals(4, b.all.count { it.sound === Snd.BUD }); assertEquals(3, b.all.count { it.sound === Snd.CRUNCH }); assertEquals(null, b[Snd.CHATTER]); assertEquals(null, b[Snd.STEP])
+        c.boo = true; wait(1f); assertEquals(1, b.all.count { it.sound === Snd.GASP })
     }
 
     @Test fun the_stamp_is_heard_once_it_lands() { director.stamped(); assertNotNull(book[Snd.SEAL]) }

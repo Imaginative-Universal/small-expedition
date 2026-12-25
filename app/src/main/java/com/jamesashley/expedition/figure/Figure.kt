@@ -5,6 +5,7 @@ import com.jamesashley.expedition.sim.ClimberState
 import com.jamesashley.expedition.sim.P3
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
@@ -140,6 +141,8 @@ class Figure(val rig: Rig) {
     /** Nothing but breath and sway: a frame of it left out is not seen. */
     val resting get() = state == ClimberState.Wait && act == ClimberState.Wait.ordinal * ACTS && blend >= 1f && size >= 1f && visible && !hover && swell < 1.01f && pop > 0.4f && leap >= 1f && moving < 0.02f && waveK < 0.02f && helpK < 0.02f && gazing == null && pointing == null && watch == null
 
+    /** A gust has them on a rope that no hand holds: out flat on the wind, by both mittens. */
+    val flags get() = state == ClimberState.Crouch && onRope
     val hanging get() = state == ClimberState.Dangle || state == ClimberState.Held
 
     /** Takes over all that the simulation says of [c]. */
@@ -194,12 +197,14 @@ class Figure(val rig: Rig) {
         val lent = box.lentName
         // At night, out of the player's light, the lamp on the hood lights the head: small, but nobody is lost on dark rock.
         val own = ((NIGHT - tintR) / 0.2f).coerceIn(0f, 1f); val hr = tintR + (LAMP_R - tintR) * own; val hg = tintG + (LAMP_G - tintG) * own; val hb = tintB + (LAMP_B - tintB) * own; val k = 1f + 0.7f * own; val br = max(tintR * k, LEAST_R * own); val bg = max(tintG * k, LEAST_G * own); val bb = max(tintB * k, LEAST_B * own)
-        for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) if (f.bone == Bone.Head.ordinal || f.bone == Bone.Tip.ordinal) b.add(f, m, f.bone * 12, hr, hg, hb) else b.add(f, m, f.bone * 12, br, bg, bb) }
+        // A grey sky takes the life out of a face before anything else.
+        val sr = hr + (1f - hr) * PALE; val sg = hg + (0.97f - hg) * PALE; val sb = hb + (0.90f - hb) * PALE
+        for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) if (f.skin) b.add(f, m, f.bone * 12, sr, sg, sb) else if (f.bone == Bone.Head.ordinal || f.bone == Bone.Tip.ordinal) b.add(f, m, f.bone * 12, hr, hg, hb) else b.add(f, m, f.bone * 12, br, bg, bb) }
         if (toys > 0 || box.signs > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)
         if (bandage > 0f) { val o = Bone.BootR.ordinal * 12; m.copyInto(wrap, 0, o, o + 12); val s = 1.3f * bandage * rig.size; mat.scale(wrap, 0, s, s, s); b.add(rig.toys.bandage, wrap, 0, tintR, tintG, tintB) }
         guest?.write(b, tintR, tintG, tintB); offer?.write(b, tintR, tintG, tintB); cord?.write(b, tintR, tintG, tintB)
-        b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, hr, hg, hb)
+        b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, sr, sg, sb)
         if (own > 0.02f) { m.copyInto(beam, 0, Bone.Head.ordinal * 12, Bone.Head.ordinal * 12 + 12); mat.shift(beam, 0, 0f, rig.crown + 0.8f, 2.4f * rig.size); val r = LAMP_BIG * own; mat.scale(beam, 0, r, r, r); b.add(rig.toys.lamp, beam, 0, 1f, 1f, 1f) }
     }
 
@@ -235,7 +240,7 @@ class Figure(val rig: Rig) {
         } else { val k = 1f - exp(-dt / if (state == ClimberState.Fall || state == ClimberState.Zip || state == ClimberState.Fly) 0.015f else 0.05f); x += gx * k; y += gy * k; z += gz * k }
 
         // Hanging, they turn to the player: a call for help should show a face.
-        val want = if (hanging) atan2(ex - x, ez - z) else atan2(faceX, faceZ)
+        val want = if (hanging || flags) atan2(ex - x, ez - z) else atan2(faceX, faceZ)
         if (fresh) yaw = want else yaw += round(want - yaw) * (1f - exp(-dt / 0.11f))
         val gone = abs(walked - lastWalked); lastWalked = walked
         val pace = if (fresh) 0f else gone / dt.coerceAtLeast(1e-3f)
@@ -267,7 +272,9 @@ class Figure(val rig: Rig) {
         if (fresh) blend = 1f else {
             // Turned over more than once: the same pose with the fewest turns.
             from.set(base); from[Pose.SPIN] = round(from[Pose.SPIN]); from[Pose.SWING] = round(from[Pose.SWING]); blend = 0f
-            blendTime = when (state) { ClimberState.Fall -> if (down) 0.16f else 0.08f; ClimberState.Zip, ClimberState.Fly -> 0.14f; ClimberState.Ride, ClimberState.Freeze -> 0.26f; else -> BLEND }
+            blendTime = when (state) { ClimberState.Fall -> if (down) 0.16f else if (act / ACTS == ClimberState.Crouch.ordinal) 0.13f else 0.08f; ClimberState.Zip, ClimberState.Fly -> 0.14f; ClimberState.Ride, ClimberState.Freeze -> 0.26f; ClimberState.Crouch -> if (onRope) 0.24f else BLEND; else -> BLEND }
+            // Down from the wind, for all to see: a hand has done that.
+            if (from[Pose.LONG] > 1.6f && state != ClimberState.Fall) blendTime = max(blendTime, 0.34f)
             // Broken off head over heels or with the arms thrown far out: the way back takes its time.
             if (state != ClimberState.Fall) blendTime *= 1f + 0.35f * abs(from[Pose.SPIN]) / PI.toFloat() + (max(out(from, Pose.HAND_L, 1f), out(from, Pose.HAND_R, -1f)) / 60f - 0.2f).coerceIn(0f, 0.6f)
         }
@@ -284,7 +291,7 @@ class Figure(val rig: Rig) {
             ClimberState.Wait -> when (kind) { 1 -> walk(false); 2 -> cheers(); 3 -> brace(dt); 4 -> haul(); 5 -> teeter(); 0 -> idle(); else -> { local(mateX, y, mateZ); deeds.pose(Deed.all[kind - DEEDS], deedT, v[0], v[2], deedN) } }
             ClimberState.Walk -> { walk(true); if (cheer > 0f) armsUp(); if (wild) base[Pose.HOP] += 5f * abs(sin(own * 8f)) }
             ClimberState.Tug -> if (moving > 0.5f) walk(true) else tug()
-            ClimberState.Crouch -> crouch()
+            ClimberState.Crouch -> if (onRope) flag() else crouch()
             ClimberState.Dangle, ClimberState.Held -> dangle()
             ClimberState.Fall -> if (down) sitUp() else tumble(dt)
             ClimberState.Cheer -> cheers()
@@ -440,7 +447,7 @@ class Figure(val rig: Rig) {
             else -> { val f = cos(a); base.hand(false, man.wide - 0.8f * abs(f), 6.8f + 1.9f * abs(f), 1.4f - man.swing * f); base.hand(true, -man.wide + 0.8f * abs(f), 6.8f + 1.9f * abs(f), 1.4f + man.swing * f) }
         }
         // They have seen the gust before it is there: small, a mitten on the hat, the shoulder into it.
-        if (windy && !dread) { base[Pose.HIP] -= 1.1f; base[Pose.LEAN] += 0.16f; if (!thumb) hat(id != FITZ && id != CORA, 3.4f) }
+        breeze(); if (windy && !dread) { base[Pose.HIP] -= 1.1f; base[Pose.LEAN] += 0.10f; if (!thumb) hat(id != FITZ && id != CORA, 3.4f) }
         // It breaks: off it, both arms in the air.
         if (flees) { val q = sin(own * 21f); base[Pose.HOP] += 3.2f; base[Pose.LEAN] += 0.22f; base[Pose.LONG] = 0.9f; base.hand(false, 9.5f + 2f * q, 27f, 2f); base.hand(true, -9.5f + 2f * q, 27f, 2f); base[Pose.NOD] -= 0.45f }
         // Over the ice as over a sleeping dog.
@@ -449,6 +456,11 @@ class Figure(val rig: Rig) {
         if (dread) { val q = sin(own * 31f); base[Pose.HIP] -= 1.0f; base[Pose.HIP_X] += 0.3f * q; base.hands(3.0f, 20.0f + base[Pose.HIP], 9.8f); base[Pose.NOD] = -0.10f; return }
         // Evan looks down at where each rope begins.
         if (id == EVAN && thin && ropeT < 0.18f) { base[Pose.NOD] = -0.62f; base[Pose.TURN] = 0f }
+    }
+    /** Any wind at all, also between two gusts: they lie against it. */
+    private fun breeze() {
+        val w = sqrt(windX * windX + windZ * windZ); val k = soft((w - 0.04f) / 0.12f) * (0.6f + 1.2f * w); if (k <= 0f) return
+        val c = cos(yaw); val s = sin(yaw); base[Pose.SWING] += 0.30f * k * (windX * c - windZ * s) / w; base[Pose.LEAN] -= 0.34f * k * (windX * s + windZ * c) / w
     }
     /** A swing that stays at its peak for a good part of it, 0..1. */
     private fun held(s: Float) = soft(s * 1.9f)
@@ -466,6 +478,24 @@ class Figure(val rig: Rig) {
         base.hand(false, 1.0f, h + 1.0f, r + 1.6f); base.hand(true, -1.0f, h, r)
         head(0.10f + 0.22f * k, 0.55f * sin(own * 2.1f), 0.12f * sin(own * 10.5f)); base[Pose.PACK] = -0.08f * k
     }
+
+    /**
+     * The wind on a rope: off their feet and out on it like flags, a row of them, both mittens on the rope and the boots highest, clear of the rope whichever way it climbs.
+     * As the grip goes ([grip]) they flap harder, and one mitten comes off. A hand that stills the rope ends the state: they come down on their boots again.
+     */
+    private fun flag() {
+        val fear = 1f - grip.coerceIn(0f, 1f); val c = cos(yaw); val s = sin(yaw); val across = windX * c - windZ * s; if (abs(across) > 0.02f) lee = if (across > 0f) 1f else -1f
+        // The rope's own way up, toward where the wind goes.
+        val along = faceX * windX + faceZ * windZ; val hill = atan(slope.coerceIn(-1.3f, 1.3f)) * (if (along < 0f) -1f else 1f)
+        val a = own * (13f + 5f * fear) + id * 1.7f; val flap = (0.09f + 0.13f * fear) * sin(a * 0.8f)
+        base[Pose.SWING] = lee * ((if (hill > STEEP) LEVEL else (LEVEL + hill + FLIES).coerceIn(1.5f, 2.9f)) + flap); base[Pose.LONG] = 2.2f
+        hip(HANG - 11.5f, 2.5f, 0.9f * sin(a)); trunk(-0.05f, 0.12f * sin(a + 1f), 0f); base.hand(false, 2.4f, 0.4f, 0f); base.hand(true, -2.4f, 0.4f, 0f)
+        for (l in 0..1) { val k = if (l == 0) 1f else -1f; base.foot(l == 1, k * 2.7f + 1.6f * sin(a - 1.1f), HANG - 11.0f, 2.5f + k * 2.4f * sin(a * 1.3f), 1.1f) }
+        head(0.12f, 0f, 0.10f * sin(a + 0.6f))
+        val off = soft((fear - 0.6f) / 0.15f); if (off > 0f) base.hand(lee > 0f, (if (lee > 0f) -1f else 1f) * 13.5f, HANG + 3f + 3f * sin(own * 21f), 7f, off)
+    }
+    /** Which way the wind goes, in their own frame. */
+    private var lee = 1f
 
     /** The wind on a rope: as low as they go, one mitten on the rope, one on the hat. */
     private fun crouch() {
@@ -715,7 +745,7 @@ class Figure(val rig: Rig) {
             ClimberState.Held -> if (clock < 0.35f) Face.Worry else Face.Joy
             ClimberState.Fall -> if (down) if (clock % 1.6f < 0.8f) Face.Effort else Face.Worry else Face.Fright
             ClimberState.Tug -> if (moving > 0.5f || own % 3f > 2.2f) Face.Worry else Face.Effort
-            ClimberState.Crouch -> if (grip < 0.5f) Face.Fright else Face.Worry
+            ClimberState.Crouch -> if (grip < 0.5f || onRope) Face.Fright else Face.Worry
             ClimberState.Zip -> if (dread) Face.Effort else if (id == EVAN) Face.Fright else if (id == BRAM) Face.Effort else Face.Joy
             ClimberState.Fly -> if (brave) Face.Joy else Face.Fright
             ClimberState.Ride -> if (boxed && slips) Face.Fright else if (act % ACTS == 1) Face.Worry else if (brave || boxed || clock > 2f) Face.Joy else Face.Open
@@ -763,7 +793,7 @@ class Figure(val rig: Rig) {
         /** The height the trunk turns about, and how far under a rope it is for one who hangs, mm. */
         /** How many times the size of their models they are on ledges and ropes ([Cast]): what two bodies keep between them grows with it, a place on a ledge does not. */
         const val MAN = 1.35f
-        private const val HIPS = 6.2f; private const val HANG = -21f
+        /** How far over the rope's own line they fly in a gust, radians. */ private const val FLIES = 0.72f; /** Level; and from which way up on they fly level under the rope, not over it. */ private const val LEVEL = 1.6f; private const val STEEP = 0.5f; private const val HIPS = 6.2f; private const val HANG = -21f
         /** Acts a state may have; how much longer than usual an arm gets in a cheer; how far from the player's eye a face turns to a friend, radians; pulls a haul. */
         private const val ACTS = 128; private const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
         /** How far a mitten that points is from the shoulder, mm. */
@@ -776,6 +806,8 @@ class Figure(val rig: Rig) {
         /** Under this much red in the tint it is night and nobody shines on them; the light of their own lamp on the head; its radius, mm. */
         private const val NIGHT = 0.78f; private const val LAMP_R = 1.45f; private const val LAMP_G = 1.28f; private const val LAMP_B = 0.90f; private const val LAMP_BIG = 3.3f
         /** And the least light the rest of them gets there: moonlight. */
+        /** How little of the sky's tint a face takes: 0 all of it. */
+        private const val PALE = 0.6f
         private const val LEAST_R = 0.74f; private const val LEAST_G = 0.80f; private const val LEAST_B = 0.95f
         /** A gap over this is leapt, m; in this time; this high. */
         private const val JUMP = 0.12f; /** How far under the top of the hood a cap's rim is, mm. */ private const val CAP_LOW = 4.2f; private const val LEAP_TIME = 0.45f; private const val LEAP_HIGH = 0.05f
