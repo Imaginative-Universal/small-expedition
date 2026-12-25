@@ -75,8 +75,10 @@ internal class Signs {
             return when {
                 c == null -> null
                 c.kind == CueKind.Rope -> Act.Hold
-                c.kind != CueKind.GhostHand || to == null -> null
+                // Anchor with an end: who hangs is pinched and lifted straight up, no rope; who is cut off is fetched with the palm.
+                to == null || c.kind != CueKind.GhostHand && c.kind != CueKind.Anchor -> null
                 c.flat -> if (riding) Act.Bring else if (ledge) Act.Carry else Act.Fetch
+                c.kind == CueKind.Anchor -> Act.Pull
                 (to.x - c.at.x) * (to.x - c.at.x) + (to.z - c.at.z) * (to.z - c.at.z) < 1e-4f && to.y < c.at.y && !ledge -> Act.Pull
                 else -> Act.Tie
             }

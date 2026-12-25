@@ -24,6 +24,7 @@ class ShadowsTest {
         p.seen[Figure.DOT].clear(); p.run(20f); assertFalse(Deed.Puppet in p.seen[Figure.DOT]); assertFalse(p.shadow.visible)
     }
     @Test fun step_aRopeWantsDot_overInThatFrameAndTheShadowGone() { val p = Party(); p.run(1.8f); assertTrue(p.shadow.visible); p.men[Figure.DOT].state = ClimberState.Walk; p.men[Figure.DOT].rope = 1; p.run(dt); for (i in 0..5) assertNotEquals(Deed.Puppet, p.c.tale(i)); assertNull(p.c.tale(Figure.EVAN)); p.run(0.2f); assertFalse(p.shadow.visible) }
+    @Test fun step_somebodyLostInTheDark_theLanternIsHeldOutAtOnce() { val p = Party(); p.run(1.8f); assertTrue(p.shadow.visible); val m = p.men[Figure.ADA]; m.state = ClimberState.Freeze; m.rope = 1; m.at = P3(0.25f, 0.05f, 0f); p.run(0.3f); assertFalse(p.shadow.visible); for (i in 1..5) assertNotEquals(Deed.Puppet, p.c.tale(i)); p.run(1.5f); assertEquals(Deed.Lamp, p.c.figures[Figure.FITZ].deed) }
     @Test fun step_otherExpeditions_noShadows() { val p = Party(4); p.run(6f) { assertFalse(p.shadow.visible) } }
     @Test fun step_show_allStayOnTheLedge() { val p = Party(); p.run(6f) { for (f in p.c.figures) if (f.visible && f.id < 6) assertTrue("${f.id} at ${f.x}, ${f.z}", f.x > -0.087f && f.x < 0.087f && f.z < 0.063f && f.z > -0.056f) } }
 }

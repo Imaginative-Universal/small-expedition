@@ -17,7 +17,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** Joints of a hand as the kit has them (after the figures lane's scene): the palm's middle at [at] or the forefinger's tip at [tipAt], fingers along (sin yaw, -cos yaw), open upward when [up]; [curl] of the three outer fingers. */
-private fun joints(out: Array<Vector3?>, k: Int, at: P3, yaw: Float, up: Boolean, curl: Float = 0f, tipAt: P3? = null) {
+internal fun joints(out: Array<Vector3?>, k: Int, at: P3, yaw: Float, up: Boolean, curl: Float = 0f, tipAt: P3? = null) {
     val meta = arrayOf(P3(-.010f, 0f, -.018f), P3(0f, .002f, -.020f), P3(.010f, 0f, -.019f), P3(.019f, -.003f, -.017f)); val prox = arrayOf(P3(-.024f, 0f, -.088f), P3(-.002f, .002f, -.092f), P3(.018f, 0f, -.087f), P3(.036f, -.004f, -.077f))
     val bones = arrayOf(floatArrayOf(.040f, .024f, .021f), floatArrayOf(.044f, .028f, .023f), floatArrayOf(.041f, .026f, .022f), floatArrayOf(.032f, .019f, .019f)); val spread = floatArrayOf(-.10f, -.02f, .06f, .15f); val flex = floatArrayOf(1.35f, 1.6f, 1f)
     val v = arrayOfNulls<P3>(26); v[1] = P3(0f, 0f, 0f); v[0] = P3(.004f, -.002f, -.050f); v[2] = P3(-.018f, -.008f, -.012f); v[3] = P3(-.040f, -.012f, -.040f); v[4] = P3(-.055f, -.016f, -.070f); v[5] = P3(-.064f, -.018f, -.094f)

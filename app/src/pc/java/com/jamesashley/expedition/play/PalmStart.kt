@@ -24,8 +24,8 @@ class PalmStart {
     /** Newcomer: beside and under the ghost hand, tilted, fingers a little bent. Tremor, Lost: the same with that on top. Both: two palms as a bowl, one goes away.
      *  Turned: turns the palm over in mid-air. Closed: makes a fist over the place at once. Idle: hands at rest or waving about, wants nothing. Pinch: takes it with the fingers.
      *  Moved: as Newcomer, with all eight expeditions in turn, as after "Move the mountain". Table, Wall: the same with a table of some size ahead, or a wall. PinchTable: with the fingers.
-     *  Bed, Room: they lift them up to the face first and look at them, over a bed (film o17), or in a room with six pieces of furniture somewhere. */
-    enum class Kind { Newcomer, Tremor, Both, Lost, Turned, Closed, Idle, Pinch, Moved, Table, Wall, PinchTable, Bed, Room }
+     *  Stiff: a hand that does not open flat, or is held 35 to 45 degrees askew. Bed, Room: they lift them up to the face first and look at them, over a bed (film o17), or in a room with six pieces of furniture somewhere. */
+    enum class Kind { Newcomer, Tremor, Both, Lost, Turned, Closed, Idle, Pinch, Moved, Table, Wall, PinchTable, Bed, Room, Stiff }
     private class Went(val took: Float, val set: Float, val early: Boolean, val byPalm: Boolean, val lostIt: Int, val off: Float) {
         /** Off the hand to the side, and down from it; whether a hand gets to every ledge of the ways; what it stands on; the expedition. */
         var aside = -1f; var fall = 0f; var reach = false; var on = ""; var level = 1; var moves = 0
@@ -69,7 +69,7 @@ class PalmStart {
         val placer = CampPlacer(ctx, surfaces, level); val busy = CampPlacer::class.java.getDeclaredField("asking").also { it.isAccessible = true }
         val main = if (r.nextFloat() < 0.1f) 0 else 1; val sx = if (main == 1) 1f else -1f
         val noise = if (kind == Kind.Tremor) f(0.004f, 0.007f) else f(0.002f, 0.005f); val shake = if (kind == Kind.Tremor) f(0.004f, 0.010f) else 0.001f; val hz = f(4f, 8f)
-        val bent = f(0.08f, 0.28f); val tilt = f(-0.35f, 0.35f); val lean = f(-0.25f, 0.35f)
+        val stiff = kind == Kind.Stiff; val bent = if (stiff) f(0.30f, 0.58f) else f(0.08f, 0.28f); val tilt = if (stiff) f(0.6f, 0.75f) * (if (r.nextBoolean()) 1f else -1f) else f(-0.35f, 0.35f); val lean = f(-0.25f, 0.35f)
         val pose = Array(2) { FakePose() }; val err = Array(2) { Array(Joint.N) { FloatArray(3) } }; val out = FloatArray(2); val pinch = Array(2) { PinchReader() }
         val at = Array(2) { P3((if (it == 1) 1f else -1f) * 0.2f, eye.y - 0.5f, -0.25f) }
         // 0 at rest: palm down, half bent; 1 open and up; 2 turned over; 3 a fist, still up; 4 a pinch.
@@ -139,7 +139,8 @@ class PalmStart {
         val by = P3(f(-0.07f, 0.07f), -f(-0.02f, 0.10f), f(-0.06f, 0.06f)); val ghost = placer.showPalm ?: (placer.tent - P3(0f, 0.06f, 0f)); val aim = ghost + by
         gaze = placer.tent; shape[main] = 1
         if (kind == Kind.Both) { shape[1 - main] = 1; val a = at[1 - main]; val goal = aim - P3(sx * 0.09f, 0f, 0f); val from = at[main]; val s = f(0.7f, 1.4f); run(s) { q -> val e = q * q * (3 - 2 * q); at[main] = from + (aim - from) * e; at[1 - main] = a + (goal - a) * e } } else go(main, { aim }, f(0.7f, 1.4f))
-        t0 = clock; run(f(1.5f, 4f)); val taken = took
+        t0 = clock; var up = 0f; var low = 9f; var n = 0; run(if (stiff) f(3f, 4.5f) else f(1.5f, 4f)) { val y = ctx.poses[main].normal.y; up += y; low = min(low, y); n++ }; val taken = took
+        if (took < 0f) say("not taken in %.1f s: bent %.2f, reads %s, pinch %.2f, palm up %.2f, least %.2f, %.2f m from the tent, pinch closed ${ctx.pinches[main]?.closed}, met ${ctx.poses[main].bends} ${ctx.poses[main].leans}".format(clock - t0, bent, ctx.poses[main].curl.joinToString(" ") { "%.2f".format(it) }, ctx.poses[main].pinch[0], up / n, low, P3(ctx.poses[main].palm.x, ctx.poses[main].palm.y, ctx.poses[main].palm.z).to(placer.tent)))
         if (kind == Kind.Both) { val k = r.nextInt(2); shape[k] = 0; val a = at[k]; go(k, { a + P3((if (k == 1) 1f else -1f) * 0.25f, -0.35f, 0.1f) }, 0.8f); if (k == main) { val o = at[1 - main]; run(0.5f) { at[1 - main] = o } } }
         val k = if (kind == Kind.Both) (if (shape[main] == 1) main else 1 - main) else main
         if (kind == Kind.Turned) { shape[k] = 2; run(1.5f); val back = gone; val far = placer.tent.to(P3(0f, eye.y - 0.1f, -0.5f)); return Went(if (taken < 0f) -1f else max(0f, taken - t0), set, early, byPalm, back, far) }
@@ -171,7 +172,7 @@ class PalmStart {
                 Kind.Idle -> { if (pc { it.took >= 0f && it.byPalm } > 0f) bad += "Idle took"; "taken by a palm nobody held out %.1f%% (${who { it.took >= 0f && it.byPalm }}), by a pinch %.1f%%, set down %.1f%%".format(pc { it.took >= 0f && it.byPalm }, pc { it.took >= 0f && !it.byPalm }, pc { it.set >= 0f }) }
                 Kind.Turned -> { if (pc { it.took >= 0f } < 95f || pc { it.set >= 0f } > 0f) bad += "Turned"; "taken %.1f%%; of all, set down by turning away in mid-air %.1f%% (${who { it.set >= 0f }}), floated back %.1f%% (not: ${who { it.lostIt == 0 }}), %.2f m from where they waited".format(pc { it.took >= 0f }, pc { it.set >= 0f }, pc { it.lostIt > 0 }, mid(all.map { it.off }, 0.95f)) }
                 Kind.Pinch, Kind.PinchTable -> { if (pc { it.took >= 0f && it.set >= 0f && !it.byPalm } < 95f) bad += "$kind"; "taken %.1f%%, and set down %.1f%%, by a palm %.1f%%".format(pc { it.took >= 0f }, pc { it.set >= 0f }, pc { it.byPalm }) }
-                else -> { val ok = pc { it.byPalm && it.took in 0f..2f && it.set in 0f..3f && !it.early }; if (ok < (if (kind == Kind.Room) 85f else 95f)) bad += "$kind %.1f".format(ok)
+                else -> { val soon = if (kind == Kind.Stiff) 3f else 2f; val ok = pc { it.byPalm && it.took in 0f..soon && it.set in 0f..3f && !it.early }; if (ok < (if (kind == Kind.Room) 85f else 95f)) bad += "$kind %.1f".format(ok)
                     "all as meant %.1f%%; taken within 2 s %.1f%% (median %.2f s; not: ${who { it.took !in 0f..2f }}), set down within 3 s of getting there %.1f%% (median %.2f s; not: ${who { it.set !in 0f..3f }}), too early %.1f%% (${who { it.early }}), lost on the way %.1f%% (${who { it.lostIt > 0 }})".format(ok, pc { it.took in 0f..2f }, mid(all.filter { it.took >= 0f }.map { it.took }, .5f), pc { it.set in 0f..3f }, mid(all.filter { it.set >= 0f }.map { it.set }, .5f), pc { it.early }, pc { it.lostIt > 0 }) }
             }
             println("$kind, $n people: $line")

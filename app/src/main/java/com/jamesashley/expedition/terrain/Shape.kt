@@ -155,7 +155,8 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         x0 = like.x0; x1 = like.x1; y1 = like.y1; z0 = like.z0; z1 = like.z1; big.like(like.big); small.like(like.small)
     } else {
         shelves = level.ledges.mapIndexed { i, l ->
-            if (i == 0) Shelf(l, 0.080f, 0.050f, 0.072f) else Shelf(l, r(0.064f, 0.068f), r(0.042f, 0.045f), r(0.046f, 0.052f))
+            // On the last one all of them stand in a row, 67 mm to each side.
+            if (i == 0) Shelf(l, 0.080f, 0.050f, 0.072f) else Shelf(l, r(0.064f, 0.068f) + (if (l.at == goal(level)) 0.005f else 0f), r(0.042f, 0.045f), r(0.046f, 0.052f))
         }
         // Of numbers of their own, each kind in turn: neighbours differ. The camp needs all its room, and ice is ice.
         for ((i, s) in shelves.withIndex()) if (i > 0 && s.spec.ground == Ground.Rock) { s.kind = Math.floorMod(level.seed + i, 4); s.crack = 0.022f * (if (Math.floorMod(level.seed / 4 + i, 2) == 0) 1 else -1) }
@@ -343,14 +344,14 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         // It bites in and juts out between the room to stand and the rim where the rules let ropes leave ([rim] in sim), never past it.
         val rear = hb + 0.02f; val uMax = if (s.spec === level.camp) 0.0870f else 0.0730f; val vMax = if (s.spec === level.camp) 0.0560f else 0.0510f
         fun jut(least: Float, most: Float, out: Boolean) = if (out) most - (most - least) * r(0f, 0.25f) else least + (most - least) * r(0f, 0.3f)
-        val odd = rnd.nextBoolean(); val p = ArrayList<Float>(); fun add(u: Float, v: Float) { p += u; p += v }
+        val corner = if (s.c == goal(level)) 0.067f else 0.0615f; val odd = rnd.nextBoolean(); val p = ArrayList<Float>(); fun add(u: Float, v: Float) { p += u; p += v }
         // The back runs into the wall, unless a rope of other ledges passes there: then it ends behind the room to stand.
         val near = lines.filter { it.first != s.c && it.second != s.c }.flatMap { it.third }.filter { abs(it.y - s.c.y) < 0.018f }
         for (i in 0..5) { val u = w * (-1f + 0.4f * i); add(u, if (near.any { abs(s.u(it) - u) < 0.4f * w + 0.004f && s.v(it) in -rear - 0.01f..-0.040f }) -0.0415f else -rear) }
         add(jut(w - 0.001f, uMax, odd), -hb * r(0.35f, 0.6f)); add(jut(w - 0.001f, uMax, !odd), hf * r(-0.1f, 0.2f)); add(jut(w - 0.001f, uMax, odd), hf * r(0.55f, 0.75f))
-        add(max(w - r(0.002f, 0.007f), 0.0615f), hf + r(0f, 0.003f))
+        add(max(w - r(0.002f, 0.007f), corner), hf + r(0f, 0.003f))
         for (i in 0..4) add(w * (0.66f - 0.33f * i + r(-0.09f, 0.09f)), jut(hf - 0.0005f, vMax, (i % 2 == 0) == odd))
-        add(-max(w - r(0.002f, 0.007f), 0.0615f), hf + r(0f, 0.003f))
+        add(-max(w - r(0.002f, 0.007f), corner), hf + r(0f, 0.003f))
         add(-jut(w - 0.001f, uMax, !odd), hf * r(0.45f, 0.7f)); add(-jut(w - 0.001f, uMax, odd), hf * r(-0.2f, 0.1f)); add(-jut(w - 0.001f, uMax, !odd), -hb * r(0.4f, 0.65f))
         // Toward a near ledge a rope ends short of the rim: there the snow keeps back too, but for the room to stand.
         for ((a, b, l) in lines) for ((at, end) in listOf(a to l.first(), b to l.last())) if (at == s.c) {

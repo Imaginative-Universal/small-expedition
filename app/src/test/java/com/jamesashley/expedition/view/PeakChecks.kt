@@ -45,6 +45,7 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
         val a = P3(0f, 1f, 0f); val b = P3(.2f, 1.1f, 0f); fun g(flat: Boolean, to: P3 = b) = Cue(CueKind.GhostHand, a, to, flat)
         assertEquals(Act.Carry, Signs.act(g(true), false, true)); assertEquals(Act.Bring, Signs.act(g(true), true, true)); assertEquals(Act.Fetch, Signs.act(g(true), false, false))
         assertEquals(Act.Tie, Signs.act(g(false), false, true)); assertEquals(Act.Pull, Signs.act(g(false, a + P3(0f, -.05f, 0f)), false, false)); assertEquals(Act.Hold, Signs.act(Cue(CueKind.Rope, a), false, false))
+        val hangs = a + P3(0f, .08f, 0f); assertEquals(Act.Pull, Signs.act(Cue(CueKind.Anchor, a, hangs), false, true)); assertEquals(Act.Fetch, Signs.act(Cue(CueKind.Anchor, a, hangs, true), false, false))
         for (k in listOf(CueKind.Coil, CueKind.Anchor, CueKind.Look)) assertEquals(null, Signs.act(Cue(k, a), false, true)); assertEquals(null, Signs.act(null, true, true))
     }
     /** Seen from the eye no two parts of the hand lie over each other in any pose: the areas of its layers add up to the area they cover. */

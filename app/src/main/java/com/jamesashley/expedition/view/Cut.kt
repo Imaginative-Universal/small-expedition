@@ -174,8 +174,8 @@ internal object Rise {
     /** Bigger than whole for a moment, then settled. */
     fun pop(k: Float, over: Float = 0.06f): Float = when { k <= 0f -> 0f; k >= 1f -> 1f; k < 0.78f -> smooth(k / 0.78f) * (1f + over); else -> 1f + over * (1f - smooth((k - 0.78f) / 0.22f)) }
     private fun span(t: Float, from: Float, long: Float, over: Float = 0.06f) = pop((t - from) / long, over)
-    /** The snow round the foot lies there first. */
-    fun ground(t: Float) = span(t, 0f, 0.45f, 0.03f)
+    /** The snow round the foot lies there first: it spreads from the camp outward. */
+    fun ground(t: Float) = span(t, 0f, 0.70f, 0.02f)
     /** How far under its place a mountain [top] high still is, metres, 0 or less. */
     fun drop(t: Float, top: Float): Float { val u = ((t - 0.30f) / 1.85f).coerceIn(0f, 1f); return -(top + 0.01f) * (1f - u) * (1f - u) }
     /** At a wall: how high the rock has come out of it by [t], metres; over that there is nothing yet. */
@@ -190,7 +190,7 @@ internal object Rise {
      * How far the snow over a table's edge has come down. The foot's snow spreads up to the edge first, then this runs down over
      * it; when all goes ([away] 1 there .. 0 gone) it is drawn up again before the foot's snow leaves the edge, so that no strip of it is ever left hanging alone.
      */
-    fun hang(t: Float, away: Float): Float = smooth((t - 0.45f) / 0.45f) * smooth((away - 0.30f) / 0.65f)
+    fun hang(t: Float, away: Float): Float = smooth((t - 0.70f) / 0.40f) * smooth((away - 0.30f) / 0.65f)
     /** The same when the mountain is [drop] from its place and its ground [wide] wide. What would be under the ground is pressed flat onto it, never drawn below. */
     fun sit(p: Piece, drop: Float, wide: Float, to: FloatArray, hang: Float = wide) {
         to[0] = p.pivot.x; to[1] = p.pivot.y; to[2] = p.pivot.z; to[3] = 1f; to[4] = 1f

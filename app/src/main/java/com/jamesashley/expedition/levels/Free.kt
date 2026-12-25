@@ -11,21 +11,48 @@ import kotlin.random.Random
 
 /** How hard a stage of Free Climb is (design/levels/09-free-climb.md, "Getting harder"). */
 class Stage(val ideas: Int, val flags: Int, val slack: Float, val decoys: Int, /** Daylight, as a multiple of a slow reckoning (the maker's day()). The film's bot, careful, keeps a quarter of it (bots/BotsTest). */ val day: Float) {
-    companion object { fun of(n: Int) = when { n <= 2 -> Stage(1, 4, 1.35f, 1, 1.5f); n <= 4 -> Stage(2, 5, 1.25f, 1, 1.35f); n <= 7 -> Stage(3, 5, 1.18f, 1, 1.25f); else -> Stage(4, 5, 1.10f, 1, 1.25f) } }
+    companion object {
+        private val ALL = listOf(Stage(1, 4, 1.35f, 1, 1.5f), Stage(2, 5, 1.25f, 1, 1.35f), Stage(3, 5, 1.18f, 1, 1.25f), Stage(4, 5, 1.10f, 1, 1.25f))
+        /** Stages of one step differ in nothing but their dice. */
+        fun step(n: Int) = when { n <= 2 -> 0; n <= 4 -> 1; n <= 7 -> 2; else -> 3 }
+        fun of(n: Int) = ALL[step(n)]
+    }
 }
 
 /**
  * Free Climb: chains tried pieces into a mountain (design/levels/09-free-climb.md, "Building one mountain") and keeps the
- * first that [Check] passes. The same seed and stage are the same mountain on every device.
+ * first that [Check] passes. A row climbed from its first mountain on is the same on every device, unless [Patience] runs out of time there.
  */
 internal object Free {
-    /** Tries before a designed mountain, mirrored, stands in. */
-    const val TRIES = 120
+    /** Throws before a proven mountain is taken. */
+    val TRIES = Patience().throws
 
-    fun page(seed: Int, stage: Int): Page { val n = max(1, stage); for (k in 0 until TRIES) attempt(seed, n, k)?.let { return it }; return standIn(seed + n, Skies.of(seed, n)) }
+    /** The mountain of [seed] at [stage] by itself, however long it takes to find: for tests and tools. The game asks [Levels.free]. */
+    fun page(seed: Int, stage: Int): Page = think(seed, stage) { false }.page
+
+    /** What was found, after how many throws, how many of those stood but were too much like one of the row, and whether it is one of the [Proven] because none was found in time. */
+    class Thought(val page: Page, val throws: Int, val alike: Int, val proven: Boolean)
+    /** Throws until a mountain stands. [late] is asked before each throw but the first whether the time is up: then, or after [throws], a proven one is taken. [before]: the ways of the row's last mountains, which it must not be like. */
+    fun think(seed: Int, stage: Int, throws: Int = TRIES, before: List<List<P3>> = emptyList(), late: () -> Boolean): Thought {
+        val n = max(1, stage); var k = 0; var alike = 0
+        while (k < throws && (k == 0 || !late())) { val p = attempt(seed, n, k++) ?: continue; if (nearest(p, before) >= UNLIKE) return Thought(p, k, alike, false); alike++ }
+        return Thought(proven(seed, n, before), k, alike, true)
+    }
+    /** One player's row from its first mountain on, as [Levels.free] gives it to whoever has time. */
+    fun row(seed: Int, stages: Int): List<Thought> { val ways = ArrayList<List<P3>>(); return (1..stages).map { n -> think(seed, n, before = ways.takeLast(BACK)) { false }.also { ways += way(it.page) } } }
+    private fun nearest(p: Page, before: List<List<P3>>): Float { val w = way(p); return before.minOfOrNull { apart(w, it) } ?: 1f }
+    /** So many mountains back none is like the new one; and nearer than this two are alike, metres a ledge. */
+    const val BACK = 9
+    const val UNLIKE = 0.035f
+    /** One of the mountains known to be good, of this stage's difficulty and under its sky: one throw. Not like those [before] in the row; the least like them when it has had them all. */
+    fun proven(seed: Int, stage: Int, before: List<List<P3>> = emptyList()): Page {
+        val sky = Skies.of(seed, stage); val of = Proven.of(stage, sky == Sky.Night); var best: Page? = null; var far = -1f
+        for (i in of.indices) { val p = of[Math.floorMod(seed + stage + i, of.size)].page(sky) ?: continue; val d = nearest(p, before); if (d >= UNLIKE) return p; if (d > far) { far = d; best = p } }
+        return best ?: standIn(seed + stage, sky) // The stand-in is never reached: the tests ask each of them.
+    }
 
     /** One throw; null when it does not stand. */
-    fun attempt(seed: Int, stage: Int, k: Int): Page? = Maker(seed, stage, Random(seed * 7919L + stage * 104729L + k * 1299709L), Random(seed * 6151L + stage * 15013L + k / SAME * 3571L), k / EASIER, Skies.of(seed, stage)).make()
+    fun attempt(seed: Int, stage: Int, k: Int, sky: Sky = Skies.of(seed, stage)): Page? = Maker(seed, stage, Random(seed * 7919L + stage * 104729L + k * 1299709L), Random(seed * 6151L + stage * 15013L + k / SAME * 3571L), k / EASIER, sky).make()
 
     /** One of the expeditions left to right, as far as its highest ledge, as a mountain of Free Climb; under [sky], and by night the one that is climbed by lantern. */
     fun standIn(seed: Int, sky: Sky? = null): Page {
@@ -45,6 +72,23 @@ internal object Free {
     const val PEAK = 0.12f
     /** Expeditions, and how many of their legs lead to the top. */
     private val STAND = listOf(2 to 4, 5 to 4, 7 to 3, 4 to 4)
+}
+
+/** The way's ledges in order, the camp first. */
+internal fun way(p: Page) = listOf(p.level.camp.at) + p.level.legs.flatMap { it.way }.map { p.level.ledge(it).at }
+/** How far the ledges of two mountains are from each other on average, the one mirrored or not, metres; ways of different length are 1 apart. */
+internal fun apart(a: List<P3>, b: List<P3>): Float { if (a.size != b.size) return 1f; return listOf(1f, -1f).minOf { m -> a.indices.map { a[it].to(P3(b[it].x * m, b[it].y, b[it].z)) }.average().toFloat() } }
+
+/**
+ * How long Free Climb may look for one mountain before it takes a proven one. Safe: [throws] 60-120, [waited] 2-4, [ahead] 8-20.
+ * The rock is made after it, so nobody who waits may wait all of the ten seconds for this.
+ */
+internal data class Patience(
+    val throws: Int = 100,
+    /** Seconds while somebody waits, and while it is looked for quietly during the climb before. */
+    val waited: Float = 3f, val ahead: Float = 15f,
+) {
+    fun over(seconds: Float, wanted: Boolean) = seconds >= if (wanted) waited else ahead
 }
 
 /**

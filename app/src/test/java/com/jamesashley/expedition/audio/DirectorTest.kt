@@ -433,7 +433,7 @@ class DirectorTest {
 
     /** 2, 4, 6, 7: every moment once, when it is seen; a crowd's by one of them; the wind's cap flits off, and is caught. */
     @Test fun the_small_stories_are_heard() {
-        for (x in Tale.values()) {
+        for (x in Tale.values()) { if (x.beats.isEmpty()) continue // Please: Pleading speaks for it
             val b = Book(); val d = Director(b, Head, Still) {}; val r = Fake(); val s = Teller(); fun step(seconds: Float) = repeat((seconds * 60).toInt()) { d.climb(r, emptyList(), DT, s); s.t += DT }
             step(1f); b.turn(); s.t = 0f; for (i in if (x.beats[0].one) 0..5 else 2..2) s.tales[i] = x; val first = x.beats[0]; step((first.at - 0.03f).coerceAtLeast(0f)); val own = { p: Played -> x.beats.any { it.snd === p.sound || it.word?.by(if (it.one) 0 else 2) === p.sound } }; if (first.at > 0.04f) assertEquals("$x too early", 0, b.all.count(own))
             step(maxOf(4f, x.beats.last().at + 1f)); assertEquals("$x", x.beats.size, b.all.count(own))

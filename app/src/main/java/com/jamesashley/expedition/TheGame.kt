@@ -69,6 +69,11 @@ class TheGame : Game() {
 
     lateinit var surfaces: RoomSurfaces
         private set
+    /** The furniture that carries a mountain, and its flags (design/across-the-room.md). */
+    lateinit var places: com.jamesashley.expedition.play.Places
+        private set
+    /** The guided look round has been made in this frame of the room: not again when the mountain is only moved. */
+    internal var toured = false
     lateinit var sounds: Sounds
         private set
     internal lateinit var album: com.jamesashley.expedition.play.Album
@@ -94,17 +99,19 @@ class TheGame : Game() {
         trip = Trip(ctx.context).also { it.mix(); if (ctx.flag("lefty")) com.jamesashley.expedition.kit.Kit.leftHanded = true }
         album = com.jamesashley.expedition.play.Album(ctx.context); ctx.scope.launch { album.load() }
         surfaces = RoomSurfaces(ctx).also { it.start() }
+        places = com.jamesashley.expedition.play.Places(ctx) { surfaces.data }
+        com.jamesashley.expedition.levels.Levels.log = { Log.i(Kit.TAG, it) }
         sounds = Sounds(ctx).also { it.load() }
         between = Between(ctx).also { it.build() }
     }
 
-    override fun always(dt: Float) { surfaces.poll(dt); between.draw(dt); if (::sounds.isInitialized) sounds.whirl(dt) }
+    override fun always(dt: Float) { surfaces.poll(dt); places.poll(dt); between.draw(dt); if (::sounds.isInitialized) sounds.whirl(dt) }
 
     /** Beside the mountain, where one stands: ahead of the face it would open inside the rock. */
     override fun menuSpot() = Boards.menuSpot(ctx)
     override val settings: (@Composable (done: () -> Unit) -> Unit)? = { done ->
         var s by remember { mutableStateOf(Triple(trip.sound, trip.music, trip.leftHanded)) }
-        SettingsPanel(s.first, s.second, s.third, { a, b, c -> val was = s; s = Triple(a, b, c); trip.set(a, b, c); if (a != was.first) sounds.sample(music = false) else if (b != was.second) sounds.sample(music = true) }, done, move = if (climbing.value) ({ moveMountain() }) else null)
+        SettingsPanel(s.first, s.second, s.third, { a, b, c -> val was = s; s = Triple(a, b, c); trip.set(a, b, c); if (a != was.first) sounds.sample(music = false) else if (b != was.second) sounds.sample(music = true) }, done, move = if (climbing.value) ({ moveMountain() }) else null, look = if (toured) ({ lookAgain() }) else null)
     }
     /** The title once a launch; after it the menu's Restart, which begins a new frame for the room, asks for the camp again. */
     override fun first() = if (begun) PLACE else 0
@@ -138,6 +145,12 @@ class TheGame : Game() {
         if (!climbing.value || Kit.menu != "settings") return
         climbing.value = false; if (result.value?.let { it.lost == null } == true) trip.onward()
         ctx.resume(); go(PLACE)
+    }
+    /** From the settings, "Look around again": every flag is found once more, and then the six wait for a hand, as at the start. */
+    private fun lookAgain() {
+        if (!toured || Kit.menu != "settings") return
+        climbing.value = false; if (result.value?.let { it.lost == null } == true) trip.onward()
+        trip.stand = null; toured = false; places.again(); say(null); ctx.resume(); go(PLACE)
     }
     /** A mountain that could not be made: the tent again; in Free Climb for the mountain after it. */
     override fun failed(i: Int) { if (i == CLIMB) { trip.passOver(); go(PLACE) } else super.failed(i) }

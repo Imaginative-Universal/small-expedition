@@ -16,8 +16,7 @@ import kotlin.math.sqrt
  * turns, late and gently ([middle], [turn], [RAFT_U] by [RAFT_V] about it): nobody has to look for them. Knows nothing of the SDK or of play/Tour.kt. No allocation but for a new look or flag. Main thread only.
  * Example, once a frame: `scouts.step(dt, eye, look, tour.risen?.at, tour.done, fade); for (f in scouts.figures) if (f.visible) draw.add(f)`.
  */
-class Scouts(rigs: List<Rig>) {
-    val figures: List<Figure> = rigs.take(Crew.N).map { Figure(it) }
+class Scouts(rigs: List<Rig>, /** The six themselves: those of a [Crew] when that goes on with them ([Crew.join]). */ val figures: List<Figure> = rigs.take(Crew.N).map { Figure(it) }) {
     /** The raft: the middle of its top, metres, and its turn about +y, radians; at 0 its broad side looks to +z. */
     var middleX = 0f; private set
     var middleY = 0f; private set

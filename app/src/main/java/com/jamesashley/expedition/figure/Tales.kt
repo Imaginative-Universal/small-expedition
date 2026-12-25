@@ -71,7 +71,7 @@ internal class Tales {
         for (i in all.indices) { val n = all[i].id; if (n < N) { on[n] = false; dread[n] = false; thumb[n] = false; hauls[n] = false; hail[n] = false; pushed[n] = false; walked[n] = 0f; turned[n] = false } }
         fear(run, dt, all)
         val quiet = !elsewhere && run.result == null && run.still <= 0f && run.phase != Phase.Done; val still = quiet && run.gust.stage == GustStage.None && run.gustIn > 1f; val calm = still && run.phase != Phase.Camp
-        val begs = plea.step(run, dt, all, still, player); val plays = shadows?.step(run, dt, all, still && !begs) == true
+        val begs = plea.step(run, dt, all, still, player); val plays = (shadows?.step(run, dt, all, still && !begs) == true) or landfall.step(run, dt, all, still && !begs)
         val toil = run.basket.let { it != null && away(run, all, it) }; larks.step(run, dt, all, still && !toil && !sneeze.on && !begs && !plays, helper, helped, figures); val lark = larks.kind
         if (calm && (level == 2 || lark == Lark.Brink) && (run.leg == 0 || clock[Figure.EVAN] >= 0f)) brink(run, dt, all, arriving)
         val b = run.basket; if (level == 7 && b != null && run.result == null) patient.step(run, dt, all, b, still, run.gust.stage != GustStage.None)
@@ -90,6 +90,8 @@ internal class Tales {
     val plea = Plea(this)
     /** Dot and the lantern, at the camp of 5. */
     var shadows: Shadows? = null
+    /** Evan and solid ground, on 1. */
+    val landfall = Landfall(this)
     /** Bram has to sneeze, on the ice of 6. */
     val sneeze = Sneeze(this)
 

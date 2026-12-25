@@ -119,7 +119,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         // Held a while (the menu, or away): a pinch from before does not count, and what was carried stays where it is.
         if (ctx.time - last > 0.15f) { stale.fill(true); seenPinch = ctx.pinch.count; if (palm != null) back("the game was held") else if (held) drop("the game was held") }
         last = ctx.time
-        for (k in 0..1) if (reads[k].update(ctx.poses[k], dt, !held && ctx.pinches[k]?.closed != true && beside(reads[k].at))) Log.i(Kit.TAG, Palms.met(k, ctx.poses[k]))
+        for (k in 0..1) if (reads[k].update(ctx.poses[k], dt, !held && ctx.pinches[k]?.closed != true && reads[k].at.to(tent) <= OFFERS)) Log.i(Kit.TAG, Palms.met(k, ctx.poses[k]))
         val h = home ?: rest(eye).also { home = it; tent = it }
         for (k in 0..1) { val p = ctx.pinches[k]; if (p != null && !p.closed) stale[k] = false }
         if (!held) wait(h, eye, look, dt)
@@ -153,6 +153,15 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         }
     }
 
+    /**
+     * The guided look round goes on (play/LookRound.kt): the tent, not seen yet, waits at [at] where the six stand, and an open hand anywhere under them takes them
+     * after [EASY_TAKES] seconds. Each frame before [update]; null when it is over: the tent then waits where it was last.
+     */
+    fun rests(at: P3?) { easy = at != null; if (at != null && !held && placed == null) { home = at; tent = at } }
+    private var easy = false
+    /** Then their raft, 0.37 m wide, may be held anywhere, metres from the palm; and how long, s. */
+    private val EASY = 0.20f; private val EASY_TAKES = 0.5f
+
     /** How far apart the tips of each hand were lately, metres. */
     private val wide = FloatArray(2)
 
@@ -185,7 +194,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         for (k in 0..1) {
             if (!(reads[k].on && beside(reads[k].at))) { under0[k] = 0f; continue }
             hot = true; under0[k] += dt
-            if (under0[k] >= TAKES) { hand = k; under0.fill(0f); rode = 0f; calm = 0f; over = false; moved = false; stay = reads[k].at; from = stay; follow(k); take(By.Palm, tent - reads[k].at); return }
+            if (under0[k] >= (if (easy) EASY_TAKES else TAKES)) { hand = k; under0.fill(0f); rode = 0f; calm = 0f; over = false; moved = false; stay = reads[k].at; from = stay; first = null; carried = false; held0 = stay; still0 = 0f; follow(k); take(By.Palm, tent - reads[k].at); return }
         }
         if (!ctx.handsLive && seen) hot = true
         val s = ctx.pinch
@@ -219,6 +228,9 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         tent = tent + (on - tent) * (1f - exp(-dt / 0.12f))
     }
 
+    /** Where they were first held still on the palm, and whether they went on from there. */
+    private var first: P3? = null; private var carried = false; private var held0 = P3.ZERO; private var still0 = 0f
+
     /** They ride on the open palm. */
     private fun onPalm(dt: Float) {
         rode += dt
@@ -236,23 +248,27 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
             return
         }
         lost = 0f; grip = grip * exp(-dt / 0.15f); follow(hand); tent = r.at + grip
-        over = offer?.let { low(it, r.at) } == true
-        // Still: within a hand's tremble of one spot, not by its speed, which a tremor has too.
         // Taken right over a table and only looked at: not before they had time for that.
         if (r.at.to(from) > MOVED) moved = true
+        // Taken while the hand still came up, that is soon said: carried is who held them still once and then went elsewhere.
+        if (r.at.to(held0) > TREMBLE) { held0 = r.at; still0 = 0f } else still0 += dt
+        if (first == null && still0 >= FIRST_REST) first = r.at
+        if (first?.let { r.at.to(it) > MOVED } == true) carried = true
+        over = offer?.let { low(it, r.at, if (carried) ABOVE else OVER) } == true
+        // Still: within a hand's tremble of one spot, not by its speed, which a tremor has too.
         if (!over || rode < (if (moved) RIDES else LOOKS) || r.at.to(stay) > TREMBLE) { stay = r.at; calm = 0f } else calm += dt
-        if (calm >= SETTLE) letGo()
+        if (calm >= (if (offer?.let { low(it, r.at, OVER) } == true) SETTLE else SETTLE_ABOVE)) letGo()
     }
 
     private fun follow(k: Int) { val f = ctx.poses[k].forward; ride.hand = k; ride.at = reads[k].at; ride.normal = reads[k].normal; ride.ahead = P3(f.x, f.y, f.z) }
 
     /** Under or beside the tent: within [PALM], and a little lower still counts. */
-    private fun beside(p: P3): Boolean { val d = p - tent; return P3(d.x, max(0f, abs(d.y + 0.03f) - 0.04f), d.z).len() <= PALM }
+    private fun beside(p: P3): Boolean { val d = p - tent; return P3(d.x, max(0f, abs(d.y + 0.03f) - 0.04f), d.z).len() <= (if (easy) EASY else PALM) }
 
     /** The palm at [p] is low over the place the camp would take. A cloud has nothing under it to stop the hand. */
-    private fun low(s: Stand, p: P3): Boolean {
+    private fun low(s: Stand, p: P3, most: Float): Boolean {
         val m = campOf(s); val up = p.y - m.y
-        return hypot(p.x - m.x, p.z - m.z) <= Camps.HOP + BEFORE_IT && up <= OVER && up >= (if (s.on == Base.Top) -0.05f else -0.25f)
+        return hypot(p.x - m.x, p.z - m.z) <= Camps.HOP + BEFORE_IT && up <= most && up >= (if (s.on == Base.Top) -0.05f else -0.25f)
     }
 
     /** From the palm back to where they waited: nothing is placed. */
@@ -324,10 +340,12 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         const val NARROWS = 0.01f
         const val HAND = 0.12f; const val LOOK = 9f; const val BALL = 0.09f
         /** An open palm: how far from the tent it may be (metres) and for how long (seconds) until it takes it; how near one must be for the tent to come down to it. */
-        const val PALM = 0.12f; const val TAKES = 0.3f; const val LEAN = 0.35f
+        const val PALM = 0.12f; const val TAKES = 0.3f; const val LEAN = 0.35f; /** So near the waiting tent a palm is held out for it, read as open or not. */ const val OFFERS = 0.20f
         /** The tent waits and comes this far over a palm, metres. */
         const val REST = 0.06f
         /** Set down: this low over the camp mark, this far beyond a hop from it, within this much tremble (metres) for this long; not before they have ridden so long (seconds). */
+        /** Higher over it than [OVER], up to [ABOVE], once it was carried somewhere it takes a longer stillness: over a bed people stop short of it. */
+        const val ABOVE = 0.18f; const val SETTLE_ABOVE = 1.2f; const val FIRST_REST = 0.4f
         const val OVER = 0.12f; const val BEFORE_IT = 0.03f; const val TREMBLE = 0.035f; const val SETTLE = 0.5f; const val RIDES = 1.2f
         /** The palm has not gone this far (metres) from where it took them: not before this long. */
         const val MOVED = 0.08f; const val LOOKS = 3.5f

@@ -76,6 +76,7 @@ internal class Round : Camp {
     override val calls get() = crew?.calls ?: -1f
     override fun at(who: Int): P3? = crew?.figures?.getOrNull(who)?.let { if (it.visible) P3(it.x, it.y, it.z) else null }
     override val stays: Boolean get() = crew?.figures?.any { it.visible && it.state == ClimberState.Wait && (it.deed == Deed.Cold || it.deed == Deed.High || it.deed == Deed.Stamp || it.deed == Deed.Stamps || it.deed == Deed.Boo) } ?: false
+    override val asks: Float get() { var t = -1f; for (f in crew?.figures ?: return t) if (f.visible && f.deed == Deed.Please) t = maxOf(t, f.deedT); return t }
     override val leaps: Float get() { for (f in crew?.figures ?: return -1f) if (f.visible && f.deed == Deed.Stamps) return f.deedT; return -1f }
     override val boo: Boolean get() = crew?.figures?.any { it.deed == Deed.Boo } ?: false
     override val lift: Float get() { val b = crew?.figures?.getOrNull(Figure.BRAM) ?: return -1f; return if (b.deed == Deed.Lift) b.deedT else -1f }

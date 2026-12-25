@@ -163,6 +163,12 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             // Two mittens before the light: the ears wag, the jaws snap.
             Deed.Puppet -> { val k = ramp(t, 0f, 0.2f); val w = sin(t * 9f); hip(-0.3f); trunk(0.10f); feet(3f); p[Pose.LONG] = 0.4f * k; val j = if (n == 1) 2.6f * abs(sin(t * 6.3f)) else 0f
                 p.hand(false, 3.0f + (if (n == 0) 0.9f * w else 0f), 20.5f + j, 11.5f, k); p.hand(true, -2.0f - (if (n == 0) 0.9f * w else 0f), 19.0f - j, 11.5f, k); head(0.20f, 0f, 0.12f * sin(t * 3f)) }
+            // Knees go, down he goes, and holds it tight; hearts; then: is somebody looking? Up, dust off, whistle.
+            Deed.Ground -> { val d = ramp(t, 0.22f, 0.46f) * (1f - ramp(t, Landfall.UP, Landfall.UP + 0.22f)); val up = ramp(t, Landfall.UP, Landfall.UP + 0.3f); val q = sin(t * 5f) * d; val knock = sin(t * 27f) * span(t, 0f, 0.3f, 0.08f); val pat = sin(t * 22f) * span(t, Landfall.UP + 0.3f, Landfall.UP + 0.75f, 0.08f); val stiff = ramp(t, Landfall.UP + 0.75f, Landfall.UP + 0.95f)
+                p[Pose.SPIN] = 1.42f * d; p[Pose.HOP] = -5.6f * d + 9f * hump(t - Landfall.UP - 0.10f, 0f, 0.16f); p[Pose.LONG] = 0.5f * d; hip(-1.0f * (1f - up) + 0.4f * stiff); trunk(-0.08f * stiff, 0.05f * q)
+                p.foot(false, 3.2f + 0.8f * knock, 0f, 0f, 0.4f * d); p.foot(true, -3.2f + 0.8f * knock, 0f, -4.5f * d * max(0f, q), 0.4f * d); p.hands(9f, 8f, 3f); p.hands(15.5f + 1.2f * q, 21f, 5.5f, d); p.hands(5.5f + 1.5f * pat, 8f + 2f * pat, 6f, up * (1f - stiff)); p.hands(5f, 7.5f, -5f, stiff)
+                head(0.22f * stiff - 0.10f * d, (if (n == 0) -1.15f else 1.15f) * d + 0.45f * sin(t * 2.6f) * stiff, 0.15f * q)
+                for (i in 0..1) { val u = (t - 0.7f - 0.5f * i) / 1.1f; if (u in 0f..1f) box.put(toys.heart, Toybox.NONE, 4f + 3f * sin(u * 6f + i), 13f + 22f * u, 14f, 0f, kotlin.math.PI.toFloat() / 2f, 0f, 1.5f * soft(u / 0.15f) * soft((1f - u) / 0.25f)) } }
             // Not that! Arms crossed over the head and apart, the head from side to side.
             Deed.Nope -> { val k = ramp(t, 0f, 0.14f); val c = kotlin.math.cos(t * 11f); hip(-0.4f); trunk(-0.04f, 0.05f * c); feet(4.0f, 0f, 0.3f); p[Pose.LONG] = 0.9f * k; p.hands(5.5f + 11f * c, 27f - 2f * c, 3.5f, k); head(0.05f, 0.75f * sin(t * 11f) * k, 0f) }
             // Toes over the edge, down, down, nothing; back with a start; and a look at the player: well?
@@ -233,6 +239,7 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         Deed.Hail, Deed.Count -> Face.Joy
         Deed.Please -> if (n >= Plea.CARRIES) Face.Effort else if (t % 3.8f < 2.6f) Face.Open else Face.Worry
         Deed.Puppet -> Face.Joy
+        Deed.Ground -> if (t < 0.4f) Face.Fright else if (t < Landfall.UP - 0.25f) Face.Joy else if (t < Landfall.UP + 0.75f) Face.Fright else Face.Open
         Deed.Nope -> Face.Worry
         Deed.Void -> if (t % 2.9f in 1.65f..1.95f) Face.Fright else Face.Worry
         Deed.Achoo -> if (t < Sneeze.NOSE) (if (Sneeze.breath(t) > 0.5f) Face.Open else Face.Effort) else if (t < Sneeze.OUT) Face.Fright else if (t < Sneeze.SMALL) Face.Joy else Face.Fright

@@ -21,6 +21,8 @@ class Place(private val the: TheGame) : Chapter() {
     private var walled = false
     /** The mountain comes next: tent, cloud and outline stay until it is drawn. */
     private var rising = false
+    /** The guided look round: once a launch, after each Restart and when it is asked for in the settings; null when it has been made. */
+    private var look: LookRound? = null
 
     override suspend fun build() {
         TheGame.begun = true
@@ -32,12 +34,22 @@ class Place(private val the: TheGame) : Chapter() {
         // Under the game's root, not the chapter's: it outlives the chapter by a second.
         view = CampView(ctx, Entity().also { ctx.root.addChild(it) }).also { it.build(the.trip.level.sky, the.trip.level); it.heard = the.sounds::camp }
         the.between.end(); the.mountains.ahead(the.trip.id)
+        // Flag file `notour`: for films of the hand and of the first rope.
+        if (ctx.flag("notour")) the.toured = true
+        if (!the.toured && the.trip.stand == null) look = LookRound(ctx, root, the.places, { the.surfaces.data }, { line, start -> the.say(line, start = start) }, the.sounds::across) { dt, to, risen, over -> view.scout(dt, to, risen, over, game.fade) }.also { it.begin() }
         Log.i(Kit.TAG, "place: the tent waits, expedition ${the.trip.id}, the room from ${the.surfaces.source}")
     }
 
-    override fun autoplay(t: Float, dt: Float) = the.auto.place(placer, dt)
+    override fun autoplay(t: Float, dt: Float) { if (look?.done != false) the.auto.place(placer, dt) }
 
     override fun update(dt: Float) {
+        look?.let {
+            if (it.done) { it.after(dt); return@let }
+            // While they look round there is no tent to be seen, but a hand under the six or a pinch on them takes it already, and that ends the looking.
+            placer.rests(view.raftAt); placer.update(dt); it.update(dt, placer.held); the.sounds.title(dt)
+            if (it.done) { the.toured = true; placer.rests(null) }
+            return
+        }
         placer.update(dt)
         the.sounds.settling = placer.settling
         view.draw(placer.tent, placer.held, placer.hot, placer.offer, dt, game.fade, placed = placer.placed, camp = the.trip.level.camp,
@@ -67,7 +79,7 @@ class Place(private val the: TheGame) : Chapter() {
     /** The hand nearest the waiting tent: they call it over. */
     private fun near(): P3? { var best: P3? = null; for (p in ctx.poses) if (p.tracked) { val at = P3(p.palm.x, p.palm.y, p.palm.z); if (best == null || at.to(placer.tent) < best.to(placer.tent)) best = at }; return best }
 
-    override fun dispose() { if (::view.isInitialized) { if (rising) the.between.take(view) else view.dispose() }; ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
+    override fun dispose() { look?.close(); if (::view.isInitialized) { if (rising) the.between.take(view) else view.dispose() }; ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
 
     companion object {
         fun said(s: Stand) = "on ${s.on} at %.2f %.2f %.2f, turned %.0f deg".format(s.foot.x, s.foot.y, s.foot.z, Math.toDegrees(s.yaw.toDouble()))

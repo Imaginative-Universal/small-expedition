@@ -100,7 +100,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     fun climb(run: Run, events: List<Event>, dt: Float, show: Show? = null) {
         if (run !== seen) begin(run)
         shown = show
-        clock += dt; age += dt
+        clock += dt; age += dt; lit += dt
         if (run.still > 0f) stillTill = clock + run.still
         if (run.climbers.size > party) joined(run)
         finds = false; for (i in events.indices) if (events[i] is Event.Found) finds = true
@@ -121,7 +121,10 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         val wasted = ticks(run, dt)
         drift.feed(dt, 0f, glide = 0.35f); air(dt, run.daylight, run.gust.stage == GustStage.None)
         if (show != null) { hailed(show); offer(run, show, hanging); idle(run, show, dt, hanging || wasted); scene(run, show)
-            taleside.step(dt, show, hanging || clock < stillTill || clock < barsTill)
+            val cue = run.cue; val flat = cue != null && cue.kind == CueKind.GhostHand && cue.flat && cue.to != null; val s = cue?.strength ?: 0f; val busy = hanging || clock < stillTill || clock < barsTill
+            var asks = false; var glad = false; for (i in 0 until HOB) when (show.tale(i)) { Tale.Please -> asks = true; Tale.Hooray -> glad = true; else -> {} }
+            val near = flat && s <= 0f && glad; taleside.cheers = near; pleading.step(dt, flat && asks, s, near, busy || run.gust.stage == GustStage.Blow)
+            taleside.step(dt, show, busy)
             palmside.step(dt, show, hanging || wasted || run.gust.stage != GustStage.None || clock < stillTill || clock < barsTill || idleStream != 0) }
         if (upAt > 0f && clock >= upAt) { upAt = 0f; if (found == 0 && run.result != null) music.strike(Piece.UP, UP_AT) }
         val high = if (clock < stillTill) 0f else Mood.height(run); val storm = Mood.sky(run) == Sky.Storm
@@ -170,6 +173,18 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         if (snd === Snd.PAT) boot(r, p, rate, gain) else { play(snd, p, rate, gain); idleAt = maxOf(idleAt, clock + IDLE_GAP) }
     } }
 
+    private val pleading = Pleading { word, who, wait, gain -> after(wait, word.by(who), 1f, gain, null, who, true) }
+    /**
+     * The hand of light (view/Guide.kt) has appeared at [at], or, [steps], the climber of light steps on its palm: once each time it comes, not in every round. The same hand is not heard again
+     * within [LIGHT_REST] seconds, for a hint blinks while the player tries.
+     */
+    fun light(at: P3, steps: Boolean) {
+        val k = if (steps) 1 else 0; val now = lit; if (now - litAt[k] < LIGHT_REST && at.to(litBy[k]) < 0.05f) return
+        litAt[k] = now; litBy[k] = at; play(if (steps) Snd.LIGHTER else Snd.LIGHT, at, 1f, 1f)
+    }
+    /** Seconds since this began, whatever goes on: [clock] starts anew with each mountain. */
+    private var lit = 0f; private val litAt = FloatArray(2) { -99f }; private val litBy = Array(2) { P3.ZERO }
+
     private val taleside = Taleside({ snd, p -> play(snd, p) }) { snd, who, rate, gain -> seen?.climbers?.getOrNull(who)?.at?.let { play(snd, it, rate, gain); idleAt = maxOf(idleAt, clock + IDLE_GAP) } }
 
     private var step = 0f
@@ -191,7 +206,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     /** Once a frame at the title, and in front of the folded tent. */
     fun title(dt: Float) {
         if (whirling) { whirling = false; near.stop() }
-        age += dt; air(dt, 1f, true)
+        age += dt; lit += dt; air(dt, 1f, true)
         ridge.feed(dt, 0f, glide = 0.5f)
         mood.title(); scene = Scene.Title
         if (!titled) { titled = true; music.strike(null, 0f); music.cue(0f) }
@@ -208,7 +223,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     }
 
     private fun begin(run: Run) {
-        seen = run; clock = 0f; cry = 0f; snapAt = -9f; strode = 0; offers = false; offerAt = 0f; offered = 0; baseYaw = 0f; whirling = false; whirled = 0f; stillTill = 0f; barsTill = 0f; upAt = 0f; whistleIn = WHISTLE_FIRST; strained = null; met = true; hailT = -1f; alone = 0f; notches = 0; greets = false; palmside.reset(); taleside.reset()
+        pleading.reset(); seen = run; clock = 0f; cry = 0f; snapAt = -9f; strode = 0; offers = false; offerAt = 0f; offered = 0; baseYaw = 0f; whirling = false; whirled = 0f; stillTill = 0f; barsTill = 0f; upAt = 0f; whistleIn = WHISTLE_FIRST; strained = null; met = true; hailT = -1f; alone = 0f; notches = 0; greets = false; palmside.reset(); taleside.reset()
         rising = emit(Snd.RISE, Snd.RISE.level, 0f, 1f); risen = false
         pulling = false; wasTaut = false; speed = 0f; creakIn = 0f; stepIn = 0f
         trodden.fill(0f); roped.fill(false); callAt.fill(0f); was.fill(null); from.fill(null); greeted.fill(false)
@@ -818,7 +833,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         const val HAIL_AT = 0.08f; const val HAIL_AGAIN = 4.8f; const val COUNTS = 0.16f
         val ANSWER = intArrayOf(0, 3, 2, 1, 5, 4); val PULLERS = intArrayOf(1, 2, 5); val SCALE = intArrayOf(0, 2, 4, 7, 9, 12)
         /** Seconds between his whistles while the others come up to him. */
-        const val HOB_AGAIN = 2.1f
+        const val LIGHT_REST = 20f; const val HOB_AGAIN = 2.1f
         /** Seconds between two pastimes that are heard, and after trouble. */
         const val IDLE_GAP = 4f
         const val IDLE_REST = 1.5f

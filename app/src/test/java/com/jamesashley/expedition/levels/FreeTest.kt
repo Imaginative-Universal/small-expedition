@@ -34,6 +34,43 @@ class FreeTest {
         assertEquals(a.ledges.map { it.key to it.at }, b.ledges.map { it.key to it.at }); assertEquals(a.legs.map { it.coil }, b.legs.map { it.coil })
     }
 
+    /** What is taken when the throws or the time run out has passed every check, under the sky of its place in the row. */
+    @Test fun outOfThrowsOrTime_aProvenMountainIsTaken() {
+        var asked = 0
+        val t = Free.think(3, 9) { asked++; true }; if (!t.proven) assertEquals(1, t.throws) else assertEquals(1, asked)
+        for (stage in 1..12) for (row in 0 until 4) { val q = Free.think(row, stage, 0) { false }; assertTrue(q.proven); assertEquals(0, q.throws); assertEquals(Skies.of(row, stage), q.page.level.sky); assertEquals("[]", Check().faults(q.page).toString()); assertEquals(Stage.of(stage).flags, q.page.level.legs.size) }
+    }
+    /** A mountain that has just been climbed does not come again: the maker throws on, and a proven one is chosen by the same rule. */
+    @Test fun tooLikeOneOfTheRow_isRefused() {
+        for ((row, stage) in listOf(3 to 2, 5 to 6)) {
+            val a = Free.think(row, stage) { false }; val b = Free.think(row, stage, before = listOf(way(a.page))) { false }
+            assertTrue("${b.alike} ${b.throws}", b.alike >= 1 && b.throws > a.throws); assertTrue(apart(way(a.page), way(b.page)) >= Free.UNLIKE); assertEquals("[]", Check().faults(b.page).toString())
+            val c = Free.proven(row, stage); val d = Free.proven(row, stage, listOf(way(c))); assertTrue(apart(way(c), way(d)) >= Free.UNLIKE)
+        }
+        val w = Free.row(2, 10).map { way(it.page) }; for (i in w.indices) for (j in 0 until i) assertTrue("${i + 1} and ${j + 1}", apart(w[i], w[j]) >= Free.UNLIKE)
+    }
+    /** The game asks one by one and hands over nothing: [Frees] remembers the row. */
+    @Test fun theGamesRow_isTheRowOfTheTests() { val f = Frees(Patience(waited = 1000f)); assertEquals(Free.row(2, 10).map { way(it.page) }, (1..10).map { n -> val v = f.of(2, n); listOf(v.camp.at) + v.legs.flatMap { it.way }.map { v.ledge(it).at } }) }
+    @Test fun everyProven_standsByItself_andNoTwoAreAlike() {
+        for (night in listOf(false, true)) for (stage in listOf(1, 3, 5, 8)) {
+            val of = Proven.of(stage, night); assertTrue("$stage $night", of.size >= 3)
+            for (p in of) for (sky in if (night) listOf(Sky.Night) else Sky.entries - Sky.Night) assertNotNull("$p $sky", p.page(sky))
+        }
+        val w = Proven.DAY.flatten().map { "$it" to way(it.page(Sky.Noon)!!) } + Proven.NIGHT.flatten().map { "$it" to way(it.page(Sky.Night)!!) }
+        for (i in w.indices) for (j in 0 until i) assertTrue("${w[i].first} and ${w[j].first}", apart(w[i].second, w[j].second) >= Free.UNLIKE)
+    }
+    @Test fun timeRunsOut_soonerForWhoeverWaits() {
+        val p = Patience(); assertFalse(p.over(p.waited - .1f, true)); assertTrue(p.over(p.waited, true)); assertFalse(p.over(p.waited, false)); assertTrue(p.over(p.ahead, false))
+        // Two seconds go by whenever the clock is read: found on the first throws or not at all.
+        fun taken(quiet: Boolean): String { var now = 0L; val said = ArrayList<String>(); val was = Levels.log; Levels.log = { said += it }; try { Frees(p, { now += 2_000_000_000L; now }, { quiet }).of(186, 7) } finally { Levels.log = was }; return said.single() }
+        val waited = taken(false); val ahead = taken(true); assertTrue(waited, "a proven one" in waited && "waited for" in waited); assertTrue(ahead, "a proven one" in ahead && "waited for" !in ahead)
+        fun throws(s: String) = Regex("(\\d+) throws").find(s)!!.groupValues[1].toInt()
+        assertTrue("$waited; $ahead", throws(waited) < throws(ahead))
+    }
+    @Test fun everybodyWhoAsks_getsTheSameMountain() {
+        var made = 0; val f = Frees(clock = { synchronized(this) { made++ }; System.nanoTime() }); val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try { val got = List(4) { pool.submit(java.util.concurrent.Callable { f.of(12, 6) }) }.map { it.get() }; assertTrue(got.all { it === got[0] }); val n = made; f.of(12, 6); assertEquals(n, made) } finally { pool.shutdown() }
+    }
     @Test fun standIns_stand() { for (i in 0 until 4) assertEquals("[]", Check().faults(Free.standIn(i)).toString()) }
 }
 

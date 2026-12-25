@@ -9,7 +9,13 @@ object Levels {
     /** Expedition [id], 1 to 8. */
     fun of(id: Int): Level = all.first { it.id == id }
     /**
-     * Free Climb's mountain for [seed] at [stage] (1 and up): always the same one, always one that stands. Some milliseconds, seldom
-     * tens: it looks at the rock's shape as well, so call it where the Massif is made, off the main thread. */
-    fun free(seed: Int, stage: Int): Level = Free.page(seed, stage).level
+     * Free Climb's mountain for [seed] at [stage] (1 and up): always one that stands, not like the nine before it
+     * in the row that were asked for here, and the same one to everybody who asks. It looks
+     * at the rock's shape as well, so call it where the Massif is made, off the main thread. It takes no longer than [Patience] allows:
+     * less when somebody waits, which is taken from the rank of the thread that asks (play/Trip.kt makes the next mountain with the lowest).
+     */
+    fun free(seed: Int, stage: Int): Level = frees.of(seed, stage)
+    private val frees = Frees()
+    /** Where the time each mountain took is told. As it stands it goes to the system's log under "System.out". */
+    @Volatile var log: (String) -> Unit = { println(it) }
 }

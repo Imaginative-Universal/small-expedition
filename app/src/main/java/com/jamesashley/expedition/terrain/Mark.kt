@@ -194,7 +194,7 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
     private fun gorge() {
         // Both halves were one mountain once: the same beds with the same slope, worn away in steps to the outside; behind the goal the highest is left.
         beds(0.485f, { y -> if (y < 0.12f) -0.52f else if (y < 0.26f) -0.485f else if (y < 0.40f) -0.45f else -0.405f }, { -0.10f })
-        beds(0.685f, { -0.20f }, { y -> if (y < 0.20f) 0.43f else if (y < 0.36f) 0.40f else if (y < 0.47f) 0.355f else if (y < 0.60f) 0.215f else 0.085f })
+        beds(0.685f, { y -> if (level.id == 2 && y > 0.60f) -0.045f else -0.20f }, { y -> if (y < 0.20f) 0.43f else if (y < 0.36f) 0.40f else if (y < 0.47f) 0.355f else if (y < 0.60f) 0.215f else 0.085f })
         // The gorge: down to a thin line above the snow, in bends, along the player's line of sight.
         val ys = floatArrayOf(0.045f, 0.19f, 0.33f, 0.47f, 0.80f); val mid = floatArrayOf(-0.170f, -0.148f, -0.188f, -0.158f, -0.170f); val half = floatArrayOf(0.012f, 0.019f, 0.027f, 0.040f, 0.066f); val z = -0.05f; val sight = -0.176f
         for (i in 0 until ys.size - 1) {
@@ -261,6 +261,18 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
             // Broken off aslant, with one long corner.
             slab(listOf(foot - s * w0, top - s * w1 - d * max(bite, 0f), top + s * (w1 * (if (bite > 0f) 0.55f else -0.55f)), top + s * w1 + d * min(bite, 0f), foot + s * w0), z + deep, z - deep, 0.6f, 0.08f)
             tips += top; tips += top - d * 0.12f
+        }
+        // Expedition 8, made for its ledges: the goal in the middle with the pulley before a clear wall, the needle beside its flag, away from the cloth;
+        // splinters fan out to both sides, and from the cloth to the ridge there is only sky, with the rope across it.
+        if (level.id == 8) {
+            shard(-0.215f, -43f, 0.430f, 0.075f, 0.018f, -0.085f, 0.045f, 0.060f)
+            shard(-0.175f, -25f, 0.590f, 0.085f, 0.020f, -0.060f, 0.048f, 0.090f)
+            shard(-0.130f, -10f, 0.676f, 0.100f, 0.030f, -0.085f, 0.052f, 0.130f)
+            shard(0.195f, 9f, 0.665f, 0.095f, 0.028f, -0.085f, 0.052f, -0.130f)
+            shard(0.235f, 24f, 0.650f, 0.085f, 0.024f, -0.110f, 0.048f, -0.090f)
+            slab(listOf(P3(-0.36f, 0f, 0f), P3(-0.31f, 0.24f, 0f), P3(-0.20f, 0.42f, 0f), P3(-0.03f, 0.44f, 0f), P3(0.03f, 0f, 0f)), 0.020f, -0.18f, 1f); slab(listOf(P3(-0.10f, 0f, 0f), P3(-0.08f, 0.30f, 0f), P3(0.20f, 0.37f, 0f), P3(0.36f, 0.26f, 0f), P3(0.40f, 0f, 0f)), 0.010f, -0.19f, 1f)
+            val c = Cut(); c.through(P3(1f, -0.24f, 0f), P3(0.170f, 0.50f, 0f)); c.through(P3(-1f, -0.10f, 0f), P3(-0.005f, 0.50f, 0f)); c.plane(0f, -1f, 0f, -0.375f); c.plane(0f, 0f, 1f, 0.02f); voids += c.block()
+            return
         }
         // The needle stands beside the flag, away from its cloth; the others fan out from it.
         shard(-0.205f, -27f, 0.480f, 0.085f, 0.024f, -0.050f, 0.048f, 0.060f)

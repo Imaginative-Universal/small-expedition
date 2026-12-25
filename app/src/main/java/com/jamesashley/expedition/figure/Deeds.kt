@@ -92,7 +92,9 @@ enum class Deed(val who: Int, val long: Float) {
     /** Only the player's open palm helps ([Plea], [Crew]): mittens out flat, palm up ([n] 0 both, 1 one that the other pats, 2 with somebody on them); heads shaken at a rope; a boot in the empty air. */
     Please(-1, 3600f), Nope(-1, 3600f), Void(-1, 3600f),
     /** Mittens before the lantern ([Shadows]): [n] 0 a hare, 1 a wolf that snaps. */
-    Puppet(-1, 3600f);
+    Puppet(-1, 3600f),
+    /** Solid ground ([Landfall]): flat on his face, arms round the mountain; and up, as if nothing had been. */
+    Ground(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

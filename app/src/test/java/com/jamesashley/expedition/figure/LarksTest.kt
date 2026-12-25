@@ -65,7 +65,7 @@ class LarksTest {
     }
 
     @Test fun step_night_lanternIsSharedAndHeldOutToWhoeverIsLost() {
-        val p = night(); p.run(3f); assertEquals(Deed.Lamp, p.c.figures[Figure.FITZ].deed); assertEquals(2, p.c.figures.count { it.deed == Deed.Warmth })
+        val p = night(); assertTrue("after the shadows", p.until(16f) { p.c.figures[Figure.FITZ].deed == Deed.Lamp && p.c.figures.count { it.deed == Deed.Warmth } == 2 })
         val m = p.men[0]; m.state = ClimberState.Freeze; m.rope = 1; m.at = P3(0.25f, 0.05f, 0f); p.run(1f); val f = p.c.figures[Figure.FITZ]; assertEquals(Deed.Lamp, f.deed); assertEquals(0, p.c.figures.count { it.deed == Deed.Warmth }); assertTrue("he looks at ${f.faceX}, ${f.faceZ}", f.faceX > 0f)
         val day = Party(mountain(3, 1)); day.run(5f); assertTrue(day.seen.none { Deed.Lamp in it })
     }

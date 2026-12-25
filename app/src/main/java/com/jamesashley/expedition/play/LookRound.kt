@@ -116,14 +116,14 @@ internal class LookRound(private val ctx: SceneContext, root: Entity, private va
         // The debug build's player looks about by itself, to both sides.
         if (ctx.autoplay) { val a = 1.1f * kotlin.math.sin(t * 0.7f); ctx.fakeLook = com.pico.spatial.core.math.Vector3(-kotlin.math.sin(a), -0.35f, -kotlin.math.cos(a)) }
         val look = P3(ctx.look.x, ctx.look.y, ctx.look.z)
-        if (!asked && f != null && d != null) { asked = true; Places.worker.execute { val c = runCatching { Contours(d.tris, f.floor, eye) }.onFailure { Log.w(Kit.TAG, "tour: no lines ($it)") }.getOrNull(); if (c != null) ctx.scope.launch { view.show(c) } } }
+        if (!asked && f != null && d != null) { asked = true; Places.worker.execute { val c = runCatching { Contours(d.tris, f.floor, eye) }.onFailure { Log.w(Kit.TAG, "tour: no lines ($it)") }.getOrNull(); if (c != null) ctx.scope.launch { view.show(c); Log.i(Kit.TAG, "tour: lines of floor, furniture and walls: ${c.pieces.toList()} pieces, ${c.dropped.toList()} left out") } } }
         heard -= dt; if (heard <= 0f) { heard = 0.1f; ahead = P3(eye.x + look.x * 1.5f, f?.floor ?: (eye.y - 1.2f), eye.z + look.z * 1.5f) }
         if (taken) tour.take(places.flags)
         tour.step(dt, eye, look, places.flags, start)
         tour.risen?.let { newest = it.at; Log.i(Kit.TAG, "tour: flag ${tour.found} at %.1f s on ".format(tour.time) + it.piece.said(eye)) }
         if (!tour.done) say(if (tour.found == 0) Say.LOOK else Say.places(tour.found)) { start = true }
         else if (ended < 0f) { ended = 0f; if (ctx.autoplay) ctx.fakeLook = null; say(null, null); Log.i(Kit.TAG, "tour: over after %.1f s by ${tour.end}, looked round %.0f deg, ${tour.found} flags seen, ${places.flags.all.size} places".format(tour.time, tour.swept)) }
-        else ended += dt
+        else ended = if (taken) Across.TOUR_CHEER else ended + dt // a hand held out while they cheer has them at once
         six(dt, look, tour.risen?.at, tour.done); draw(dt, look, !tour.done); sound(dt, way, fresh); fresh = false
         said += dt; if (said >= 1f && !tour.done) { said = 0f; Log.i(Kit.TAG, "pose: tour %.0f s, looked round %.0f deg, ${tour.found} of ${places.flags.all.size} flags seen, ${view.sent / 1024} KB".format(tour.time, tour.swept)) }
     }

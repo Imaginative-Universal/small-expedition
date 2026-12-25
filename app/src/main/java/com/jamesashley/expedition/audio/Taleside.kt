@@ -42,6 +42,13 @@ internal enum class Tale(vararg val beats: Beat) {
     /** 6: "ah", "ah", "AAAH", and a mitten; nothing, for as long as they hold their breath; out with it; and then Evan's (figure/Sneeze.kt). */
     Achoo(Beat(0.05f, Snd.AH, 1f, 0.6f), Beat(0.45f, Snd.AH, 1.14f, 0.9f), Beat(0.88f, Snd.AHH), Beat(NOSED, Snd.NOSE)),
     Hush(Beat(RELIEVED, Snd.RELIEF, one = true), Beat(3.0f, Snd.TSCHI, only = 4)),
+    /** 1: Evan flat on the rock, and he hugs it; he is seen; up; and nothing has happened (figure/Landfall.kt). */
+    Ground(Beat(0.46f, Snd.PUFF, 1.15f, 0.7f), Beat(0.62f, Snd.HUG), Beat(1.95f, Snd.OH, 1.15f, 0.6f), Beat(2.42f, Snd.STEP), Beat(2.80f, Snd.HUMS)),
+    /** 5: a hare on the tent's cloth, twice; a wolf that bites, twice (figure/Shadows.kt). */
+    Puppet(Beat(0.32f, Snd.HARE), Beat(1.10f, Snd.HARE, 1.12f, 0.9f), Beat(2.02f, Snd.WOLF), Beat(2.73f, Snd.SNAP_AT), Beat(3.23f, Snd.SNAP_AT, 1.08f)),
+    /** Only a hand leads on ([Pleading] asks for it): no, not a rope; and one tries the air with a boot. */
+    Nope(Beat(0.18f, word = Word.NO)),
+    Please, Void(Beat(0.40f, Snd.SCUFF, 1.2f, 0.4f), Beat(1.72f, word = Word.WORRY, gain = 0.7f)),
     /** Any mountain: over the edge, and up again by the mitten; that was funny. */
     Rim(Beat(0.05f, Snd.OH, 1.1f, one = true), Beat(0.62f, Snd.HEAVE, 1.05f, one = true), Beat(1.70f, Snd.GIGGLE, one = true)),
     /** Any mountain: two mittens together over a rim; two with one map, and one of them sits down. */
@@ -71,17 +78,21 @@ internal class Taleside(private val there: (Sound, P3) -> Unit, private val say:
 
     /** Seconds into Bram's sneeze; below 0 while he need not. */
     var nose = -1f; private set
+    /** They cheer a hand on that comes near: [Pleading] has that. */
+    var cheers = false
 
     /** Once a frame. [busy]: trouble, or music that ends: they go on without a sound. */
     fun step(dt: Float, show: Show, busy: Boolean) {
         clock += dt; nose = -1f; if (!busy) for (i in 0 until MOST) if (show.tale(i) == Tale.Achoo) nose = show.taleT(i)
+        // While Dot plays the hare and the wolf she is the one to be heard; they laugh when she does.
+        var shades = false; for (i in 0 until MOST) if (show.tale(i) == Tale.Puppet) shades = true
         for (i in 0 until MOST) {
             val d = show.tale(i); val t = if (d == null) 0f else show.taleT(i); val from = if (d == was[i] && t >= wasT[i]) wasT[i] else -1f; was[i] = d; wasT[i] = t
-            if (d == null || busy || d == Tale.Base && show.offers) continue // under Ada he does not groan: it is she who is to be heard
+            if (d == null || busy || d == Tale.Base && show.offers || cheers && d == Tale.Hooray || shades && (d == Tale.Hooray || d == Tale.Laugh)) continue // under Ada he does not groan: it is she who is to be heard
             for ((k, b) in d.beats.withIndex()) if (from < b.at && t >= b.at && t < b.at + 0.3f) {
                 if (b.only >= 0 && b.only != i) continue
                 if (b.one) { val n = d.ordinal * BEATS + k; if (clock - last[n] < TOGETHER) continue; last[n] = clock }
-                say(b.snd ?: b.word!!.by(i), i, b.rate, b.gain)
+                say(if (shades && d == Tale.Alarm) Snd.SQUEAK else b.snd ?: b.word!!.by(i), i, b.rate, b.gain)
             }
         }
         val flies = show.capFlies; val on = show.capOn
@@ -93,7 +104,7 @@ internal class Taleside(private val there: (Sound, P3) -> Unit, private val say:
     }
 
     companion object {
-        const val MOST = 7; const val TOGETHER = 6f; const val BEATS = 4
+        const val MOST = 7; const val TOGETHER = 6f; const val BEATS = 5
         /** Seconds after it has come out that it waves, and until it does so again (figure/Guest.kt). */
         const val WAVES = 0.95f; const val AGAIN = 5.2f
     }

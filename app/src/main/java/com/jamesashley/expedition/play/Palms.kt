@@ -83,7 +83,9 @@ class PalmRead {
     fun update(p: HandPose, dt: Float, asked: Boolean = false): Boolean {
         if (!p.tracked) {
             // A blink of the tracking is bridged here; what a longer loss means is the simulation's rule.
-            lost += dt; if (lost > BLINK) { on = false; clock = 0f; open = 0f; level = 0f; speed = 0f; fresh = true; asks = 0f }
+            lost += dt; if (lost > BLINK) { on = false; clock = 0f; open = 0f; level = 0f; speed = 0f; fresh = true }
+            // A blink does not undo what it was held out for already.
+            asks = maxOf(0f, asks - dt)
             // Away for long: perhaps it is another player's now.
             if (lost > AWAY) { p.bends = 0f; p.leans = 0f }
             return false

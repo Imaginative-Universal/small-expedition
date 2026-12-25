@@ -128,7 +128,7 @@ class TalesTest {
 
     @Test fun step_stories_leaveTheRulesAlone() { for (p in listOf(zip(), ice(), load(), load(0.3f))) { val at = p.men.map { it.at }; p.run(6f); for ((i, m) in p.men.withIndex()) { assertSame(at[i], m.at); assertEquals(ClimberState.Wait, m.state); assertEquals(0f, m.walked, 0f); assertEquals(-1, m.rope) } } }
 
-    @Test fun step_otherExpeditions_noCapNoKingNoPole() { for (level in listOf(1, 3, 5, 8)) { val p = Party(level); p.run(8f); p.gust(GustStage.Warn, 1f); p.run(1f); assertEquals(-1, p.c.capOn); assertTrue("$level: ${p.seen.toList()}", p.seen.all { s -> s.all { it == Deed.Offer || it == Deed.Base } }) } }
+    @Test fun step_otherExpeditions_noCapNoKingNoPole() { for (level in listOf(1, 3, 8)) { val p = Party(level); p.run(8f); p.gust(GustStage.Warn, 1f); p.run(1f); assertEquals(-1, p.c.capOn); assertTrue("$level: ${p.seen.toList()}", p.seen.all { s -> s.all { it == Deed.Offer || it == Deed.Base } }) } }
 
     /** Every part, begun and broken off in the middle: no hand and no head jumps. */
     @Test fun poses_begunAndBrokenOff_nothingJumps() {

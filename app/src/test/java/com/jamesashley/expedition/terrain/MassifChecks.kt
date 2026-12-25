@@ -109,6 +109,18 @@ abstract class MassifChecks(private val all: List<Massif>, private val long: Boo
         }
     }
 
+    /** Hob's way up beside the wall (sim/Hoist.kt swings it out from the rock until it is 3 cm clear, 16 cm at the most): 10 cm are enough here, and he is seen from the seat all the way. */
+    @Test fun test_the_basket_comes_up_clear() = each { m ->
+        m.level.haul?.let { h ->
+            val top = m.level.ledge(h.top); val low = m.level.ledge(h.bottom); val eye = P3(0f, 0.45f, 0.75f); val o = P3(top.out.x, 0f, top.out.z).unit()
+            val from = low.at + P3(low.out.x, 0f, low.out.z).unit() * 0.036f + P3(0f, 0.0045f, 0f); val to = top.at + o * 0.036f + P3(0f, 0.005f, 0f); fun way(u: Float, s: Float) = from + (to - from) * u + o * (s * 4 * u * (1 - u))
+            var s = 0f; while (s < 0.16f && (2..9).any { m.depth(way(it / 10f, s)) < 0.03f }) s += 0.02f
+            println("basket ${m.level.id}: swings out %.0f mm, nearest rock %.0f mm".format(s * 1000, (2..9).minOf { m.depth(way(it / 10f, s)) } * 1000))
+            assertTrue(m.name("the basket must swing out $s"), s <= 0.10f)
+            for (u in 2..9) { val p = way(u / 10f, s); assertTrue(m.name("rock before the basket at $u tenths: ${m.along(eye, (p - eye).unit(), eye.to(p) - 0.025f)?.at}"), m.along(eye, (p - eye).unit(), eye.to(p) - 0.025f) == null) }
+        }
+    }
+
     /** No mountain of Free Climb wears what one of the eight wears. */
     @Test fun test_free_climb_is_none_of_the_eight() {
         val eight = com.jamesashley.expedition.levels.Levels.all.map { Guise.of(it).toString() }; for (g in Guise.ROUND) assertFalse("$g", g.toString() in eight); assertEquals(Guise.ROUND.size, Guise.ROUND.map { "$it" }.toSet().size)

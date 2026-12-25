@@ -1,6 +1,6 @@
 # 9. Free Climb
 
-`Levels.free(seed, stage)`: id 0. Endless mountains. Same seed and stage give the same mountain.
+`Levels.free(seed, stage)`: id 0. Endless mountains. A row climbed from its first mountain on gives the same mountains, unless the time below runs out.
 
 ## The run
 - A run is a chain of mountains: stage 1, 2, 3 and on. Each has four or five flags and is worth 45 to 90 s for an average player.
@@ -51,5 +51,8 @@ Sky by row and stage (`Skies` in `levels/Free.kt`): never the same twice running
 
 ## As built (`levels/Free.kt`)
 - Judged by the same checker as the eight (`levels/Check.kt`); the numbers of the last long run are in `production/qa/levels-report.md`. Twelve mountains with their ways: `production/qa/evidence/m5/free-climb-ways.jpg` (rides by hand are drawn as ropes there).
+- No mountain is like one of the nine before it in the row: its ledges lie at least 35 mm from theirs on average, the one mirrored or not (`Free.UNLIKE`, `Free.BACK`). A throw that comes nearer is refused like one with a hidden rope.
+- The search has limits (`Patience` in `levels/Free.kt`): 100 throws, 3 s when somebody waits, 15 s when it runs quietly during the climb before. Then one of 32 proven mountains is taken (`levels/Proven.kt`: five by day and three by night for each step of difficulty, chosen by the same rule of 35 mm). Each was checked in its finished rock and won by all six simulated players. `bots/Prove.kt` finds them anew; run it when the maker or the rock changes.
+- Each mountain's time, throws and whether it was a proven one is told in one line that begins with "free climb: row" (`Levels.log`).
 - One piece per leg: the haul first, the zip never last. **Not built:** a short cut from stage 3.
 - A `Level` cannot say the gap between gusts or how long ice holds: whoever starts the run must set those in `Tuning` by stage.

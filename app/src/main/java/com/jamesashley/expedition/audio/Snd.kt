@@ -302,6 +302,28 @@ internal enum class Snd(
     /** Tied, and it rings from one end of the room to the other. */
     TWANG(1.2f, 0.30f, gapMs = 400, priority = 4, wobble = 0f, make = { wood(0f, 440f, 0.4f); tone(0f, 146.8f, 0.8f, 0.32f, 0.003f); tone(0f, 293.7f, 0.5f, 0.24f, 0.003f); tone(0.002f, 440.5f, 0.25f, 0.15f); tone(0.002f, 587.3f, 0.14f, 0.10f) }),
 
+    // The hand of light that shows the way (view/Guide.kt).
+    /** It is there: G and D, low and soft, as if somebody lit a lamp. */
+    LIGHT(1.3f, 0.10f, gapMs = 1500, wobble = 0f, make = { each(0f, 1.3f) { _, t -> val a = min(1f, t / 0.16f); val z = (1f - t / 1.3f).coerceAtLeast(0f); a * a * (3f - 2f * a) * z * z * (0.5f * sin(TAU * 196f * t) + 0.45f * sin(TAU * 293.7f * t) + 0.16f * sin(TAU * 392.4f * t) + 0.05f * sin(TAU * 588f * t)) } }),
+    /** The climber of light steps on its palm: the B that was missing from the chord. */
+    LIGHTER(0.8f, 0.09f, gapMs = 1500, wobble = 0f, make = { each(0f, 0.8f) { _, t -> val a = min(1f, t / 0.05f); val z = (1f - t / 0.8f).coerceAtLeast(0f); a * z * z * (0.7f * sin(TAU * 493.9f * t) + 0.25f * sin(TAU * 246.9f * t) + 0.06f * sin(TAU * 988.5f * t)) } }),
+
+    // 1: Evan has rock under him again.
+    /** "Mmmm", into the rock. */
+    HUG(0.52f, 0.18f, gapMs = 400, priority = 3, wobble = 0f, make = { utter(FOLK[4], "m 0 5 .18|m-o 5 -2 .30".split("|").map { Syllable(it) }) }),
+    /** And a little tune, for nothing has happened. */
+    HUMS(0.62f, 0.15f, gapMs = 400, priority = 3, wobble = 0f, make = { utter(FOLK[4], "m 5 5 .11|_ 0 0 .05|m 7 7 .11|_ 0 0 .05|m 5 5 .09|m 3 0 .16".split("|").map { Syllable(it) }) }),
+
+    // 5: Dot's shadow animals on the tent, and she speaks for them.
+    /** A hare: hop, hop. */
+    HARE(0.42f, 0.19f, gapMs = 200, priority = 3, wobble = 0f, make = { utter(FOLK[3], "i 5 9 .07|_ 0 0 .09|i 7 12 .07|_ 0 0 .02|i 12 10 .10".split("|").map { Syllable(it) }) }),
+    /** A wolf, as big as she can. */
+    WOLF(0.72f, 0.25f, gapMs = 400, priority = 4, wobble = 0f, make = { utter(FOLK[3], "o -12 -10 .22|o-a -10 -5 .24|a -5 -9 .22".split("|").map { Syllable(it) }); noise(0f, 0.70f, 0.22f, 180f, 800f) { x -> (1f - x) * (0.55f + 0.45f * sin(TAU * 21f * x)) } }),
+    /** It bites: "am!" */
+    SNAP_AT(0.20f, 0.24f, gapMs = 200, priority = 4, make = { utter(FOLK[3], "a 2 -4 .09|m -4 -5 .06".split("|").map { Syllable(it) }); wood(0.085f, 620f, 0.35f) }),
+    /** Evan believes it. */
+    SQUEAK(0.30f, 0.21f, gapMs = 400, priority = 4, wobble = 0f, make = { utter(FOLK[4], "i 9 17 .11|i 17 14 .15".split("|").map { Syllable(it) }) }),
+
     // 6: Bram has to sneeze, on ice that groans.
     /** "ah", and again. */
     AH(0.36f, 0.19f, gapMs = 100, priority = 4, wobble = 0f, make = { utter(FOLK[1], "a -3 1 .16|a-o 1 -1 .17".split("|").map { Syllable(it) }) }),

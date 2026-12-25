@@ -19,10 +19,10 @@ class PalmReadTest {
 
     private inner class Hand(val left: Boolean) {
         val pose = HandPose(left); val palm = PalmRead(); val joints = arrayOfNulls<Vector3>(Joint.N * 2)
-        fun show(p: FakePose?, secs: Float = 0.6f): PalmRead {
+        fun show(p: FakePose?, secs: Float = 0.6f, asked: Boolean = false): PalmRead {
             repeat((secs / dt).toInt()) {
                 if (p == null) joints.fill(null) else FakeHand.write(p, joints, if (left) 0 else Joint.N, left)
-                pose.update(joints, dt); palm.update(pose, dt)
+                pose.update(joints, dt); palm.update(pose, dt, asked)
             }
             return palm
         }
@@ -51,6 +51,22 @@ class PalmReadTest {
         // The simulation lets nobody stand on a hand that reads less than its palmFlat: a cupped one held a bit askew must do.
         val r = Hand(false).show(up(0.27f, PI.toFloat() * 0.85f)); assertTrue("cupped and 27 degrees askew: ${r.flat}", r.flat >= com.jamesashley.expedition.sim.Tuning().palmFlat)
         assertFalse("the same, palm down, as every one of 347 readings at rest or at work", Hand(false).show(up(0.19f, 0f)).on)
+    }
+
+    @Test fun test_palm_that_does_not_open_flat_is_met_halfway_where_it_is_asked_for() {
+        val stiff = up(0.55f); val askew = up(0.2f, PI.toFloat() * 0.75f)
+        for (p in listOf(stiff, askew)) {
+            val h = Hand(false); assertFalse("nobody asks", h.show(p, 4f).on); assertFalse("not at once", h.show(p, 1.2f, true).on)
+            val r = h.show(p, 0.8f, true); assertTrue("held out for two seconds", r.on); assertTrue("they stand on it: ${r.flat}", r.flat >= com.jamesashley.expedition.sim.Tuning().palmFlat)
+            assertFalse("a fist ends it", h.show(up(0.95f)).on); assertTrue("known from then on, asked or not", h.show(p).on)
+            h.show(null, 31f); assertFalse("away for long: perhaps another player", h.show(p, 1f).on)
+        }
+    }
+
+    @Test fun test_palm_no_fist_and_no_pinch_is_met_halfway() {
+        assertFalse("fist", Hand(false).show(up(0.9f), 6f, true).on); assertFalse("palm down", Hand(false).show(up(0.2f, 0f), 6f, true).on)
+        assertFalse("pinch, palm up", Hand(false).show(FakePose.pinch(wrist).also { it.roll = PI.toFloat() }, 6f, true).on)
+        assertFalse("on its side", Hand(false).show(up(roll = PI.toFloat() / 2), 6f, true).on)
     }
 
     @Test fun test_palm_takes_a_moment_and_survives_a_tremble() {

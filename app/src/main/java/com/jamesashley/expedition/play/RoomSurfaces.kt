@@ -53,6 +53,8 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
     /** The outline of the real surface the camp at [stand] is on, for Massif.standing; null when it is on none. Some milliseconds: on a worker. */
     fun tabletop(stand: Stand): Tabletop? = Camps.tabletop(ground, stand)
 
+    /** The room itself, for [Places] (play/LookRound.kt); a new object with every better room, null while nothing real is known. */
+    val data: RoomData? get() = from?.room
     private fun real(): RoomData? = from?.room
 
     /**

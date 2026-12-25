@@ -281,6 +281,24 @@ back in part: in the climb of `first` 63 steps for 99, and 2.1 s without any sou
 **The wait for the mountain**: the six leap on the snow, three times as one, and listen (figure/Plays.kt, `Stamps`). Each landing is a low **crunch** with a small bell
 under it, a step higher each time, and one bell answers while they listen; no teeth then. **Over the edge** (`Rim`): "oh", a **heave** at 0.62 s, two laugh at 1.7 s.
 
+**Evan hugs the rock** (1, figure/Landfall.kt). A flop into the snow at 0.46 s, a long "mmm" (**hug**) at 0.62 while the others giggle, a small "oh" when he sees he is being watched, a step as he
+jumps up, and at 2.80 a little tune, as if nothing had happened (**hums**).
+
+**Shadow animals** (5, figure/Shadows.kt). Dot speaks for them. The hare hops twice (**hare**, 0.32 and 1.10 s). The wolf growls at 2.02 (**wolf**, Dot as deep as she can) and bites at 2.73 and
+3.23 (**snap at**). Evan squeaks (**squeak**), the others gasp. Nobody else laughs or cheers until Dot does, at 3.6 s.
+
+### "Hold out your open hand."
+
+The six ask for it with their voices (**ask**, a rising question, one for each). In front of the tent they ask each time they hold out their mittens: Dot first, then two of them, then three.
+On a mountain (`Pleading.kt`, figure/Plea.kt) one asks 0.45 s after it begins; the higher `Cue.strength`, the more of them, up to four, one after another. Below half strength they ask every 5.7 s,
+above it every 3.8 s, and after five calls half as often. A rope that springs back gets "mm-mm" (**no**). Evan's boot scuffs in the air, and he does not like it. When a hand comes near three cheer,
+at most once in 6 s. While somebody hangs on a rope or the wind blows, nobody asks.
+
+### The hand of light (view/Guide.kt)
+
+**light**: G and D, low and soft, when it appears. **lighter**: the B that was missing, when the climber of light first steps on its palm. Both are quieter than a footstep. Later rounds are silent,
+and the same hand in the same place stays silent for 20 s. It is heard once shots/patches/guide-sound.patch is applied.
+
 ## The room: the scan and the rope across it
 
 `the.sounds.across(dt, way, fresh)` once a frame, beside `title` or `climb`; `way` is a `Wayfare` (audio/Roomside.kt). When it is no longer called, everything in it falls silent.

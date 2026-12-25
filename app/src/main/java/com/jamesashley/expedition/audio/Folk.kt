@@ -30,7 +30,9 @@ internal interface Sound {
 
 /** What a climber can say. There are no words in it: only pitch, mouth and breath. */
 internal enum class Word(val level: Float, val priority: Int, val gapMs: Long) {
-    HELLO(0.24f, 2, 400), WORRY(0.24f, 2, 400), JOY(0.24f, 3, 60), WHOOP(0.29f, 4, 300), THANKS(0.25f, 3, 300);
+    HELLO(0.24f, 2, 400), WORRY(0.24f, 2, 400), JOY(0.24f, 3, 60), WHOOP(0.29f, 4, 300), THANKS(0.25f, 3, 300),
+    /** "Your hand?", up to the player; "mm-mm", with the head. */
+    ASK(0.24f, 3, 60), NO(0.17f, 2, 60);
 
     /** This word as climber [who] (0..6) says it. */
     fun by(who: Int): Sound = SPOKEN[who.coerceIn(0, FOLK.size - 1) * values().size + ordinal]
@@ -52,26 +54,26 @@ private const val SHARP = 1900f
 internal val FOLK = arrayOf(
     Person("ada", 420f, 1f, 0.05f, 0.012f,
         "m 0 -1 .16|m-e -1 4 .22", "u 2 2 .10|_ 0 0 .05|o -1 -4 .26", "a-e 2 8 .16|e 8 4 .26",
-        "u-o 0 10 .34|o-u 10 4 .50", "a 6 0 .22|e 1 4 .20"),
+        "u-o 0 10 .34|o-u 10 4 .50", "a 6 0 .22|e 1 4 .20", "m-a 2 6 .16|a 6 11 .20", "m 3 2 .12|_ 0 0 .06|m -1 -3 .16"),
     Person("bram", 270f, 0.78f, 0.08f, 0.009f,
         "m 0 -2 .16|o -2 1 .30", "o 0 -4 .44", "o-a 0 6 .24|a 6 1 .30",
-        "o-a -2 7 .40|a-o 7 -1 .60", "o 4 0 .30|m 0 -2 .22"),
+        "o-a -2 7 .40|a-o 7 -1 .60", "o 4 0 .30|m 0 -2 .22", "o-a -2 1 .16|a 1 6 .22", "m 1 0 .14|_ 0 0 .07|m -3 -5 .18"),
     Person("cora", 500f, 1.12f, 0.05f, 0.012f,
         "a 2 4 .10|_ 0 0 .03|i 7 6 .19", "e 4 2 .09|_ 0 0 .04|e 2 0 .09|o 0 -3 .18", "a 3 7 .11|_ 0 0 .02|a 7 10 .11|e 10 6 .22",
-        "u-i 2 9 .20|i 9 12 .25|i-u 12 5 .40", "a 7 5 .12|_ 0 0 .03|i 4 7 .20"),
+        "u-i 2 9 .20|i 9 12 .25|i-u 12 5 .40", "a 7 5 .12|_ 0 0 .03|i 4 7 .20", "a 4 6 .10|_ 0 0 .04|a-i 7 12 .20", "m 4 3 .10|_ 0 0 .05|m 0 -1 .14"),
     Person("dot", 610f, 1.32f, 0.04f, 0.014f,
         "i 0 2 .07|_ 0 0 .03|i 2 4 .07|_ 0 0 .03|e 6 8 .13", "i 4 5 .07|_ 0 0 .03|i 4 5 .07|_ 0 0 .03|u 3 -1 .20",
         "i 4 7 .07|_ 0 0 .02|i 4 7 .07|_ 0 0 .02|i 7 10 .09|e 10 7 .16",
-        "i 3 9 .22|i 9 7 .08|i 7 10 .40|u 10 4 .20", "e 5 3 .08|_ 0 0 .03|e 3 1 .08|_ 0 0 .03|i 4 6 .14"),
+        "i 3 9 .22|i 9 7 .08|i 7 10 .40|u 10 4 .20", "e 5 3 .08|_ 0 0 .03|e 3 1 .08|_ 0 0 .03|i 4 6 .14", "i 5 7 .08|_ 0 0 .03|e 8 13 .18", "m 6 5 .09|_ 0 0 .04|m 2 1 .12"),
     Person("evan", 350f, 0.9f, 0.20f, 0.024f,
         "e 1 0 .10|_ 0 0 .07|o 0 3 .23", "u 2 3 .12|u 3 1 .12|u 1 -3 .24", "a 1 6 .18|_ 0 0 .04|a-e 6 3 .24",
-        "u 2 5 .12|u 4 7 .12|u 6 10 .14|o 10 2 .50", "e 1 0 .08|_ 0 0 .05|a 5 -1 .32"),
+        "u 2 5 .12|u 4 7 .12|u 6 10 .14|o 10 2 .50", "e 1 0 .08|_ 0 0 .05|a 5 -1 .32", "e 1 4 .12|_ 0 0 .05|e-i 4 9 .24", "m 2 1 .13|_ 0 0 .07|m -1 -4 .18"),
     Person("fitz", 440f, 1.04f, 0.04f, 0.010f,
         "o 0 0 .13|i 5 5 .13|o 9 7 .20", "o 5 5 .10|o 0 -3 .30", "a 0 0 .12|i 9 9 .12|a-e 5 12 .13|e 12 7 .24",
-        "o 0 0 .15|u 7 7 .15|o 0 0 .13|u 12 12 .30|u 12 7 .22", "a 0 0 .11|i 7 7 .11|o 4 0 .22"),
+        "o 0 0 .15|u 7 7 .15|o 0 0 .13|u 12 12 .30|u 12 7 .22", "a 0 0 .11|i 7 7 .11|o 4 0 .22", "a 2 5 .12|o 5 10 .22", "m 3 2 .11|_ 0 0 .05|m -2 -3 .16"),
     Person("hob", 215f, 0.68f, 0.14f, 0.010f,
         "m 0 -1 .16|_ 0 0 .07|m-o -1 -4 .28", "m 0 1 .14|_ 0 0 .08|u 0 -4 .34", "o 0 3 .24|m 3 0 .22",
-        "m-o -1 5 .40|o-m 5 -3 .55", "m 1 0 .12|_ 0 0 .06|o-m 2 -3 .34"),
+        "m-o -1 5 .40|o-m 5 -3 .55", "m 1 0 .12|_ 0 0 .06|o-m 2 -3 .34", "m-o 0 4 .36", "m 0 -1 .15|_ 0 0 .07|m -4 -5 .18"),
 )
 
 /** Who that is, nobody says. B and G over the band's middle: a large mouth, hardly opened, and mostly breath. */
@@ -105,7 +107,7 @@ internal val TAKES: Array<Array<Sound>?> = Array(SOUNDS.size) { i -> val s = SOU
 
 /** Those of the first minute: the title's air, the six at the tent ([Tentside]), the first ropes, the first steps, the first flag. */
 private val EARLY: List<Sound> = listOf<Sound>(Snd.BED, Snd.HITHER, Snd.SKIN, Snd.GRAB, Snd.PAYOUT, Snd.CLINK, Snd.RECOIL, Snd.DRY, Snd.STEP, Snd.SNAP, Snd.CRUNCH) +
-    (0..5).map { Word.HELLO.by(it) } + Snd.PUFF + Snd.GIGGLE + Snd.BREATH + Snd.POLES + Snd.CANVAS + Snd.DRIFT + Snd.BUD + Snd.CONTOUR + Snd.TITTER + Snd.HERE + Snd.KNOCK + Snd.STRAIN + Word.WORRY.by(1) + Word.WHOOP.by(3) + Word.WORRY.by(4) + Snd.FLUTTER + Snd.HORN + (0..5).map { Word.JOY.by(it) }
+    (0..5).map { Word.HELLO.by(it) } + Snd.PUFF + Snd.GIGGLE + Snd.BREATH + Snd.POLES + Snd.CANVAS + Snd.DRIFT + Snd.BUD + Snd.CONTOUR + Snd.LIGHT + Snd.LIGHTER + (0..5).map { Word.ASK.by(it) } + Snd.TITTER + Snd.HERE + Snd.KNOCK + Snd.STRAIN + Word.WORRY.by(1) + Word.WHOOP.by(3) + Word.WORRY.by(4) + Snd.FLUTTER + Snd.HORN + (0..5).map { Word.JOY.by(it) }
 
 /** [SOUNDS] in the order they are made; the first [FIRST] are the first minute's. */
 internal val ORDER: List<Sound> = EARLY + SOUNDS.filter { it !in EARLY }
@@ -124,7 +126,8 @@ private class Spoken(who: Int, word: Word, at: Int) : Sound {
     override val wobble = 0.05f
     override val seam = 0f
     override val slot = Snd.values().size + at
-    override val rest get() = REST
+    /** Whoever asks for a hand has to be heard until there is one. */
+    override val rest = if (word == Word.ASK) 3f else if (word == Word.NO) 4f else REST
     override fun render() = take(0)
     /** From the second on the tune is a little another one, in the same time. */
     fun take(n: Int): FloatArray {

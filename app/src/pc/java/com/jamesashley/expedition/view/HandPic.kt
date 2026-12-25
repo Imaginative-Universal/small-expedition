@@ -47,6 +47,12 @@ fun main(a: Array<String>) {
         for (i in 0 until 60 * 60) { run.step(1 / 60f); ev.clear(); run.drain(ev); view.draw(run, ev, 1 / 60f, 1f); val q = run.cue; if (q?.kind == CueKind.GhostHand) { if (since < 0) { since = run.time; println("level $id: the hand from ${run.time} s, flat ${q.flat}") }; if (run.time - since > goal) break } else since = -1f }
         r.start(st.scene.chair(seat, HW.toFloat() / HH), 0); room(r, false); shoot("expedition $id, by itself after ${"%.0f".format(since)} s, flat ${run.cue?.flat}", r, root)
     }
+    // The open palm on 3 and 7 as the rules ask for it, a whole round.
+    if ("palm" in a[1]) for (id in listOf(3)) { val page = Pages.all.first { it.level.id == id }; val rock = Massif(page.level); val st = Stage(page, rock, Base.Top); val run = st.run; val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = v(seat); val view = PeakView(ctx, root)
+        runBlocking { view.build(run, rock, Stand(FOOT, 0f, Base.Top)); view.finish() }; repeat(200) { view.draw(run, emptyList(), 1 / 60f, 1f) }; var since = -1f; val ev = ArrayList<Event>(); val at = listOf(.7f, 1.25f, 2.6f, 3.8f, 4.3f); var k = 0
+        while (k < at.size) { run.step(1 / 60f); ev.clear(); run.drain(ev); view.draw(run, ev, 1 / 60f, 1f); if (run.cue?.flat == true && since < 0) since = run.time; if (since >= 0 && run.time - since > at[k]) { r.start(Eye(seat, FOOT + P3(-.05f, .2f, 0f), 44f), 0); room(r, false); shoot("expedition $id, %.1f s".format(at[k]), r, root); k++ } } }
+    if ("camp" in a[1]) { val page = Pages.all[0]; val root = Entity(); val ctx = SceneContext(android.content.Context(), root); ctx.eye = v(seat); val camp = CampView(ctx, root); runBlocking { camp.build(page.level.sky, page.level) }; val tent = FOOT + P3(-.02f, .22f, .20f); var t = 0f
+        for (s in listOf(1f, 2.2f, 3.0f, 3.6f, 5f, 15.2f)) { while (t < s) { camp.draw(tent, false, false, null, 1 / 60f, 1f, showPalm = tent - P3(0f, .06f, 0f)); t += 1 / 60f }; r.start(Eye(seat, tent + P3(.03f, 0f, 0f), 56f), 0); room(r, false); shoot("camp, %.1f s".format(s), r, root) } }
     val n = if (out.size > 6) 4 else 2.coerceAtMost(out.size); val im = BufferedImage(HW * n, (out.size + n - 1) / n * (HH + 26), 1); val g = im.createGraphics(); g.font = java.awt.Font("Arial", 1, 20)
     for ((i, p) in out.withIndex()) { val x = i % n * HW; val y = i / n * (HH + 26); g.drawImage(p.second, x, y + 26, null); g.drawString(p.first, x + 8, y + 20) }
     javax.imageio.ImageIO.write(im, "png", File(a[0]))

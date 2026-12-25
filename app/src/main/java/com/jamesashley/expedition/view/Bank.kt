@@ -30,6 +30,16 @@ internal object Bank {
         lobe(-0.32f, 0.165f, 0.125f, 0.105f, CAMP + 0.001f, 0.4f)
         pen.shade = was
     }
+    /** A low sheet of snow round (0, [cz]), as far as [far] says in as many directions as it has, from +x toward +z, metres: light in the middle, a few broad tongues of shade, a darker lip. */
+    fun sheet(pen: Pen, tone: FloatArray, far: FloatArray, cz: Float) {
+        val n = far.size
+        for (i in 0 until n) { val a = 6.2831855f * i / n; val b = 6.2831855f * (i + 1) / n; val p = far[i]; val q = far[(i + 1) % n]
+            for (j in 0..2) { val r0 = SHEET[j]; val r1 = SHEET[j + 1]; val y0 = HEIGHT[j]; val y1 = HEIGHT[j + 1]
+                val band = if (j == 2) Tones.SHADE else if (j == 0 || i * 7 / n % 2 == 0) Tones.LIGHT else Tones.MID
+                pen.color(Paint.SNOW.r * tone[band * 3], Paint.SNOW.g * tone[band * 3 + 1], Paint.SNOW.b * tone[band * 3 + 2])
+                pen.quad(cos(b) * q * r0, y0, cz + sin(b) * q * r0, cos(a) * p * r0, y0, cz + sin(a) * p * r0, cos(a) * p * r1, y1, cz + sin(a) * p * r1, cos(b) * q * r1, y1, cz + sin(b) * q * r1, 0f, 1f, 0f) } }
+    }
+    private val SHEET = floatArrayOf(0f, 0.62f, 0.965f, 1f); private val HEIGHT = floatArrayOf(0.006f, 0.005f, 0.003f, 0.0005f)
     /** One fat lobe about (x, z), [w] and [d] its half sizes, [up] its height, all in the pen's unit; [tone] as in [draw]. [low] is how far it hangs down. */
     fun lobe(pen: Pen, tone: FloatArray, sky: Sky, x: Float, z: Float, w: Float, d: Float, up: Float, turn: Float, low: Float = 0.040f) {
         val hs = floatArrayOf(-low, -0.55f * low, 0.12f * up, 0.62f * up, 0.92f * up, up)

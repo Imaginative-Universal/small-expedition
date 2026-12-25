@@ -7,6 +7,7 @@ import com.jamesashley.expedition.kit.scene.TAU
 import com.jamesashley.expedition.kit.scene.smooth
 import com.jamesashley.expedition.sim.Anchor
 import com.jamesashley.expedition.sim.ClimberState
+import com.jamesashley.expedition.sim.Cue
 import com.jamesashley.expedition.sim.Event
 import com.jamesashley.expedition.sim.Ground
 import com.jamesashley.expedition.sim.GustStage
@@ -332,12 +333,18 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
     private var due = 0f
     /** The hand of light, for whatever the rules want a hand to do. */
     private fun guide(run: Run, dt: Float) {
-        val g = guide ?: return; val q = run.cue; var ledge = false
-        if (q != null) for (i in run.anchors.indices) if (run.anchors[i].at.to(q.at) < 0.03f) ledge = true
+        val g = guide ?: return; val q = run.cue; var ledge = false; var edge = 0.01f; var edgeTo = 0.01f
+        if (q != null) for (i in run.anchors.indices) { val a = run.anchors[i]; if (a.at.to(q.at) < 0.03f) { ledge = true; edge = reach(a, q) }; if (q.to != null && a.at.to(q.to) < 0.03f) edgeTo = reach(a, q) }
         val act = if (leaving) null else Signs.act(q, (run.palm?.aboard ?: 0) > 0, ledge); due = if (act == null) 0f else due + dt
         // The rules draw it back while the player does the right thing.
         val need = q?.strength ?: 0f; val on = act != null && need > 0f && Signs.free(cast.aboard, due)
-        g.draw(if (on) act else null, q?.at ?: P3.ZERO, q?.to ?: q?.at ?: P3.ZERO, eye, dt, fade, need)
+        g.draw(if (on) act else null, q?.at ?: P3.ZERO, q?.to ?: q?.at ?: P3.ZERO, eye, dt, fade, need, 1f, edge, edgeTo)
+    }
+    /** How far the ledge of [a] reaches from its middle along the way [q] goes, as the player sees it: the less of its two sides, for its end is a tip. */
+    private fun reach(a: Anchor, q: Cue): Float {
+        val r = rims[a.key] ?: return 0.02f; val rx = eye.z - a.at.z; val rz = a.at.x - eye.x; val l = 1f / sqrt(rx * rx + rz * rz).coerceAtLeast(1e-3f); var hi = 0f; var lo = 0f
+        for (i in 0 until r.size / 2) { val v = (r[i * 2] * rx + r[i * 2 + 1] * rz) * l; if (v > hi) hi = v; if (v < lo) lo = v }
+        val to = q.to ?: return hi; val right = (to.x - q.at.x) * rx + (to.z - q.at.z) * rz >= 0f; return if (right == (a.at.to(q.at) < 0.03f)) hi else -lo
     }
 
     /** A real hand that serves as a ledge gets a ledge's sign, a snow lip with an ink edge; unsteady, it shakes and breaks into dashes. */

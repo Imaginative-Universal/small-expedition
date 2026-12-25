@@ -33,7 +33,7 @@ object Across {
     /** Never out of the chair: the eye stays this low and this near to where it began. */
     const val LEFT = 0.50f
     /** Fingers this near take the rope's end or reach the flag; or the look within so many degrees of them. */
-    const val TAKE = 0.12f; const val REACHED = 0.25f; const val LOOK = 9f; const val AIM = 12f
+    const val TAKE = 0.12f; const val REACHED = 0.25f; const val LOOK = 9f; const val AIM = 12f; /** The same when only the head is known: the eyes run ahead of it by so much. */ const val AIM_HEAD = 18f; /** So far the rope and the six on it stay from the middle of the player's head. */ const val FACE = 0.35f
     /** The look may leave the flag so long before the fingers open; and a hand may be lost so long; and fingers must be open so long. */
     const val SLIP = 0.35f; const val GRACE = 0.5f; const val OPEN = 0.06f
     /** Seconds without a rope: the ghost hand shows it; the six throw it themselves. A rope in the hand is waited for, but not for ever. */

@@ -231,10 +231,12 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         tipsOwn = rock.level.peaks.map { k -> var at = k.tip; for (i in 0 until m.count * 3) { val o = i * 3; if (abs(m.pos[o] - k.tip.x) < 0.10f && m.pos[o + 1] > at.y) at = P3(m.pos[o], m.pos[o + 1], m.pos[o + 2]) }; at }
         if (on == Base.Top) { hem = Hem.lip(m, pieces); footOutline = Hem.outline(m, pieces, ROUND, FOOT_Z) }
         // The snow the rock comes up through: it lies where the finished mountain has none, and goes as the foot fills it.
-        var wide = 0.1f; var z0 = 9f; var z1 = -9f
-        for (p in pieces) if (p.layer && p.order == 0) for (f in p.facets) for (k in 0..2) { wide = max(wide, abs(m.pos[f * 9 + k * 3])); z0 = min(z0, m.pos[f * 9 + k * 3 + 2]); z1 = max(z1, m.pos[f * 9 + k * 3 + 2]) }
-        val less = if (over != null) 0.80f else 1f // it must not reach far over the edge
-        drift = floatArrayOf(wide * less, max(0.05f, (z1 - z0) / 2) * less, z0, z1); drifting = on == Base.Top
+        drifting = on == Base.Top
+        if (drifting) {
+            // As far as the foot reaches, with its bays filled; where the foot goes on over the table's edge, up to that.
+            val r = FloatArray(ROUND) { i -> if (footOutline[i] > 0f) footOutline[i] else { val c = cos(TAU * i / ROUND); val s = sin(TAU * i / ROUND); var q = 0.75f; while (q > 0.05f && (table?.beyond(c * q, FOOT_Z + s * q) ?: 0f) >= 0f) q -= 0.01f; q } }
+            drift = FloatArray(ROUND) { i -> var s = 0f; for (d in -2..2) s += r[(i + d + ROUND) % ROUND]; min(s / 5, r[i] * 1.05f) }
+        }
         umbras = if (on == Base.Top) skies.filter { Umbra.sunny(it) }.map { Umbra(m, it, FOOT_Z) } else emptyList()
         poolOf = { Pool(if (on == Base.Wall) rock.rooted else rock.body, m, this.stand, it, Looks.key(level)) }
         sunRight = sunPlace(1f); sunLeft = sunPlace(-1f); if (Sky.Storm in skies) cloudsAt = cloudPlaces()
@@ -258,8 +260,8 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     private fun coats(i: Int): List<Job> {
         val band = bands[i]; val tint = tints[i]; val home = rockLevel!!; val all = ArrayList<Job>(); val m = mesh
         for ((n, r) in rocks.withIndex()) if (r.coats[i] == null) all += Job("rock $n", { rockInto(it, m, r.piece, tint, band, home) }) { r.coats[i] = prop(it) }
-        if (drifting && drifts[i] == null) { val tone = Looks.snow(Looks.key(level), skies[i]); val (wide, deep, z0, z1) = drift
-            all += thing("rise drift", null, { it.shade = false; it.frame(0f, 0f, 0f, 0f, 1f, 1f); for (k in 0..6) { val u = k / 6f * 2f - 1f; Bank.lobe(it, tone, skies[i], u * wide * 0.78f, (z0 + z1) / 2 + 0.02f * (k % 2), wide * 0.30f, deep * (1f - 0.35f * u * u), 0.004f + 0.002f * (k % 3), k * 0.8f, 0.001f) } }) { drifts[i] = it } }
+        if (drifting && drifts[i] == null) { val tone = Looks.snow(Looks.key(level), skies[i]); val far = drift
+            all += thing("rise drift", null, { it.shade = false; it.frame(0f, 0f, 0f, 0f, 1f, 1f); Bank.sheet(it, tone, far, FOOT_Z) }) { drifts[i] = it } }
         return all
     }
     /** The shadow at the foot under sky number [i]: it ends with the table, so it waits for the place. */
@@ -493,15 +495,20 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
             val c = cos(stand.yaw); val s = sin(stand.yaw); val hot = r.swell; var deep = spot[3] * hot; var zz = z
             // Out of a wall: only its depth grows, from the wall's own face.
             if (stand.on == Base.Wall) { val q = Rise.out(line, p.lo); if (q == 0f) { r.coats[r.now]!!.hide(); continue }; deep *= q; zz = BACK + (z - BACK) * q }
-            r.coats[r.now]!!.grow(stand.foot.x + c * x + s * zz, stand.foot.y + y, stand.foot.z - s * x + c * zz, spot[3] * hot, k, facing, deep)
+            // The foot's snow spreads from the camp, where the player has just put the tent, not from the middle.
+            val from = if (p.ground && !p.hang) 1f - spot[3] else 0f; val xx = x + campX * from; zz += campZ * from
+            r.coats[r.now]!!.grow(stand.foot.x + c * xx + s * zz, stand.foot.y + y, stand.foot.z - s * xx + c * zz, spot[3] * hot, k, facing, deep)
         }
-        if (stand.on == Base.Top) { val which = place(skyNow).coerceAtLeast(0); for (i in drifts.indices) if (i != which) drifts[i]?.hide(); val it = drifts[which]!!; val k = Rise.ground(rise) * smooth(away * 4f); val q = max(if (rise < Rise.LONG) 1f - smooth((rise - 1.7f) / 0.5f) else 0f, if (going) smooth((1f - away) * 3f) else 0f); if (q > 0.02f && k > 0.02f) it.grow(stand.foot.x, stand.foot.y, stand.foot.z, k, q, facing) else it.hide() }
+        if (stand.on == Base.Top) { val which = place(skyNow).coerceAtLeast(0); for (i in drifts.indices) if (i != which) drifts[i]?.hide(); val it = drifts[which]!!; val k = Rise.ground(rise) * smooth(away * 4f); val q = max(if (rise < Rise.LONG) 1f - smooth((rise - 1.7f) / 0.5f) else 0f, if (going) smooth((1f - away) * 3f) else 0f); if (q > 0.02f && k > 0.02f) spread(it, k, q) else it.hide() }
         if (stand.on == Base.Top) { val i = place(skyNow).coerceAtLeast(0); if (i != shadowOn && sweep >= 0.5f) { shadows[shadowOn]?.hide(); thins[shadowOn]?.hide(); shadowOn = i }; val k = Rise.ground(rise) * smooth(away * 4f)
             val few = thins[shadowOn]; val it = if (Thrift.step == 1 && few != null) few else if (Thrift.step < Thrift.MOST) shadows[shadowOn] else null
-            if (it !== few) few?.hide(); if (it !== shadows[shadowOn]) shadows[shadowOn]?.hide(); it?.grow(stand.foot.x, stand.foot.y, stand.foot.z, k, 1f, facing) }
+            if (it !== few) few?.hide(); if (it !== shadows[shadowOn]) shadows[shadowOn]?.hide(); if (it != null) spread(it, k, 1f) }
         // Snow is thrown up where the rock breaks through.
         if (drop < -0.02f && (rise > 0.35f || going) && (clock * 14f).toInt() != ((clock - dt) * 14f).toInt()) { val n = (clock * 14f).toInt(); val a = n * 2.399f; val w = PeakLive.toRoot(P3(cos(a) * 0.26f, 0f, 0.03f + sin(a) * 0.13f), stand); live.scraps.puff(w.x, w.y + 0.012f - drop, w.z, 3, 0.16f, Paint.SNOW) }
     }
+    /** [it], made about the foot's middle, [k] of its size, with the camp's place fixed. */
+    private fun spread(it: Prop, k: Float, high: Float) { val c = cos(stand.yaw); val s = sin(stand.yaw); val x = campX * (1f - k); val z = campZ * (1f - k); it.grow(stand.foot.x + c * x + s * z, stand.foot.y, stand.foot.z - s * x + c * z, k, high, facing) }
+    private val campX get() = rockLevel?.camp?.at?.x ?: 0f; private val campZ get() = rockLevel?.camp?.at?.z ?: 0f
     private fun anchor(run: Run, key: String): Anchor? { for (i in run.anchors.indices) if (run.anchors[i].key == key) return run.anchors[i]; return null }
 
     // ---- skies

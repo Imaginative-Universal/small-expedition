@@ -52,6 +52,9 @@ class Crew(rigs: List<Rig>) {
     /** Before each [step]: the middle of the hand that is nearest to the waiting tent, whatever it does, null for none. */
     fun near(at: P3?) { hand = at }
 
+    /** Its [figures] have been somewhere else ([Scouts] moved them): from where they stand they hop to their places, and all clocks begin now. */
+    fun join() { for (i in 0 until N) { val f = figures[i]; px[i] = f.x; py[i] = f.y; pz[i] = f.z; fx[i] = px[i]; fy[i] = py[i]; fz[i] = pz[i]; way[i] = Way.Raft; k[i] = 0f; long[i] = 0.42f + 0.05f * ORDER[i]; high[i] = 0.05f }; fresh = false; wait = 0f; raft = 1f }
+
     /** The hand's plane: along the fingers, eased, for a joint trembles; and square to that, toward the thumb. The palm looks up: a right hand has its thumb on the right. */
     private fun lay(ahead: P3) {
         val q = ahead.x * out.x + ahead.y * out.y + ahead.z * out.z; val x = ahead.x - out.x * q; val y = ahead.y - out.y * q; val z = ahead.z - out.z * q; val l = sqrt(x * x + y * y + z * z).coerceAtLeast(1e-4f)

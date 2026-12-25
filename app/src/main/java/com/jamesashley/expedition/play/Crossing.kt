@@ -55,18 +55,21 @@ object Ways {
         if (hypot(s.foot.x - present.x, s.foot.z - present.z) < Across.SHORTEST - 0.1f) return null
         if (seated && hypot(s.foot.x - eye.x, s.foot.z - eye.z) > Camps.FAR + 0.05f) return null
         val land = Camps.mark(asks as? Camps.Asks ?: Furniture.ASKS, s)
-        return rope(room, from, land)?.let { (line, peg) -> Way(f, s, land, line, peg) }
+        return (rope(room, from, land, eye) ?: rope(room, from, land))?.let { (line, peg) -> Way(f, s, land, line, peg) }
     }
 
-    /** A rope from [a] to a pole over [land], [Across.CLEAR] of everything real: with less slack, on a higher pole, at last over a peg in the air. */
-    internal fun rope(room: Furniture, a: P3, land: P3): Pair<FloatArray, P3?>? {
-        for (pole in Across.POLES) { val b = P3(land.x, land.y + pole, land.z); for (sag in Across.SAGS) { val l = hang(a, b, sag); if (clear(room, l)) return l to null } }
+    /** A rope from [a] to a pole over [land], [Across.CLEAR] of everything real: with less slack, on a higher pole, at last over a peg in the air. [head]: nor through whoever stands there. */
+    internal fun rope(room: Furniture, a: P3, land: P3, head: P3? = null): Pair<FloatArray, P3?>? {
+        for (pole in Across.POLES) { val b = P3(land.x, land.y + pole, land.z); for (sag in Across.SAGS) { val l = hang(a, b, sag); if (clear(room, l, head)) return l to null } }
         for (up in Across.PEGS) for (pole in Across.POLES) for (at in PLACES) { val b = P3(land.x, land.y + pole, land.z)
             val p = P3(a.x + (b.x - a.x) * at, max(a.y, b.y) + up, a.z + (b.z - a.z) * at); if (p.y - room.floor > HIGHEST) continue
-            val l = over(a, p, b); if (clear(room, l)) return l to p }
+            val l = over(a, p, b); if (clear(room, l, head)) return l to p }
         return null
     }
-    private fun clear(room: Furniture, l: FloatArray): Boolean {
+    /** The rope [l] stays [Across.FACE] from the middle of a head at [e], and out of the neck under it. */
+    internal fun passes(l: FloatArray, e: P3): Boolean { for (i in 0 until POINTS) if (l[i * 3 + 1] in e.y - 0.45f..e.y + 0.30f && hypot(l[i * 3] - e.x, l[i * 3 + 2] - e.z) < Across.FACE) return false; return true }
+    private fun clear(room: Furniture, l: FloatArray, head: P3?): Boolean {
+        if (head != null && !passes(l, head)) return false
         // From the far end: that is where most things stand.
         for (i in POINTS - 1 downTo 0) if (!room.clear(l[i * 3], l[i * 3 + 1], l[i * 3 + 2], Across.CLEAR)) return false; return true
     }
@@ -85,11 +88,13 @@ object Ways {
     private const val HIGHEST = 2.1f
 }
 
-/** What the player does in this frame. The caller keeps one and fills it: hands 0 and 1 are the player's, 2 is the system's look-and-pinch without a place. */
+/** What the player does in this frame. The caller keeps one and fills it: hands 0 and 1 are the player's, 2 is the system's look-and-pinch, closed only when it is on the rope's end. */
 class Doing {
     val x = FloatArray(2); val y = FloatArray(2); val z = FloatArray(2)
     /** The hand is seen; its fingers (or the system's pinch) are closed. */
     val seen = BooleanArray(3); val closed = BooleanArray(3)
+    /** Only the head tells where the player looks: the flag is then met from further beside it. */
+    var head = false
 }
 
 /**
@@ -166,16 +171,19 @@ class Crossing(way: Way) {
     private fun take(eye: P3, look: P3, d: Doing): Boolean {
         val seen = off(eye, look, ex, ey, ez) <= Across.LOOK
         for (k in 0..2) { if (!d.closed[k] || shut[k] || k < 2 && !d.seen[k]) continue
-            val near = k < 2 && far(d.x[k], d.y[k], d.z[k], ex, ey, ez) <= Across.TAKE; if (!near && !seen) continue
+            val near = k < 2 && far(d.x[k], d.y[k], d.z[k], ex, ey, ez) <= Across.TAKE; if (!near && !seen && k < 2) continue
             hand = k; by = if (near) By.Hand else By.Look; lost = 0f; open = 0f; warm = 9f; hot = false; taken = true; enter(Phase.Held); return true }
         return false
     }
 
     private fun carry(dt: Float, eye: P3, look: P3, d: Doing) {
+        // One pinch, told first by the system and a moment later by the fingers: from now on the fingers have it.
+        if (hand == 2 && since < 0.4f) for (j in 0..1) if (d.seen[j] && d.closed[j] && !shut[j]) { hand = j; if (far(d.x[j], d.y[j], d.z[j], sx, sy, sz) <= Across.TAKE) by = By.Hand; break }
+        val aim = if (d.head) Across.AIM_HEAD else Across.AIM
         val k = hand; val n = way.line.size; val fx = way.line[n - 3]; val fy = way.line[n - 2]; val fz = way.line[n - 1]
         // The whole of the flag is the goal, pole and cloth, for a hand as for a look.
         val low = way.land.y; fun pole(y: Float) = y.coerceIn(low, fy)
-        val sees = min(off(eye, look, fx, fy, fz), off(eye, look, fx, (low + fy) / 2, fz)) <= Across.AIM
+        val sees = min(off(eye, look, fx, fy, fz), off(eye, look, fx, (low + fy) / 2, fz)) <= aim
         val here = k == 2 || d.seen[k]
         if (!here) { lost += dt; if (lost > Across.GRACE) { if (hot) tie() else back(); return } } else lost = 0f
         if (here && !d.closed[k]) { open += dt; if (open >= Across.OPEN) { if (hot) tie() else back(); return } } else if (here) open = 0f
@@ -221,7 +229,11 @@ class Crossing(way: Way) {
     }
     /** Where [i] stands after landing, into [out]: in an arc round the pole, toward the player's side of the camp. */
     fun stands(i: Int, out: FloatArray) { val a = way.stand.yaw + (i - 2.5f) * 0.42f; out[0] = way.land.x + sin(a) * 0.055f; out[1] = way.land.y; out[2] = way.land.z + kotlin.math.cos(a) * 0.055f }
-    /** The last one has left the summit: the old mountain may sink. */
+    /** The last one is across: the old mountain sinks now, and the rope with it. */
+    val across get() = phase == Phase.Done || phase == Phase.Slides && t(SIX - 1) >= 1f
+    /** Seconds for the figures' own clock (figure/Slide.kt): 0 when the first of them takes the rope, below before that. */
+    val clocked get() = when (phase) { Phase.Slides -> since; Phase.Done -> ride + (SIX - 1) * Across.NEXT + Across.AFTER + since; Phase.Flies -> since - Across.FLIGHT; else -> -Across.FLIGHT }
+    /** The last one has left the summit. */
     val left get() = phase == Phase.Done || phase == Phase.Slides && since >= (SIX - 1) * Across.NEXT + 0.35f
 
     private fun far(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float) = sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by) + (az - bz) * (az - bz))

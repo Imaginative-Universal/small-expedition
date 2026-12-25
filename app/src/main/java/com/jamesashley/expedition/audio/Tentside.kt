@@ -1,6 +1,7 @@
 package com.jamesashley.expedition.audio
 
 import com.jamesashley.expedition.sim.P3
+import kotlin.math.min
 import kotlin.math.pow
 
 /** One breath of the snow that swells, seconds: view/Swell.kt. */
@@ -27,6 +28,8 @@ internal interface Camp {
     val clings: Boolean get() = false
     /** Seconds since a hand came near that does not carry them yet, and they call it; below 0 while there is none. */
     val calls: Float get() = -1f
+    /** Seconds into the gesture with which they ask for the open hand, again and again; below 0 between two. */
+    val asks: Float get() = -1f
     /** 0..1: how nearly the hand has been still for long enough to be stepped off. */
     val settling: Float get() = 0f
     /** Seconds since it was put down where the mountain will stand; below 0 before. */
@@ -43,14 +46,14 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
     private class Due { var at = -1f; var snd: Sound = Snd.PUFF; var who = 0; var rate = 1f; var gain = 1f }
     private val due = Array(32) { Due() }
     private var clock = 0f; private var there = false; private var held = false; private var set = false; private var lift = -1f; private var tries = 0; private var voicesAt = 0f; private var carriedAt = 0f; private var turn = 0; private var inside = false; private var cold = 0f
-    private var rides = false; private var clings = false; private var calledAt = 0f; private var holds = false; private var squealed = 0f; private var laughs = 0; private var landing = 0f
+    private var rides = false; private var clings = false; private var calledAt = 0f; private var holds = false; private var squealed = 0f; private var laughs = 0; private var landing = 0f; private var asked = -1f; private var asking = 0
     /** Seconds since the tent has landed, until the mountain comes; below 0 else. As long as that the snow behind it swells ([Snd.DRIFT]), and if it takes long something is on its way, step by step ([Snd.BUD]). */
     var waits = -1f; private set; private var step = 0; private var stepAt = 0f
     /** 0..1: how far the music should stand back. */
     var hush = 0f; private set
 
     /** Another tent, or the same folded once more: they will greet again. */
-    fun reset() { forget(); there = false; held = false; set = false; lift = -1f; tries = 0; clock = 0f; voicesAt = 0f; rides = false; clings = false; calledAt = 0f; holds = false; squealed = 0f; landing = 0f; hush = 0f; waits = -1f }
+    fun reset() { forget(); asked = -1f; asking = 0; there = false; held = false; set = false; lift = -1f; tries = 0; clock = 0f; voicesAt = 0f; rides = false; clings = false; calledAt = 0f; holds = false; squealed = 0f; landing = 0f; hush = 0f; waits = -1f }
 
     fun step(dt: Float, c: Camp) {
         clock += dt
@@ -64,6 +67,9 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
         else if (carried && c.aboard && !rides) landed()
         if (!down) rides = c.aboard
         if (!carried && !down && c.calls >= 0f && clock >= calledAt) { calledAt = clock + CALLS; forget(); soon(0.12f, Snd.HITHER, DOT, 1f, 1f); soon(2.9f, Word.HELLO.by(BRAM), BRAM, 1f, 0.7f) }
+        // The first thing they want of the player: a hand. One asks, then two, then three.
+        val q = if (carried || down || c.calls >= 0f) -1f else c.asks
+        if (q >= 0f && asked < 0f) { for (k in 0..min(asking, 2)) { val who = ASKERS[turn++ % 6]; soon(0.42f + 0.17f * k, Word.ASK.by(who), who, 1f, 0.8f) }; asking++ }; asked = q
         if (c.aboard && !down) aboard(c)
         else if (carried && clock >= carriedAt) { carriedAt = clock + CARRIED; when (turn++ % 3) { 0 -> soon(0f, Word.WORRY.by(BRAM), BRAM, 1f, 0.7f); 1 -> soon(0f, Word.WHOOP.by(DOT), DOT, 1f, 0.5f); else -> soon(0f, Word.JOY.by(FITZ), FITZ, 1f, 0.7f) } }
         if (down && !inside && !c.boo && c.down >= HOP) promise(dt, c.leaps) else { waits = -1f; step = 0 }
@@ -157,6 +163,6 @@ internal class Tentside(private val say: (Sound, P3, Float, Float) -> Unit) {
         /** By climber: the turn in which they jump (Crew.ORDER), and how light they are. */
         val LEAPS = intArrayOf(2, 1, 3, 0, 5, 4); val SMALL = floatArrayOf(1f, 0.82f, 1.06f, 1.28f, 0.95f, 1.02f)
         val CHORD = intArrayOf(0, 2, 4, 7, 10); /** Into the listening. */ const val ANSWERS = 2.50f
-        val GREETS = intArrayOf(5, 0, 4, 2); val IN = intArrayOf(3, 1, 0, 2, 5, 4)
+        val ASKERS = intArrayOf(3, 0, 4, 2, 5, 1); val GREETS = intArrayOf(5, 0, 4, 2); val IN = intArrayOf(3, 1, 0, 2, 5, 4)
     }
 }
