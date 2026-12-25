@@ -71,6 +71,7 @@ class AcrossRooms {
         val aheads = ArrayList<Int>(); var made: Stand? = null; var ready = -1f; var line: String? = null; val heard = ArrayList<String>()
         override fun ahead(e: Int, on: Base) { val n = nameOf(e); if (early == n) return; if (making != null) { lost++; making = null; ready = -1f; made = null }; last = null; early = n; aheads += e }
         override fun prepare(e: Int, stand: Stand) { assertEquals("the mountain of the next expedition", now, e); early = null; making = nameOf(e); val t0 = System.nanoTime(); val r = rock(of(e)); r.mesh(stand.on); Trek(of(e).placed(stand.foot, stand.yaw), r.placed(stand, NoSurfaces), eye); made = stand; ready = clock + (System.nanoTime() - t0) / 1e9f + MADE + slow }
+        override val teaches = true; override fun crossed() {}
         override fun say(line: String?, at: P3?) { this.line = line }
         var calls = 0; private var flagsHeard = 0
         override fun hear(dt: Float, way: Wayfare, fresh: Boolean) { if (way.places < flagsHeard) calls++; flagsHeard = way.places; val s = (if (way.ropeAt != null) "rope " else "") + (if (way.tied) "tied " else "") + (0 until 6).count { way.slides(it) != null }.let { if (it > 0) "slides" else "" }; if (heard.lastOrNull() != s) heard += s }

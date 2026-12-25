@@ -334,10 +334,12 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
 
     /** Set by the view once the mountain stands. */
     var guide: Guide? = null
+    /** Whether the hand is to show this: what the player can do already it leaves alone ([com.jamesashley.expedition.play.Learned]). */
+    var teaches: (Cue) -> Boolean = { true }
     private var due = 0f; private val way = Way(); private var askedT = -9f; private var own = false
     /** The hand of light, for whatever the rules want a hand to do. */
     private fun guide(run: Run, dt: Float) {
-        val g = guide ?: return; val q = run.cue; var from: Anchor? = null; var goal: Anchor? = null
+        val g = guide ?: return; val q = run.cue?.takeIf(teaches); var from: Anchor? = null; var goal: Anchor? = null
         if (q != null) for (i in run.anchors.indices) { val k = run.anchors[i]; if (k.at.to(q.at) < 0.03f) from = k; if (q.to != null && k.at.to(q.to) < 0.03f) goal = k }
         val act = if (leaving) null else Signs.act(q, (run.palm?.aboard ?: 0) > 0, from != null); due = if (act == null) 0f else due + dt
         // The first rope's end, while Ada holds it up, is what the hand should take.

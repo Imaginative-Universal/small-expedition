@@ -101,6 +101,8 @@ class TheGame : Game() {
         override fun ahead(e: Int, on: com.jamesashley.expedition.sim.Base) = mountains.ahead(e, on)
         override fun prepare(e: Int, stand: com.jamesashley.expedition.sim.Stand) { mountains.prepare(e, stand) }
         override fun say(line: String?, at: P3?) = this@TheGame.say(line, at)
+        override val teaches get() = !learned.knows(com.jamesashley.expedition.play.Skill.Cross)
+        override fun crossed() { if (learned.did(com.jamesashley.expedition.play.Skill.Cross)) Log.i(Kit.TAG, "learned: Cross") }
         override fun hear(dt: Float, way: com.jamesashley.expedition.audio.Wayfare, fresh: Boolean) = sounds.across(dt, way, fresh)
     }, com.jamesashley.expedition.play.PassageView(ctx, { crossed?.cast?.figures }, { crossed?.crossed = true }, { stands?.gave ?: 0 }, { crossed?.crossed = false })) }
     /** The mountain whose summit was reached last: the six leave it on the rope. */
@@ -149,7 +151,8 @@ class TheGame : Game() {
         left = false
         result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost, trip.free).let { it.copy(line = tally.line(it)) }
         Boards.settle(ctx, run)
-        ctx.show(RESULT, Boards.result(ctx), Boards.resultScale); sounds.card()
+        val at = Boards.result(ctx); ctx.show(RESULT, at, Boards.resultScale); sounds.card(); val size = Boards.resultSize(ctx.mPerDp)
+        clear.stands(com.jamesashley.expedition.play.Clear.Card(RESULT, size.first, size.second, Boards.resultScale, P3(at.x, at.y, at.z), { !left && result.value != null }, { Boards.resultAt(it) }) { Boards.resultAnew(ctx, run) })
     }
     /** One press on the card is enough: a second within the fade would skip an expedition. */
     private var left = false
@@ -200,12 +203,18 @@ class TheGame : Game() {
     override fun failed(i: Int) { if (i == CLIMB) { trip.passOver(); go(PLACE) } else super.failed(i) }
     fun hideResult() { ctx.show(RESULT, null); result.value = null }
 
-    /** Beside the mountain, to its right and a little nearer: it hides nothing of the way up. */
+    /** Keeps the cards beside a mountain where the whole of them can be seen. */
+    internal val clear by lazy { com.jamesashley.expedition.play.Clear(ctx) }
+    /** What the player can do already: the hand of light and the hint cards leave it alone. Whoever plays by itself has nothing kept. */
+    internal val learned by lazy { val auto = ctx.autoplay; val kept = ctx.context.getSharedPreferences("trip", android.content.Context.MODE_PRIVATE)
+        com.jamesashley.expedition.play.Learned({ if (auto) 0 else kept.getInt(it, 0) }, { k, n -> if (!auto) kept.edit().putInt(k, n).apply() }, { !auto && trip.done(it) }) }
+
+    /** Beside the mountain: over no ledge, no rope of the way up, and with no rock before it. */
     fun showHint(h: Hint) {
-        val m = trip.stand?.foot ?: return; val e = ctx.eye
-        val a = kotlin.math.atan2(-(m.x - e.x), -(m.z - e.z)) - 0.72f * Boards.side
+        if (trip.stand == null) return; val at = Boards.hint(ctx); val w = PanelSize.HINT_W * ctx.mPerDp * HINT_SCALE; val high = PanelSize.HINT_H * ctx.mPerDp * HINT_SCALE
         hint.value = h
-        ctx.show(HINT, com.pico.spatial.core.math.Vector3(e.x - kotlin.math.sin(a) * 0.72f, m.y + 0.42f, e.z - kotlin.math.cos(a) * 0.72f), HINT_SCALE)
+        ctx.show(HINT, at, HINT_SCALE)
+        clear.stands(com.jamesashley.expedition.play.Clear.Card(HINT, w, high, HINT_SCALE, P3(at.x, at.y, at.z), { hint.value != null }) { Boards.hintAnew(w, high) })
         Log.i(Kit.TAG, "hint: $h")
     }
     fun hideHint() { if (hint.value != null) { ctx.show(HINT, null); hint.value = null } }
@@ -227,8 +236,14 @@ class TheGame : Game() {
             com.pico.spatial.core.math.Vector3(at.x + back.x, at.y - 0.07f, at.z + back.z)
         }
         ctx.show(if (start == null) SAY else SAY_START, spot, if (at == null) 1.2f else 0.5f)
-        saidAt = if (at == null) spot else null; strayed = 0f
+        saidAt = if (at == null) spot else null; strayed = 0f; keepClear(spot, at)
         Log.i(Kit.TAG, "say: $line")
+    }
+    /** The line that has just come up at [spot], beside the thing [at] or ahead of the player, is not to be behind the mountain. */
+    private fun keepClear(spot: com.pico.spatial.core.math.Vector3, at: P3?) {
+        val s = said.value ?: return; val k = if (at == null) 1.2f else 0.5f; val w = PanelSize.SAY_W * ctx.mPerDp * k; val h = (if (s.start == null) PanelSize.SAY_H else PanelSize.SAY_START_H) * ctx.mPerDp * k; val p = P3(spot.x, spot.y, spot.z)
+        clear.stands(com.jamesashley.expedition.play.Clear.Card(if (s.start == null) SAY else SAY_START, w, h, k, p, { said.value === s }, { if (at == null) saidAt = com.pico.spatial.core.math.Vector3(it.x, it.y, it.z) }, { e, c -> if (at == null) com.jamesashley.expedition.play.CardSpot.shrink(e, c) else 1f }) {
+            { sight -> if (at != null) com.jamesashley.expedition.play.CardSpot.line(sight, at, w, h) else com.jamesashley.expedition.play.CardSpot.nearer(sight, p, w, h) } })
     }
     /** Where the line that stands ahead of the player is; null when it stands at a thing. And how long it has been out of the way. */
     private var saidAt: com.pico.spatial.core.math.Vector3? = null
@@ -247,7 +262,7 @@ class TheGame : Game() {
         val ax = at.x - ctx.eye.x; val az = at.z - ctx.eye.z; val bx = to.x - ctx.eye.x; val bz = to.z - ctx.eye.z
         val off = kotlin.math.abs(Math.toDegrees(kotlin.math.atan2((ax * bz - az * bx).toDouble(), (ax * bx + az * bz).toDouble())))
         strayed = if (off > STRAYS) strayed + dt else 0f
-        if (strayed >= STRAYED) { strayed = 0f; val spot = sideOf(to); saidAt = spot; ctx.show(if (s.start == null) SAY else SAY_START, spot, 1.2f); Log.i(Kit.TAG, "say: the line comes along, it was %.0f deg off".format(off)) }
+        if (strayed >= STRAYED) { strayed = 0f; val spot = sideOf(to); saidAt = spot; ctx.show(if (s.start == null) SAY else SAY_START, spot, 1.2f); keepClear(spot, null); Log.i(Kit.TAG, "say: the line comes along, it was %.0f deg off".format(off)) }
     }
 
     private fun openJournal() { pages.value = trip.entries(); ctx.show(TITLE, null); ctx.show(JOURNAL, Boards.title(ctx)) }
@@ -259,7 +274,7 @@ class TheGame : Game() {
         // Closed, not started again from the menu: should the process live on, the next launch begins with the title.
         if (Kit.generation == born) { begun = false; Trip.left = null }
         if (::between.isInitialized) between.dispose()
-        passage.close()
+        passage.close(); clear.close()
         mountains.clear(); surfaces.stop(); sounds.release() }
 
     companion object {

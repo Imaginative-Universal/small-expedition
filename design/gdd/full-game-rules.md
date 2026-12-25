@@ -178,3 +178,25 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 
 ## Acceptance Criteria
 `TrekTest.kt`, `EndsTest.kt`, `IdeasTest.kt`, `HardTest.kt`, `StrangerTest.kt`, `FirstTimerTest.kt`, `CampTest.kt`, `FaceTest.kt`, `PauseTest.kt`, `TryTest.kt`, `HintTest.kt` and `WildPagesTest.kt` in `app/src/test/java/com/jamesashley/expedition/sim/`, one test per rule; every expedition played on its real rock in made-up rooms: `production/qa/levels-report.md`, by `app/src/pc/java/com/jamesashley/expedition/bots/BotsTest.kt`. Among them: one steep rope of 0.79 of 1.21 m, 0.42 left, pulses at once and is off within 10 s with the coil whole; in 600 wild runs no moment without a way on lasts over 10 s.
+
+## The guide hand (2026-12-25, after the owner's play)
+
+The hand of light teaches what the player has not done yet. Once they have done it, it stays away, also on later launches (`play/Learned.kt`, `LearnedTest`).
+
+| Learned | When |
+|---|---|
+| Tie a rope | two ropes tied |
+| Carry on the palm | all got off somewhere else than where they got on |
+| Hold a rope in the wind | a rope was held through a gust and nobody slipped |
+| Lift somebody who hangs | taken by the player and back on the rope |
+| Take a rope back, haul the basket, tie the rope across the room, put the camp down | done once (the basket: three notches) |
+
+- It comes back only after 60 s in which nothing got on at all; on expedition 1 after 15 s, since somebody else may be wearing the headset (`Teach`).
+- The hint cards, the first-gust card and the line about the open hand follow the same record.
+- Whoever climbed expeditions before this was counted knows what those teach.
+- At the very end the six ask for the hand: that hand is always shown.
+- The rules' cues stay as they are: the climbers still look, point and ask.
+
+## Cards and the mountain (2026-12-25, after the owner's play)
+
+No card may stand behind the mountain. Every card and line in the climb is looked at from the player's eye four times a second (`play/Clear.kt`); if rock, a rope or a climber is before it, it glides to a clear place. A card that can be seen whole never moves. `ClearTest`: all eight expeditions, 1,008 head positions a card, none left hidden.

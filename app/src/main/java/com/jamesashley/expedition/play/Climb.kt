@@ -44,12 +44,13 @@ class Climb(private val the: TheGame) : Chapter() {
         TheGame.begun = true
         the.result.value = null; the.photo.value = null
         val stand: Stand = the.trip.stand ?: CampPlacer(ctx, the.surfaces, the.trip.level).suggest().also { the.trip.stand = it }
-        the.trip.begin(); the.trip.think(); mine = the.trip.id
+        the.trip.begin(); the.trip.think(); mine = the.trip.id; climbed = the.trip.done(mine)
         val which = the.trip.nameOf(the.trip.id)
         val m = the.mountains.take(the.trip.id, stand, the.trip.seen == which).also { mountain = it; the.trip.stand = it.stand }
         // They are still on the long rope: nothing rises under their feet, and the old mountain goes first.
         the.passage.landed()
         run = m.run; view = m.view
+        the.learned.begin(); view.teaches = { shows(Learned.of(it, run.farewell)) }
         Boards.stands(m.stand, m.drawn, run.level!!)
         grabber = Grabber(ctx); palms = Palms(ctx)
         the.trip.seen = which
@@ -73,7 +74,8 @@ class Climb(private val the: TheGame) : Chapter() {
         if (view.risen) { walk.hold(run); if (!the.passage.on) grabber.feed(run); if (!view.crossed) palms.feed(run, dt); run.step(dt) } else grabber.wait(run)
         val t1 = System.nanoTime()
         events.clear(); run.drain(events)
-        for (e in events) { say(e); tally.saw(e) }
+        for (e in events) { say(e); tally.saw(e); the.learned.saw(e, run.palm?.aboard ?: 0, run.gust.stage)?.let { Log.i(Kit.TAG, "learned: $it") } }
+        the.clear.step(dt, run)
         if (!near && events.any { it is Event.Tied }) run.level?.let { l -> if (run.leg == l.legs.lastIndex) run.anchors.firstOrNull { a -> a.key == l.legs.last().goal }?.let { near = true; the.passage.soon(it.at) } }
         view.draw(run, events, dt, game.fade)
         if (!drawn) { drawn = true; the.stands = view; the.between.end(); the.passage.risen() }
@@ -118,7 +120,7 @@ class Climb(private val the: TheGame) : Chapter() {
     /** Expedition 3: the hand showing an open palm for 10 s and nobody on the player's. Hands only: eyes hold nothing out. */
     private fun words(dt: Float) {
         val cue = run.cue
-        val showing = mine == 3 && ctx.handsLive && run.result == null && cue != null && cue.flat && (run.palm?.aboard ?: 0) == 0
+        val showing = mine == 3 && ctx.handsLive && run.result == null && cue != null && cue.flat && (run.palm?.aboard ?: 0) == 0 && shows(Skill.Carry)
         val late = palmLate.step(dt, showing, cue?.to)
         if (late != palmSaid) { palmSaid = late; the.say(if (late) com.jamesashley.expedition.ui.Say.PALM else null, cue?.at) }
     }
@@ -131,21 +133,27 @@ class Climb(private val the: TheGame) : Chapter() {
     /** The expedition climbed here: once the card has been pressed the trip is already at the next. */
     private var mine = -1
     private var quiet = 0f
+    /** The hand of light, the hint cards and the words teach what is new; what the player can do they show again only to somebody who is stuck for long. */
+    private fun shows(s: Skill?) = the.learned.shows(s, quiet, mine == 1)
     private var hinted = false
     private var windTold = false; private var windy = 0f
     /** After [HINT_AFTER] seconds in which the hands did nothing and nobody could go on, what this expedition is about is shown beside it. */
     private fun hint(dt: Float) {
         if (walk.on) { quiet = 0f; return }
         // The first gust of the windy ridge says at once what a hand can do about it.
-        if (!windTold && mine == 4 && run.gust.stage == GustStage.Warn) { windTold = true; windy = WIND_SHOWS; hinted = true; the.showHint(Hint.Gust) }
+        if (!windTold && mine == 4 && run.gust.stage == GustStage.Warn && !the.learned.knows(Skill.Steady)) { windTold = true; windy = WIND_SHOWS; hinted = true; the.showHint(Hint.Gust) }
         if (windy > 0f) { windy -= dt; if (windy <= 0f || run.result != null) { windy = 0f; hinted = false; the.hideHint() }; return }
         // Only what gets on ends the wait: pulls that spring back do not, for whoever repeats them is the one who needs the card.
         val busy = events.any { it is Event.Tied || it is Event.TakenBack || it is Event.SteppedOnPalm } || run.result != null
         val going = run.climbers.any { it.state != ClimberState.Wait && it.state != ClimberState.Tent }
         quiet = if (busy || going) 0f else quiet + dt
-        if (!hinted && quiet > HINT_AFTER) { hinted = true; the.showHint(hintFor(run)) }
+        if (!hinted && quiet > HINT_AFTER) { val h = hintFor(run); if (quiet > Teach.AGAIN || !known(h)) { hinted = true; the.showHint(h) } }
         else if (hinted && (busy || going)) { hinted = false; the.hideHint() }
     }
+    /** The player has done what [h] shows, or has climbed this mountain before. */
+    private fun known(h: Hint) = climbed || when (h) { Hint.Droop -> Skill.Tie; Hint.Palm -> Skill.Carry; Hint.Gust -> Skill.Steady; Hint.Haul -> Skill.Haul; else -> null }?.let(the.learned::knows) == true
+    /** This expedition had been climbed before this climb began. */
+    private var climbed = false
     private fun hintFor(run: Trek): Hint {
         val i = the.trip.level.ideas
         return when {

@@ -43,6 +43,8 @@ class Place(private val the: TheGame) : Chapter() {
 
     override fun autoplay(t: Float, dt: Float) { if (look?.done != false) the.auto.place(placer, dt) }
 
+    /** Seconds in which nobody has held the six. */
+    private var waits = 0f
     override fun update(dt: Float) {
         look?.let {
             if (it.done) { it.after(dt); return@let }
@@ -51,10 +53,10 @@ class Place(private val the: TheGame) : Chapter() {
             if (it.done) { the.toured = true; placer.rests(null) }
             return
         }
-        placer.update(dt)
+        placer.update(dt); waits = if (placer.held) 0f else waits + dt
         the.sounds.settling = placer.settling
         view.draw(placer.tent, placer.held, placer.hot, placer.offer, dt, game.fade, placed = placer.placed, camp = the.trip.level.camp,
-            palm = placer.palm?.at, showPalm = placer.showPalm, settling = placer.settling,
+            palm = placer.palm?.at, showPalm = placer.showPalm.takeIf { the.learned.shows(Skill.Place, waits, the.trip.id == 1) }, settling = placer.settling,
             normal = placer.palm?.normal ?: P3.UP, ahead = placer.palm?.ahead, right = placer.palm?.hand != 0, near = near(),
             mark = placer.offer?.let(placer::campOf), nowhere = placer.nowhere)
         the.sounds.title(dt)
@@ -64,7 +66,7 @@ class Place(private val the: TheGame) : Chapter() {
         }
         val s = placer.placed ?: return
         if (!went) {
-            went = true; the.trip.stand = s; Log.i(Kit.TAG, "place: put down, ${said(s)}")
+            went = true; if (the.learned.did(Skill.Place)) Log.i(Kit.TAG, "learned: Place"); the.trip.stand = s; Log.i(Kit.TAG, "place: put down, ${said(s)}")
             // The tent stands and waits until its mountain can rise.
             the.mountains.prepare(the.trip.id, s).invokeOnCompletion {
                 if (it == null) ctx.scope.launch { rising = true; game.go(TheGame.CLIMB) }

@@ -329,6 +329,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     }
     /** The hand of light; made when all else stands. */
     private var guide: Guide? = null
+    /** [PeakLive.teaches]. */ var teaches: (com.jamesashley.expedition.sim.Cue) -> Boolean = { true }
     private var stillBody: Entity? = null; private var movingBody: Entity? = null; private var patchBody: Entity? = null; private var party: Entity? = null; private val drifts = arrayOfNulls<Prop>(Sky.values().size)
     /** How high the rock is; how far under its place it is now, 0 or less; how much of it is still there when the chapter goes, 1 .. 0. */
     /** The camp stands on the ground until its ledge lifts it. */
@@ -461,7 +462,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         moving.begin(); live.storm = skyNow == Sky.Storm; live.night = night
         if (skyNow != toned) { toned = skyNow; Gale.tones(skyNow, Looks.key(level), live.snow) }; live.leaving = going; live.drop = drop
         meet(); eye = if (drop == 0f) ctx.eye else Vector3(ctx.eye.x, ctx.eye.y - drop, ctx.eye.z)
-        if (guide == null && furnished && risen) { guide = Guide(root, meshes); live.guide = guide }
+        if (guide == null && furnished && risen) { guide = Guide(root, meshes); live.guide = guide; live.teaches = { teaches(it) } }
         live.draw(moving.pen, run, events, dt, eye, this.fade, rise); probe?.invoke(6)
         send(night)
         tell(dt); probe?.invoke(7)

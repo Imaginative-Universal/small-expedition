@@ -183,7 +183,8 @@ class Crossing(way: Way) {
     var ey = 0f; private set
     var ez = 0f; private set
     var hot = false; private set
-    val help get() = phase == Phase.Waits && (clock >= Across.HELP || misses > 0) || phase == Phase.Held && !hot && since >= Across.HELP
+    val help get() = !taught && (phase == Phase.Waits && (clock >= Across.HELP || misses > 0) || phase == Phase.Held && !hot && since >= Across.HELP)
+    /** The player has tied one before: no hand, no words. If nothing happens, the six throw it themselves as ever. */ var taught = false
     val done get() = phase == Phase.Done
     /** The rope as it hangs now, [Ways.POINTS] points. */
     val line = FloatArray(Ways.POINTS * 3)

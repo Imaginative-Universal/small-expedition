@@ -354,6 +354,32 @@ internal object CardSpot {
         return over.toFloat() / ((n + 1) * (m + 1))
     }
 
+    /** Whether nothing that [sight] knows is before the card [w] x [h] that stands at [c]: less is asked of it than of a new place, so that what was just found is clear for a while. */
+    fun clear(sight: Sight, c: P3, w: Float, h: Float) = over(sight, c, w, h, nearer = SHOWN, rim = 0f) >= 0f
+    private const val SHOWN = 0.005f
+
+    /** Where a line [w] x [h] that belongs to the thing at [at] can be read whole: under it, else over it, and as far before it as it must. */
+    fun line(sight: Sight, at: P3, w: Float, h: Float): P3? {
+        val on = P3(sight.eye.x - at.x, 0f, sight.eye.z - at.z).unit()
+        for (out in LINE_OUT) for (up in LINE_UP) { val c = P3(at.x + on.x * out, at.y + up, at.z + on.z * out); if (over(sight, c, w, h, nearer = TIGHT_NEARER) >= 0f) return c }
+        // A ledge in a deep corner: then anywhere near it, as other cards stand.
+        return find(sight, w, h, at, emptyList(), 1f)?.at
+    }
+    private val LINE_OUT = floatArrayOf(0.06f, 0.09f, 0.13f, 0.18f, 0.24f, 0.30f); private val LINE_UP = floatArrayOf(-0.07f, -0.10f, 0.10f, 0.14f, -0.14f, 0.19f)
+
+    /** How big a line that was made for [LINE_FAR] metres is at [c], so that it always looks as big to the [eye]. */
+    fun shrink(eye: P3, c: P3) = (hypot(c.x - eye.x, c.z - eye.z) / LINE_FAR).coerceIn(0.25f, 1f)
+    private const val LINE_FAR = 1.5f
+
+    /** The same for a line that stands ahead of the player at [at], [w] x [h] at [LINE_FAR] metres and smaller where it is nearer ([shrink]): before the rock on the same line of sight, then higher, then to a side. */
+    fun nearer(sight: Sight, at: P3, w: Float, h: Float): P3? {
+        val e = sight.eye
+        val x = at.x - e.x; val z = at.z - e.z
+        for (turn in floatArrayOf(0f, 0.25f, -0.25f, 0.5f, -0.5f, 0.75f, -0.75f)) for (up in floatArrayOf(0f, 0.12f, 0.24f)) for (k in floatArrayOf(1f, 0.85f, 0.72f, 0.6f, 0.5f, 0.42f, 0.34f, 0.27f)) {
+            val c = P3(e.x + (x * cos(turn) + z * sin(turn)) * k, e.y + (at.y + up - e.y) * k, e.z + (z * cos(turn) - x * sin(turn)) * k); val z = shrink(e, c); if (over(sight, c, w * z, h * z, nearer = TIGHT_NEARER, rim = RIM * z) >= 0f) return c }
+        return null
+    }
+
     private fun judge(sight: Sight, c: P3, w: Float, h: Float, look: P3, keep: List<Ball>, cost0: Float, limit: Float): Spot? {
         // The far corner first: it costs least to know.
         val turn = turn(sight.eye, c, w, h, look); var cost = cost0 + 0.7f * turn + 30f * max(0f, turn - TURN); if (cost >= limit) return null

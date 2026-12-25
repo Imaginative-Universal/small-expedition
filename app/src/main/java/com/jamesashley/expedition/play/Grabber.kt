@@ -383,6 +383,16 @@ internal object Boards {
         Log.i(Kit.TAG, "card: %.2f %.2f %.2f, %.2f m from the eye, far corner %.0f degrees from the summit, rock behind %.0f%% of it, hides ${s.covers} of what must be seen, ${if (ready != null) "thought out before" else "found in %.1f ms".format((System.nanoTime() - t0) / 1e6)}, ${if (drawn == null) "from the ledges alone" else "from the rock as drawn"}"
             .format(s.at.x, s.at.y, s.at.z, s.at.to(e), Math.toDegrees(s.turn.toDouble()), s.over * 100))
     }
+    /** What makes, on any thread, the picture of the mountain from [e] with [things] on it; null when none stands. */
+    internal fun sight(e: P3, things: List<CardSpot.Ball>): (() -> Sight)? { val m = mountain ?: return null; val d = drawn ?: return null; val a = turned; val o = outline; return { Sight(d, m, a, e, o, things) } }
+    /** For [Clear]: finds the result card another place while it stands. The run is read now, the place is thought out later. */
+    internal fun resultAnew(ctx: SceneContext, run: Run): (Sight) -> P3? {
+        val m = mountain ?: return { null }; val party = run.climbers.map { it.at }; val summit = if (run.result?.dusk == true) null else top; val per = ctx.mPerDp; val s = side
+        return { sight -> result(sight, per, party, summit, s, m.y)?.at }
+    }
+    internal fun resultAt(p: P3) { card = Vector3(p.x, p.y, p.z) }
+    /** The same for the hint card, [w] x [h] metres. */
+    internal fun hintAnew(w: Float, h: Float): (Sight) -> P3? { val m = mountain ?: return { null }; val keep = level?.let { way(it) } ?: emptyList(); val s = side; return { sight -> CardSpot.find(sight, w, h, P3(m.x, sight.eye.y - 0.2f, m.z), keep, -s)?.at } }
     /** Where the menu opens while a mountain stands: beside it, on the result panel's side; null when none does. For FuiScene.menuSpot. */
     fun menuSpot(ctx: SceneContext): Vector3? = mountain?.let { m ->
         thought?.takeIf { it.fits(m, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), 0.15f) }?.menu?.let { return Vector3(it.at.x, it.at.y, it.at.z) }

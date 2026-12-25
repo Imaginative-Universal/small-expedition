@@ -31,6 +31,7 @@ internal interface Voyage {
     /** A mountain is being climbed or has been; false in every other chapter. */ val climbing: Boolean
     /** The mountain of expedition [e], thought up if it must be. */ suspend fun level(e: Int): Level
     /** Begins what does not hang on the place; and all of it. */ fun ahead(e: Int, on: Base); fun prepare(e: Int, stand: Stand)
+    /** The player has never tied this rope: the hand of light shows it. And: they have now. */ val teaches: Boolean; fun crossed()
     fun say(line: String?, at: P3?); fun hear(dt: Float, way: Wayfare, fresh: Boolean)
 }
 
@@ -127,7 +128,7 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
         if (!open || rope != null) return false; away = true; val at = summit; val e = the.now; if (!sight.build()) return false
         val level = the.level(e); val w = pick(e) ?: return false; if (!open || summit != at || the.now != e || !the.climbing) return false
         the.ahead(e, w.stand.on); sight.begin(level)
-        this.sink = sink; rope = Crossing(w); sunk = false; fitted = false; ups = false; there = CompletableDeferred(); landedAt = -1f; t = 0f; cord = 1f; gone = 0f; seen = the.version; said = false; fresh = true; phase = Crossing.Phase.Waits; last = ctx.time; trail.begin(); called = CALLS - FIRST_CALL; saw = false; sight.leave()
+        this.sink = sink; rope = Crossing(w).also { it.taught = !the.teaches }; sunk = false; fitted = false; ups = false; there = CompletableDeferred(); landedAt = -1f; t = 0f; cord = 1f; gone = 0f; seen = the.version; said = false; fresh = true; phase = Crossing.Phase.Waits; last = ctx.time; trail.begin(); called = CALLS - FIRST_CALL; saw = false; sight.leave()
         Log.i(Kit.TAG, "crossing: the rope waits at the summit, for flag ${w.flag.number} %s, %.2f m".format("at %.2f %.2f %.2f".format(w.end.x, w.end.y, w.end.z), w.length)); return true
     }
 
@@ -176,6 +177,7 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
 
     /** Tied: the mountain is fitted to where the player stands now, and made while the six slide. */
     private fun tied(c: Crossing, eye: P3) {
+        if (c.by != Crossing.By.Six) the.crossed()
         Log.i(Kit.TAG, "crossing: tied by ${c.by} after %.1f s, the player %.2f m from the flag".format(t, hypot(eye.x - c.way.flag.at.x, eye.z - c.way.flag.at.z)))
         val id = the.now; val room = the.room; val was = c.way; val a = from; val f = foot
         ctx.scope.launch {
