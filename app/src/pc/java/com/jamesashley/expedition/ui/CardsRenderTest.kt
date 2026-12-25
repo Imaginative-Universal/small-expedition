@@ -1,5 +1,6 @@
 package com.jamesashley.expedition.ui
 
+import com.jamesashley.expedition.play.Deal
 import com.jamesashley.expedition.view.Paint
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -130,9 +131,9 @@ class CardsRenderTest {
 
     private val diaries = listOf(
         "Hob left before breakfast. He dropped a mitten. We follow.", "His campfire is cold. He never even finished his tea.",
-        "His other mitten. His hands will be freezing. We should hurry.", "His rope, cut. Something is wrong. Nobody said it out loud.",
+        "His other mitten, with half a pancake in it. We hurried.", "His rope, cut. Something is wrong. Nobody said it out loud.",
         "His lantern, still lit. He is out there in the dark.", "Half of Hob's ski. We did not say much.",
-        "Warm fire. Fitz hurt his foot and rode in the basket.", "Found Hob. Very sorry about the ski. Seven cups of tea.")
+        "Warm fire. He forgot the kettle again. We are bringing it.", "Found Hob. Very sorry about the ski. Seven cups of tea.")
     private val names = listOf("First Rope", "The Long Way Down", "A Helping Hand", "The Windy Ridge",
         "The Night Climb", "The Icefall", "The Heavy Load", "The Seventh Climber")
 
@@ -229,6 +230,98 @@ class CardsRenderTest {
         result("result-dusk", ResultCard(3, List(6) { it < 2 }, 0.02f, 300f, lost = Lost.Dusk))
         result("result-storm", ResultCard(8, List(7) { it < 3 }, 0.30f, 5999f, lost = Lost.Storm))
         result("result-storm-none", ResultCard(8, List(7) { false }, 1.20f, 5999f, lost = Lost.Storm))
+        assertTrue(cut.joinToString("\n"), cut.isEmpty())
+    }
+
+    private val hobs = listOf("I hung it there. The thumb points up.", "I was practicing. It was not good.",
+        "The pancake was for whoever came last.", "Half for me, half for Evan. He likes a second rope.", "I left it on for Dot.",
+        "That one I did drop.", "I had a feeling there was something.", "Seven cups. I counted them twice.")
+
+    /** The chosen diary text with Hob's line under Ada's, as Panels lays it. */
+    private fun journalHob(id: Int) = Sheet("journal-hob-$id", PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).run {
+        title("ADA'S DIARY", Type.HEADING, 3)
+        button(Places.climbers, "The climbers", Type.QUIT)
+        for (i in 1..8) {
+            val p = Places.stamps[i - 1]; val x = left(p); val y = top(p)
+            box(x, y, p.w, p.h, raised, ink, if (i == id) 5f else 2f)
+            cuts(Art.picture(i), Art.W, Art.H, x + 7, y + 4, 138, 84)
+            text(names[i - 1], x + 10, y + 90, p.w - 20, p.h - 90, Type.STAMP, 22, 2, title = true)
+            find(i, x + 7 + 138 + 4 - Face.SMALL_W / 2, y + 4 + 84 + 10 - Face.SMALL_H / 2, Face.SMALL_W, Face.SMALL_H, if (i % 2 == 0) -5f else 6f)
+        }
+        val used = text(diaries[id - 1], 32, 402, 440, 2 * Type.ADA_TIGHT, Type.CHOSEN, Type.ADA_TIGHT, 2, left = true)
+        val f = font(Type.LABEL, false).deriveFont(Font.ITALIC)
+        val words = hobs[id - 1]; val m = g.getFontMetrics(f)
+        val lines = mutableListOf<String>()
+        for (w in words.split(' ')) { val t = if (lines.isEmpty()) w else lines.last() + " " + w; if (lines.isNotEmpty() && m.stringWidth(t) <= 440) lines[lines.lastIndex] = t else lines.add(w) }
+        if (lines.size > 2) cut.add("$name: \"$words\" needs ${lines.size} lines")
+        g.font = f; g.color = ink
+        lines.forEachIndexed { i, l -> g.drawString(l, 32f, 402f + 2 * Type.ADA_TIGHT + i * Type.HOB_LINE + m.ascent - 2) }
+        g.color = Color(Paint.hob.argb.toInt(), true); g.fillRect(21, 450, 6, 44)
+        button(Places.climbAgain, "Climb again", Type.MOVE)
+        val free = Places.free
+        box(left(free), top(free), free.w, free.h, raised, ink)
+        photo(0, left(free) + 6, top(free) + 6, 100, 60)
+        text("Free Climb", left(free) + 126, top(free), free.w - 132, free.h, Type.BUTTON, title = true, left = true)
+        button(Places.close, "Close")
+        check(used > 0)
+        save()
+    }
+
+    private fun drawn(p: Person) = if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches)
+
+    private fun spread(name: String, people: List<Person>) = Sheet(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).run {
+        title("ADA'S DIARY", Type.HEADING, 3)
+        button(Places.mountains, "The mountains", Type.QUIT)
+        for (p in people) {
+            val at = Places.people[p.id]; val x = left(at); val y = top(at)
+            box(x, y, at.w, at.h, raised, if (p.name == null) Color(0x8A96A3) else ink)
+            cuts(drawn(p), Portraits.W, Portraits.H, x + 16, y + 4, 120, 144)
+            if (p.name != null) text(p.name, x, y + 148, at.w, Type.line(Type.LABEL), Type.LABEL, title = true)
+        }
+        button(Places.close, "Close")
+        save()
+    }
+
+    private fun page(name: String, p: Person) = Sheet(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).run {
+        title("ADA'S DIARY", Type.HEADING, 3)
+        button(Places.climbers, "The climbers", Type.QUIT)
+        val x = if (p.name == null) (w - PageFace.PORTRAIT_W) / 2 else PageFace.PORTRAIT_X
+        g.color = raised; g.fillRect(x, PageFace.PORTRAIT_Y, PageFace.PORTRAIT_W, PageFace.PORTRAIT_H)
+        cuts(drawn(p), Portraits.W, Portraits.H, x + 2, PageFace.PORTRAIT_Y + 2, PageFace.PORTRAIT_W - 4, PageFace.PORTRAIT_H - 4)
+        g.color = ink; g.stroke = BasicStroke(2f); g.drawRect(x, PageFace.PORTRAIT_Y, PageFace.PORTRAIT_W, PageFace.PORTRAIT_H)
+        if (p.name != null) {
+            val wx = PageFace.WORDS_X; val ww = PageFace.WORDS_W
+            text(p.name, wx, PageFace.NAME_Y, ww, PageFace.NAME_H, Type.HEADING, title = true, left = true)
+            if (p.says.isNotEmpty()) text(p.says, wx, PageFace.SAYS_Y, ww, PageFace.SAYS_H, Type.NOTE, maxLines = 3, left = true)
+            if (p.deal.isNotEmpty()) { g.color = red; g.fillRect(wx, PageFace.RULE_Y, 120, 3)
+                text(p.deal, wx, PageFace.DEAL_Y, ww, PageFace.DEAL_H, Type.SIGN, maxLines = 3, left = true) }
+            if (p.where.isNotEmpty()) text(p.where, wx, PageFace.WHERE_Y, ww, PageFace.WHERE_H, Type.LABEL, left = true)
+        }
+        button(Places.close, "Close")
+        save()
+    }
+
+    private fun person(id: Int, met: Boolean, belt: Boolean = false, patches: Int = 0, deal: Deal = Deal.Fell, times: Int = 0) =
+        if (!met) Person(id, null, "", "", "", false, 0)
+        else Person(id, NAMES[id], ADA_SAYS[id], dealLine(deal, id, times), names[(id + times) % names.size], belt, patches)
+
+    @Test fun theSevenAndTheirPages_fit() {
+        spread("people-none", List(7) { person(it, false) })
+        spread("people-three", List(7) { person(it, it == 0 || it == 1 || it == 4) })
+        spread("people-all-marks", List(7) { person(it, true, belt = it % 2 == 0 || it == 1, patches = listOf(2, 1, 1, 2, 0, 1, 2)[it]) })
+        page("page-unmet", person(3, false))
+        page("page-new", Person(2, NAMES[2], ADA_SAYS[2], "", "", false, 0))
+        for (id in 0..6) page("page-$id", person(id, true, belt = true, patches = 1 + id % 2))
+        // Every line there is, on the page's own measures.
+        for (deal in Deal.entries) for (times in 0..3) page("page-line-${deal.name.lowercase()}-$times", person(0, true, deal = deal, times = times).copy(where = names[1]))
+        for (id in 1..8) journalHob(id)
+        for (id in 0..6) Sheet("tag-$id", PanelSize.TAG_W, PanelSize.TAG_H).run {
+            g.color = canvas; g.fillRect(0, 0, w, h)
+            box(0, 0, w, h, canvas, ink)
+            g.color = Color((if (id < 6) Paint.parkas[id] else Paint.hob).argb.toInt(), true); g.stroke = BasicStroke(6f); g.drawRoundRect(5, 5, w - 10, h - 10, 20, 20)
+            text(NAMES[id], 8, 0, w - 16, h, Type.SAY, title = true)
+            save()
+        }
         assertTrue(cut.joinToString("\n"), cut.isEmpty())
     }
 

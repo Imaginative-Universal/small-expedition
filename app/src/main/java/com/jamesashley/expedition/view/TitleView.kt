@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
  * climbers roped together on the way up its ridge, the seventh dark beside the flag they are after, the sun behind. The figures are read while the
  * mountain is baked: all of it is there from the first frame.
  */
-class TitleView(private val ctx: SceneContext, private val root: Entity) {
+class TitleView(private val ctx: SceneContext, private val root: Entity, private val worn: (Int) -> com.jamesashley.expedition.figure.Worn = { com.jamesashley.expedition.figure.Worn.NONE }) {
     private val meshes = Meshes()
     private lateinit var peak: Prop; private lateinit var cloud: Prop; private lateinit var sun: Prop; private lateinit var pole: Prop; private lateinit var rope: Prop
     private lateinit var cloth: Solids; private var shadow: Prop? = null; private var gloves: Gloves? = null
@@ -52,7 +52,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
         val rigs = read.await()
         if (!meshes.gone) {
             val d = OneMesh(root, FIGURES, at, half); val s = Tones.toward(Sky.Dawn); d.light.from(s.x, s.y, s.z); draw = d
-            party = rigs.map { Figure(it) }
+            party = rigs.map { r -> Figure(r).also { it.worn = worn(it.id) } }
             Log.i(Kit.TAG, "title view: the seven after ${(System.nanoTime() - t0) / 1000000} ms, at most ${FIGURES * 64 / 1024} KB a frame")
         }
     }

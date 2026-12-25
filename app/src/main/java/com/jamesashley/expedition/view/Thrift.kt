@@ -15,6 +15,8 @@ object Thrift {
     val on get() = step > 0
     const val MOST = 2
     private const val LOW = 68f; private const val LONG = 3; private const val GAP = 0.25f
+    /** Where a step is written down; a test on the PC, which has no Android log, puts its own here. */
+    internal var note: (String) -> Unit = { Log.i(Kit.TAG, it) }
     private var last = 0L; private var frames = 0; private var clock = 0f; private var slow = 0
 
     /** Once a frame while a climb runs. [now]: nanoseconds; [rate]: the display's own frames a second: a display that shows fewer than [LOW] anyway (the emulator's 60) proves nothing. */
@@ -31,7 +33,7 @@ object Thrift {
     /** By hand, for a flag file or a test. */
     fun set(to: Boolean, why: String = "asked for") { if (to != on) to(if (to) 1 else 0, why) }
     /** Straight to a [step]. */
-    fun to(to: Int, why: String = "asked for") { val n = to.coerceIn(0, MOST); if (n == step) return; step = n; slow = 0; frames = 0; clock = 0f; Log.i(Kit.TAG, "thrift: step $n of $MOST, ${SAID[n]}, $why") }
+    fun to(to: Int, why: String = "asked for") { val n = to.coerceIn(0, MOST); if (n == step) return; step = n; slow = 0; frames = 0; clock = 0f; note("thrift: step $n of $MOST, ${SAID[n]}, $why") }
     private val SAID = arrayOf("full drawing", "lighter drawing, two sheets of shadow at the foot", "no shadow at the foot")
 
     /** Of [n] small things that only please the eye. */

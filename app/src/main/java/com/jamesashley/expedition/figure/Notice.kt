@@ -17,6 +17,20 @@ internal class Notice {
     var met = -1f; private set
     /** Who answers a look now, -1 nobody. */
     var waver = -1; private set
+    /** For the names: on whom the look, and beside whom a fingertip, has rested for [RESTS] seconds, -1 nobody. Whoever is meant, busy or not: a name must be the right one. */
+    val looked: Int get() = if (eyeFor >= RESTS) eyeOn else -1
+    val fingered: Int get() = if (tipFor >= RESTS) tipOn else -1
+    private var eyeOn = -1; private var eyeFor = 0f; private var eyeSlip = 0f; private var tipOn = -1; private var tipFor = 0f
+
+    /** Whom look and fingertip mean, every frame, whatever goes on. [palm] as in [step]. A hand on its way to a rope passes them too soon to count. */
+    fun names(dt: Float, p: Player, all: List<Figure>, palm: Int, ex: Float, ey: Float, ez: Float) {
+        val e = seen(p, all, null, eyeOn, ex, ey, ez)
+        if (e != eyeOn) { eyeSlip += dt; if (eyeOn < 0 || eyeSlip > SLIPS) { eyeOn = e; eyeFor = 0f; eyeSlip = 0f } } else { eyeSlip = 0f; if (e >= 0) eyeFor += dt }
+        var best = -1; var least = SEES
+        for (h in 0..1) { if (h == palm || !p.tipOn[h] || p.shut[h]) continue
+            for (i in all.indices) { if (i >= N || !all[i].visible) continue; val q = far(all[i], p, h) * (if (i == tipOn) KEEPS else 1f); if (q < least) { least = q; best = i } } }
+        if (best != tipOn) { tipOn = best; tipFor = 0f } else if (best >= 0) tipFor += dt
+    }
     /** How often they touched, how often a look was answered. */
     var touches = 0; private set
     var answers = 0; private set
@@ -53,10 +67,7 @@ internal class Notice {
 
     private fun look(dt: Float, p: Player, free: BooleanArray, all: List<Figure>, ex: Float, ey: Float, ez: Float) {
         if (waver >= 0) { wave -= dt; if (wave <= 0f || !free[waver]) waver = -1 }
-        var best = -1; var least = WIDE
-        if (p.looks) for (i in all.indices) { if (i >= N || !free[i] || !all[i].visible) continue
-            val x = all[i].x - ex; val y = all[i].y + HEAD * all[i].big - ey; val z = all[i].z - ez; val l = len(x, y, z); val c = (x * p.look[0] + y * p.look[1] + z * p.look[2]) / l; if (c <= 0f) continue
-            val s = sqrt(max(0f, 1f - c * c)); if (s < least) { least = s; best = i } }
+        val best = seen(p, all, free, -1, ex, ey, ez)
         if (best != on) { slip += dt; if (on < 0 || slip > SLIPS) { on = best; held = 0f; done = false; slip = 0f } } else slip = 0f
         if (on < 0 || done) return
         held += dt; if (held < DWELL) return
@@ -64,6 +75,14 @@ internal class Notice {
         done = true; if (on == Figure.CORA || on == who || since < PAUSE || quiet[on] < OWN) return
         if (asked++ % 3 == 2) return
         waver = on; wave = WAVES; quiet[on] = 0f; since = 0f; answers++
+    }
+    /** Who is nearest to the look, of those who are [free] (null: of all); [was]: who it was, and stays while it is close. */
+    private fun seen(p: Player, all: List<Figure>, free: BooleanArray?, was: Int, ex: Float, ey: Float, ez: Float): Int {
+        var best = -1; var least = WIDE
+        if (p.looks) for (i in all.indices) { if (i >= N || free != null && !free[i] || !all[i].visible) continue
+            val x = all[i].x - ex; val y = all[i].y + HEAD * all[i].big - ey; val z = all[i].z - ez; val l = len(x, y, z); val c = (x * p.look[0] + y * p.look[1] + z * p.look[2]) / l; if (c <= 0f) continue
+            val s = sqrt(max(0f, 1f - c * c)) * (if (i == was) KEEPS else 1f); if (s < least) { least = s; best = i } }
+        return best
     }
 
     companion object {
@@ -74,6 +93,6 @@ internal class Notice {
         /** Seconds: the hand stays at the finger, they laugh, and the same one does it again. */
         const val HANDS = 0.7f; const val LAUGHS = 1.5f; const val AGAIN = 8f
         /** A look: so long, within this sine; a glance aside that does not count; the answer; how long before the next, by anyone and by the same one. */
-        const val DWELL = 2f; private const val WIDE = 0.032f; private const val SLIPS = 0.25f; const val WAVES = 1.6f; const val PAUSE = 10f; const val OWN = 30f
+        const val DWELL = 2f; const val RESTS = 1f; private const val WIDE = 0.032f; private const val SLIPS = 0.25f; const val WAVES = 1.6f; const val PAUSE = 10f; const val OWN = 30f
     }
 }

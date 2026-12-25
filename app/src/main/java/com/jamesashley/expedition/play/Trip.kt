@@ -109,7 +109,9 @@ class Trip(context: Context) {
     /** On to the next expedition, or the next mountain of a Free Climb. */
     fun onward() { if (id == 0) { stage++; up = false; note() } else if (id == LAST) choose(0) else choose(id + 1) }
 
-    fun entries(): List<JournalEntry> = Levels.all.map { JournalEntry(it.id, it.name, done(it.id), diary = it.diary) }
+    fun entries(): List<JournalEntry> = Levels.all.map { JournalEntry(it.id, it.name, done(it.id), diary = it.diary, hob = if (done(LAST)) com.jamesashley.expedition.levels.HOB_SAYS[it.id - 1] else "") }
+    /** What expedition [e] is called; 0: Free Climb. */
+    fun titleOf(e: Int): String = Levels.all.firstOrNull { it.id == e }?.name ?: com.jamesashley.expedition.ui.FREE
 
     // ---- The rock, heavy to make: begun as soon as it is known which one is next, and kept for a Restart.
 

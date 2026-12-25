@@ -6,6 +6,7 @@ import com.jamesashley.expedition.figure.Figure
 import com.jamesashley.expedition.figure.Finale
 import com.jamesashley.expedition.figure.Rig
 import com.jamesashley.expedition.figure.Sxm
+import com.jamesashley.expedition.figure.Worn
 import com.jamesashley.expedition.kit.scene.Pen
 import com.jamesashley.expedition.kit.scene.TAU
 import com.jamesashley.expedition.sim.ClimberState
@@ -27,7 +28,7 @@ internal object Darkroom {
     const val W = 560; const val H = 336
     private const val FINE = 2
     /** The eye: its height and distance, and how much of the summit the picture is wide, metres. */
-    private const val EYE_Y = 0.052f; private const val EYE_Z = 0.32f; private const val WIDE = 0.150f; private const val LOW = -0.010f
+    private const val EYE_Y = 0.052f; private const val EYE_Z = 0.32f; private const val WIDE = 0.150f; /** For 4, 5 and 6, whose towers and finds are the highest. */ private const val WIDER = 0.170f; private const val LOW = -0.010f
     /** How far each has got with their own cheer when the shutter opens, seconds: a moment in which faces show. */
     private val MOMENT = floatArrayOf(1.30f, 1.10f, 1.45f, 1.24f, 1.55f, 1.62f, 1.20f)
     /** When the shutter opens in each expedition's summit scene (figure/Finale), seconds on its clock: the moment that tells the diary's line. */
@@ -37,10 +38,10 @@ internal object Darkroom {
     /**
      * The picture as [W] x [H] ARGB pixels, row by row. [rigs] by climber id; [there]: who is in it; [flag]: the pennant's
      * model, for its pole; [find]: what was found, or null. [level] 1..8: they stand as in that summit's scene, at [at]
-     * seconds of it; 0 (Free Climb): they cheer.
+     * seconds of it; 0 (Free Climb): they cheer. [worn]: what each wears for good, by climber id.
      */
-    fun develop(rigs: List<Rig>, there: BooleanArray, sky: Sky, flag: Sxm, find: Sxm?, level: Int = 0, at: Float = SHUTTER[if (level in 0..8) level else 0]): IntArray {
-        val film = Film(W * FINE, H * FINE)
+    fun develop(rigs: List<Rig>, there: BooleanArray, sky: Sky, flag: Sxm, find: Sxm?, level: Int = 0, at: Float = SHUTTER[if (level in 0..8) level else 0], worn: List<Worn> = emptyList()): IntArray {
+        val film = Film(W * FINE, H * FINE, if (level in 4..6) WIDER else WIDE)
         val night = sky == Sky.Night; val far = Tint().set(sky, level).rgb; val near = if (night) Tint().lamp().rgb else far
         backdrop(film, sky, far)
 
@@ -60,7 +61,7 @@ internal object Darkroom {
         val sun = Tones.toward(sky); val batch = Batch(6000); batch.begin(); batch.eye(0f, EYE_Y, EYE_Z); batch.light.from(sun.x, sun.y, max(sun.z, 0.45f))
         val tint = if (night) Tint.GLOW else Tint.props(sky)
         fun pose(id: Int, x: Float, z: Float) {
-            val f = Figure(rigs[id]); f.state = ClimberState.Cheer; f.cheer = 1f; f.place(x, 0.0005f, z); f.faceX = -x * 0.8f; f.faceZ = EYE_Z
+            val f = Figure(rigs[id]); f.worn = worn.getOrElse(id) { Worn.NONE }; f.state = ClimberState.Cheer; f.cheer = 1f; f.place(x, 0.0005f, z); f.faceX = -x * 0.8f; f.faceZ = EYE_Z
             f.tintR = tint[0]; f.tintG = tint[1]; f.tintB = tint[2]
             repeat((MOMENT[id] / STEP).toInt()) { f.clock += STEP; f.step(STEP, 0f, EYE_Y, EYE_Z) }
             f.write(batch); shadow(x, z, 0.0095f)
@@ -77,10 +78,10 @@ internal object Darkroom {
         else {
             val up = BooleanArray(Finale.N) { it < rigs.size && it < there.size && there[it] }
             val scene = Finale(level, up, 0f, 0.0005f, 0f, 0f, atX, atZ, 0f, EYE_Z)
-            val all = List(rigs.size) { id -> Figure(rigs[id]).also { it.state = if (id < Finale.N && up[id]) ClimberState.Wait else ClimberState.Tent; it.tintR = tint[0]; it.tintG = tint[1]; it.tintB = tint[2] } }
+            val all = List(rigs.size) { id -> Figure(rigs[id]).also { it.worn = worn.getOrElse(id) { Worn.NONE }; it.state = if (id < Finale.N && up[id]) ClimberState.Wait else ClimberState.Tent; it.tintR = tint[0]; it.tintG = tint[1]; it.tintB = tint[2] } }
             fun move() {
                 for (f in all) { val n = f.id; if (n >= Finale.N || !up[n]) continue
-                    f.place(atX[n] + scene.offX[n], 0.0005f, atZ[n] + scene.offZ[n]); f.walked = scene.walked[n]; f.faceX = scene.faceX[n]; f.faceZ = scene.faceZ[n]; f.glad = !scene.sad
+                    f.place(atX[n] + scene.offX[n], 0.0005f + scene.y[n], atZ[n] + scene.offZ[n]); f.walked = scene.walked[n]; f.faceX = scene.faceX[n]; f.faceZ = scene.faceZ[n]; f.glad = !scene.sad
                     f.deed = if (scene.t > 0f) scene.deed[n] else null; f.deedT = scene.t; f.deedN = scene.role[n]; f.mateX = scene.aimX[n]; f.mateZ = scene.aimZ[n]
                     val d = f.deed; f.watch = if (n != scene.lead && scene.held.on && (d == Deed.Marvel || d == Deed.Clap || d == Deed.Bow && level == 4)) scene.sight else null
                     f.step(STEP, 0f, EYE_Y, EYE_Z) }
@@ -132,9 +133,9 @@ internal object Darkroom {
     private val PEAKS = listOf(Triple(0.18f, 0.48f, 0.30f), Triple(0.52f, 0.42f, 0.30f), Triple(0.86f, 0.50f, 0.28f), Triple(0.05f, 0.40f, 0.26f), Triple(0.96f, 0.36f, 0.26f))
 
     /** A picture with depth. Colours are linear until [print]. */
-    private class Film(val w: Int, val h: Int) {
+    private class Film(val w: Int, val h: Int, wide: Float) {
         private val rgb = IntArray(w * h); private val deep = FloatArray(w * h) { 1e9f }
-        private val f = w * EYE_Z / WIDE; private val mid = h - (EYE_Y - LOW) / EYE_Z * f
+        private val f = w * EYE_Z / wide; private val mid = h - (EYE_Y - LOW) / EYE_Z * f
         private val sx = FloatArray(4); private val sy = FloatArray(4); private val sz = FloatArray(4); private val one = FloatArray(12)
 
         private fun pack(r: Float, g: Float, b: Float): Int = (255 shl 24) or (byte(r) shl 16) or (byte(g) shl 8) or byte(b)

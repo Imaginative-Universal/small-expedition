@@ -81,6 +81,8 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
     val scarfEnd = FloatArray(3)
     val hasTip: Boolean; val hasLamp: Boolean
     val toys = paints.toys
+    /** What it wears for good once [Worn] says so. */
+    val marks: Marks
     /** The part of the model with this very name, or null: Dot has no pack. */
     fun part(name: String): Flesh? = flesh.firstOrNull { it.name == name }
 
@@ -158,6 +160,7 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
         var d = 0f; for (v in s3.pos.indices step 3) d = maxOf(d, sq(s3.pos, v)); var n = 0
         for (v in s3.pos.indices step 3) if (sq(s3.pos, v) > d * 0.7f) { for (q in 0..2) scarfEnd[q] += s3.pos[v + q]; n++ }
         for (q in 0..2) scarfEnd[q] /= n.toFloat()
+        marks = Marks(flesh, headMid - neck, size, toys)
     }
 
     private fun sq(a: FloatArray, o: Int) = a[o] * a[o] + a[o + 1] * a[o + 1] + a[o + 2] * a[o + 2]

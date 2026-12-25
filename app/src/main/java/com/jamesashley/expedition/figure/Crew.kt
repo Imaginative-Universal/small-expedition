@@ -26,6 +26,8 @@ class Perch(var at: P3 = P3.ZERO, var normal: P3 = P3.UP, var ahead: P3 = P3(0f,
  */
 class Crew(rigs: List<Rig>) {
     val figures: List<Figure> = rigs.take(N).map { Figure(it) }
+    /** What each wears for good, by climber id; read when it is set. */
+    var worn: (Int) -> Worn = { Worn.NONE }; set(v) { field = v; for (f in figures) f.worn = v(f.id) }
     /** How much of the ground they stand on round the waiting tent is there, 0..1: [RAFT_U] by [RAFT_V] metres about the tent, its top at the tent's underside. */
     var raft = 0f; private set
     /** How far Bram has his end of the tent up, 0..1: turn it by [TILT] times that about its other end. */

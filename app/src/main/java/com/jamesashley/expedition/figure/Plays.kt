@@ -77,6 +77,13 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             Deed.Hooray -> { val h = abs(sin(t * 7f)); p[Pose.HOP] = 7f * h; p[Pose.LONG] = 0.3f; hip(-0.5f + 0.5f * h); trunk(-0.08f); feet(3f + h); p.hands(11.6f, 18f + 8f * h, 1.5f); head(0.25f) }
             // Everything trembles but the grin.
             Deed.Base -> { val w = ramp(t, 0.5f, 1f); val s = sin(t * 33f + n * 2f) * w; hip(-1.6f + 0.25f * s, 0f, 0.4f * sin(t * 5.2f)); trunk(-0.03f, 0.03f * s); feet(4.2f, 0f, 0.35f); p[Pose.LONG] = 0.3f; p.hand(false, 9.2f, 24.6f + 0.3f * s, 0.8f); p.hand(true, -9.2f, 24.6f - 0.3f * s, 0.8f); head(-0.06f) }
+            // As [Deed.Base], but for one mitten, from the moment it falls.
+            Deed.Half -> { val q = if (n > 0) 1f else -1f; val r = n <= 0; val bears = ramp(t, 0.5f, 1f) * (1f - ramp(t, 3.9f, 4.1f)); val s = sin(t * 33f) * bears; val free = ramp(t, FALLS - 0.25f, FALLS + 0.05f); val bite = span(t, 3.35f, 3.80f, 0.14f); val up = ramp(t, 4.0f, 4.25f); val got = hump(t - FALLS - DROPS, 0f, 0.16f)
+                hip(-1.6f * (1f - up) + 0.25f * s - 0.9f * got, 0f, 0.4f * sin(t * 5.2f)); trunk(-0.03f, 0.03f * s); feet(4.2f, 0f, 0.35f); p[Pose.LONG] = 0.3f + 0.3f * up; p.hands(9.2f, 24.6f, 0.8f); p.hand(!r, -q * 9f, 12f, 4f, up)
+                p.hand(r, q * 10.5f, 15.5f - 1.6f * got, 8.5f, free); p.hand(r, q * 2.4f, 13.2f, 10.8f, bite); p.hand(r, q * 10.5f, 26.5f + 1.2f * sin(t * 9f), 3.5f, up)
+                val sees = span(t, FALLS, 3.3f, 0.12f); head(0.22f * span(t, FALLS - 0.1f, FALLS + DROPS, 0.12f) - 0.05f * bite, q * 0.40f * sees, q * 0.08f * sees)
+                val u = (t - FALLS) / DROPS; val k = 1.1f - 0.2f * ramp(t, 3.5f, 3.6f)
+                if (u in 0f..1f) box.put(toys.pancake, Toybox.NONE, q * (11.7f - 1.2f * u), 50f - 30f * u * u, 6f + 4f * u, 0f, 0f, q * 6.2832f * u, k * soft(u / 0.15f)) else if (u > 1f) box.put(toys.pancake, if (r) Toybox.RIGHT else Toybox.LEFT, 0f, 3.6f, 1.8f, 0f, 0f, q * 0.25f * sin(t * 6f) * up, k) }
             Deed.Mid -> { val s = sin(t * 29f + n * 2f); val w = sin(t * 5.2f); hip(-1.0f + 0.2f * s, 0f, 0.5f * w); trunk(-0.03f, 0.06f * w); feet(4.4f, 0f, 0.3f); p[Pose.LONG] = 0.3f; p.hand(false, 7.6f, 24.8f + 0.3f * s, 0.8f); p.hand(true, -7.6f, 24.8f - 0.3f * s, 0.8f); head(0f, 0f, 0.08f * w) }
             // On one leg, of course.
             Deed.Top -> { val w = sin(t * 5.2f); val k = ramp(t, 0.6f, 0.9f); hip(0f, 0f, 0.8f * w); trunk(0.05f, -0.12f * w); p.foot(false, 1.4f, 0f, 0f, 0f, 0.2f); p.foot(true, -3.2f - 1.5f * k, 6.0f * k, -4.4f * k, 0.6f * k, 0.2f); p[Pose.LONG] = 0.3f; p.hand(false, 13.4f, 17f + 4f * w, 0f); p.hand(true, -13.4f, 17f - 4f * w, 0f); head(0.18f, 0f, 0.12f * w) }
@@ -264,6 +271,7 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         Deed.Stamp, Deed.Shade -> Face.Open
         Deed.Mine -> if (t < 2.75f) Face.Effort else if (t < 3.2f) Face.Fright else Face.Joy
         Deed.Base, Deed.Mid -> Face.Effort
+        Deed.Half -> if (t < FALLS) Face.Effort else if (t < FALLS + DROPS + 0.1f) Face.Open else if (t in 3.45f..3.95f) Face.Blink else Face.Joy
         Deed.Leap, Deed.Between, Deed.Cold -> Face.Worry
         Deed.Boo -> Face.Fright
         Deed.Sprawl -> Face.Fright
@@ -283,6 +291,8 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
     }
 
     companion object {
+        /** [Deed.Half]: when the pancake leaves the mitten, and how long it falls, s. */
+        const val FALLS = 2.40f; const val DROPS = 0.5f
         /** [Deed.Show] with one of Hob's things between the mittens, by number, and how far over them its middle is, mm. */
         const val COIL = 5; const val SKI = 6; const val KETTLE = 7; const val HELD_COIL = 16f; const val HELD_SKI = 11f; const val HELD_KETTLE = 7.5f; const val HELD_MUG = 9.5f
         /** An open mitten lies nearly level, tipped to somebody who looks down on it, radians. */

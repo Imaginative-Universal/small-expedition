@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
+import com.jamesashley.expedition.play.Deal
 import com.jamesashley.expedition.view.Paint
 
 /*
@@ -32,9 +33,9 @@ object Gallery {
     /** As levels/Pages.kt has them: the longest lines the cards must hold. */
     private val diaries = listOf(
         "Hob left before breakfast. He dropped a mitten. We follow.", "His campfire is cold. He never even finished his tea.",
-        "His other mitten. His hands will be freezing. We should hurry.", "His rope, cut. Something is wrong. Nobody said it out loud.",
+        "His other mitten, with half a pancake in it. We hurried.", "His rope, cut. Something is wrong. Nobody said it out loud.",
         "His lantern, still lit. He is out there in the dark.", "Half of Hob's ski. We did not say much.",
-        "Warm fire. Fitz hurt his foot and rode in the basket.", "Found Hob. Very sorry about the ski. Seven cups of tea.")
+        "Warm fire. He forgot the kettle again. We are bringing it.", "Found Hob. Very sorry about the ski. Seven cups of tea.")
 
     private fun entries(done: Int) = List(8) { JournalEntry(it + 1, names[it], it < done, diary = diaries[it]) }
 
@@ -52,6 +53,16 @@ object Gallery {
             }
         }
         JournalPanel(entries(done), best, {}, {}, photos, if (best > 0) 61 else 0)
+    }
+
+    /** The diary after Hob is home, with the seven behind "The climbers": [met] of them known, the first with both marks. */
+    private fun journalWithPeople(name: String, met: Int) = GalleryCard(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) {
+        val people = List(7) {
+            if (it >= met) Person(it, null, "", "", "", false, 0)
+            else Person(it, NAMES[it], ADA_SAYS[it], dealLine(Deal.Fell, it, 1), this@Gallery.names[it], it == 0, if (it == 0) 2 else 0)
+        }
+        val entries = entries(8).map { it.copy(hob = "Half for me, half for Evan. He likes a second rope.") }
+        JournalPanel(entries, 0, {}, {}, people = people)
     }
 
     private fun result(name: String, card: ResultCard) =
@@ -86,6 +97,7 @@ object Gallery {
         GalleryCard("say-palm", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.PALM) },
         journal("journal-new", 0, 0), journal("journal-three", 3, 0), journal("journal-all", 8, 4),
         journalWithPhotos("journal-photos-three", 3, 0), journalWithPhotos("journal-photos-all", 8, 12),
+        journalWithPeople("journal-hob", 3),
     ) + (1..7).map { result("result-$it", won(it)) } + listOf(
         result("result-some", won(4, there = 4)),
         result("result-last", won(8, there = 7, of = 7)),

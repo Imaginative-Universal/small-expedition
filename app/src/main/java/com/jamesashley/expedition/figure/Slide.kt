@@ -33,7 +33,7 @@ class Slide(rigs: List<Rig>) {
     /** They set out from where [from], the mountain's own six, stand now, and as large; who is missing there starts from the place of the first. */
     fun begin(from: List<Figure>, soft: Boolean = false) {
         val a = from.firstOrNull { it.visible } ?: from.first(); t = 0f; landed = 0; rider = -1; home = false; small = 0f; this.soft = soft
-        for (i in 0 until Crew.N) { val f = from.firstOrNull { it.id == i && it.visible } ?: a; sx[i] = f.x; sy[i] = f.y; sz[i] = f.z; big[i] = f.big; wakes[i].clear(); figures[i].wake = wakes[i] }
+        for (i in 0 until Crew.N) { val f = from.firstOrNull { it.id == i && it.visible } ?: a; sx[i] = f.x; sy[i] = f.y; sz[i] = f.z; big[i] = f.big; wakes[i].clear(); figures[i].wake = wakes[i]; figures[i].worn = (from.firstOrNull { it.id == i } ?: figures[i]).worn }
     }
 
     /** The point of [rope] at [k], 0..1 of its [n] points, into [at], and the way it runs there into [dir]. */

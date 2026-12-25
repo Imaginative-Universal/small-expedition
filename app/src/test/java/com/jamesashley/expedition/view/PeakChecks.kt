@@ -223,12 +223,14 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
 
     /** Under 68 frames a second for three seconds: the first step; three more: the second, and no third; a good second in between counts anew. */
     @org.junit.Test fun thriftTakesTwoSteps() {
+        val said = ArrayList<String>(); val log = Thrift.note; Thrift.note = { said += it }
         Thrift.set(false); var now = 1_000_000_000L; fun run(seconds: Float, fps: Int) { repeat((seconds * fps).toInt()) { now += 1_000_000_000L / fps; Thrift.tick(now, 72f) } }
         try {
             run(5f, 72); org.junit.Assert.assertEquals(0, Thrift.step); run(1.5f, 60); run(3f, 72); run(1.5f, 60); org.junit.Assert.assertEquals("a good second between", 0, Thrift.step)
             run(5f, 72); run(3.3f, 60); org.junit.Assert.assertEquals(1, Thrift.step); org.junit.Assert.assertTrue(Thrift.on)
             run(5f, 72); org.junit.Assert.assertEquals("it stays", 1, Thrift.step); run(3.3f, 60); org.junit.Assert.assertEquals(2, Thrift.step); run(9f, 40); org.junit.Assert.assertEquals(2, Thrift.step)
-        } finally { Thrift.set(false) }
+            org.junit.Assert.assertEquals("one line a step", 2, said.size)
+        } finally { Thrift.set(false); Thrift.note = log }
     }
 
     /** Two sheets are as dark as ten where they all lie on one another. */

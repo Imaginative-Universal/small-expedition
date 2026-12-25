@@ -54,7 +54,7 @@ class TheGame : Game() {
     override val panels = listOf(
         Panel(TITLE, PanelSize.TITLE_W, PanelSize.TITLE_H) { TitlePanel({ go(PLACE) }, if (trip.begun) ({ openJournal() }) else null) },
         Panel(JOURNAL, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) {
-            JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() }, freeMetres = trip.bestMetres)
+            JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() }, freeMetres = trip.bestMetres, people = people.value)
         },
         Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
             ResultPanel(result.value, next = { leave { onward() } }, again = { leave { ctx.show(RESULT, null); passage.end(); change() } }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) }, developed = photo.value != null, stamped = { sounds.stamped() })
@@ -63,6 +63,7 @@ class TheGame : Game() {
         // Two sizes of one card: a line alone, and a line with Start under it.
         Panel(SAY, PanelSize.SAY_W, PanelSize.SAY_H) { said.value?.let { if (it.start == null) SayCard(it.line) } },
         Panel(SAY_START, PanelSize.SAY_W, PanelSize.SAY_START_H) { said.value?.let { s -> s.start?.let { SayCard(s.line, it, s.button) } } },
+        Panel(TAG, PanelSize.TAG_W, PanelSize.TAG_H) { val n = tagged.intValue; com.jamesashley.expedition.ui.NAMES.getOrNull(n)?.let { com.jamesashley.expedition.ui.NameTag(it, n) } },
         Panel(CARDS, Gallery.W, Gallery.H) { if (card.intValue >= 0) GalleryPanel(card.intValue) },
     )
     override val chapters: List<() -> Chapter> = listOf({ if (ctx.flag("cards")) Cards(this) else if (ctx.flag("bench")) com.jamesashley.expedition.figure.sdk.Bench() else Title(this) }, { Place(this) }, { Climb(this) })
@@ -207,7 +208,17 @@ class TheGame : Game() {
     internal val clear by lazy { com.jamesashley.expedition.play.Clear(ctx) }
     /** What the player can do already: the hand of light and the hint cards leave it alone. Whoever plays by itself has nothing kept. */
     internal val learned by lazy { val auto = ctx.autoplay; val kept = ctx.context.getSharedPreferences("trip", android.content.Context.MODE_PRIVATE)
-        com.jamesashley.expedition.play.Learned({ if (auto) 0 else kept.getInt(it, 0) }, { k, n -> if (!auto) kept.edit().putInt(k, n).apply() }, { !auto && trip.done(it) }) }
+        com.jamesashley.expedition.play.Learned({ if (auto) (if (ctx.flag("worn")) 9 else 0) else kept.getInt(it, 0) }, { k, n -> if (!auto) kept.edit().putInt(k, n).apply() }, { !auto && trip.done(it) }) }
+
+    /** What the player's climbs have done to the seven: what they wear, and what the diary says of them (design/story.md). Whoever plays by itself has nothing kept. */
+    internal val lives by lazy { val auto = ctx.autoplay; val kept = ctx.context.getSharedPreferences("trip", android.content.Context.MODE_PRIVATE); val own = HashMap<String, String>()
+        // Flag file `worn`, only for one that plays by itself: everybody has a past, for pictures of the marks.
+        if (auto && ctx.flag("worn")) for (i in 0 until com.jamesashley.expedition.play.Lives.N) own["life.$i"] = com.jamesashley.expedition.play.Lives.Life(caught = 2 * (i % 2), falls = i % 3).text()
+        com.jamesashley.expedition.play.Lives({ (if (auto) own[it] else kept.getString(it, "")) ?: "" }, { k, v -> if (auto) own[k] = v else kept.edit().putString(k, v).apply() }) }
+
+    /** Whose name stands beside them, -1 nobody's. */
+    private val tagged = mutableIntStateOf(-1)
+    internal val tag by lazy { com.jamesashley.expedition.play.Tag(ctx, lives, TAG) { tagged.intValue = it } }
 
     /** Beside the mountain: over no ledge, no rope of the way up, and with no rock before it. */
     fun showHint(h: Hint) {
@@ -265,7 +276,8 @@ class TheGame : Game() {
         if (strayed >= STRAYED) { strayed = 0f; val spot = sideOf(to); saidAt = spot; ctx.show(if (s.start == null) SAY else SAY_START, spot, 1.2f); keepClear(spot, null); Log.i(Kit.TAG, "say: the line comes along, it was %.0f deg off".format(off)) }
     }
 
-    private fun openJournal() { pages.value = trip.entries(); ctx.show(TITLE, null); ctx.show(JOURNAL, Boards.title(ctx)) }
+    private val people = mutableStateOf<List<com.jamesashley.expedition.ui.Person>>(emptyList())
+    private fun openJournal() { pages.value = trip.entries(); people.value = com.jamesashley.expedition.play.people(lives) { trip.titleOf(it) }; ctx.show(TITLE, null); ctx.show(JOURNAL, Boards.title(ctx)) }
     private fun closeJournal() { ctx.show(JOURNAL, null); ctx.show(TITLE, Boards.title(ctx)) }
 
     private val born = Kit.generation
@@ -278,7 +290,7 @@ class TheGame : Game() {
         mountains.clear(); surfaces.stop(); sounds.release() }
 
     companion object {
-        const val TITLE = "title"; const val RESULT = "result"; const val CARDS = "cards"; const val JOURNAL = "journal"; const val HINT = "hint"; const val SAY = "say"; const val SAY_START = "say-start"; private const val HINT_SCALE = 1.25f; private const val STRAYS = 30.0; private const val STRAYED = 0.4f; const val PLACE = 1; const val CLIMB = 2
+        const val TITLE = "title"; const val RESULT = "result"; const val CARDS = "cards"; const val JOURNAL = "journal"; const val HINT = "hint"; const val TAG = "tag"; const val SAY = "say"; const val SAY_START = "say-start"; private const val HINT_SCALE = 1.25f; private const val STRAYS = 30.0; private const val STRAYED = 0.4f; const val PLACE = 1; const val CLIMB = 2
         /** The title has been passed in this process. */
         var begun = false
     }
@@ -290,7 +302,7 @@ class Title(private val the: TheGame) : Chapter() {
     private lateinit var view: TitleView
     override suspend fun build() {
         // Under the game's root: the party stands on until the camp is there, so that nobody looks at nothing after Begin.
-        view = TitleView(ctx, com.pico.spatial.core.ecs.Entity().also { ctx.root.addChild(it) }).also { it.outlives = true; it.build() }
+        view = TitleView(ctx, com.pico.spatial.core.ecs.Entity().also { ctx.root.addChild(it) }, the.lives::worn).also { it.outlives = true; it.build() }
         ctx.show(TheGame.TITLE, ctx.ahead(0.75f, ctx.eyeHeight - 0.12f))
         Log.i(Kit.TAG, "title: ready")
     }

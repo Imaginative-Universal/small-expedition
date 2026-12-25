@@ -164,11 +164,29 @@ fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?) {
 @Composable
 fun JournalPanel(
     entries: List<JournalEntry>, freeBest: Int, choose: (Int) -> Unit, close: () -> Unit,
-    photos: Map<Int, ImageBitmap> = emptyMap(), freeMetres: Int = 0,
+    photos: Map<Int, ImageBitmap> = emptyMap(), freeMetres: Int = 0, people: List<Person> = emptyList(),
 ) {
     val w = PanelSize.JOURNAL_W; val h = PanelSize.JOURNAL_H
     Card {
         Title("ADA'S DIARY")
+        var seven by remember { mutableStateOf(false) }
+        var shown by remember { mutableStateOf<Int?>(null) }
+        if (seven && people.isNotEmpty()) {
+            val one = people.firstOrNull { it.id == shown }
+            if (one == null) {
+                for (p in people) {
+                    val place = Places.people.getOrNull(p.id) ?: continue
+                    key(p.id) { Portrait(place, p) { shown = p.id } }
+                }
+                Push(Places.mountains, w, h, "The mountains", size = Type.QUIT) { seven = false }
+            } else {
+                PersonPage(one)
+                Push(Places.climbers, w, h, "The climbers", size = Type.QUIT) { shown = null }
+            }
+            Push(Places.close, w, h, "Close", onClick = close)
+            return@Card
+        }
+        if (people.isNotEmpty()) Push(Places.climbers, w, h, "The climbers", size = Type.QUIT) { shown = null; seven = true }
         var picked by remember { mutableStateOf<Int?>(null) }
         val chosen = entries.firstOrNull { it.done && it.id == picked } ?: entries.lastOrNull { it.done }
         val next = nextToClimb(entries)
@@ -183,9 +201,17 @@ fun JournalPanel(
         if (chosen == null) {
             Band(416, 72) { Text("Nothing in the diary yet.", fontSize = Type.LABEL.sp, lineHeight = line(Type.LABEL), color = Ink.Text, maxLines = 1) }
         } else {
-            Column(Modifier.offset(32.dp, 408.dp).size(440.dp, 90.dp), verticalArrangement = Arrangement.Center) {
+            if (chosen.hob.isEmpty()) Column(Modifier.offset(32.dp, 408.dp).size(440.dp, 90.dp), verticalArrangement = Arrangement.Center) {
                 Text(chosen.name, fontSize = Type.CHOSEN.sp, lineHeight = line(Type.CHOSEN), fontFamily = Display, fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
                 Text(chosen.diary, fontSize = Type.CHOSEN.sp, lineHeight = line(Type.CHOSEN), color = Ink.Text, maxLines = 2)
+            } else {
+                // Ada's two lines and Hob's two need the whole height: the name is on the chosen stamp, in its heavy frame.
+                Column(Modifier.offset(32.dp, 402.dp).size(440.dp, 96.dp)) {
+                    Text(chosen.diary, fontSize = Type.CHOSEN.sp, lineHeight = Type.ADA_TIGHT.sp, color = Ink.Text, maxLines = 2)
+                    Text(chosen.hob, fontSize = Type.LABEL.sp, lineHeight = Type.HOB_LINE.sp, fontStyle = FontStyle.Italic, color = Ink.Text, maxLines = 2)
+                }
+                // His colour beside his hand: turquoise letters would not read on the paper.
+                Box(Modifier.offset(21.dp, 450.dp).size(6.dp, 44.dp).background(Color(Paint.hob.argb)))
             }
             Push(Places.climbAgain, w, h, "Climb again", size = Type.MOVE) { choose(chosen.id) }
         }
@@ -206,6 +232,47 @@ fun JournalPanel(
         }
         Push(Places.close, w, h, "Close", onClick = close)
     }
+}
+
+/** One of the seven on the spread: the portrait, and the name once it is known. */
+@Composable
+private fun Portrait(place: Place, p: Person, press: () -> Unit) {
+    Box(Modifier.at(place, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).background(Ink.Raised, CORNER).border(2.dp, if (p.name == null) Ink.Line else Ink.Text, CORNER)) {
+        Column(Modifier.fillMaxSize().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Drawn(p, Modifier.size(120.dp, 144.dp))
+            if (p.name != null) Text(p.name, fontSize = Type.LABEL.sp, lineHeight = line(Type.LABEL), fontWeight = FontWeight.Bold, fontFamily = Display, color = Ink.Text, maxLines = 1)
+        }
+        Cover(place.name, press)
+    }
+}
+
+@Composable
+private fun Drawn(p: Person, modifier: Modifier) {
+    val cuts = remember(p.id, p.name == null, p.belt, p.patches) { if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches) }
+    Cuts(cuts, Portraits.W, Portraits.H, modifier)
+}
+
+/** One climber's page: the large portrait, and beside it the name, Ada's line, what happened and where. Not met: the outline alone. */
+@Composable
+private fun PersonPage(p: Person) {
+    val x = if (p.name == null) (PanelSize.JOURNAL_W - PageFace.PORTRAIT_W) / 2 else PageFace.PORTRAIT_X
+    Box(Modifier.offset(x.dp, PageFace.PORTRAIT_Y.dp).size(PageFace.PORTRAIT_W.dp, PageFace.PORTRAIT_H.dp).background(Ink.Raised).border(2.dp, Ink.Text)) {
+        Drawn(p, Modifier.fillMaxSize().padding(2.dp))
+    }
+    if (p.name == null) return
+    @Composable
+    fun words(text: String, y: Int, h: Int, size: Int, lines: Int, style: FontStyle = FontStyle.Normal) {
+        if (text.isNotEmpty()) Box(Modifier.offset(PageFace.WORDS_X.dp, y.dp).size(PageFace.WORDS_W.dp, h.dp), contentAlignment = Alignment.CenterStart) {
+            Text(text, fontSize = size.sp, lineHeight = line(size), fontStyle = style, color = Ink.Text, maxLines = lines)
+        }
+    }
+    Box(Modifier.offset(PageFace.WORDS_X.dp, PageFace.NAME_Y.dp).size(PageFace.WORDS_W.dp, PageFace.NAME_H.dp), contentAlignment = Alignment.CenterStart) {
+        Text(p.name, fontSize = Type.HEADING.sp, lineHeight = line(Type.HEADING), fontWeight = FontWeight.Bold, fontFamily = Display, color = Ink.Text, maxLines = 1)
+    }
+    words(p.says, PageFace.SAYS_Y, PageFace.SAYS_H, Type.NOTE, 3)
+    if (p.deal.isNotEmpty()) Box(Modifier.offset(PageFace.WORDS_X.dp, PageFace.RULE_Y.dp).size(120.dp, 3.dp).background(Ink.CyanDim))
+    words(p.deal, PageFace.DEAL_Y, PageFace.DEAL_H, Type.SIGN, 3)
+    words(p.where, PageFace.WHERE_Y, PageFace.WHERE_H, Type.LABEL, 1, FontStyle.Italic)
 }
 
 /** A clear button over a drawn thing: the system's look and press washes show through it. */

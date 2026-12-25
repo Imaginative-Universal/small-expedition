@@ -7,6 +7,7 @@ import com.jamesashley.expedition.figure.Figure
 import com.jamesashley.expedition.figure.Flesh
 import com.jamesashley.expedition.figure.Light
 import com.jamesashley.expedition.figure.Rig
+import com.jamesashley.expedition.kit.scene.Uploads
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.scene.PARKED
 import com.jamesashley.expedition.kit.scene.flat
@@ -96,7 +97,7 @@ class OneMesh(private val root: Entity, cap: Int, centre: Vector3, half: Vector3
 
     // The renderer goes round several copies of the mesh: what was drawn lately and is not now must be blanked in each.
     private val past = IntArray(4); private var at = 0; private var whole = 4
-    private var holdUntil = Long.MIN_VALUE; private var gone = false
+    private var gone = false
     /** The last frame was left out; and how many figures the last one sent had. */
     private var skipped = false; private var sentOf = 0
     private val far = FloatArray(16); private val list = arrayOfNulls<Figure>(16); private var n = 0
@@ -119,12 +120,13 @@ class OneMesh(private val root: Entity, cap: Int, centre: Vector3, half: Vector3
         val out = batch.out; if (used > count) out.fill(0f, count * 4 * Batch.STRIDE, used * 4 * Batch.STRIDE)
         val t1 = System.nanoTime(); writeNs += t1 - t; callNs = 0; bytes = 0
         if (used == 0) return true
-        if (gone || t1 < holdUntil) return false
+        if (gone || !Uploads.open(t1)) return false
         val floats = used * 4 * Batch.STRIDE
         val ok = runCatching { mesh.updateRawMeshVertexBuffer(0) { bb -> bb.asFloatBuffer().put(out, 0, floats); true } }.getOrDefault(false)
         callNs = System.nanoTime() - t1
-        // As in the kit's Dyn: a call that waited means the renderer has no free copy; let it be for a moment.
-        if (callNs > 100_000_000L) { holdUntil = System.nanoTime() + 200_000_000L; Log.w(Kit.TAG, "figures: upload blocked ${callNs / 1_000_000} ms (ok=$ok)") }
+        // A call that waited means the renderer has no free copy: every mesh lets it be for a moment, or each would wait its own half second (headset, 2026-12-25, 10:04:59: twelve in a row).
+        Uploads.after(callNs, ok)
+        if (callNs > 100_000_000L) Log.w(Kit.TAG, "figures: upload blocked ${callNs / 1_000_000} ms (ok=$ok); all uploads hold")
         if (ok) { bytes = floats * 4; past[at] = count; at = (at + 1) and 3; if (whole > 0) whole--; sentOf = n }
         return ok
     }
@@ -149,14 +151,13 @@ private class Sheet(root: Entity, name: String, cap: Int, centre: Vector3, half:
         val count = batch.count; var used = count; for (h in past) used = max(used, h); if (whole > 0) used = batch.cap
         callNs = 0; if (used == 0) return 0
         val out = batch.out; if (used > count) out.fill(0f, count * 4 * Batch.STRIDE, used * 4 * Batch.STRIDE)
-        val floats = used * 4 * Batch.STRIDE; val t = System.nanoTime(); if (t < holdUntil) return -1
+        val floats = used * 4 * Batch.STRIDE; val t = System.nanoTime(); if (!Uploads.open(t)) return -1
         val ok = runCatching { mesh.updateRawMeshVertexBuffer(0) { bb -> bb.asFloatBuffer().put(out, 0, floats); true } }.getOrDefault(false)
-        callNs = System.nanoTime() - t; if (callNs > 100_000_000L) holdUntil = System.nanoTime() + 200_000_000L
+        callNs = System.nanoTime() - t; Uploads.after(callNs, ok)
         if (!ok) return -1
         past[at] = count; at = (at + 1) and 3; if (whole > 0) whole--; return floats * 4
     }
     fun close() { runCatching { entity.removeFromParent() }; runCatching { mesh.close() } }
-    private var holdUntil = Long.MIN_VALUE
 }
 
 /**

@@ -73,12 +73,14 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
         lead = cast(); home = when (scene) { RING -> 3.1f; TOSS -> 3.65f; HURRAH -> 2.45f; else -> if (!homed) 99f else if (storey.any { it > 0 }) 3.9f else (deed[lead]?.long ?: 0f) }
         for (i in 0 until N) if (there[i]) { val x = toU[i] - fromU[i]; val z = toV[i] - fromV[i]; need[i] = max(0.05f, sqrt(x * x + z * z) / PACE).coerceAtMost(LEAD - 0.1f); u[i] = fromU[i]; v[i] = fromV[i]; if (home > 90f) { homeU[i] = toU[i]; homeV[i] = toV[i] } }
         // Whoever carries hurries; up over the heads of the others, one storey after the other; whoever wants to stand where one of them waits yet, waits too.
-        for (i in 0 until N) if (there[i] && storey[i] == 0 && deed[i] == Deed.Base) need[i] = need[i].coerceAtMost(GROUND)
+        for (i in 0 until N) if (there[i] && storey[i] == 0 && bears(i)) need[i] = need[i].coerceAtMost(GROUND)
         for (i in 0 until N) if (there[i] && storey[i] > 0) { need[i] = GROUND + CLIMBS * storey[i]; start[i] = need[i] - CLIMBS
-            for (o in 0 until N) if (there[o] && storey[o] == 0 && deed[o] != Deed.Base) { val x = toU[o] - fromU[i]; val z = toV[o] - fromV[i]; if (x * x + z * z < APART * APART * big * big && start[o] < start[i] + 0.12f) { start[o] = start[i] + 0.12f; need[o] = (start[o] + need[o]).coerceIn(start[o] + 0.2f, LEAD) } } }
+            for (o in 0 until N) if (there[o] && storey[o] == 0 && !bears(o)) { val x = toU[o] - fromU[i]; val z = toV[o] - fromV[i]; if (x * x + z * z < APART * APART * big * big && start[o] < start[i] + 0.12f) { start[o] = start[i] + 0.12f; need[o] = (start[o] + need[o]).coerceIn(start[o] + 0.2f, LEAD) } } }
         long = deed[lead]?.long ?: 0f
         if (!palm) { held.on = true; held.x = ox + (c * fu + s * fv) * 0.001f; held.y = oy; held.z = oz + (-s * fu + c * fv) * 0.001f; held.yaw = yaw }
     }
+    /** Has somebody on his shoulders. */
+    private fun bears(i: Int) = deed[i] == Deed.Base || deed[i] == Deed.Half
     private fun across(u: Float, v: Float) = u * tv - v * tu
     private fun near(u: Float, v: Float) = u * tu + v * tv
     /** How near to the player one can stand at [a] across: the rim. */
@@ -177,13 +179,13 @@ internal class Finale(val scene: Int, private val there: BooleanArray, private v
             1 -> { val l = pick(cora); val b = pick(bram); arc(if (b < 0) count else count - 1); if (b >= 0) { at(b, mid, Deed.Base, 1, 0f); on(l, b, 1, Deed.Show, 0) } else at(l, mid, Deed.Show, 0, 0f); key(0.30f, l, ABOVE); key(4.05f, l, DOWN); rest(1 shl mid, Deed.Leap, 0.15f); if (b >= 0) homes(); return l }
             // His mug held high over the cold fire, in the middle; Dot, beside it, tries the ashes; the others on either side.
             2 -> { raiser = lift(fitz, bram, Deed.Mug, 0, 25f); val n = if (under >= 0) count - 1 else count; val l = pick(dot); val k = if (mid > (n - 1) / 2) mid - 1 else mid + 1; if (n > 1) at(l, k.coerceIn(0, n - 1), Deed.Touch, 0, 0.75f, 1.2f); rest((1 shl mid) or (1 shl k), Deed.Round, 0.25f); settle(24f); up(raiser); homes(); return if (l >= 0) l else raiser }
-            // Two towers, and on top the two mittens come together.
+            // Two towers, and on top the two mittens come together; and out of the one that was found falls half a pancake, for Bram.
             3 -> { if (count < 4) { arc(count, 1); val l = at(pick(cora), mid, Deed.Pair, 1, 1f, 0.8f); key(0.35f, l, RIGHT); key(3.85f, l, DOWN); rest(1 shl mid, Deed.Clap, 0.22f); return l }
-                val l = pick(cora); val o = pick(ada); val b = pick(fitz); val g = pick(bram); val s = if (across(fromU[b], fromV[b]) >= across(fromU[g], fromV[g])) 1f else -1f; val m = (lo + hi) / 2f; val d = findD - 22f; seen(b, m + s * GATE, d, Deed.Base, 1, 0f); seen(g, m - s * GATE, d, Deed.Base, 2, 0f)
+                val l = pick(cora); val o = pick(ada); val b = pick(fitz); val g = pick(bram); val s = if (across(fromU[b], fromV[b]) >= across(fromU[g], fromV[g])) 1f else -1f; val m = (lo + hi) / 2f; val d = findD - 22f; seen(b, m + s * GATE, d, Deed.Base, 1, 0f); seen(g, m - s * GATE, d, if (g == bram) Deed.Half else Deed.Base, if (s > 0f) 1 else 0, 0f)
                 val order = (0 until N).filter { free[it] }.sortedBy { across(fromU[it], fromV[it]) }; for ((k, i) in order.withIndex()) { free[i] = false; seen(i, m + (if (k < (order.size + 1) / 2) -1f else 1f) * (GATE + 26f), d + 10f, Deed.Leap, 1 + k, 0.15f) }; settle(20f)
                 on(l, b, 1, Deed.Show, if (s > 0f) 1 else 2); on(o, g, 1, Deed.Show, if (s > 0f) 4 else 3); key(0.30f, l, if (s > 0f) RIGHT else LEFT); key(4.05f, l, DOWN); homes(); return l }
-            // The coil, and the cut end that hangs out of it, over all of them; they look up at it, and nobody says it.
-            4 -> { val l = lift(ada, bram, Deed.Show, Plays.COIL); raiser = l; rest(1 shl mid, Deed.Bow, 0.12f); settle(17f); up(l); homes(); return l }
+            // Evan, who likes a second rope, with the coil, and the cut end that hangs out of it, over all of them; they look up at it, and nobody says it.
+            4 -> { val l = lift(evan, bram, Deed.Show, Plays.COIL); raiser = l; rest(1 shl mid, Deed.Bow, 0.12f); settle(17f); up(l); homes(); return l }
             // A lighthouse.
             5 -> { if (count < 4) { arc(count); val l = at(pick(bram), mid, Deed.Heave, 0, 1f, 0.75f); key(0.2f, l, ABOVE); key(4.05f, l, DOWN); rest(1 shl mid, Deed.Lookout, 0.5f); return l }
                 val l = pick(dot); val b = pick(bram); val m = pick(ada); arc(count - 2); at(b, mid, Deed.Base, 1, 0f); on(m, b, 1, Deed.Mid, 3); on(l, b, 2, Deed.Show, 0); key(0.40f, l, ABOVE); key(4.05f, l, DOWN); rest(1 shl mid, Deed.Lookout, 0.35f)

@@ -1,0 +1,48 @@
+package com.jamesashley.expedition.play
+
+import com.jamesashley.expedition.figure.Worn
+import com.jamesashley.expedition.sim.Event
+import com.jamesashley.expedition.sim.P3
+import com.jamesashley.expedition.sim.Target
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** What the player's climbs do to the seven stays with them, and names come up only until they are known. */
+class LivesTest {
+    private val kept = HashMap<String, String>()
+    private fun lives() = Lives({ kept[it] ?: "" }, { k, v -> kept[k] = v })
+    private val a = P3(0f, 1f, 0f)
+
+    @Test fun test_two_catches_give_the_belt_and_it_stays_after_a_new_launch() {
+        val l = lives(); l.begin(); l.saw(Event.Caught(a, 1)); assertEquals(emptyList<Int>(), l.end(2)); assertEquals(Worn.NONE, l.worn(1))
+        l.saw(Event.Grabbed(a, Target.Climber)); l.saw(Event.Rescued(a, 1)); assertEquals(listOf(1), l.end(4)); assertTrue(l.worn(1).belt)
+        val again = lives(); assertTrue(again.worn(1).belt); assertEquals(Deal.Caught, again[1].deal); assertEquals(4, again[1].where)
+    }
+    @Test fun test_a_rescue_without_the_players_hand_is_nobodys_catch() { val l = lives(); l.begin(); l.saw(Event.Rescued(a, 3)); l.end(4); assertEquals(0, l[3].caught); assertNull(l[3].deal) }
+    @Test fun test_falls_give_two_patches_at_most() { val l = lives(); l.begin(); repeat(5) { l.saw(Event.Fell(a, 4)) }; l.end(5); assertEquals(2, l.worn(4).patches); assertEquals(5, l[4].falls) }
+    @Test fun test_a_climb_that_is_broken_off_leaves_nothing() { val l = lives(); l.begin(); l.saw(Event.Fell(a, 2)); l.begin(); l.end(1); assertEquals(0, l[2].falls) }
+    @Test fun test_a_fall_is_told_before_a_flag_and_a_ride_only_if_there_is_nothing_else() {
+        val l = lives(); l.begin(); l.saw(Event.FlagPlanted(a, 1, 0)); l.saw(Event.Fell(a, 0)); l.saw(Event.SteppedOnPalm(a, 0)); l.end(3); assertEquals(Deal.Fell, l[0].deal)
+        l.saw(Event.SteppedOnPalm(a, 0)); l.end(4); assertEquals(Deal.Fell, l[0].deal); assertEquals(3, l[0].where)
+        l.saw(Event.SteppedOnPalm(a, 5)); l.end(3); assertEquals(Deal.Rode, l[5].deal)
+    }
+    @Test fun test_what_cannot_be_read_is_a_new_climber() { kept["life.0"] = "rubbish"; kept["life.1"] = "1 2 x 1 0 Nothing 3 1"; val l = lives(); assertEquals(Lives.Life(), l[0]); assertTrue(l[1].named); assertNull(l[1].deal) }
+
+    @Test fun test_a_name_comes_up_by_look_three_times_and_then_only_for_the_hand() {
+        val l = lives(); val n = Names(l); fun look(id: Int, s: Float) { var t = 0f; while (t < s) { n.step(0.1f, id, -1, false); t += 0.1f } }
+        repeat(3) { assertTrue("$it", n.step(0.1f, 2, -1, false)); assertEquals(2, n.who); look(2, 3f); assertEquals("not twice for one look", -1, n.who); look(-1, 3f) }
+        assertTrue(l[2].named); assertFalse(n.step(0.1f, 2, -1, false)); assertTrue(n.step(0.1f, 2, 2, false)); assertEquals(3, l[2].looks)
+    }
+    @Test fun test_a_look_at_the_next_one_changes_the_name_at_once() { val n = Names(lives()); assertTrue(n.step(0.1f, 1, -1, false)); assertTrue(n.step(0.1f, 4, -1, false)); assertEquals(4, n.who) }
+    @Test fun test_no_name_while_there_is_something_to_do() { val n = Names(lives()); n.step(0.1f, 1, -1, false); assertEquals(1, n.who); n.step(0.1f, 1, -1, true); assertEquals(-1, n.who) }
+
+    @Test fun test_the_diary_knows_only_whose_name_was_seen() {
+        val l = lives(); l.begin(); l.saw(Event.Fell(a, 2)); l.saw(Event.Fell(a, 3)); l.end(2); l.named(2, true); val p = people(l) { "page $it" }
+        assertEquals(7, p.size); assertEquals("Cora", p[2].name); assertEquals("page 2", p[2].where); assertTrue(p[2].deal.isNotEmpty()); assertEquals(1, p[2].patches)
+        assertNull(p[3].name); assertEquals("", p[3].deal + p[3].says + p[3].where)
+    }
+    @Test fun test_hob_has_a_line_for_every_expedition() { assertEquals(8, com.jamesashley.expedition.levels.HOB_SAYS.toSet().size); assertTrue(com.jamesashley.expedition.levels.HOB_SAYS.all { it.split(' ').size <= 12 }) }
+}

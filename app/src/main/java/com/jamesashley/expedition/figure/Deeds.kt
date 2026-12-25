@@ -98,7 +98,9 @@ enum class Deed(val who: Int, val long: Float) {
     /** The new ground gives ([Slide]): a careful push with the knees, then three leaps, each higher. */
     Bounce(-1, 3600f),
     /** A rope that is no good ([Balk]): tried, slid back from, and a shaken head; or not long enough by so much. */
-    Balk(-1, 3600f);
+    Balk(-1, 3600f),
+    /** The summit of 3 ([Finale]): one of the two towers' ground, until half a pancake falls out of the mitten; caught, looked at, bitten into, held up. [n]: 1 it comes from his left, 0 from his right. */
+    Half(-1, 4.6f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

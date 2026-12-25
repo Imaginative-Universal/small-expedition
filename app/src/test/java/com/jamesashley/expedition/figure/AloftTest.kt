@@ -111,7 +111,7 @@ class AloftTest {
     @Test fun step_glance_isNoQuestion() { val p = Party(); p.run(1f) {}; for (i in 0 until 6) { p.run(1.2f, p.lookAt(1)); p.run(0.5f, p.lookAt(4)) }; assertEquals(0, p.c.answers) }
 
     @Test fun step_sevenOnTheHand_fitTheMesh() {
-        val h = Hand(count = 7); val b = Batch(3400); var most = 0; for (f in h.c.figures) { f.tintR = 0.4f; f.tintG = 0.4f; f.tintB = 0.6f }
+        val h = Hand(count = 7); h.c.worn = { Worn(true, 2) }; val b = Batch(3400); var most = 0; for (f in h.c.figures) { f.tintR = 0.4f; f.tintG = 0.4f; f.tintB = 0.6f }
         fun look(n: Int) { for (i in 0 until n) { h.tick(); if (i % 9 == 0) { b.begin(); b.eye(h.eye.x, h.eye.y, h.eye.z); for (f in h.c.figures) f.write(b); most = max(most, b.count + b.lost) } } }
         look(200); h.toFace(); look(1200); println("on the hand: at most $most quads"); assertTrue("$most", most <= 3400)
     }

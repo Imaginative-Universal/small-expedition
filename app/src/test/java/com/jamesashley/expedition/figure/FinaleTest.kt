@@ -122,4 +122,14 @@ class FinaleTest {
             assertTrue("$id cut at $cut: ${worst * 1000} mm in a frame, $say", worst < 0.0145f)
         }
     }
+
+    /** 3: Bram, below, gets half a pancake out of the mitten; 4: Evan, on Bram's shoulders, holds up the coil. Both are as long as they were. */
+    @Test fun step_threeAndFour_bramEatsAndEvanLeads() {
+        for (turn in listOf(-0.8f, 0f, 0.8f)) {
+            val (r, c) = won(3, turn); while (c.sceneT < 1f) c.tick(r); val bram = c.figures[Figure.BRAM]; assertEquals(Deed.Half, bram.deed); assertEquals(1, c.figures.count { it.deed == Deed.Half }); assertEquals(1, c.figures.count { it.deed == Deed.Base })
+            val b = Batch(1200); fun n(): Int { b.begin(); b.eye(0f, 0.2f, 0.6f); bram.write(b); return b.count }
+            var had = 0; var last = 0f; while (c.scene == 3) { last = c.sceneT; if (last in 3f..3.3f) had = maxOf(had, n()); c.tick(r) }; assertTrue("$had quads", had > 0); assertEquals(4.6f, last, 0.05f)
+            val (s, d) = won(4, turn); while (d.sceneT < 1.5f) d.tick(s); val evan = d.figures[Figure.EVAN]; assertEquals(Deed.Show, evan.deed); assertTrue("over the others", d.figures.filter { it.id < 6 && it.id != 4 }.all { it.y < evan.y - 0.02f }); while (d.scene == 4) { last = d.sceneT; d.tick(s) }; assertEquals(4.6f, last, 0.05f)
+        }
+    }
 }

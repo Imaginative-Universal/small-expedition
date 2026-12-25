@@ -50,6 +50,8 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
     private val mat = meshes.keep(flat())
     private lateinit var folded: Prop; private lateinit var half: Prop
     private lateinit var tentOpen: Prop; private lateinit var lamp: Prop; private lateinit var bank: Prop; private val scraps = Scraps(24)
+    /** What each of the six wears for good, by climber id; may be set before [build]. Example: `view.worn = { lives.worn(it) }`. */
+    var worn: (Int) -> com.jamesashley.expedition.figure.Worn = { com.jamesashley.expedition.figure.Worn.NONE }; set(v) { field = v; crew?.worn = v }
     /** The six round the tent, and the bit of cloud they stand on while it waits. */
     private var crew: Crew? = null; private var people: OneMesh? = null; private lateinit var raft: Prop; private var tint = FloatArray(3) { 1f }
     /** What is dark under the waiting tent's cloud, and under the tent where it stands on the real table. */
@@ -83,7 +85,7 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
         lines = Solids(CAP, Vector3(e.x, e.y - 0.4f, e.z), Vector3(3f, 2.2f, 3f), "camp lines"); meshes.keep(lines.mesh)
         root.addChild(ModelEntity(lines.mesh, mat).place(Vector3(0f, 0f, 0f)))
         if (meshes.gone) return
-        val sun = Tones.toward(sky); people = OneMesh(root, PEOPLE, Vector3(e.x, e.y - 0.4f, e.z), Vector3(3f, 2.2f, 3f)).also { it.light.from(sun.x, sun.y, sun.z) }; tint = Tint.props(sky); crew = Crew(rigs)
+        val sun = Tones.toward(sky); people = OneMesh(root, PEOPLE, Vector3(e.x, e.y - 0.4f, e.z), Vector3(3f, 2.2f, 3f)).also { it.light.from(sun.x, sun.y, sun.z) }; tint = Tint.props(sky); crew = Crew(rigs).also { it.worn = worn }
         Log.i(Kit.TAG, "camp view: 12 entities, at most ${(CAP * 176 + PEOPLE * 64) / 1024} KB a frame")
     }
 

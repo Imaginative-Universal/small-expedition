@@ -40,6 +40,19 @@ class Cast(rigs: List<Rig>) {
     val showing: Boolean get() = shadows.playing
     /** Ada holds the first rope's end up where it can be taken (play/Grabber.raised). For logs, pictures and sound. */
     val offers: Boolean get() = offer.raised
+    /**
+     * What each of the seven wears for good, by climber id. Read when it is set, when a climb begins and at [dress]; not each frame. Example: `cast.worn = { lives.worn(it) }`, and
+     * `cast.dress()` once something has changed.
+     */
+    var worn: (Int) -> Worn = { Worn.NONE }; set(v) { field = v; dress() }
+    fun dress() { for (f in figures) f.worn = worn(f.id) }
+    /**
+     * On whom the player's look, and near whom a fingertip, has rested for a second or more, -1 nobody: whoever is meant, busy or not. No look at night: there it is the lantern.
+     * For the names beside them (play/Tag.kt, which knows when none is wanted).
+     */
+    val looked: Int get() = if (dark) -1 else notice.looked
+    val fingered: Int get() = notice.fingered
+    private var dark = false; private val cups = Cups(rigs[0].toys)
     private val arriving: (Int) -> Boolean = { pastime.arriving(it) }; private var side = 0f
     /** The part [id] plays in a small story of this expedition, or null, and for how long, s; who wears the cap, -1 nobody, and whether it is in the air. For logs, pictures and sound. */
     fun tale(id: Int): Deed? = if (id < Tales.N && tales.on[id]) tales.deed[id] else null
@@ -77,7 +90,7 @@ class Cast(rigs: List<Rig>) {
         val force = when (gust.stage) { GustStage.Blow -> 0.35f + 0.35f * gust.strength; GustStage.Warn -> 0.12f + 0.26f * soft(gust.clock / 0.7f); else -> if (blows(run)) BREEZE else 0f }
         // Side -1 blows from the left, so toward the right as the player looks.
         wind += (-gust.side * force - wind) * (dt / 0.35f).coerceAtMost(1f)
-        ledges = run.anchors; if (rowOf !== run.level) middle(run)
+        ledges = run.anchors; if (rowOf !== run.level) { middle(run); dress() }; dark = run.lantern != null
         hand(all)
         lean.begin(P3(eyeX, eyeY, eyeZ)); for (i in all.indices) if (all[i].state != ClimberState.Tent) lean.near(all[i].at); lean.end(dt)
         val won = run.result?.takeIf { !it.dusk }; party = if (won != null) party + dt else 0f; val load = run.basket
@@ -109,6 +122,7 @@ class Cast(rigs: List<Rig>) {
             showFace(f, c.id == helper || c.id == helped); f.step(dt, eyeX, eyeY, eyeZ)
         }
         finale?.carry(figures)
+        cups.step(run, dt, fade); var one = true; for (f in figures) { f.cups = if (one && f.visible) cups else null; if (f.visible) one = false }
         val ada = figures.getOrNull(Figure.ADA); if (ada != null) { ada.offer = offer; offer.strand(ada) }
         figures.getOrNull(Figure.DOT)?.shadow = shadows
         for (f in figures) { var there = false; for (i in all.indices) if (all[i].id == f.id) there = true; if (!there) {
@@ -167,6 +181,7 @@ class Cast(rigs: List<Rig>) {
     /** A fingertip near one of them, a look that rests on one: only while nobody is in need and nothing goes on. */
     private fun greet(run: Run, dt: Float, ex: Float, ey: Float, ez: Float) {
         val all = run.climbers; val fin = finale; val b = run.basket; val palm = run.palm
+        notice.names(dt, player, figures, if (palm != null && !palm.wooden && palm.aboard > 0) palm.hand else -1, ex, ey, ez)
         var calm = run.phase != Phase.Camp && run.gust.stage == GustStage.None && run.gustIn > 1f && run.still <= 0f && run.pull == null && !(b != null && b.held) && lean.force < 0.1f && (run.result == null || fin != null && (fin.over > 0f || fin.scene == 8 && fin.t > 4f))
         for (i in all.indices) when (all[i].state) { ClimberState.Crouch, ClimberState.Dangle, ClimberState.Held, ClimberState.Fall, ClimberState.Fly, ClimberState.Freeze -> calm = false; else -> {} }
         for (i in run.anchors.indices) if (run.anchors[i].crack > 0f) calm = false

@@ -101,7 +101,7 @@ class CrewTest {
     }
 
     @Test fun write_night_fitsTheMesh() {
-        val c = Crew(rigs); val b = Batch(2800); var most = 0
+        val c = Crew(rigs); c.worn = { Worn(true, 2) }; val b = Batch(2800); var most = 0
         for (f in c.figures) { f.tintR = 0.4f; f.tintG = 0.45f; f.tintB = 0.7f }
         val look = { _: Float -> b.begin(); b.eye(0f, 1.2f, 0f); for (f in c.figures) f.write(b); most = maxOf(most, b.count + b.lost); Unit }
         c.play(6f, look = look); c.play(1.5f, held = true, look = look); c.play(3f, down = 0f, look = look); println("the crew: at most $most quads"); assertTrue("$most", most <= 2800)

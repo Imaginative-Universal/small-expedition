@@ -26,7 +26,7 @@ import com.jamesashley.expedition.ui.Place as Button
  * result. Reads the run to choose its next move and never calls a simulation command. Logs "autoplay: step N (what)" when a
  * step came true and "autoplay: STUCK at step N (what, state)" when it did not come in time, and one line for each leg.
  *
- * More flag files: `gaze`: no hand comes near anything, only looks and pinches; `only1`..`only8`: that expedition alone, `only0`: [ROW] mountains of Free Climb;
+ * More flag files: `gaze`: no hand comes near anything, only looks and pinches; `worn`: everybody has marks, the player knows all that the guide hand teaches, and three are looked at for their names; `only1`..`only8`: that expedition alone, `only0`: [ROW] mountains of Free Climb;
  * `leg1`..`leg3`: begin at that leg; `suggest`: the camp goes where the game itself suggests; `soak`, `leave`: tools/studio/extra.sh.
  */
 class Autoplay(game: TheGame) : Actor(game) {
@@ -63,6 +63,7 @@ class Autoplay(game: TheGame) : Actor(game) {
         if (!await(20f) { now != null }) { stuck(2, "the climb began"); return }
         settle(5)
         note("expedition ${game.trip.id} from leg ${run.leg}, ${if (gaze) "by looks and pinches alone" else "by hand"}")
+        if (ctx.flag("worn")) names()
         if (ctx.flag("soak")) { soak(); return }
         if (ctx.flag("leave")) { leaveSteps(); return }
         if (ctx.flag("checks")) { checks(); return }
@@ -80,6 +81,13 @@ class Autoplay(game: TheGame) : Actor(game) {
         }
         if (only == null && run.result != null) endSteps()
         left.park(); right.park(); pause(1f)
+    }
+
+    /** Flag file `worn`: looks at three of them in turn, each long enough for the name. */
+    private suspend fun names() {
+        if (!await(12f) { run.climbers.count { it.state == com.jamesashley.expedition.sim.ClimberState.Wait } >= 3 }) { note("nobody to look at"); return }
+        for (c in run.climbers.filter { it.state == com.jamesashley.expedition.sim.ClimberState.Wait }.take(3)) { look = { game.stands?.cast?.figures?.firstOrNull { it.id == c.id }?.let { P3(it.x, it.y + 0.021f * it.big, it.z) } ?: c.at }; looked(); note("looks at ${c.id}, ${c.state}"); pause(3.2f) }
+        look = null; note("looked at three of them")
     }
 
     /** The rope across the room after expedition [id]: by hand after the even ones, by look and pinch after the odd ones, and always so with `gaze`. Step [id]95. */

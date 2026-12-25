@@ -200,3 +200,13 @@ The hand of light teaches what the player has not done yet. Once they have done 
 ## Cards and the mountain (2026-12-25, after the owner's play)
 
 No card may stand behind the mountain. Every card and line in the climb is looked at from the player's eye four times a second (`play/Clear.kt`); if rock, a rope or a climber is before it, it glides to a clear place. A card that can be seen whole never moves. `ClearTest`: all eight expeditions, 1,008 head positions a card, none left hidden.
+
+## Knowing the seven (2026-12-25, design/story.md, slice 1)
+
+1. **Names.** A name stands over a climber's head when the player's look rests on them for a second, when a fingertip rests near them for a second (a hand on its way to a rope does not count), or when they stand alone on the palm. It is the name of whoever is meant, busy or not, and it stands over the figure as drawn and over anybody on their shoulders. One name at a time, 2.2 s. It goes at once when anybody hangs, a rope is pulled, the wind blows, the guide hand is out or the result is in. At night a look is the lantern, so only the hand asks.
+2. After three times by look the player knows them, and only the hand brings the name up.
+3. **What happened to them** is written down when a climb ends. A climb that is broken off leaves nothing. The newest thing counts, the rarest first within one climb: a fall, a catch by the player's hand, a flag; a ride on the palm only for somebody who has no story yet.
+4. **Marks stay.** Two catches by the player's hand: a belt of rope. A fall: a patch on the hood. A second fall: a second patch, and no more than that. They show on the mountain, on the title, in the photograph and in the diary.
+5. **The diary** has a second spread with the seven. Whoever's name has not been seen is an outline. After expedition 8 Hob writes a line of his own under each of Ada's.
+
+Values: `play/Lives.kt` (BELT, SHOWN, KNOWN), `play/Tag.kt`, `figure/Notice.kt` (RESTS). Tests: LivesTest, PeopleTest.

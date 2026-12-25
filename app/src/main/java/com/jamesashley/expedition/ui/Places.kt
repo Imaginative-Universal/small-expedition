@@ -10,6 +10,11 @@ data class Place(val name: String, val dx: Float, val up: Float, val w: Int, val
 object PanelSize {
     const val TITLE_W = 560; const val TITLE_H = 390
     const val JOURNAL_W = 720; const val JOURNAL_H = 592
+    /**
+     * The name beside a figure, 66 x 29 mm at [TAG_SCALE] and 0.8 mm a dp: the name (32 sp) is then 14 mm, a degree at 0.8 m
+     * and more nearer, beside a figure 35 mm tall. Not yet seen on the headset.
+     */
+    const val TAG_W = 120; const val TAG_H = 52; const val TAG_SCALE = 0.55f
     const val RESULT_W = 620; const val RESULT_H = 540
     /**
      * The result card's size in the room, against a panel at 1: 273 x 238 mm at 0.8 mm a dp. The diary (30 sp) is then 13 mm
@@ -34,6 +39,19 @@ internal object Type {
     const val STAMP = 18; const val CHOSEN = 20; const val LABEL = 22
     fun line(size: Int) = size * 5 / 4 + 1
     const val DIARY_LINE = 38
+    /** In the diary, Ada's line at [CHOSEN] and Hob's at [LABEL] under it, set closer so that four lines fit above Free Climb. */
+    const val ADA_TIGHT = 24; const val HOB_LINE = 24
+}
+
+/** Where the things on one climber's page stand, dp from the diary's top left. */
+internal object PageFace {
+    const val PORTRAIT_X = 32; const val PORTRAIT_Y = 108; const val PORTRAIT_W = 240; const val PORTRAIT_H = 288
+    const val WORDS_X = 296; const val WORDS_W = 392
+    const val NAME_Y = 108; const val NAME_H = 44
+    const val SAYS_Y = 160; const val SAYS_H = 112
+    const val RULE_Y = 284
+    const val DEAL_Y = 296; const val DEAL_H = 102
+    const val WHERE_Y = 404; const val WHERE_H = 30
 }
 
 /** Where the result card's things stand, dp from its top left. The buttons start at 444. */
@@ -75,6 +93,12 @@ object Places {
     val stamps = List(8) { book("journal/${it + 1}", 32 + it % 4 * 168, 92 + it / 4 * 164, 152, 148) }
     val free = book("journal/0", 32, 500, 440, 72)
     val close = book("journal/close", 488, 500, 200, 72)
+    /** In the title's left corner, when there are people: to the seven, and back from one of them to all seven. */
+    val climbers = book("journal/climbers", 20, 10, 140, 72)
+    /** The same corner on the spread of the seven: back to the mountains. */
+    val mountains = book("journal/mountains", 20, 10, 160, 72)
+    /** The seven, four and then three. */
+    val people = List(7) { book("journal/person/$it", if (it < 4) 32 + it * 168 else 116 + (it - 4) * 168, if (it < 4) 92 else 282, 152, 180) }
     /** Beside the chosen diary line: climb that one once more. */
     val climbAgain = book("journal/again", 488, 416, 200, 72)
 

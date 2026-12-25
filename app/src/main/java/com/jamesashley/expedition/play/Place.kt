@@ -32,7 +32,7 @@ class Place(private val the: TheGame) : Chapter() {
         the.trip.stand?.let { placer.lift(it) }
         the.trip.rock(ctx.scope)
         // Under the game's root, not the chapter's: it outlives the chapter by a second.
-        view = CampView(ctx, Entity().also { ctx.root.addChild(it) }).also { it.build(the.trip.level.sky, the.trip.level); it.heard = the.sounds::camp }
+        view = CampView(ctx, Entity().also { ctx.root.addChild(it) }).also { it.worn = the.lives::worn; it.build(the.trip.level.sky, the.trip.level); it.heard = the.sounds::camp }
         the.between.end(); the.mountains.ahead(the.trip.id)
         // Flag file `notour`: for films of the hand and of the first rope.
         if (ctx.flag("notour")) the.toured = true

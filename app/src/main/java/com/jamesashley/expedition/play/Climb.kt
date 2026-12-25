@@ -50,7 +50,7 @@ class Climb(private val the: TheGame) : Chapter() {
         // They are still on the long rope: nothing rises under their feet, and the old mountain goes first.
         the.passage.landed()
         run = m.run; view = m.view
-        the.learned.begin(); view.teaches = { shows(Learned.of(it, run.farewell)) }
+        the.lives.begin(); the.learned.begin(); view.teaches = { shows(Learned.of(it, run.farewell)) }; view.worn = the.lives::worn
         Boards.stands(m.stand, m.drawn, run.level!!)
         grabber = Grabber(ctx); palms = Palms(ctx)
         the.trip.seen = which
@@ -74,7 +74,7 @@ class Climb(private val the: TheGame) : Chapter() {
         if (view.risen) { walk.hold(run); if (!the.passage.on) grabber.feed(run); if (!view.crossed) palms.feed(run, dt); run.step(dt) } else grabber.wait(run)
         val t1 = System.nanoTime()
         events.clear(); run.drain(events)
-        for (e in events) { say(e); tally.saw(e); the.learned.saw(e, run.palm?.aboard ?: 0, run.gust.stage)?.let { Log.i(Kit.TAG, "learned: $it") } }
+        for (e in events) { say(e); tally.saw(e); the.lives.saw(e); the.learned.saw(e, run.palm?.aboard ?: 0, run.gust.stage)?.let { Log.i(Kit.TAG, "learned: $it") } }
         the.clear.step(dt, run)
         if (!near && events.any { it is Event.Tied }) run.level?.let { l -> if (run.leg == l.legs.lastIndex) run.anchors.firstOrNull { a -> a.key == l.legs.last().goal }?.let { near = true; the.passage.soon(it.at) } }
         view.draw(run, events, dt, game.fade)
@@ -83,9 +83,9 @@ class Climb(private val the: TheGame) : Chapter() {
         val t2 = System.nanoTime()
         the.sounds.climb(run, events, dt, view.cast)
         if (ctx.autoplay) the.auto.saw(run, events)
-        if (view.risen) { hint(dt); words(dt); up += dt; if (!early && up > EARLY) { early = true; the.trip.ahead(ctx.scope, the.trip.stand!!.on) } }
+        if (view.risen) { hint(dt); words(dt); the.tag.step(dt, run, view.cast, run.cue?.let { it.strength > 0.1f && shows(Learned.of(it, run.farewell)) } == true); up += dt; if (!early && up > EARLY) { early = true; the.trip.ahead(ctx.scope, the.trip.stand!!.on) } }
         run.result?.let {
-            if (it !== shown) { shown = it; since = 0f; if (!it.dusk) { the.crossed = view; run.level?.let { l -> run.anchors.firstOrNull { a -> a.key == l.legs.last().goal } }?.let { a -> the.passage.summit(a.at) } }; the.over(it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
+            if (it !== shown) { shown = it; since = 0f; the.lives.end(mine).let { l -> if (l.isNotEmpty()) Log.i(Kit.TAG, "lives: something new to wear for $l") }; if (!it.dusk) { the.crossed = view; run.level?.let { l -> run.anchors.firstOrNull { a -> a.key == l.legs.last().goal } }?.let { a -> the.passage.summit(a.at) } }; the.over(it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
             // The next mountain is made while they cheer.
             val was = since; since += dt
             // First what they do up there, alone; then the card, or sooner for whoever pinches.
@@ -183,7 +183,7 @@ class Climb(private val the: TheGame) : Chapter() {
     }
 
     override fun dispose() {
-        the.climbing.value = false; the.hideHint(); the.say(null); the.sounds.quiet(); mountain?.let { the.mountains.keep(it) }; the.hideResult()
+        the.climbing.value = false; the.tag.hide(); the.hideHint(); the.say(null); the.sounds.quiet(); mountain?.let { the.mountains.keep(it) }; the.hideResult()
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 

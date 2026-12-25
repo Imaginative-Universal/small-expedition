@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.jamesashley.expedition.figure.Cast
 import com.jamesashley.expedition.figure.Figure
+import com.jamesashley.expedition.figure.Worn
 import com.jamesashley.expedition.figure.sdk.Models
 import com.jamesashley.expedition.figure.sdk.OneMesh
 import com.jamesashley.expedition.kit.Kit
@@ -93,6 +94,10 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     /** The seven, in a mesh of their own. */
     /** The figures of now; a new cast each Restart. The sounds read it. */
     internal lateinit var cast: Cast; private set
+    /** What each of the seven wears for good, by climber id ([Cast.worn]); may be set before [build]. After a change: [dress]. Example: `view.worn = { lives.worn(it) }`. */
+    var worn: (Int) -> Worn = { Worn.NONE }; set(v) { field = v; if (::cast.isInitialized) cast.worn = v }
+    /** Reads [worn] again. Main thread. */
+    fun dress() { if (::cast.isInitialized) cast.dress() }
     private var figures: OneMesh? = null
     private lateinit var level: Level; private lateinit var stand: Stand; private lateinit var mesh: RockMesh
     private lateinit var live: PeakLive
@@ -206,7 +211,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         if (skies.size > 1 || Sky.Night in skies) {
             cap = if (skies.size > 1) FRONT else POOL; val e = Slim(cap, centre, half, "peak pool"); meshes.keep(e.mesh); made++; root.addChild(ModelEntity(e.mesh, plain).place(Vector3(0f, 0f, 0f)).also { patchBody = it }); patch = e; gap("the pool")
         }
-        cast = Cast(works.wait(rigs))
+        cast = Cast(works.wait(rigs)); cast.worn = worn
         if (meshes.gone) throw kotlinx.coroutines.CancellationException("the view has gone")
         party = Entity().place(Vector3(0f, 0f, 0f)).also { root.addChild(it) }; figures = OneMesh(party!!, FIGURES, centre, half); made++; gap("the figures")
         if (skies.any { Umbra.sunny(it) }) { sheet = Solids(Umbra.ROUND, centre, half, "peak long shadow").also { meshes.keep(it.mesh); made++; sheetBody = ModelEntity(it.mesh, sheer).place(PARKED); root.addChild(sheetBody!!) }; gap("the long shadow") }
@@ -314,7 +319,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     fun reset(run: Run) {
         if (meshes.gone) return
         level = run.level ?: level; crossed = false; quick = true; came = false; rise = 0f; clock = 0f; dawdle = 0f; dark0 = 0f; for (p in shadows) p?.hide(); for (p in thins) p?.hide(); shadowOn = 0; dawned = 0f; shed1 = 0f; cast1 = -1f
-        cast = Cast(cast.figures.map { it.rig }); live.reset(cast)
+        cast = Cast(cast.figures.map { it.rig }); cast.worn = worn; live.reset(cast)
         // Until the empty mesh has reached the screen, four sends long, the old ropes are out of sight.
         stillBody?.move(PARKED); going = false; away = 1f; patchBody?.move(Vector3(0f, 0f, 0f))
         val home = skies.indexOf(level.sky).coerceAtLeast(0)
@@ -755,10 +760,10 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
      */
     suspend fun photograph(run: Run, result: Result): Bitmap? {
         if (result.dusk || result.count == 0 || meshes.gone) return null
-        val rigs = cast.figures.map { it.rig }; val there = result.there.copyOf(); val sky = skyNow; val pole = shed["pennant"]
+        val rigs = cast.figures.map { it.rig }; cast.dress(); val marks = cast.figures.map { it.worn }; val there = result.there.copyOf(); val sky = skyNow; val pole = shed["pennant"]
         val thing = level.find?.takeIf { f -> anchor(run, f.ledge)?.let { it.planted || it.flag == 0 } == true }?.let { FINDS[it.what] }?.let { shed[it] }
         return withContext(Dispatchers.Default) {
-            val t0 = System.nanoTime(); val px = Darkroom.develop(rigs, there, sky, pole, thing, Looks.key(level))
+            val t0 = System.nanoTime(); val px = Darkroom.develop(rigs, there, sky, pole, thing, Looks.key(level), worn = marks)
             Log.i(Kit.TAG, "peak: photograph of ${there.count { it }} under $sky, find ${thing != null}, ${(System.nanoTime() - t0) / 1000000} ms")
             Bitmap.createBitmap(px, Darkroom.W, Darkroom.H, Bitmap.Config.ARGB_8888)
         }
@@ -789,7 +794,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         val party = figures; val mine = !even || stir.seen(cast.figures, eye) > (if (Thrift.on) Stir.FEWER else Stir.STEP) * (if (toSend > 0) 3f else 1f)
         if (mine && party != null && unseen <= SENDS + 1 && Hold.open()) {
             party.begin(eye); for (i in cast.figures.indices) { val g = cast.figures[i]; if (crossed && !here(g)) continue; if (drop >= 0f && !going || stand.on == Base.Wall && g.y < moving.ceil || drop < 0f && g.y + drop > stand.foot.y - 0.004f) party.add(g) }
-            val ok = party.end(); uploadNs += party.callNs; if (party.callNs > 0L) Hold.after(party.callNs, ok)
+            val ok = party.end(); uploadNs += party.callNs
             if (ok) { stir.keep(cast.figures); if (!any) unseen++ }; bytes += note(0, party.bytes)
         }
         if (even || drop < 0f || going || live.quick) { timed { moving.send() }; bytes += note(1, moving.sent) }

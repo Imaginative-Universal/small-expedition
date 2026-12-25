@@ -1,11 +1,61 @@
 package com.jamesashley.expedition.ui
 
+import com.jamesashley.expedition.play.Deal
 import java.util.Locale
 
 /* What the cards are told, and the words made from it. No Compose here, so the words are unit-tested. */
 
-/** One expedition in the journal. [id] 1..8; [done]: climbed; [open]: can be started; [diary]: Ada's line, shown once done. */
-data class JournalEntry(val id: Int, val name: String, val done: Boolean, val open: Boolean = true, val diary: String = "")
+/** One expedition in the journal. [id] 1..8; [done]: climbed; [open]: can be started; [diary]: Ada's line, shown once done; [hob]: Hob's own under it, once he is home. */
+data class JournalEntry(val id: Int, val name: String, val done: Boolean, val open: Boolean = true, val diary: String = "", val hob: String = "")
+
+/**
+ * One of the seven in Ada's diary, by climber [id]. [name] null: not met yet, and the diary shows an outline and nothing else.
+ * [says]: what Ada thinks; [deal] and [where]: the newest thing that happened and the mountain's name; all three may be empty.
+ * [belt] and [patches] (0..2) are drawn on the portrait.
+ */
+data class Person(val id: Int, val name: String?, val says: String, val deal: String, val where: String, val belt: Boolean, val patches: Int)
+
+/** Ada's line for each of the seven, by climber id. About herself she writes "I". */
+val ADA_SAYS = listOf(
+    "I count us at every camp. I keep getting six.",
+    "Bram carries everything and says it weighs nothing.",
+    "Cora wants everybody warm. Cora has a lot of wool.",
+    "Dot is the smallest and would like to go first.",
+    "Evan tests every rope twice. I am glad somebody does.",
+    "Fitz likes to be asked. Ask Fitz about tea.",
+    "Hob means well. Hob checks every pocket, then checks again.",
+)
+
+private val FELL = listOf(
+    "Fell off. Blamed the rock. The rock said nothing.",
+    "Landed in the snow and stayed there a while, thinking.",
+    "Slipped. Calls it a shortcut.",
+    "Fell, swung about, and asked what was for lunch.",
+)
+private val CAUGHT = listOf(
+    "Slipped and was caught. Very quiet afterward.",
+    "A hand was there just in time. Thank you.",
+    "Nearly went. Is still holding on a little.",
+    "Got caught in midair. Asked if anybody saw.",
+)
+private val FLAG = listOf(
+    "Planted the flag and stood beside it longer than needed.",
+    "Got the flag in on the third push.",
+    "Carried the flag up and would not hand it over.",
+    "Put up the flag, then checked it was straight.",
+)
+private val RODE = listOf(
+    "Rode on the big hand. Would like to go again.",
+    "Stood on a palm all the way and did not look.",
+    "Got a lift. Still calls it climbing.",
+    "Rode across on a hand, waving at everybody.",
+)
+
+/** What happened to climber [id], for the diary. [times]: how many such things there have been, so that the next one reads differently. */
+fun dealLine(deal: Deal, id: Int, times: Int): String {
+    val l = when (deal) { Deal.Fell -> FELL; Deal.Caught -> CAUGHT; Deal.Flag -> FLAG; Deal.Rode -> RODE }
+    return l[(times.mod(l.size) + id.mod(l.size)) % l.size]
+}
 
 /** The expedition the journal points at: the first not yet climbed that can be started; null when all are done. */
 fun nextToClimb(entries: List<JournalEntry>): Int? = entries.firstOrNull { !it.done && it.open }?.id
@@ -80,7 +130,7 @@ internal val FREE_LINES = listOf(
 )
 
 /** By climber id; Hob is the seventh. */
-internal val NAMES = arrayOf("Ada", "Bram", "Cora", "Dot", "Evan", "Fitz", "Hob")
+val NAMES = arrayOf("Ada", "Bram", "Cora", "Dot", "Evan", "Fitz", "Hob")
 private val COUNTS = arrayOf("NO ONE", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN")
 internal const val LAST = 8
 
@@ -121,3 +171,6 @@ fun cardWords(c: ResultCard): CardWords {
     val heading = if (n == c.there.size) "ALL ${COUNTS[n]} ARE UP" else if (n == 1) "ONE IS UP" else if (n == 0) "NO ONE IS UP" else "${COUNTS[n]} ARE UP"
     return CardWords(heading, c.line, if (c.level == 0) "Next mountain" else "Next expedition", c.diary)
 }
+
+/** What the climb without an end is called. */
+const val FREE = "Free Climb"

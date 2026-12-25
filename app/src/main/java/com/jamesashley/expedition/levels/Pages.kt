@@ -30,7 +30,7 @@ internal object Pages {
         peak(-29, 70, -6, -29, -4, 24); peak(24, 64, -8, 25, -6, 20)
         leg(0.05f, "turret"); leg(0.40f, "knob crown"); leg(0.25f, "bell")
         palm("camp-turret knob-crown crown-bell"); shut("knob-crown turret-crown")
-        find = Find("mitten", "bell"); diary = "His other mitten. His hands will be freezing. We should hurry."
+        find = Find("mitten", "bell"); diary = "His other mitten, with half a pancake in it. We hurried."
     }
     val ridge = draw(4, "The Windy Ridge", Sky.Noon, Idea.Wind, Idea.Zip, Idea.Palm) {
         seed = 123
@@ -63,7 +63,7 @@ internal object Pages {
         peak(3, 67, -10, 3, -8, 26); peak(26, 31, -6, 26, -4, 22)
         leg(0.85f, "porch stair"); leg(0.68f, "lip", basket = true); leg(0.42f, "crown")
         red("camp-lip stair-crown"); shut("porch-lip"); pays(1, "stair"); haul = Haul("lip", "camp")
-        find = Find("campfire", "crown"); diary = "Warm fire. Fitz hurt his foot and rode in the basket."
+        find = Find("campfire", "crown"); diary = "Warm fire. He forgot the kettle again. We are bringing it."
     }
     val seventh = draw(8, "The Seventh Climber", Sky.Storm, *Idea.values()) {
         seed = 206
@@ -76,3 +76,15 @@ internal object Pages {
     }
     val all = listOf(first, down, hand, ridge, night, ice, load, seventh)
 }
+
+/** What Hob writes under Ada's lines once he is home (design/story.md 1), expedition 1 first. */
+val HOB_SAYS = listOf(
+    "I hung it there. The thumb points up.",
+    "I was practicing. It was not good.",
+    "The pancake was for whoever came last.",
+    "Half for me, half for Evan. He likes a second rope.",
+    "I left it on for Dot.",
+    "That one I did drop.",
+    "I had a feeling there was something.",
+    "Seven cups. I counted them twice.",
+)

@@ -54,7 +54,7 @@ internal class HomewardCrew(rigs: List<Rig>) {
     /** They set out from where the mountain's own seven stand now, and as large. */
     fun begin(from: List<Figure>) {
         val a = from.firstOrNull { it.visible } ?: from.first(); t = 0f
-        for (i in figures.indices) { val f = from.firstOrNull { it.id == i && it.visible } ?: a; sx[i] = f.x; sy[i] = f.y; sz[i] = f.z; big[i] = f.big; wakes[i].clear(); figures[i].wake = wakes[i] }
+        for (i in figures.indices) { val f = from.firstOrNull { it.id == i && it.visible } ?: a; sx[i] = f.x; sy[i] = f.y; sz[i] = f.z; big[i] = f.big; wakes[i].clear(); figures[i].wake = wakes[i]; figures[i].worn = f.worn }
     }
     fun step(dt: Float, e: P3, h: Homeward, fade: Float = 1f) {
         t += dt; val land = h.way.land; val n = h.line.size; var wx = h.way.line[n - 3] - h.way.line[0]; var wz = h.way.line[n - 1] - h.way.line[2]; val w = sqrt(wx * wx + wz * wz).coerceAtLeast(0.01f); wx /= w; wz /= w; val all = h.phase >= Homeward.Phase.Rests

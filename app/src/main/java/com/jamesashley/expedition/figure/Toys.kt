@@ -44,6 +44,13 @@ class Toys(private val paints: Paints) {
             }
             return this
         }
+        /** Standing on the origin, [y1] high, wider at the top, of six sides, dark inside; no bottom. */
+        fun pot(paint: Int, y1: Float): Shape {
+            fun x(i: Int, r: Float) = cos(i * PI.toFloat() / 3) * r
+            fun z(i: Int, r: Float) = sin(i * PI.toFloat() / 3) * r
+            for (i in 0..5) quad(paint, floatArrayOf(x(i + 1, 2.1f), 0f, z(i + 1, 2.1f), x(i, 2.1f), 0f, z(i, 2.1f), x(i, 2.9f), y1, z(i, 2.9f), x(i + 1, 2.9f), y1, z(i + 1, 2.9f)))
+            for (i in intArrayOf(0, 3)) quad(INK, floatArrayOf(x(i + 3, 2.9f), y1, z(i + 3, 2.9f), x(i + 2, 2.9f), y1, z(i + 2, 2.9f), x(i + 1, 2.9f), y1, z(i + 1, 2.9f), x(i, 2.9f), y1, z(i, 2.9f))); return this
+        }
         fun ball(paint: Int): Shape {
             fun at(i: Int, j: Int, v: FloatArray, o: Int) { val a = i * PI.toFloat() / 3; val b = (j - 1.5f) * PI.toFloat() / 3; v[o] = cos(a) * cos(b); v[o + 1] = sin(b); v[o + 2] = sin(a) * cos(b) }
             for (i in 0..5) for (j in 0..2) { val v = FloatArray(12)
@@ -138,6 +145,25 @@ class Toys(private val paints: Paints) {
         .sheet(INK, 0f, 11f, 13f, 13f, 8f, 15f, 13f).sheet(INK, 0f, 17.5f, 13.5f, 19.5f, 9f, 21.5f, 14f).sheet(CANVAS, 0.5f, 1f, 18.5f, 8f, 17f, 7f, 20f).done()
     val jaw = Shape("jaw").sheet(INK, 0f, -6f, 1f, -3f, -7f, 12f, -6f, 20f, -2.5f, 20f, 0f, 4f, 0.5f).sheet(INK, 0f, 14f, -0.6f, 18f, -0.6f, 16f, 4f).done()
     val cup = Shape("cup").drum(RED, -2.0f, 1.7f, 2.0f, 2.5f, WOOD).done()
+    /** Set out at the camp ([Cups]), standing on the origin, empty, plain, for there are seven of them: one of the six's, and Hob's. */
+    val tin = Shape("tin").pot(RED, 5.2f).done(least = 0.6f); val hobTin = Shape("hob tin").pot(hob, 5.2f).done(least = 0.6f)
+    /** Half a pancake, bitten into, upright round its middle, looks to +z. */
+    val pancake = Shape("pancake").flat(WOOD, floatArrayOf(-5.2f, 2.2f, -4.4f, -0.8f, -2.0f, -2.8f, 2.0f, -2.8f, 4.4f, -0.8f, 5.2f, 2.2f), 1.2f).sheet(CANVAS, 1.4f, -3.6f, 1.4f, -2.8f, -0.6f, -1.2f, -1.6f, 1.2f, -1.6f, 2.8f, -0.6f, 3.6f, 1.4f).done(least = 0.8f)
+    /** A strip sewn on, looks to +z: snow white with a dark rim, two dark stitches across it. */
+    val patch = Shape("patch").sheet(INK, 0f, -4.5f, -2.3f, 4.5f, -2.3f, 4.5f, 2.3f, -4.5f, 2.3f).sheet(SNOW, 0.35f, -3.6f, -1.4f, 3.6f, -1.4f, 3.6f, 1.4f, -3.6f, 1.4f).sheet(INK, 0.6f, -2.5f, -1.4f, -1.6f, -1.4f, -1.6f, 1.4f, -2.5f, 1.4f).sheet(INK, 0.6f, 1.6f, -1.4f, 2.5f, -1.4f, 2.5f, 1.4f, 1.6f, 1.4f).done(least = 0.8f)
+    /** Three turns of rope round a coat [rx] and [rz] mm to the sides and the front, for a climber of [size]: each turn a ridge, so that light and shade tell them apart; a knot with two ends. */
+    fun belt(rx: Float, rz: Float, size: Float, orange: Boolean): Flesh {
+        val main = if (orange) ROPE else STONE; val lay = if (orange) INK else SNOW; val b = Shape("belt"); val h = 1.2f * size
+        fun x(c: Int, r: Float) = ROUND_X[c] * (rx + r)
+        fun z(c: Int, r: Float) = ROUND_Z[c] * (rz + r)
+        for (i in 0..2) { val y = 0.3f * size + i * h; val low = 0.1f * size; val out = (1.05f - 0.12f * i) * size; val top = if (i == 2) -0.6f * size else low
+            for (j in 0..7) { val k = (j + 1) % 8; val p = if (orange) (if ((j + 3 * i) % 4 == 1) lay else main) else if ((j + i) % 2 == 1) lay else main
+                // Of the gray one only the lowest turn has an under side: the two colors tell its turns apart, the orange one needs the shade.
+                val under = i == 0 || orange; val e = if (under) y + h / 2 else y; if (under) b.quad(p, floatArrayOf(x(j, low), y, z(j, low), x(k, low), y, z(k, low), x(k, out), e, z(k, out), x(j, out), e, z(j, out)))
+                b.quad(p, floatArrayOf(x(j, out), e, z(j, out), x(k, out), e, z(k, out), x(k, top), y + h, z(k, top), x(j, top), y + h, z(j, top))) } }
+        val x = -0.60f * rx; val f = rz + 0.4f * size; val m = 0.3f * size + 1.5f * h; val s = size
+        return b.box(ROPE, x - 1.25f * s, m - 1.2f * s, f, x + 1.25f * s, m + 1.2f * s, f + 1.6f * s).slab(ROPE, 0.55f * s, m - 0.9f * s, 0.55f * s, m - 4.2f * s, f + 0.8f * s, f + 1.2f * s, 0.5f * s, x - 1.0f * s).slab(ROPE, 0.55f * s, m - 0.9f * s, 0.55f * s, m - 3.2f * s, f + 0.8f * s, f + 1.2f * s, 0.5f * s, x + 0.9f * s).done(least = 0.45f)
+    }
     /** One millimetre long, downward. */
     val tea = Shape("tea").box(WOOD, -0.6f, -1f, -0.6f, 0.6f, 0f, 0.6f).done()
     /** Open, its back to -y, the lines to be read from -z. */
@@ -161,6 +187,8 @@ class Toys(private val paints: Paints) {
     val mitten = Shape("mitten").drum(SNOW, -1.6f, 3.0f, 0.9f, 3.3f).drum(hob, 0.9f, 2.5f, 4.0f, 3.4f).drum(hob, 4.0f, 3.4f, 7.2f, 3.0f).drum(hob, 7.2f, 3.0f, 8.8f, 1.5f).thin(0.66f).box(hob, 2.4f, 2.0f, -1.2f, 4.6f, 5.6f, 1.2f).done()
 
     private companion object { // view/Paint.kt's order
+        /** The corners of a coat, from its front left to the climber's left and round: parts of its half width and depth. */
+        private val ROUND_X = floatArrayOf(-0.58f, 0.58f, 1f, 1f, 0.58f, -0.58f, -1f, -1f); private val ROUND_Z = floatArrayOf(1f, 1f, 0.45f, -0.45f, -1f, -1f, -0.45f, 0.45f)
         const val RED = 0; const val BLUE = 1; const val YELLOW = 2; const val PINE = 4; const val ROPE = 6; const val STONE = 7; const val SNOW = 8; const val CANVAS = 9; const val BRASS = 10; const val INK = 11; const val ICE = 12; const val WOOD = 14
     }
 }

@@ -1,7 +1,7 @@
 # Every word the player can meet
 
 English only. "Longest" is the longest form the string can take. Kept by the cards lane; a new string goes in here.
-Voice: short, plain, understated; Ada writes "we" or "I"; metric units; British spelling; no dashes; capitals only for
+Voice: short, plain, understated; Ada writes "we" or "I"; metric units; American spelling; no dashes; capitals only for
 card headings and BEGIN.
 
 ## The system
@@ -68,14 +68,63 @@ SETTINGS; Sound; Music; Hand; Off; Left; Right; Done; Move the mountain (while a
 |---|---|---|
 | 1 | First Rope | Hob left before breakfast. He dropped a mitten. We follow. |
 | 2 | The Long Way Down | His campfire is cold. He never even finished his tea. |
-| 3 | A Helping Hand | His other mitten. His hands will be freezing. We should hurry. |
+| 3 | A Helping Hand | His other mitten, with half a pancake in it. We hurried. |
 | 4 | The Windy Ridge | His rope, cut. Something is wrong. Nobody said it out loud. |
 | 5 | The Night Climb | His lantern, still lit. He is out there in the dark. |
 | 6 | The Icefall | Half of Hob's ski. We did not say much. |
-| 7 | The Heavy Load | Warm fire. Fitz hurt his foot and rode in the basket. |
+| 7 | The Heavy Load | Warm fire. He forgot the kettle again. We are bringing it. |
 | 8 | The Seventh Climber | Found Hob. Very sorry about the ski. Seven cups of tea. |
 
 Names used in cards: Ada, Bram, Cora, Dot, Evan, Fitz, Hob.
+
+### Hob's line, in his hand under Ada's (after expedition 8; from `design/story.md` 1, set by `levels/Pages.kt`)
+
+| # | Words |
+|---|---|
+| 1 | I hung it there. The thumb points up. |
+| 2 | I was practicing. It was not good. |
+| 3 | The pancake was for whoever came last. |
+| 4 | Half for me, half for Evan. He likes a second rope. |
+| 5 | I left it on for Dot. |
+| 6 | That one I did drop. |
+| 7 | I had a feeling there was something. |
+| 8 | Seven cups. I counted them twice. |
+
+## The climbers (`ui/CardData.kt`, `ui/Panels.kt`, `ui/NameTag.kt`)
+
+Buttons: The climbers; The mountains; Close. The name tag beside a figure shows the name alone. A climber not yet met
+has an outline and no words.
+
+| Name | Ada's line (`ADA_SAYS`) |
+|---|---|
+| Ada | I count us at every camp. I keep getting six. |
+| Bram | Bram carries everything and says it weighs nothing. |
+| Cora | Cora wants everybody warm. Cora has a lot of wool. |
+| Dot | Dot is the smallest and would like to go first. |
+| Evan | Evan tests every rope twice. I am glad somebody does. |
+| Fitz | Fitz likes to be asked. Ask Fitz about tea. |
+| Hob | Hob means well. Hob checks every pocket, then checks again. |
+
+What happened last (`dealLine`), shown with the mountain's name under it. Four for each, so the next one reads differently.
+
+| Deal | Words |
+|---|---|
+| Fell | Fell off. Blamed the rock. The rock said nothing. |
+| Fell | Landed in the snow and stayed there a while, thinking. |
+| Fell | Slipped. Calls it a shortcut. |
+| Fell | Fell, swung about, and asked what was for lunch. |
+| Caught | Slipped and was caught. Very quiet afterward. |
+| Caught | A hand was there just in time. Thank you. |
+| Caught | Nearly went. Is still holding on a little. |
+| Caught | Got caught in midair. Asked if anybody saw. |
+| Flag | Planted the flag and stood beside it longer than needed. |
+| Flag | Got the flag in on the third push. |
+| Flag | Carried the flag up and would not hand it over. |
+| Flag | Put up the flag, then checked it was straight. |
+| Rode | Rode on the big hand. Would like to go again. |
+| Rode | Stood on a palm all the way and did not look. |
+| Rode | Got a lift. Still calls it climbing. |
+| Rode | Rode across on a hand, waving at everybody. |
 
 ## Free Climb, Ada's lines (`ui/CardData.kt`, taken in this order)
 
@@ -118,7 +167,7 @@ No words (`ui/HintArt.kt`).
 
 - No Chinese can show: `Kit.chinese` is held false. The kit still carries Chinese strings beside the English ones
   (`kit/Host.kt`), which no player meets.
-- `ui/ResultText.kt` (the first slice's card words, with a dash sign and metres with decimals) has no caller. Deleting
+- `ui/ResultText.kt` (the first slice's card words, with a dash sign and meters with decimals) has no caller. Deleting
   the file and `ResultTextTest.kt` is the owner's decision.
 - "Restart" on the bar and in the menu goes back to the camp. "Climb again", on a card and in the diary, climbs the same
   mountain again.
