@@ -38,7 +38,7 @@ The look is then the face's, which points 5 to 10 degrees beside what the eyes a
 1. What is nearest to the look is taken within `gazeFace`, a rope within half of that, instead of `gazeWide` and `gazeTight`. Each pinch at nothing, and each pull that ties nothing, adds 3 degrees, 12 at most, until a rope is tied: nobody is shut out for good.
 2. Whoever pinches a thing means it. The angle between the face and what was taken corrects the look for the rest of the pull; and once a rope hangs on ledges of the mountain, and both its ends show the same to within 4 degrees, for the pulls after it. A peg or a hold in the room teaches nothing: it may have been a mistake.
 3. The ledge most likely meant counts as 7 degrees nearer until a rope has shown the offset, 3.5 after that and one more for each pinch or pull that came to nothing: where the next rope begins, or, with them on the carved hand, where it is to bring them. Not in a gust with somebody on a rope, nor while a rope pulses: then a rope is meant.
-4. While somebody has stood in the dark for `lampHint` the light grows by 4 degrees a second, 14 at most, and shrinks again once they are found.
+4. While somebody has stood in the dark for `lampHint` the light grows by 4 degrees a second, 14 at most, and shrinks again once they are found. While no rope can be tied until they have walked, it begins after `lampWiden`, with eye tracking too, there up to `lampFace`.
 5. Eye tracking may come and go at any time: with it nothing of this applies, and what a rope has shown is kept.
 
 ### A pause (`Run.pause`)
@@ -52,7 +52,7 @@ The look is then the face's, which points 5 to 10 degrees beside what the eyes a
 3. A rope that is too steep comes off by itself once a climber has tugged it (one tug), whether it spoils anything or not. Not one they came down on: a zip line that has been ridden, or whose top hangs together with the party, is left alone by those below. Whoever has the lowest number on the ledge goes; the party comes to a steep rope's near end to try it.
 4. Without a way to the goal the party goes to the far end of the newest rope from which the coil can still reach the goal, along any further ropes that lead on from there, and waits. So two ropes in a row draw them to the end of the second, in whatever order they were tied. A rope leads away from where most of the climbers stand when it is tied, not from where the stretch began: tied back to its start, it leads there.
 5. The climb goes on from the leg's start; if ropes behind the party were taken away, from the ledge where most of them stand, if the coil gets them on from there.
-6. Whoever is cut off from that ledge for `trekStrand` tumbles off, and after `respawn` comes out there, not at the camp: they lose seconds, not the mountain. The same after a fall.
+6. Whoever is cut off from that ledge for `trekStrand` (`strandLast` once the way to the flag is whole and no palm could fetch them) tumbles off, and after `respawn` comes out there, not at the camp: they lose seconds, not the mountain. The same after a fall.
 7. No pinch for `trekIdle` (before the first rope `idleHint`, on expedition 1 `firstHint`: at once) with a rope to tie: the ghost hand shows the next one. It starts where the party gathers, and it shows only what can be done now: both ledges are there, the coil has the rope, nothing is in the way. It shows the level's own way as long as the rope for the rest of it is there, else the way that takes the least new rope. A rope that has to come back first pulses instead. Whoever hangs for `hangHint` pulses too. So nobody waits 10 s without an offer, whatever is left to do. A pull does not begin that wait anew and counts towards it, only a rope tied begins it anew, and it rests while all stand still for Hob; and what came to nothing in this stretch makes it shorter: `trekFail` for each pull that tied nothing, twice that for a rope that had to come back, down to `trekLeast`. Whatever the hands do in between, the hint is there `trekTry` after the first pinch since the last rope, even while a rope is still held out; that long a try counts as one that failed, so the hint stays. The time in which nothing can be done, and in which a hand steadies a rope in the wind, does not count.
 8. If the next rope can only be tied from a ledge they have left, they walk back there; before that a too steep rope beside them is tugged at and comes off.
 9. Last resort: with all of the stretch's rope back on the coil and still too little for any way, the coil grows by what is missing.
@@ -141,14 +141,14 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 | `gustAhead` | 1 | 0.5-2 | how long a gust is heard before it shows |
 | `rimW`, `rimD`, `campW`, `campD`, `rimUp` | 0.072, 0.050, 0.086, 0.055, 0.0045 | as the rock is drawn | where ropes leave a ledge |
 | `pegW`, `pegD`, `pegRoom`, `pegDwell`, `pegNear` | 0.037, 0.027, 3, 0.4, 0.06 | as drawn, 2-4, 0.3-0.6, 0.04-0.08 | a peg's little ledge; how sure a peg has to be |
-| `lampWide`, `lampFace`, `lampPool`, `lampGrace`, `lampHint`, `lampFirst` | 6, 12, 0.11, 0.3, 3, 1 | 5-8, 9-14, 0.08-0.15, 0.2-0.6, 2-6, 0.5-2 | the lantern |
+| `lampWide`, `lampFace`, `lampPool`, `lampGrace`, `lampHint`, `lampFirst`, `lampWiden` | 6, 12, 0.11, 0.3, 3, 1, 1 | 5-8, 9-14, 0.08-0.15, 0.2-0.6, 2-6, 0.5-2, 0.5-3 | the lantern |
 | `iceCrack`, `iceFall`, `iceBack` | 4, 20, 8 | 3-8, 12-22, 5-10 | how long ice holds. The crack is early so that a quick player sees it too; it falls no earlier. The page's 6 and 10 left no time: six climbers need 5 s to cross and 5 s to leave |
 | `iceIdle`, `iceWaste`, `iceRun` | 3, 5, 2.4 | 1.5-5, 3-7, 1.5-3 | help and pace on ice |
 | `haulPull`, `haulNotches`, `haulSlip`, `haulGrab` | 1.3, 6, 0.10, 0.08 | 1-1.8, 4-8, 0.05-0.2, 0.06-0.10 | five to seven strokes; what letting go costs |
 | `zipFall` | 0.2 | 0.15-0.3 | which ropes are zip lines |
 | `rockDip`, `rimRock` | 0.015, 0.02 | 0.01-0.03, 0.01-0.03 | which ropes count as going through rock (`rockEnds` only serves the old level check) |
 | `wasteTime` | 8 | 5-9 | how long a spoiling rope pulses |
-| `trekStrand` | 6 | 4-8 | help for whoever is cut off |
+| `trekStrand`, `strandLast` | 6, 3 | 4-8, 2-5 | help for whoever is cut off; once all others only wait for them |
 | `trekIdle`, `nightIdle` | 8, 5 | 5-9, 4-8 | when the ghost hand helps; at night |
 | `trekTry` | 6 | 4-8 | seconds of trying until the ghost hand is there, whatever the hands do |
 | `trekFail`, `trekLeast` | 2.5, 2 | 1.5-4, 1.5-3 | how much sooner the ghost hand helps after tries that failed; the soonest |

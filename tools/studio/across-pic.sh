@@ -10,8 +10,8 @@ R=com/jamesashley/expedition; P=app/src/main/java/$R; H=app/src/pc/java/$R; X=ki
 jar() { cygpath -m "$(find $G/$1 -name "$2" ! -name '*sources*' | sort | tail -1)"; }
 CP="$K/kotlin-stdlib.jar;$(jar org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm 'kotlinx-coroutines-core-jvm-*.jar');$(jar junit/junit 'junit-4.13.2.jar')"
 files() { local f o=${OVER:-/none}; { find $P/view $P/sim $P/terrain $P/levels $P/figure $H/view $H/film -name '*.kt'; [ -d $o ] && (cd $o && find $H/view $P/view $P/figure -name '*.kt' 2>/dev/null); } | sort -u | grep -vE '/(Snapshot|Bench|PeakLong)\.kt$' | while read -r f; do [ -f $o/$f ] && echo $o/$f || echo $f; done; }
-# The crossing needs four files of play/ and of CampPlacer.kt only `Camps`, which knows no SDK.
-more() { [ "${1:-}" = cross ] || return 0; local o=${OVER:-/none} f; for f in $P/play/{Furniture,Tour,Crossing,PassageView}.kt $H/crossing/CrossPic.kt; do [ -f $o/$f ] && echo $o/$f || echo $f; done
+# The crossing needs five files of play/ and of CampPlacer.kt only `Camps`, which knows no SDK.
+more() { [ "${1:-}" = cross ] || return 0; local o=${OVER:-/none} f; for f in $P/play/{Furniture,Tour,Crossing,Trail,PassageView}.kt $H/crossing/CrossPic.kt; do [ -f $o/$f ] && echo $o/$f || echo $f; done
   echo kit/src/main/java/$R/kit/platform/Ground.kt; f=$P/play/CampPlacer.kt; mkdir -p $OUT.gen; { sed -n '1,/^\/\*\*/p' $f | sed '$d' | grep -v 'TipLesson'; sed -n "$(($(grep -n '^internal object Camps' $f | cut -d: -f1)))"',$p' $f; echo 'internal object CampPlacer { fun say(s: Stand) = "${s.on}" }'; } > $OUT.gen/Camps.kt; echo $OUT.gen/Camps.kt; }
 [ -n "${KEEP:-}" ] || { rm -rf $OUT; mkdir -p $OUT
 $J -Xmx1200m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \

@@ -5,7 +5,7 @@
 #   SIM=<folder>: the simulation from there, when somebody is changing it.
 #   NOLESSON=1: nothing is learned.   LEARNED=44: what the hands before this player taught, mm.   KINDER=1: with the rule for lost hands that is proposed.
 #   BREAKS=0: the system's pinch never breaks off by itself.   SHUT="25 35": how near the tips come as the tracker sees them, mm
-#   WHO="near" WAYS="Lap Both": only these.   POKE=take: a fingertip in a ball takes what is there, as before 2026-12-24.
+#   WHO="near" WAYS="Lap Both": only these.   WHO=owner: the owner's hands as the headset logged them.   POKE=take: a fingertip in a ball takes what is there, as before 2026-12-24.
 #   RAISED=1: everybody pinches at the raised end of the rope, nobody at the ring.
 #   BUILD=<folder with app and kit>: the classes from there instead of the last Gradle build's.
 #   EACH=<file>: one line for every person, to compare two runs with diff.
@@ -56,7 +56,7 @@ else C=$X; touch $X; fi
 play() { $J -Xmx768m -XX:+UnlockDiagnosticVMOptions -XX:-BytecodeVerificationRemote -cp "$C;$B;$L" org.junit.runner.JUnitCore com.jamesashley.expedition.play.$WHAT; }
 if [ -n "${STORY:-}" ] || [ $WHAT = Outcrop ] || [ $WHAT = PalmThird ] || [ $WHAT = LookStart ]; then play 2>&1 | grep -vE "^\s+at (org.junit|java.base|jdk.internal)"; exit ${PIPESTATUS[0]}; fi
 PARTS=()
-if [ $WHAT = PalmStart ]; then for k in ${KINDS:-Newcomer Tremor Both Lost Turned Closed Idle Pinch Moved Table Wall PinchTable Bed Room Stiff}; do PARTS+=("$k"); done
+if [ $WHAT = PalmStart ]; then for k in ${KINDS:-Newcomer Tremor Both Lost Turned Closed Idle Pinch Moved Table Wall PinchTable Bed Room Stiff Owner}; do PARTS+=("$k"); done
 else for l in ${LEVELS:-1 2 3 4 5 6 7 8}; do for n in ${WHO:-$([ $l = 1 ] && echo near far || echo far)}; do for w in ${WAYS:-Fingers System Both Lap}; do PARTS+=("$l $n $w"); done; done; done; fi
 one() { local f=$RUN/$1; PART="${PARTS[$1]}" EACH=${EACH:+$f.each} play > $f.txt 2>&1; echo $? > $f.code; }
 echo "compiled after $((SECONDS - T0)) s" >&2

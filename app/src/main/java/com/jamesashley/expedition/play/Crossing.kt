@@ -122,7 +122,7 @@ class Crossing(way: Way) {
     var ey = 0f; private set
     var ez = 0f; private set
     var hot = false; private set
-    val help get() = phase == Phase.Waits && (clock >= Across.HELP || misses > 0)
+    val help get() = phase == Phase.Waits && (clock >= Across.HELP || misses > 0) || phase == Phase.Held && !hot && since >= Across.HELP
     val done get() = phase == Phase.Done
     /** The rope as it hangs now, [Ways.POINTS] points. */
     val line = FloatArray(Ways.POINTS * 3)
@@ -207,7 +207,8 @@ class Crossing(way: Way) {
         hot = warm <= Across.SLIP
         if (since > Across.HELD) { if (hot) tie() else back() }
     }
-    private fun back() { misses++; missed = true; hot = false; hand = -1; hx = ex; hy = ey; hz = ez; enter(Phase.Back) }
+    /** After a miss they wait anew before they throw it themselves, as long as after the help: whoever tries is never overtaken. */
+    private fun back() { misses++; clock = Across.HELP; missed = true; hot = false; hand = -1; hx = ex; hy = ey; hz = ez; enter(Phase.Back) }
     private fun tie() { tied = true; hot = false; hand = -1; hx = ex; hy = ey; hz = ez; enter(Phase.Flies) }
 
     /** The rope's points: a loose one to the hand, the way itself once it is tied. */

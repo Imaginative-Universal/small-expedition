@@ -16,7 +16,7 @@ class HardTest {
     // ---- Night ----
 
     private val dark = ledges("camp -32 9 18", "porch 0 14 20", "well 30 22 20")
-    private fun night(sky: Sky = Sky.Night, vararg i: Idea = arrayOf(Idea.Night)) = trek(level(dark, listOf(Leg("porch", .5f, listOf("porch")), Leg("well", .5f, listOf("well"))), setOf(*i), sky))
+    private fun night(sky: Sky = Sky.Night, vararg i: Idea = arrayOf(Idea.Night), with: Tuning = tu) = trek(level(dark, listOf(Leg("porch", .5f, listOf("porch")), Leg("well", .5f, listOf("well"))), setOf(*i), sky), tu = with)
 
     @Test fun outOfTheLight_theyStop_andNeverSlip_inIt_theyGoOn() {
         val p = night(); assertNotNull(p.hand("camp", "porch")); assertTrue(p.until(8f) { p.state(ClimberState.Freeze).isNotEmpty() }); p.wait(3f); val was = p.run.climbers.map { it.walked }
@@ -31,6 +31,25 @@ class HardTest {
     }
     @Test fun nightBegins_withItsStretch() {
         val p = trek(level(dark, listOf(Leg("porch", .5f, listOf("porch")), Leg("well", .5f, listOf("well"), sky = Sky.Night)), setOf(Idea.Night), Sky.Storm)); p.hand("camp", "porch"); assertNull(p.run.lantern); assertTrue(p.until(15f) { p.run.leg == 1 }); p.frame(); assertNotNull(p.run.lantern)
+    }
+    /** While nothing but light is wanted, a look some way beside whoever stands in the dark is enough after a moment, by the eyes too; never wider than a face's light, and not while a rope can be tied. */
+    @Test fun whileOnlyLightIsWanted_itWidens_forTheEyesToo_butNoWiderThanAFaces() {
+        fun Player.beside(c: Climber, deg: Float): P3 { val d = (c.at - eye).unit(); val h = kotlin.math.hypot(d.x, d.z); val a = kotlin.math.atan2(d.y, h) + Math.toRadians(deg.toDouble()).toFloat(); val k = kotlin.math.cos(a) / h; return P3(d.x * k, kotlin.math.sin(a), d.z * k) }
+        fun finds(deg: Float, with: Tuning): Boolean {
+            val p = night(with = with); p.hand("camp", "porch"); assertTrue(p.until(8f) { p.state(ClimberState.Freeze).isNotEmpty() }); assertTrue(p.trek.onlyWalks); val c = p.state(ClimberState.Freeze)[0]
+            p.each = { assertTrue(it.run.lantern!!.wide <= tu.lampFace + 1e-3f) }; p.look = p.beside(c, deg); return p.until(tu.lampWiden + 2.5f) { c.state != ClimberState.Freeze }
+        }
+        assertFalse("without the rule", finds(11f, tu.copy(lampWiden = 1e9f))); assertTrue(finds(11f, tu)); assertFalse("they do have to look", finds(22f, tu))
+        val p = night(); p.hand("camp", "porch"); assertTrue(p.until(25f) { p.lookAt((p.state(ClimberState.Freeze).firstOrNull() ?: p.run.climbers.first { it.front }).at); p.run.leg == 1 && p.trek.todo != null }); p.look = p.away
+        assertTrue("somebody is behind in the dark", p.until(4f) { p.state(ClimberState.Freeze).isNotEmpty() }); p.wait(tu.lampWiden); val w = p.run.lantern!!.wide; assertFalse(p.trek.onlyWalks); p.wait(1f); assertTrue("$w, then ${p.run.lantern!!.wide}", p.run.lantern!!.wide <= w && w < tu.lampFace)
+    }
+    /** Cut off while the way to the flag is whole: all wait for them, so they come sooner than while there is still a rope to tie. */
+    @Test fun whoIsCutOff_comesSooner_onceTheWayIsWhole() {
+        fun comes(whole: Boolean, with: Tuning = tu): Float {
+            val p = trek(level(dark + ledges("nook -30 30 6"), listOf(Leg("porch", .5f, listOf("porch")), Leg("well", .5f, listOf("well")))), tu = with); p.hand("camp", "porch"); assertTrue(p.until(25f) { p.run.leg == 1 && p.allAt("porch") })
+            val c = p.trek.party.all[5]; c.ledge = p.trek.w.ledges.first { it.key == "nook" }; c.last = c.ledge; c.at = c.ledge!!.at; p.trek.party.moved = true; if (whole) assertNotNull(p.hand("porch", "well")); val t = p.run.time; assertTrue(p.until(9f) { c.state == ClimberState.Tent }); return p.run.time - t
+        }
+        val soon = comes(true); assertTrue("$soon", soon <= tu.strandLast + .1f); val old = comes(true, tu.copy(strandLast = 1e9f)); assertTrue("without the rule $old", old > tu.trekStrand - 1f); val rope = comes(false); assertTrue("a rope could still be tied: $rope", rope > tu.trekStrand - .5f)
     }
 
     // ---- Ice ----

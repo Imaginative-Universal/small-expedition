@@ -37,10 +37,10 @@ object Across {
     const val TAKE = 0.12f; const val REACHED = 0.25f; const val LOOK = 9f; const val AIM = 12f; /** The same when only the head is known: the eyes run ahead of it by so much. */ const val AIM_HEAD = 18f; /** So far the rope and the six on it stay from the middle of the player's head. */ const val FACE = 0.35f
     /** The look may leave the flag so long before the fingers open; and a hand may be lost so long; and fingers must be open so long. */
     const val SLIP = 0.35f; const val GRACE = 0.5f; const val OPEN = 0.06f
-    /** Seconds without a rope: the ghost hand shows it; the six throw it themselves. A rope in the hand is waited for, but not for ever. */
-    const val HELP = 10f; const val THROW = 20f; const val HELD = 20f
+    /** Seconds without a rope: the ghost hand shows it; the six throw it themselves. A rope in the hand is waited for, but not for ever. Nobody waits over 10 s for something new. */
+    const val HELP = 7f; const val THROW = 14f; const val HELD = 14f
     /** The rope's flight, its way back when it is let go elsewhere; the six slide one after another, so fast; and the pause after the last. */
-    const val FLIGHT = 0.45f; const val BACK = 0.35f; const val NEXT = 0.55f; const val SPEED = 1.3f; const val QUICKEST = 1.1f; const val SLOWEST = 2.8f; const val AFTER = 0.5f
+    const val FLIGHT = 0.45f; const val BACK = 0.35f; const val NEXT = 0.55f; const val SPEED = 1.3f; const val QUICKEST = 1.1f; const val SLOWEST = 2.8f; const val AFTER = 2.2f
     // ---- What can carry a mountain.
     /** The smallest top, and how much of it must be there. */
     const val WIDE = 0.30f; const val DEEP = 0.25f; const val THERE = 0.90f

@@ -54,8 +54,10 @@ internal class Shelf(val spec: LedgeSpec, val halfW: Float, val front: Float, va
     var rim = FloatArray(0)
     /** How far the snow hangs down at each point of [rim]. */
     var lip = FloatArray(0)
-    /** What kind of ledge it is: [PLAIN], [SPLIT] across at [crack], a [STEP] up behind, or an [OVER]hang with roots or stones under it. */
-    var kind = PLAIN; var crack = 0f
+    /** What kind of top it has, all of one mountain alike: a [CUSHION] of snow with a cornice, a split [STEP] of rock, [SCREE], a narrow bare [LIP], or a [SHELF] of ice. */
+    var kind = CUSHION; var crack = 0f
+    /** Where its flat top ends behind; on the last one a little sooner, no rope goes on from there. */
+    var rear = REAR
     /** Metres to the ledge's slab, negative inside. */
     fun slab(x: Float, y: Float, z: Float): Float {
         val dx = x - c.x; val dz = z - c.z; val dy = y - c.y; val far = dx * dx + dy * dy + dz * dz; if (far > 0.09f) return sqrt(far) - 0.13f
@@ -70,7 +72,7 @@ internal class Shelf(val spec: LedgeSpec, val halfW: Float, val front: Float, va
         return if (side > 0f && tall > 0f) sqrt(side * side + tall * tall) else max(side, tall)
     }
     fun world(u: Float, v: Float, w: Float) = P3(c.x + r.x * u + o.x * v, c.y + w, c.z + r.z * u + o.z * v)
-    companion object { private const val THICK = 0.010f; const val PLAIN = 0; const val SPLIT = 1; const val STEP = 2; const val OVER = 3 }
+    companion object { private const val THICK = 0.010f; /** Where a ledge's flat top ends behind, but for the camp's: there the wall's rock runs over it ([Trim]). Nobody stands further back than 3 cm. */ const val REAR = 0.0435f; const val CUSHION = 0; const val STEP = 1; const val SCREE = 2; const val LIP = 3; const val SHELF = 4 }
     fun u(p: P3) = (p - c) dot r
     fun v(p: P3) = (p - c) dot o
     /** Adds to [k] the plane a u + b v + e w <= d. */
@@ -158,8 +160,8 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             // On the last one all of them stand in a row, 67 mm to each side.
             if (i == 0) Shelf(l, 0.080f, 0.050f, 0.072f) else Shelf(l, r(0.064f, 0.068f) + (if (l.at == goal(level)) 0.005f else 0f), r(0.042f, 0.045f), r(0.046f, 0.052f))
         }
-        // Of numbers of their own, each kind in turn: neighbours differ. The camp needs all its room, and ice is ice.
-        for ((i, s) in shelves.withIndex()) if (i > 0 && s.spec.ground == Ground.Rock) { s.kind = Math.floorMod(level.seed + i, 4); s.crack = 0.022f * (if (Math.floorMod(level.seed / 4 + i, 2) == 0) 1 else -1) }
+        // The top is the mountain's own: whoever sees one ledge knows which mountain it is.
+        for ((i, s) in shelves.withIndex()) { if (s.c == goal(level)) s.rear = Shelf.REAR - 0.002f; s.kind = top(level); s.crack = 0.022f * (if (Math.floorMod(level.seed / 4 + i, 2) == 0) 1 else -1) }
         // The air first: what is built after it can keep out of it, so that no half-cut horn is left hanging over a ledge.
         for (s in shelves) clear(s)
         for (l in level.legs.indices) {
@@ -342,7 +344,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
 
         // The outline of the ledge itself, for the lip.
         // It bites in and juts out between the room to stand and the rim where the rules let ropes leave ([rim] in sim), never past it.
-        val rear = hb + 0.02f; val uMax = if (s.spec === level.camp) 0.0870f else 0.0730f; val vMax = if (s.spec === level.camp) 0.0560f else 0.0510f
+        val rear = if (s.spec === level.camp) hb + 0.02f else s.rear; val uMax = if (s.spec === level.camp) 0.0870f else 0.0730f; val vMax = if (s.spec === level.camp) 0.0560f else 0.0510f
         fun jut(least: Float, most: Float, out: Boolean) = if (out) most - (most - least) * r(0f, 0.25f) else least + (most - least) * r(0f, 0.3f)
         val corner = if (s.c == goal(level)) 0.067f else 0.0615f; val odd = rnd.nextBoolean(); val p = ArrayList<Float>(); fun add(u: Float, v: Float) { p += u; p += v }
         // The back runs into the wall, unless a rope of other ledges passes there: then it ends behind the room to stand.
@@ -360,10 +362,12 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             for (i in 0 until p.size / 2) { val over = p[i * 2] * gu + p[i * 2 + 1] * gv - most; if (over > 0f) { p[i * 2] -= gu * over; p[i * 2 + 1] -= gv * over } }
         }
         // Split across: the front gapes there.
-        if (s.kind == Shelf.SPLIT) { val i = (0 until p.size / 2).filter { p[it * 2 + 1] > 0.03f }.minBy { abs(p[it * 2] - s.crack) }; p[i * 2] = s.crack; p[i * 2 + 1] = min(p[i * 2 + 1], 0.0412f) }
+        if (s.kind == Shelf.STEP && s.spec.ground == Ground.Rock && i0(s) % 2 == 1) { val i = (0 until p.size / 2).filter { p[it * 2 + 1] > 0.03f }.minBy { abs(p[it * 2] - s.crack) }; p[i * 2] = s.crack; p[i * 2 + 1] = min(p[i * 2 + 1], 0.0412f) }
         s.rim = p.toFloatArray()
-        s.lip = FloatArray(s.rim.size / 2) { val d = if ((it % 3 == 0) == odd) r(0.0070f, 0.0105f) else r(0.0028f, 0.0055f); if (s.kind == Shelf.SPLIT) (if (s.rim[it * 2] < s.crack) 0.0100f else 0.0035f) else d }
+        s.lip = FloatArray(s.rim.size / 2) { val d = if ((it % 3 == 0) == odd) r(0.0070f, 0.0105f) else r(0.0028f, 0.0055f); if (s.kind == Shelf.CUSHION) d * 0.35f + 0.0080f else if (s.kind == Shelf.SHELF) 0.0110f else d * 0.30f + 0.0010f }
     }
+
+    private fun i0(s: Shelf) = shelves.indexOf(s)
 
     /** The wall behind a ledge: a horn of its own, off the middle. */
     private fun wall(s: Shelf) {
@@ -572,6 +576,8 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         const val FLAG = 0.110f
         /** No rock stands higher than this: the flag at the last goal is the highest thing the player sees. */
         fun lid(level: Level) = goal(level).y + FLAG
+        /** The kind of ledge [level] has, one of [Shelf]'s. */
+        fun top(level: Level): Int = when (level.id) { 1, 5 -> Shelf.CUSHION; 2, 7 -> Shelf.STEP; 3 -> Shelf.SCREE; 4, 8 -> Shelf.LIP; 6 -> Shelf.SHELF; else -> Math.floorMod(level.seed, 5) }
         /** Which way the cloth of the goal's flag flies in calm air: 1 right, -1 left (view/PeakLive.kt, EDGE). */
         fun way(level: Level) = if (goal(level).x > 0.24f) -1f else 1f
         /** Where the last flag is planted. */

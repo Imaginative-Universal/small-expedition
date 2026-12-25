@@ -465,6 +465,9 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     /** The player can do nothing more until they are over: the next rope is theirs that they still walk on. */
     internal val held get() = !through && !byHand && todo?.let { !can(it) } == true
 
+    /** All that is left is that they walk: no rope can be tied until they have. */
+    internal val onlyWalks get() = through || held
+
     /** It can be done now: by the palm, or both ledges are there and the coil has rope enough. */
     private fun can(n: Pair<Ledge, Ledge>) = holds(n.first) && holds(n.second) && (byHand || !w.joined(n.first, n.second) && outlook.may(n.first, n.second) && Hang.length(n.first.at, n.second.at, tu) <= w.left + Outlook.SLACK)
     override fun hint(): Cue? {

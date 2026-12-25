@@ -4,10 +4,11 @@ import com.jamesashley.expedition.sim.Sky
 
 /**
  * Mountains of Free Climb known to be good, for when none is found in time: checked in their finished rock and climbed to the top by
- * all six simulated players. Found by bots/Prove.kt in app/src/pc, which must run again when the maker or the rock changes
- * (FreeTest and FreeLong say so).
+ * all six simulated players. Found by bots/Prove.kt in app/src/pc, which must run again when the maker, a ledge or the rock
+ * changes: FreeTest says at once when one no longer stands, and `bots.ProveKt again` proves them all anew. One that does not stand is
+ * passed over in the game, and the next of its list is taken.
  */
-internal class Proven(private val seed: Int, private val stage: Int, private val k: Int) {
+internal class Proven(val seed: Int, val stage: Int, val k: Int) {
     /** By day the sky changes nothing but the light: any will do. */
     fun page(sky: Sky): Page? = Free.attempt(seed, stage, k, sky)
     override fun toString() = "$seed/$stage/$k"
@@ -24,7 +25,7 @@ internal class Proven(private val seed: Int, private val stage: Int, private val
             list(4001, 1, 7,  4002, 1, 2,  4009, 1, 2),
             list(4003, 3, 15,  4005, 3, 23,  4007, 3, 9),
             list(4002, 5, 13,  4006, 5, 14,  4007, 5, 11),
-            list(4016, 8, 26,  4034, 8, 3,  4040, 8, 26),
+            list(4034, 8, 3,  4040, 8, 26,  4031, 8, 4),
         )
         fun of(stage: Int, night: Boolean) = (if (night) NIGHT else DAY)[Stage.step(stage)]
     }

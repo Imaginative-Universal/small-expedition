@@ -21,19 +21,20 @@ import kotlin.math.*
 class LookStart {
     /** Palm, Stiff, Pinch: want the six. Look: pinches in the lap with the eyes on them; only "Start" hears that during the look round, so nobody may be taken. Lap: the hands lie as loose fists or half open. Talk: gestures, points at the furniture, turns a palm up beside
      *  the body, scratches the face, puts the fingers together. Curious: waves at the six and pokes at them with a finger, palm down. */
-    enum class Who(val wants: Boolean) { Palm(true), Stiff(true), Pinch(true), Look(false), Lap(false), Talk(false), Curious(false) }
+    enum class Who(val wants: Boolean) { Palm(true), Stiff(true), Pinch(true), /** The owner's hands as the headset saw them: a palm with fingers bent 0.23 to 0.36, a pinch out of half closed fingers. */ Owner(true), OwnerPinch(true), /** No hand is tracked: the system's own look-and-pinch on the six. */ NoHands(true), Look(false), Lap(false), Talk(false), Curious(false) }
     private class Went(val after: Float, val how: String, val doing: String)
 
     private val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").let { it.isAccessible = true; it.get(null) as sun.misc.Unsafe }
     @Suppress("UNCHECKED_CAST") private fun <T> blank(c: Class<T>): T = unsafe.allocateInstance(c) as T
     private val byField = CampPlacer::class.java.getDeclaredField("by").also { it.isAccessible = true }
 
+    private var key: Any? = null
     private fun play(who: Who, seed: Int, story: Boolean = false): Went {
         val r = Random(seed * 15485863L + who.ordinal); fun f(a: Float, b: Float) = a + r.nextFloat() * (b - a)
         val eye = P3(0f, 1.06f + f(-0.08f, 0.6f), 0f)
         val ctx = SceneContext(blank(android.content.ContextWrapper::class.java), blank(com.pico.spatial.core.ecs.Entity::class.java), blank(com.jamesashley.expedition.kit.audio.Sfx::class.java), blank(com.jamesashley.expedition.kit.platform.Walls::class.java)) { null }
-        SceneContext::class.java.getDeclaredField("targets").let { unsafe.putObject(ctx, unsafe.objectFieldOffset(it), object : com.jamesashley.expedition.kit.PickTargets(ctx.root) { override fun put(key: Any, x: Float, y: Float, z: Float, r: Float) {} }) }
-        ctx.eye = Vector3(eye.x, eye.y, eye.z); ctx.eyeHeight = eye.y; ctx.handsLive = true
+        SceneContext::class.java.getDeclaredField("targets").let { unsafe.putObject(ctx, unsafe.objectFieldOffset(it), object : com.jamesashley.expedition.kit.PickTargets(ctx.root) { override fun put(key: Any, x: Float, y: Float, z: Float, r: Float) { this@LookStart.key = key } }) }
+        ctx.eye = Vector3(eye.x, eye.y, eye.z); ctx.eyeHeight = eye.y; ctx.handsLive = who != Who.NoHands
         val placer = CampPlacer(ctx, RoomSurfaces(ctx), Levels.of(1)); val raft = Scouts(emptyList(), emptyList()); val main = if (r.nextFloat() < 0.1f) 0 else 1
         val pose = Array(2) { FakePose() }; val aim = Array(2) { FakePose() }; val err = Array(2) { Array(Joint.N) { FloatArray(3) } }; val out = FloatArray(2); val pinch = Array(2) { PinchReader() }; val noise = f(0.002f, 0.006f)
         fun lap(k: Int) = P3((if (k == 1) 1f else -1f) * f(0.08f, 0.25f), eye.y - f(0.48f, 0.62f), -f(0.12f, 0.30f))
@@ -42,6 +43,7 @@ class LookStart {
         fun rest(k: Int) = set(k, "rest", f(0.3f, 0.9f), f(0.3f, 0.9f), f(-0.3f, 0.5f), f(-0.6f, 0.2f), f(0f, 0.8f), lap(k), f(0.5f, 1f))
         for (k in 0..1) rest(k)
         val pi = PI.toFloat(); var t = 0f; var gaze = P3(0f, -0.2f, -1f).unit(); var goalLook = gaze; var lookIn = 0f; val comes = f(2f, 10f); var middle = P3.ZERO; var stage = 0; var wanted = -1f
+        val bent = if (who.name.startsWith("Owner")) f(0.23f, 0.36f) else 0f
         val offX = f(-0.03f, 0.03f); val offY = f(-0.03f, 0.03f); val stiff = f(0.30f, 0.58f); val open = f(0.08f, 0.28f); val near = P3(f(-0.07f, 0.07f), -f(0.02f, 0.10f), f(-0.03f, 0.06f)); val pinched = P3(f(-0.05f, 0.05f), f(-0.03f, 0.03f), f(-0.02f, 0.04f))
         while (t < 20f || wanted >= 0f && t < wanted + 5f) {
             val dt = (1f / 82f) * f(0.8f, 1.25f); t += dt; ctx.time += dt
@@ -52,10 +54,10 @@ class LookStart {
             ctx.look = Vector3(look.x, look.y, look.z); ctx.yaw = atan2(-gaze.x, -gaze.z); ctx.lookFromEyes = true
             raft.step(dt, eye, look, null, false); middle = P3(raft.middleX, raft.middleY + 0.014f, raft.middleZ)
             if (fetch) { val k = main
-                if (stage == 0) { stage = 1; if (who == Who.Palm || who == Who.Stiff) { val s = who == Who.Stiff; set(k, "palm", if (s) stiff else open, 0.05f, pi + (if (s) f(0.6f, 0.75f) else f(-0.35f, 0.35f)), f(-0.2f, 0.3f), 0f, middle + near, f(0.7f, 1.3f)) }
-                    else if (who == Who.Pinch) { tips[k] = true; set(k, "reach", 0.3f, 0.2f, 0f, 0.1f, 0f, middle + pinched, f(0.7f, 1.3f)) } else { tips[k] = true; aim[k].set(0.3f, 0.2f); aim[k].touchK = 0f; doing[k] = "open in the lap"; way[k] = 0f; quick[k] = 0.4f } }
-                to[k] = if (who == Who.Palm || who == Who.Stiff) middle + near else if (who == Who.Pinch) middle + pinched else to[k]
-                if (stage == 1 && way[k] >= 1f) { stage = 2; wanted = t; if (tips[k]) { aim[k].curl[0] = 0.42f; aim[k].touchK = 0.8f; doing[k] = "pinch" } }
+                if (stage == 0) { stage = 1; if (who == Who.Palm || who == Who.Stiff || who == Who.Owner) { val s = who == Who.Stiff; set(k, "palm", if (s) stiff else if (who == Who.Owner) bent else open, 0.05f, pi + (if (s) f(0.6f, 0.75f) else f(-0.35f, 0.35f)), f(-0.2f, 0.3f), 0f, middle + near, f(0.7f, 1.3f)) }
+                    else if (who == Who.Pinch || who == Who.OwnerPinch) { tips[k] = true; set(k, "reach", 0.3f, 0.2f, 0f, 0.1f, 0f, middle + pinched, f(0.7f, 1.3f)) } else { tips[k] = true; aim[k].set(0.3f, 0.2f); aim[k].touchK = 0f; doing[k] = "open in the lap"; way[k] = 0f; quick[k] = 0.4f } }
+                to[k] = if (who == Who.Palm || who == Who.Stiff || who == Who.Owner) middle + near else if (who == Who.Pinch || who == Who.OwnerPinch) middle + pinched else to[k]
+                if (stage == 1 && way[k] >= 1f) { stage = 2; wanted = t; if (who == Who.NoHands) { ctx.pinch.press(key!!, "drag") }; if (tips[k]) { if (who == Who.OwnerPinch) { floatArrayOf(0.64f, 0.75f, 0.71f, 0.67f).forEachIndexed { i, c -> aim[k].curl[i] = c + bent - 0.3f }; aim[k].thumb = 0.4f; aim[k].touchK = 0.95f } else { aim[k].curl[0] = 0.42f; aim[k].touchK = 0.8f }; doing[k] = "pinch" } }
             } else if (!who.wants && who != Who.Look) for (k in 0..1) { left[k] -= dt; if (left[k] > 0f) continue; left[k] = f(0.8f, 3f); tips[k] = false
                 if (who == Who.Lap) { left[k] = f(2f, 6f); rest(k) }
                 else if (who == Who.Curious && r.nextFloat() < 0.5f) { if (r.nextBoolean()) set(k, "wave", 0.15f, 0.1f, f(0.8f, 1.6f), 1.2f, 0f, middle + P3(f(-0.2f, 0.2f), f(-0.05f, 0.1f), f(0.05f, 0.2f)), 0.6f)
@@ -73,10 +75,10 @@ class LookStart {
                 val buf = ctx.jointPos; val b = k * Joint.N; p.wrist = Vector3(0f, 0f, 0f); FakeHand.write(p, buf, b, k == 0)
                 val o = if (tips[k]) { val i = buf[b + Joint.tip(0)]!!; val u = buf[b + Joint.THUMB_TIP]!!; Vector3((i.x + u.x) / 2, (i.y + u.y) / 2, (i.z + u.z) / 2) } else buf[b + Joint.PALM]!!
                 out[k] -= dt; if (out[k] < -0.3f && r.nextFloat() < dt / 8f) out[k] = f(0.1f, 0.4f)
-                for (j in 0 until Joint.N) { val n = err[k][j]; val a = exp(-dt / 0.05f); for (i in 0..2) n[i] = n[i] * a + (r.nextGaussian() * noise / sqrt(3f) * sqrt(1 - a * a)).toFloat(); buf[b + j] = if (out[k] > 0f) null else buf[b + j]!!.let { Vector3(it.x - o.x + at[k].x + n[0], it.y - o.y + at[k].y + n[1], it.z - o.z + at[k].z + n[2]) } }
+                for (j in 0 until Joint.N) { val n = err[k][j]; val a = exp(-dt / 0.05f); for (i in 0..2) n[i] = n[i] * a + (r.nextGaussian() * noise / sqrt(3f) * sqrt(1 - a * a)).toFloat(); buf[b + j] = if (out[k] > 0f || who == Who.NoHands) null else buf[b + j]!!.let { Vector3(it.x - o.x + at[k].x + n[0], it.y - o.y + at[k].y + n[1], it.z - o.z + at[k].z + n[2]) } }
                 ctx.poses[k].update(buf, dt); ctx.pinches[k] = pinch[k].read(dt, buf[b + Joint.tip(0)], buf[b + Joint.THUMB_TIP], buf[b + Joint.PALM], thing = ctx.atThing[k])
             }
-            ctx.atThing.fill(false); placer.rests(middle); placer.update(dt)
+            ctx.pinch.frame(dt); ctx.atThing.fill(false); placer.rests(middle); placer.update(dt)
             if (placer.held) { val how = byField.get(placer).toString(); val h = CampPlacer::class.java.getDeclaredField("hand").also { it.isAccessible = true }.getInt(placer); val d = if (h in 0..1) doing[h] else "?"
                 if (story) println("%6.2f taken by $how, hand $h does \"$d\", %.2f m from the raft, look %.1f deg off it, tips %.0f mm; the hand arrived %.2f".format(t, if (h in 0..1) at[h].to(middle) else 0f, Math.toDegrees(acos((look dot (middle - eye).unit()).coerceIn(-1f, 1f)).toDouble()), (ctx.pinches[max(h, 0)]?.gap ?: 0f) * 1000, wanted))
                 return Went(if (who.wants && t > comes) (if (wanted < 0f) 0f else t - wanted) else -2f - t, how, d) }

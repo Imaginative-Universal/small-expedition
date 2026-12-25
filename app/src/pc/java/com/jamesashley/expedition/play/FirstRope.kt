@@ -30,7 +30,8 @@ enum class Way { Fingers, System, Both, Lap }
  * One person, by [seed]. From the headset's logs: 82 frames a second, the eye 1.06 m up, and of the owner's 14 pinches that dragged
  * something 3 broke off within 0.17 s ([breaks]). From the lead's brief: noise, losses, tip distance, how far beside. The rest is guessed.
  */
-class Person(seed: Int, /** The people the first figures were taken with (production/qa/first-rope.md): tips 8-25 mm, hands always open, no tent before the rope. */ val near: Boolean = false) {
+class Person(seed: Int, /** The people the first figures were taken with (production/qa/first-rope.md): tips 8-25 mm, hands always open, no tent before the rope. */ val near: Boolean = false,
+    /** The owner's hands (headset, 24 December, play2-full19): they pinch from as little as 33 mm apart and close to 15 or less; the other one rests at 19 to 27 mm and reads as closed for long. */ val owner: Boolean = false) {
     val r = Random(seed * 7919L + 17)
     fun f(a: Float, b: Float) = a + r.nextFloat() * (b - a)
     fun chance(p: Float) = r.nextFloat() < p
@@ -40,7 +41,7 @@ class Person(seed: Int, /** The people the first figures were taken with (produc
     /** The closest the tips come as the tracker sees them, and open, m. */
     /** Hands seen the last time they played left this lesson (mm), or 0. */
     val before = (System.getenv("LEARNED")?.toFloatOrNull() ?: 0f) / 1000
-    val shut = (System.getenv("SHUT") ?: if (near) "8 25" else "10 45").split(' ').let { f(it[0].toFloat() / 1000, it[1].toFloat() / 1000) }; val open = if (near) f(0.045f, 0.075f) else max(f(0.045f, 0.075f), shut + f(0.020f, 0.050f))
+    val shut = (System.getenv("SHUT") ?: if (owner) "8 17" else if (near) "8 25" else "10 45").split(' ').let { f(it[0].toFloat() / 1000, it[1].toFloat() / 1000) }; val open = if (owner) f(0.033f, 0.065f) else if (near) f(0.045f, 0.075f) else max(f(0.045f, 0.075f), shut + f(0.020f, 0.050f))
     /** Apart while the hand hangs relaxed: nearer than when it reaches, never as near as a touch. */
     val loose = if (near) open else shut + (open - shut) * f(0.4f, 0.9f)
     /** Seconds to close and to open the fingers, and to carry the rope over. */
@@ -127,8 +128,8 @@ private val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsaf
 @Suppress("UNCHECKED_CAST") private fun <T> blank(c: Class<T>): T = unsafe.allocateInstance(c) as T
 
 /** [seed]'s first rope on [home] with its [rock]; [limit] seconds of trying. [story]: tell it line by line. [raised]: everybody goes for the raised end of the rope, never for the ring or the coil. */
-fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f, story: Boolean = false, tu: Tuning = Tuning(), near: Boolean = false, raised: Boolean = false): Tried {
-    val p = Person(seed, near); val told = ArrayList<String>(); val fps = 82f
+fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f, story: Boolean = false, tu: Tuning = Tuning(), near: Boolean = false, raised: Boolean = false, owner: Boolean = false): Tried {
+    val p = Person(seed, near, owner); val told = ArrayList<String>(); val fps = 82f
     val eye0 = P3(0f, 1.06f + p.f(-0.08f, 0.12f), 0f)
     // Where the placer puts it, and where a hand does: near and far, on a table lower or higher than it would like.
     val far = p.f(Camps.NEAR, 0.85f); val side = p.f(-0.4f, 0.4f); val top = p.chance(0.5f)
@@ -164,6 +165,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     }
     // The other one lies in the lap as a loose fist, the thumb somewhere on it.
     val rest = FakePose().set(p.f(0.45f, 0.9f), p.f(0.4f, 0.9f)); rest.touch = 0; rest.touchK = p.f(0f, 0.8f); rest.pitch = p.f(-0.6f, 0.2f); rest.wrist = Vector3(-hx * p.f(0.08f, 0.25f), eye0.y - p.f(0.48f, 0.60f), -p.f(0.15f, 0.30f))
+    if (p.owner) { rest.set(0.84f, 0.6f); rest.curl[0] = 0.67f; rest.touchK = 0f; val s = Shape(p.right).of(rest); val apart = P3(s.tip.x, s.tip.y, s.tip.z).to(P3(s.thumb.x, s.thumb.y, s.thumb.z)); rest.touchK = (1f - p.f(0.019f, 0.027f) / apart).coerceIn(0f, 1f) }
     val lap = P3(hx * 0.2f, eye0.y - 0.5f, -0.25f)
     if (way == Way.Lap) { rest.set(0.1f, 0f); rest.touchK = 0f; val c = run.anchors[0].at; rest.wrist = Vector3(c.x - hx * 0.30f, c.y - 0.05f, c.z + 0.12f) }
 

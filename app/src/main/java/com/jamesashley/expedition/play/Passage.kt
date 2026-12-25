@@ -60,16 +60,20 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
     private var landedAt = -1f; private var t = 0f; private var last = 0f; private var cord = 1f; private var gone = 0f; private var seen = -1; private var finding = false
     private var said = false; private var told = 0f; private var fresh = true; private var phase = Crossing.Phase.Waits
     private val did = Doing()
+    /** The dots of light from the rope's end to the flag; and the flag's own call, until it has been seen. */
+    internal val trail = Trail(); private var called = 0f; private var calls = false; private var saw = false
+    /** The player has gone on from this summit: what [reached] would begin is made already. In Free Climb the number of the expedition does not tell. */
+    private var away = false
 
     // ---- Before it.
 
     /** The summit [top] is reached, a ledge of the mountain that stands: from here the rope would go. Costs nothing. */
-    fun summit(top: P3) { open = false; if (the.plain) return; foot = the.stand?.foot ?: return; from = top + P3(0f, OVER, 0f); open = true; summit++; of = the.now }
+    fun summit(top: P3) { open = false; if (the.plain) return; foot = the.stand?.foot ?: return; from = top + P3(0f, OVER, 0f); open = true; away = false; summit++; of = the.now }
     /** While they cheer: chooses where the next mountain can stand and has it made ready but for its place. False when there is nowhere else to go. */
     suspend fun reached(): Boolean {
-        if (!open) return false; if (the.now != of) return true; val e = the.after; val w = pick(e) ?: return false
+        if (!open) return false; if (the.now != of || away) return true; val e = the.after; val w = pick(e) ?: return false
         // The player has gone on already: [begin] does the rest.
-        if (the.now != of || !open) return true
+        if (the.now != of || !open || away) return true
         Log.i(Kit.TAG, "crossing: expedition $e can stand on flag ${w.flag.number}, ${w.flag.piece.said(P3(ctx.eye.x, ctx.eye.y, ctx.eye.z))}")
         the.ahead(e, w.stand.on); return sight.build()
     }
@@ -90,16 +94,16 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
      * across and the trip stands at the new place. False: no crossing, nothing has changed.
      */
     suspend fun begin(sink: () -> Unit): Boolean {
-        if (!open || rope != null) return false; val at = summit; val e = the.now; if (!sight.build()) return false
+        if (!open || rope != null) return false; away = true; val at = summit; val e = the.now; if (!sight.build()) return false
         val level = the.level(e); val w = pick(e) ?: return false; if (!open || summit != at || the.now != e || !the.climbing) return false
         the.ahead(e, w.stand.on); sight.begin(level)
-        this.sink = sink; rope = Crossing(w); sunk = false; fitted = false; ups = false; there = CompletableDeferred(); landedAt = -1f; t = 0f; cord = 1f; gone = 0f; seen = the.version; said = false; fresh = true; phase = Crossing.Phase.Waits; last = ctx.time
+        this.sink = sink; rope = Crossing(w); sunk = false; fitted = false; ups = false; there = CompletableDeferred(); landedAt = -1f; t = 0f; cord = 1f; gone = 0f; seen = the.version; said = false; fresh = true; phase = Crossing.Phase.Waits; last = ctx.time; trail.begin(); called = CALLS - FIRST_CALL; saw = false; sight.leave()
         Log.i(Kit.TAG, "crossing: the rope waits at the summit, for flag ${w.flag.number} %s, %.2f m".format("at %.2f %.2f %.2f".format(w.end.x, w.end.y, w.end.z), w.length)); return true
     }
 
     /** Every frame of the game that is not held, also while no chapter is alive. */
     fun draw(dt: Float) {
-        val c = rope ?: return; t += dt
+        val c = rope ?: run { sight.rest(); return }; t += dt
         if (ctx.time - last > PAUSED) c.hold(); last = ctx.time
         val eye = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val look = P3(ctx.look.x, ctx.look.y, ctx.look.z)
         if (c.phase < Crossing.Phase.Flies) { hands(c); lost(c) }
@@ -112,7 +116,7 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
         if (c.across && landedAt < 0f) landedAt = t
         if (c.across && fitted && !sunk) { sunk = true; the.stand = c.way.stand; Log.i(Kit.TAG, "crossing: all across, the old mountain sinks"); sink?.invoke(); sink = null }
         if (c.done) there?.complete(Unit)
-        if (ups) gone += dt; words(c); sight.draw(dt, c, sunk, if (ups) gone else -1f); the.hear(dt, way, fresh); fresh = false
+        lead(dt, c, eye, look); if (ups) gone += dt; words(c); sight.draw(dt, c, sunk, if (ups) gone else -1f); the.hear(dt, way, fresh); fresh = false
         told += dt; if (told >= 1f) { told = 0f; if (c.phase < Crossing.Phase.Flies) note(c, eye, look) }
         if (ups) { if (gone > LEAVES) stop() }
         else if (landedAt >= 0f && t - landedAt > LATEST) { Log.w(Kit.TAG, "crossing: no mountain came"); stop() }
@@ -133,7 +137,7 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
         finding = true; Log.i(Kit.TAG, "crossing: flag ${c.way.flag.number} is lost, another place is looked for")
         ctx.scope.launch {
             val w = pick(the.now); finding = false; if (rope !== c || c.phase >= Crossing.Phase.Flies) return@launch
-            if (w != null) { c.replace(w); Log.i(Kit.TAG, "crossing: now for flag ${w.flag.number}") } else {
+            if (w != null) { c.replace(w); trail.begin(); saw = false; Log.i(Kit.TAG, "crossing: now for flag ${w.flag.number}") } else {
                 Log.i(Kit.TAG, "crossing: no other place is left, the next mountain comes where this one stands"); val s = sink; stop()
                 the.stand?.let { the.prepare(the.now, Camps.fit(it, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), the.level(the.now))) }; s?.invoke()
             }
@@ -143,7 +147,6 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
     /** Tied: the mountain is fitted to where the player stands now, and made while the six slide. */
     private fun tied(c: Crossing, eye: P3) {
         Log.i(Kit.TAG, "crossing: tied by ${c.by} after %.1f s, the player %.2f m from the flag".format(t, hypot(eye.x - c.way.flag.at.x, eye.z - c.way.flag.at.z)))
-        sight.leave()
         val id = the.now; val room = the.room; val was = c.way; val a = from; val f = foot; val sits = the.seated
         ctx.scope.launch {
             val level = the.level(id)
@@ -174,6 +177,14 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
 
     // ---- Said and heard.
 
+    /** Nobody knows yet where the flag is, and mostly it is out of view: dots of light run there, and it calls, until it has been in view for a second. */
+    private fun lead(dt: Float, c: Crossing, eye: P3, look: P3) {
+        val w = c.way; val loose = c.phase < Crossing.Phase.Flies
+        trail.step(dt, eye, look, P3(c.ex, c.ey, c.ez), P3(w.land.x, (w.land.y + w.end.y) / 2, w.land.z), loose); sight.lead(trail)
+        if (trail.found && !saw) { saw = true; Log.i(Kit.TAG, "crossing: the flag has been in view for a second, %.1f s after the rope appeared".format(t)) }
+        called += dt; calls = loose && !trail.found && called >= CALLS; if (calls) called = 0f
+    }
+
     private fun words(c: Crossing) {
         val want = c.help; if (want == said) return; said = want
         the.say(if (want) Say.CARRY else null, if (want) P3(c.ex, c.ey, c.ez) else null); if (want) Log.i(Kit.TAG, "crossing: the hand of light shows it after %.1f s".format(t))
@@ -182,9 +193,11 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
     /** For the sounds; as the sound lane asks for it (decision log, 2026-12-25). */
     private val way = object : Wayfare {
         private val out = FloatArray(3)
-        override val places get() = the.flags.size
+        // One less for a frame: the flag then sounds as if it had just gone up, its knock, its note and two small voices, from where it stands.
+        override val places get() = the.flags.size - (if (calls) 1 else 0)
         override val placeAt get() = rope?.way?.flag?.at
-        override val looked get() = true
+        // Not "looked": the whole row of notes would be heard after each call.
+        override val looked get() = false
         override val ropeAt: P3? get() { val c = rope ?: return null; return if (c.phase == Crossing.Phase.Held || c.phase == Crossing.Phase.Back || c.phase == Crossing.Phase.Flies) P3(c.ex, c.ey, c.ez) else null }
         override val ropeLong get() = rope?.let { c -> hypot(hypot(c.ex - c.line[0], c.ey - c.line[1]), c.ez - c.line[2]) } ?: 0f
         override val tight get() = rope?.let { c -> (ropeLong / c.way.length).coerceIn(0f, 1f) } ?: 0f
@@ -205,6 +218,7 @@ internal class Passage(private val the: Voyage, private val sight: PassageSight)
         /** Metres over the summit's ledge: at the top of its flag. */ const val OVER = 0.12f
         /** A place nearer than this to the one chosen before is the same, metres. */ const val SAME = 0.03f
         /** Nobody waits longer for a thought, ms. */ const val LONGEST_THOUGHT = 1500L
+        /** The flag calls so often, and first so soon, seconds. */ const val CALLS = 3f; const val FIRST_CALL = 0.3f
         /** The kit's clock runs on under the menu while nothing is drawn: a longer gap than this, s. */ const val PAUSED = 0.15f
         /** The six and the flag have made room for the mountain, s; and so long they wait for one that does not come. */ const val LEAVES = 1.05f; const val LATEST = 20f
     }

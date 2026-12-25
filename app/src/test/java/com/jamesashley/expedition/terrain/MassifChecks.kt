@@ -126,14 +126,22 @@ abstract class MassifChecks(private val all: List<Massif>, private val long: Boo
         val eight = com.jamesashley.expedition.levels.Levels.all.map { Guise.of(it).toString() }; for (g in Guise.ROUND) assertFalse("$g", g.toString() in eight); assertEquals(Guise.ROUND.size, Guise.ROUND.map { "$it" }.toSet().size)
     }
 
-    /** Snow blown into a ledge's corners is a solid with a thick foot: its sides at least 4 mm high, its top turned up. */
-    @Test fun test_drifts_are_thick_and_turned_up() = each { m ->
+    /** The wall runs over the back edge of every ledge but the camp's, for three quarters of its width at least, or a rope of others passes there; nothing of it stands where climbers do. */
+    @Test fun test_rock_runs_over_the_back_edge() = each { m ->
         val q = m.mesh; fun p(i: Int) = P3(q.pos[i * 3], q.pos[i * 3 + 1], q.pos[i * 3 + 2])
-        for (l in m.level.ledges) if (l.ground != Ground.Ice) { val s = Shelf(l, 0f, 0f, 0f); val top = s.world(0f, 0f, 0f).y; var up = 0
-            for (f in q.rock until m.solid) { val a = List(3) { p(f * 3 + it) }; if (a.any { it.y < top + 0.0035f || it.y > top + 0.03f || abs(s.u(it)) > 0.10f || s.v(it) > 0f || s.v(it) < -0.09f }) continue; up++; assertTrue(m.name("${l.key} a drift's top looks down"), q.normal[f * 3 + 1] > 0.3f) }
-            assertEquals(m.name("${l.key} facets of drifts or steps"), if (m.kind(l.key) == Shelf.STEP) 4 else 10, up) }
+        val lines = m.level.ledges.let { l -> l.indices.flatMap { i -> (i + 1 until l.size).filter { l[it].at.to(l[i].at) < 0.50f }.flatMap { j -> val c = m.level.rope(l[i].key, l[j].key); List(61) { c.at(it / 60f) } } } }
+        for (l in m.level.ledges) if (l !== m.level.camp) { val s = Shelf(l, 0f, 0f, 0f); var there = 0; var all = 0
+            val near = (q.rock until m.solid).map { f -> List(3) { p(f * 3 + it) } }.filter { t -> t.all { it.to(l.at) < 0.13f } && t.any { it.y > l.at.y + 0.003f } }
+            for (t in near) for (a in t) if (a.y > l.at.y + 0.0030f) assertTrue(m.name("${l.key} at ${s.u(a)} ${s.v(a)}, ${a.y - l.at.y} high"), s.v(a) < -0.0285f)
+            for (i in -6..6) { val u = 0.010f * i; if (lines.any { s.v(it) < -0.030f && abs(s.u(it) - u) < 0.03f && it.y - l.at.y in -0.02f..0.03f && it.to(l.at) < 0.13f }) continue; all++; if (near.any { t -> t.minOf { s.u(it) } <= u && t.maxOf { s.u(it) } >= u }) there++ }
+            assertTrue(m.name("${l.key}: rock behind it at $there of $all"), all < 6 || there >= all * 3 / 4) }
     }
 
+    /** What one sees of the flat top is a quarter less than 14.6 x 11.7 cm, and still 8 cm deep to reach for. */
+    @Test fun test_tops_are_small_and_wide_enough() = each { m ->
+        for (l in m.level.ledges) if (l !== m.level.camp) { val r = m.rim(l.key); var area = 0f; val n = r.size / 2; for (i in 0 until n) { val j = (i + 1) % n; area += (r[i * 2] * r[j * 2 + 1] - r[j * 2] * r[i * 2 + 1]) / 2 }
+            val deep = (0 until n).maxOf { r[it * 2 + 1] } - (0 until n).minOf { r[it * 2 + 1] }; assertTrue(m.name("${l.key} $area m2, $deep deep"), abs(area) < 0.0131f && deep in 0.080f..0.096f) }
+    }
 
     /** Other skies: the same facets, other light. */
     @Test fun test_bands_for_every_sky() = each { m ->

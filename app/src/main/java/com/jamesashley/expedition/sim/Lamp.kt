@@ -7,8 +7,8 @@ internal class Lamp(private val trek: Trek) {
     private val w = trek.w; private val tu = trek.tu
     /** It is night, and the rule applies. */
     val on get() = Idea.Night in trek.level.ideas && trek.sky == Sky.Night && w.phase == Phase.Climb
-    private val wide get() = if (trek.byEyes) tu.lampWide else tu.lampFace + grown
-    /** Degrees more while a face does not find whoever stands in the dark. */
+    private val wide get() = (if (trek.byEyes) tu.lampWide else tu.lampFace) + grown
+    /** Degrees more while whoever stands in the dark is not found: by a face at any time, by the eyes only while nothing but light is wanted, and then no wider than a face's. */
     private var grown = 0f
     val shown: Lantern? get() { val l = trek.look; return if (on && l != null) Lantern(trek.eye, l, wide) else null }
 
@@ -16,10 +16,11 @@ internal class Lamp(private val trek: Trek) {
     var taught = false; private set
 
     fun step(dt: Float) {
-        val night = on; val k = 1 - exp(-dt / EASE); var dark = false
+        val night = on; val late = if (trek.onlyWalks) tu.lampWiden else tu.lampHint; val k = 1 - exp(-dt / EASE); var dark = false
         for (a in w.ledges) a.lit += ((if (night) light(a.at) else 1f) - a.lit) * k
-        for (c in trek.party.all) { if (!night || light(c.at) >= HALF) { if (c.shade >= tu.lampFirst) taught = true; c.shade = 0f } else c.shade += dt; c.dark = c.shade >= tu.lampGrace; if (c.shade >= tu.lampHint) dark = true }
-        grown = if (trek.byEyes) 0f else if (dark) minOf(MOST, grown + GROWS * dt) else maxOf(0f, grown - GROWS / 4 * dt)
+        for (c in trek.party.all) { if (!night || light(c.at) >= HALF) { if (c.shade >= tu.lampFirst) taught = true; c.shade = 0f } else c.shade += dt; c.dark = c.shade >= tu.lampGrace; if (c.shade >= late) dark = true }
+        val most = if (!trek.byEyes) MOST else tu.lampFace - tu.lampWide
+        grown = if (dark && (!trek.byEyes || trek.onlyWalks)) minOf(most, grown + GROWS * dt) else maxOf(0f, grown - GROWS / 4 * dt)
     }
     /** 1 in the light, 0 in the dark, less toward the edge. */
     private fun light(p: P3): Float {

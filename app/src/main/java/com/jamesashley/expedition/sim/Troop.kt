@@ -84,7 +84,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     private fun strands(c: Walker, p: Ledge, to: Ledge, dt: Float): Boolean {
         c.stray = if (to === p || w.connected(p, to) || c.id == load && p === trek.hoist?.top && !trek.over) 0f else c.stray + dt
         if (trek.carry.busy) c.stray = minOf(c.stray, tu.strayPulse)
-        if (c.stray < (if (trek.carry.on && !trek.over) tu.palmStrand else tu.trekStrand)) return false
+        if (c.stray < (if (trek.carry.on && !trek.over) tu.palmStrand else if (trek.through && !trek.carry.on) minOf(tu.strandLast, tu.trekStrand) else tu.trekStrand)) return false
         c.ledge = null; c.on = null; c.state = ClimberState.Tent; c.out = tu.respawn; return true
     }
     /** The lowest number on a ledge does the pointing and tugging there. */

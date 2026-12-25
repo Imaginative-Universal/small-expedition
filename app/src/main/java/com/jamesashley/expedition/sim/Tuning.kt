@@ -199,6 +199,8 @@ data class Tuning(
     /** Pace of those still behind while others wait at the front. Safe: 1.5-3. */
     val trekBehind: Float = 2.6f,
     val trekSoon: Float = 6f,
+    /** The same once the way to the flag is whole and all wait for them, where no palm could fetch them. Safe: 2-5. */
+    val strandLast: Float = 3f,
     /** How much steepness slows them there, against `slopeSlow`. Safe: 0.2-0.6. */
     val trekSlow: Float = 0.3f,
     /** Seconds until a climber cut off from the others comes back to them. Safe: 4-8. */
@@ -275,6 +277,8 @@ data class Tuning(
     /** Seconds somebody stands in the dark before a mark shows where to look; the first time in a run. Safe: 2-6, 0.5-2. */
     val lampHint: Float = 3f,
     val lampFirst: Float = 1f,
+    /** Seconds somebody stands in the dark before the light widens, while nothing but light is wanted of the player (by the eyes up to `lampFace`); else `lampHint`, and only by the head. Safe: 0.5-3. */
+    val lampWiden: Float = 1f,
     /** Seconds somebody hangs before the pulse shows where a hand is wanted. Safe: 3-8. */
     val hangHint: Float = 4f,
     /** By gaze: degrees a rope must be nearer to the look than a ledge to be taken. Safe: 0.5-2. */

@@ -45,6 +45,11 @@ class RoomTest {
             p.arrived(2.6f) { for (f in p.s.figures) assertEquals(b.y, f.y, 0.001f) }; for (f in p.s.figures) { assertNull(f.deed); assertEquals(0f, f.wave, 0f); assertEquals(eye.x, f.gazing!!.x, 0.03f) } }
     }
     @Test fun step_somebodyWanted_overInThatFrame() { val p = Trip(P3(-1f, 0.7f, -1f), P3(1f, 0.6f, -1f), soft = true); p.arrived(0.9f); assertEquals(Deed.Bounce, p.deed(Figure.DOT)); p.s.home = true; p.tick(); for (f in p.s.figures) { assertNull(f.deed); assertEquals(0f, f.wave, 0f) } }
+    /** Dot's face at the top of her third leap, as the player sees it from a chair or standing, is on nobody's face. */
+    @Test fun step_onASofa_theBounceHidesNoFace() {
+        val p = Trip(P3(-1f, 0.6f, -1f), P3(1f, 0.6f, -1f), next = 0.55f, soft = true); p.arrived(0.15f + 1.59f); assertEquals(Deed.Bounce, p.deed(Figure.DOT)); val m = Array(6) { val f = p.s.figures[it]; val o = Bone.Head.ordinal * 12; val b = f.bones; P3(b[o + 3] + 7f * b[o + 1], b[o + 7] + 7f * b[o + 5], b[o + 11] + 7f * b[o + 9]) }
+        val d = m[Figure.DOT]; for (i in 0..5) if (i != Figure.DOT) { val a = d - eye; val b = m[i] - eye; val k = (a.x * b.x + a.y * b.y + a.z * b.z) / (a.len() * a.len()); val off = (b - a * k).len(); assertTrue("$i: ${off * 1000} mm beside hers", off > 0.012f * p.s.figures[i].big) }
+    }
     @Test fun step_farAway_largerThanOnTheMountainAndHomeShrinksThem() { val p = Trip(P3(-1.3f, 0.7f, -1.5f), P3(1.3f, 0.5f, -2f)); p.run(); assertTrue(p.s.figures.all { it.big > 2.5f && it.big <= Slide.MOST }); p.s.home = true; for (i in 0 until 160) p.tick(); for (f in p.s.figures) assertEquals(Figure.MAN, f.big, 0.03f) }
     @Test fun step_ropeLowOverTheLanding_bootsStayOnTop() { val b = P3(1f, 0.6f, -1f); val p = Trip(P3(-1f, 0.7f, -1f), b, high = 0.06f); p.run { for (f in p.s.figures) if (abs(f.x - b.x) < 0.12f) assertTrue("${f.id}: ${f.y - b.y}", f.y - (if (f.state == ClimberState.Zip) 0.026f * f.big else 0f) > b.y - 0.002f) } }
     @Test fun begin_fromTheMountain_nobodyLeavesTheirPlaceBeforeTheirTurn() { val p = Trip(P3(-1f, 0.7f, -1f), P3(1f, 0.7f, -1f)); while (p.clock < -dt) { p.tick(); for (f in p.s.figures) { assertEquals(p.old[f.id].x, f.x, 1e-4f); assertEquals(p.old[f.id].y, f.y, 1e-4f) } } }

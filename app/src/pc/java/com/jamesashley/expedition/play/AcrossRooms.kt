@@ -55,10 +55,10 @@ class AcrossRooms {
             SceneContext::class.java.getDeclaredField("targets").let { unsafe.putObject(c, unsafe.objectFieldOffset(it), object : PickTargets(root) { override fun put(k: Any, x: Float, y: Float, z: Float, r: Float) { key = k } }) } } }
         override val room = Furniture(tris, emptyList(), eye); val all = Flags().also { it.take(room) }; override val flags get() = all.all; override var version = 0; override val seated get() = sits; override val plain = never
         override var now = start; override val after get() = if (free) 0 else now + 1; override var climbing = true
-        override var stand: Stand? = Camps.suggest(Ground(tris, eye.x, eye.y, eye.z), eye, 0f, Camps.Asks(Levels.of(start))).stand
+        override var stand: Stand? = Camps.suggest(Ground(tris, eye.x, eye.y, eye.z), eye, 0f, Camps.Asks(of(start))).stand
         // As play/Trip.kt has it: in Free Climb the number stays 0 and the stage goes up; from the summit on, 0 means the mountain after this one.
         var stage = 0; var up = false; private fun stageOf() = if (up) stage + 1 else stage
-        fun of(e: Int): Level = if (free) frees.getOrPut(stageOf()) { Levels.free(7L, stageOf() + 1) } else Levels.of(e)
+        fun of(e: Int): Level = if (free) frees.getOrPut(stageOf()) { Levels.free(7, stageOf() + 1) } else Levels.of(e)
         fun nameOf(e: Int) = if (free) "0/${stageOf()}" else "$e"
         override suspend fun level(e: Int): Level = of(e)
         // As play/Mountain.kt has it: one made ahead, one being made, and the one climbed last.
@@ -67,7 +67,8 @@ class AcrossRooms {
         override fun ahead(e: Int, on: Base) { val n = nameOf(e); if (early == n) return; if (making != null) { lost++; making = null; ready = -1f; made = null }; last = null; early = n; aheads += e }
         override fun prepare(e: Int, stand: Stand) { assertEquals("the mountain of the next expedition", now, e); early = null; making = nameOf(e); val t0 = System.nanoTime(); val r = rock(of(e)); r.mesh(stand.on); Trek(of(e).placed(stand.foot, stand.yaw), r.placed(stand, NoSurfaces), eye); made = stand; ready = clock + (System.nanoTime() - t0) / 1e9f + MADE + slow }
         override fun say(line: String?, at: P3?) { this.line = line }
-        override fun hear(dt: Float, way: Wayfare, fresh: Boolean) { val s = (if (way.ropeAt != null) "rope " else "") + (if (way.tied) "tied " else "") + (0 until 6).count { way.slides(it) != null }.let { if (it > 0) "slides" else "" }; if (heard.lastOrNull() != s) heard += s }
+        var calls = 0; private var flagsHeard = 0
+        override fun hear(dt: Float, way: Wayfare, fresh: Boolean) { if (way.places < flagsHeard) calls++; flagsHeard = way.places; val s = (if (way.ropeAt != null) "rope " else "") + (if (way.tied) "tied " else "") + (0 until 6).count { way.slides(it) != null }.let { if (it > 0) "slides" else "" }; if (heard.lastOrNull() != s) heard += s }
         var left = 0
         val seen = object : PassageSight { override suspend fun build() = true; override fun begin(level: Level) {}; override fun leave() { left++ }; override fun draw(dt: Float, c: Crossing, sunk: Boolean, ups: Float) {}; override fun hide() {}; override fun close() {} }
         val passage = Passage(this, seen)
@@ -86,7 +87,7 @@ class AcrossRooms {
         }
         fun summit() { val l = of(now).placed(stand!!.foot, stand!!.yaw); passage.summit(l.ledge(l.legs.last().goal).at); acrossAt = -1f; rose = -1f; sunkAt = -1f; made = null; ready = -1f; up = true }
         /** "Climb again" on the card: TheGame's `again`, then the chapter with the mountain climbed last. */
-        fun again() { up = false; last = nameOf(now); rose = -1f; sunkAt = -1f; sink() }
+        fun again() { passage.end(); up = false; last = nameOf(now); rose = -1f; sunkAt = -1f; sink() }
         /** Another expedition from the Journal: the tent first, which breaks a crossing off (Place.build), then its mountain at [at]. */
         fun journal(e: Int) { now = e; up = false; climbing = false; passage.end(); left = 0 }
         fun camp(at: Stand) { stand = at; climbing = true; made = null; ready = -1f; rose = -1f; sunkAt = -1f; prepare(now, at); sink() }
@@ -164,6 +165,11 @@ class AcrossRooms {
         for (phase in listOf(Crossing.Phase.Waits, Crossing.Phase.Held, Crossing.Phase.Slides)) { val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false); w.summit(); val here = w.stand!!; w.next(); assertTrue(w.until(4f) { w.begun != null }); val p = Player(w, Who.Look); assertTrue(w.until(9f, p::act) { w.passage.crossing!!.phase == phase })
             w.journal(5); repeat(500) { w.frame() }; assertFalse(w.passage.on); assertEquals("$phase: nothing sinks later", -1f, w.sunkAt, 0f); w.camp(here); assertTrue(w.until(6f) { w.rose >= 0f }); assertEquals("5", w.climbed); assertEquals(here.foot.x, w.made!!.foot.x, 1e-4f)
             val g = change(w, Who.Hand, "from 5 after the journal"); assertTrue("$g", g != null && g <= 3f) }
+    }
+    @Test fun flagOutOfView_callsEveryThreeSecondsUntilItIsSeen() {
+        val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false); w.summit(); w.next(); assertTrue(w.until(4f) { w.begun != null }); val c = w.passage.crossing!!; val at = P3(c.way.land.x, c.way.end.y, c.way.land.z); val away = (w.eye - at).unit(); w.ctx.look = Vector3(away.x, 0f, away.z)
+        assertEquals("the six turn to it at once", 1, w.left); repeat(72 * 5) { w.frame() }; assertEquals("at 0.3 and 3.3 s", 2, w.calls); assertTrue(w.passage.trail.n > 0)
+        val to = (at - w.eye).unit(); w.ctx.look = Vector3(to.x, to.y, to.z); repeat(72 * 2) { w.frame() }; assertTrue(w.passage.trail.found); assertEquals(0, w.passage.trail.n); val heard = w.calls; repeat(72 * 4) { w.frame() }; assertEquals("no more calls", heard, w.calls)
     }
     @Test fun withNocross_theMountainsChangeAsBefore() { val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false, never = true); w.summit(); w.next(); assertTrue(w.until(1f) { w.begun != null }); assertEquals(false, w.begun) }
     @Test fun whoDoesNothing_isToldAndThenCarriedOn() { val w = World(Rooms.virtual(), P3(0f, 1.65f, 0f), false); w.summit(); w.next(); w.until(4f) { w.begun != null }; w.ctx.look = Vector3(0f, 0.7f, 0.7f); val t = w.clock; assertTrue(w.until(11f) { w.line != null }); assertEquals("Carry the rope to the flag.", w.line); assertEquals(7f, w.clock - t, 0.3f); assertTrue(w.until(13f) { w.sunkAt >= 0f }); println("nothing done: line after 7 s, all across after %.1f s; heard: ${w.heard}".format(w.sunkAt - t)); assertTrue(w.until(6f) { w.rose >= 0f }) }

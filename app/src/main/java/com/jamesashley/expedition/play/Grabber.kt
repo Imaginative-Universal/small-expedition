@@ -5,6 +5,7 @@ import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.MENU_AHEAD
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.kit.platform.Hands.Pinch
+import com.jamesashley.expedition.kit.platform.TipLesson
 import com.jamesashley.expedition.sim.AnchorKind
 import com.jamesashley.expedition.sim.ClimberState
 import com.jamesashley.expedition.sim.Hands
@@ -36,6 +37,10 @@ class Grabber(private val ctx: SceneContext) {
     private val lost = BooleanArray(2)
     /** What this hand took it took by the look, from afar; and where it closed. */
     private val afar = BooleanArray(2); private val began = arrayOf(P3.ZERO, P3.ZERO)
+    /** How far apart the tips of each hand were lately, metres. */
+    private val wide = FloatArray(2)
+    /** This closing from afar has not brought the tips together yet: it counts from the frame in which it does. */
+    private val apart = BooleanArray(2)
     private var last = Float.NEGATIVE_INFINITY
     private var said = 0f
     /** The hand the system's pinch plays, or -1; how many of its pinches have been dealt with; where it took hold. */
@@ -67,7 +72,7 @@ class Grabber(private val ctx: SceneContext) {
         val eye = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val look = P3(ctx.look.x, ctx.look.y, ctx.look.z)
         // The kit's clock runs on under the menu while this is not called, and adds 0.1 s a frame at most.
         val back = ctx.time - last > PAUSED
-        last = ctx.time
+        val before = last; last = ctx.time
         system(to, eye, look, back)
         for (k in 0..1) {
             val p = now[k]
@@ -80,6 +85,7 @@ class Grabber(private val ctx: SceneContext) {
                 continue
             }
             if (k == main) resting = false
+            wide[k] = maxOf(p.gap, wide[k] - (ctx.time - before).coerceIn(0f, 0.1f) * NARROWS)
             val at = P3(p.point.x, p.point.y, p.point.z)
             // While the other hand pulls nothing lights, so then the distance says it.
             val near = atSomething(to, k, at) || nearer(to, k) || down[1 - k] && afar[1 - k] && (to as? Run)?.anchors?.any { it.at.to(at) <= REACH } == true
@@ -91,9 +97,12 @@ class Grabber(private val ctx: SceneContext) {
                 if (!down[k] && !spent[k]) {
                     if (!near && onPanel(to, p.point)) { spent[k] = true; Log.i(Kit.TAG, "grab: hand $k pinched on a panel, ignored") }
                     else if (!near && resting(to, k)) { spent[k] = true; Log.i(Kit.TAG, "grab: hand $k closed at rest while the other is at work, ignored") }
+                    // From afar only fingers that truly came together (so too the tent, CampPlacer): a hand that relaxes in the lap reads as closed now and then.
+                    else if (!near && wide[k] - p.gap < TipLesson.DEEP) { if (!apart[k]) Log.i(Kit.TAG, "grab: hand $k closed from afar without coming together so far (%.0f to %.0f mm), waits".format(wide[k] * 1000, p.gap * 1000)); apart[k] = true }
                     else {
                         // A hand at the thing itself wins over one that took something from afar and has gone nowhere with it.
                         if (near && down[1 - k] && afar[1 - k] && now[1 - k]?.point?.let { P3(it.x, it.y, it.z).to(began[1 - k]) < STAYED } == true) { to.cancel(); down[1 - k] = false; spent[1 - k] = true; Log.i(Kit.TAG, "grab: hand $k takes over") }
+                        if (apart[k]) Log.i(Kit.TAG, "grab: hand $k has come together now, %.0f to %.0f mm".format(wide[k] * 1000, p.gap * 1000)); apart[k] = false
                         down[k] = true; afar[k] = !near; began[k] = at
                         val coil = if (near) null else (to as? Run)?.takeIf { vague(it) }?.let { (it.coilOn.at - eye).unit() }?.takeIf { (it dot look) > TOWARDS }
                         to.grab(k, (to as? Run)?.let { atEnd(it, at, eye) } ?: at, eye, coil ?: look)
@@ -101,7 +110,7 @@ class Grabber(private val ctx: SceneContext) {
                 }
                 to.move(k, at, eye, look)
             } else {
-                spent[k] = false
+                spent[k] = false; apart[k] = false
                 val letGo = down[k]; down[k] = false
                 if (letGo && !lost[k]) to.release(k)
                 to.move(k, at, eye, look)
@@ -268,6 +277,7 @@ class Grabber(private val ctx: SceneContext) {
         /** Where along a rope it can be taken. */
         private val PARTS = floatArrayOf(0.5f, 0.3f, 0.7f)
         /** The unseen balls the system's gaze must meet: 4 to 5 degrees each way at arm's length. */
+        /** How fast [wide] forgets, metres a second. */ private const val NARROWS = 0.01f
         private const val BALL = 0.045f; private const val CLIMBER_BALL = 0.055f
     }
 }

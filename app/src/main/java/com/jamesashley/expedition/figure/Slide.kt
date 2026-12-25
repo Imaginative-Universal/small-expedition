@@ -23,9 +23,11 @@ class Slide(rigs: List<Rig>) {
     var rider = -1; private set
     /** The new mountain wants them, or the player does something: whatever they play is over, and they shrink to the mountain's own size, wherever the player is. */
     var home = false
+    /** The new place gives: a sofa or a bed. To be set before the first one lands. */
+    var soft = false
 
     private val at = FloatArray(3); private val dir = FloatArray(3); private val off = FloatArray(3 * Crew.N); private val sx = FloatArray(Crew.N); private val sy = FloatArray(Crew.N); private val sz = FloatArray(Crew.N)
-    private val big = FloatArray(Crew.N) { Figure.MAN }; private var eye = P3.ZERO; private var t = 0f; private var small = 0f; private var soft = false; private var back = P3.ZERO; private var nx = 0f; private var nz = 1f; private var flank = 1f
+    private val big = FloatArray(Crew.N) { Figure.MAN }; private var eye = P3.ZERO; private var t = 0f; private var small = 0f; private var back = P3.ZERO; private var nx = 0f; private var nz = 1f; private var flank = 1f; private var ring = RING
 
     /** They set out from where [from], the mountain's own six, stand now, and as large; who is missing there starts from the place of the first. */
     fun begin(from: List<Figure>, soft: Boolean = false) {
@@ -44,7 +46,7 @@ class Slide(rigs: List<Rig>) {
         t += dt; if (eye.to(e) > 0.02f) eye = e; small = if (home) min(1f, small + dt / 0.6f) else 0f; val h = soft(small); rider = -1; landed = 0; val o1 = points * 3 - 3
         var wx = rope[o1] - rope[0]; var wz = rope[o1 + 2] - rope[2]; val w = sqrt(wx * wx + wz * wz).coerceAtLeast(0.01f); wx /= w; wz /= w; for (q in 0 until Crew.N) if (clock - next * q >= ride) landed++
         // How the player sees the landing, kept from the first leap off on: a step aside moves nobody.
-        if (clock < ride) { nx = e.x - land.x; nz = e.z - land.z; val l = sqrt(nx * nx + nz * nz); if (l < 0.05f) { nx = -wx; nz = -wz } else { nx /= l; nz /= l }; flank = if (-wx * nz + wz * nx < 0f) 1f else -1f }
+        if (clock < ride) { nx = e.x - land.x; nz = e.z - land.z; val l = sqrt(nx * nx + nz * nz); if (l < 0.05f) { nx = -wx; nz = -wz } else { nx /= l; nz /= l }; flank = if (-wx * nz + wz * nx < 0f) 1f else -1f; ring = if (soft) SOFT else RING }
         for (q in 0 until Crew.N) { val i = ROW[q]; val f = figures[i]; val own = clock - next * q; val o = i * 3
             // From where they are to be, not from where they were drawn: no frame of the wrong size.
             if (own in 0f..ride) point(rope, points, ease(own / ride)) else { at[0] = if (own < 0f) sx[i] else land.x; at[1] = if (own < 0f) sy[i] else land.y; at[2] = if (own < 0f) sz[i] else land.z }
@@ -64,7 +66,7 @@ class Slide(rigs: List<Rig>) {
                 else { f.state = ClimberState.Zip; f.onRope = true; f.ropeT = own / ride; f.place(at[0], low, at[2]) }
                 continue }
             // Off with a leap, each to a place of their own as the player sees it: nobody hides another.
-            val g0 = own - ride; val l = min(1f, g0 / OFF); val m = soft(l); val a = RING[i * 2] * (if (i == Figure.CORA || i == Figure.EVAN) flank else 1f); val b = RING[i * 2 + 1]; val rx = land.x + (nz * a + nx * b) * s; val rz = land.z + (-nx * a + nz * b) * s
+            val g0 = own - ride; val l = min(1f, g0 / OFF); val m = soft(l); val a = ring[i * 2] * (if (i == Figure.CORA || i == Figure.EVAN) flank else 1f); val b = ring[i * 2 + 1]; val rx = land.x + (nz * a + nx * b) * s; val rz = land.z + (-nx * a + nz * b) * s
             f.place(off[o] + (rx - off[o]) * m, off[o + 1] + (land.y - off[o + 1]) * m + 0.014f * big[i] * 4f * l * (1f - l), off[o + 2] + (rz - off[o + 2]) * m); f.faceX = -wx; f.faceZ = -wz
             if (l < 1f) { f.cheer = 1f; continue }
             val ex = e.x - rx; val ez = e.z - rz; val g = sqrt(ex * ex + ez * ez).coerceAtLeast(0.01f)
@@ -103,5 +105,7 @@ class Slide(rigs: List<Rig>) {
         private val ROW = intArrayOf(Figure.DOT, Figure.ADA, Figure.CORA, Figure.FITZ, Figure.BRAM, Figure.EVAN)
         /** By climber, mm of the model: to the right as the player sees it, and nearer to the player. Cora stands on the old mountain's side ([flank]), Evan on the other. */
         private val RING = floatArrayOf(17f, -26f, 0f, 0f, -34f, 2f, 20f, 27f, 34f, 0f, -17f, -26f)
+        /** The same where Dot bounces: she in front in the middle, and behind her a gap to leap up in, so that she hides no face. */
+        private val SOFT = floatArrayOf(14f, -28f, -14f, -28f, -35f, -4f, 0f, 34f, 35f, -4f, -27f, 20f)
     }
 }

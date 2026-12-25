@@ -166,6 +166,8 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
     private val EASY_LOOK = 25f
     /** Said once per pinch from afar that was not heard, for the log. */
     private val unheard = BooleanArray(2)
+    /** This closing was refused so far, and may still become a pinch; it was called a fist. */
+    private val late = BooleanArray(2); private val fist = BooleanArray(2)
 
     /** How far apart the tips of each hand were lately, metres. */
     private val wide = FloatArray(2)
@@ -190,11 +192,16 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
             val p = ctx.pinches[k] ?: continue
             val near = at(p.point).to(tent) <= HAND
             if (near || seen && !easy) { ctx.atThing[k] = true; hot = true }
-            if (!p.closed) unheard[k] = false
-            if (!p.closed || shut[k] || stale[k]) continue
-            if (easy && (!near || away > EASY_LOOK || wide[k] - p.gap < TipLesson.DEEP)) { stale[k] = true; if (seen && !unheard[k]) { unheard[k] = true; Log.i(Kit.TAG, "camp: hand $k pinched while they look round, %.2f m away, eyes %.0f deg off, came together by %.0f mm: not heard".format(at(p.point).to(tent), away, (wide[k] - p.gap) * 1000)) }; continue }
+            if (!p.closed) { unheard[k] = false; late[k] = false; fist[k] = false }
+            if (!p.closed || shut[k] && !late[k] || stale[k]) continue
+            // In the first frame of a closing the tips are always still apart: what is not one yet may become one before the hand opens again.
+            val came = wide[k] - p.gap >= TipLesson.DEEP
+            late[k] = !came
+            if (easy && (!near || away > EASY_LOOK || !came)) { if (!near || away > EASY_LOOK) stale[k] = true; if (seen && !unheard[k]) { unheard[k] = true; Log.i(Kit.TAG, "camp: hand $k pinched while they look round, %.2f m away, eyes %.0f deg off, came together by %.0f mm: not heard".format(at(p.point).to(tent), away, (wide[k] - p.gap) * 1000)) }; continue }
+            // A fist that closes beside the tent is no pinch, unless its tips touch before it opens: 5 of 100 idle people took it so.
+            if (p.gap > TOUCHES && (fist[k] || ctx.poses[k].curl.all { it >= FIST })) { late[k] = true; if (near && !fist[k]) Log.i(Kit.TAG, "camp: hand $k closed to a fist %.2f m from the tent, tips %.0f mm: not heard unless they touch".format(at(p.point).to(tent), p.gap * 1000)); fist[k] = true; continue }
             // From afar only fingers that truly came together: a loose fist in the lap reads as closed now and then, and took the tent the eyes were on.
-            if (!near && seen && wide[k] - p.gap < TipLesson.DEEP) continue
+            if (!near && seen && !came) continue
             if (near || seen) { hand = k; take(if (near) By.Hand else By.Look, if (near) tent - at(p.point) else P3.ZERO); return }
             stale[k] = true
         }
@@ -345,6 +352,8 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         /** How near the fingers must be, how far off the gaze may be (degrees), the ball the system's gaze must meet. */
         /** How fast [wide] forgets, metres a second. */
         const val NARROWS = 0.01f
+        /** All four fingers curled at least so far are a fist, with the tips further apart than this, metres. In the owner's 44 logged pinches (12-24) the least curled of the four read 0.62, at most 0.79. */
+        const val FIST = 0.80f; const val TOUCHES = 0.012f
         const val HAND = 0.12f; const val LOOK = 9f; const val BALL = 0.09f
         /** An open palm: how far from the tent it may be (metres) and for how long (seconds) until it takes it; how near one must be for the tent to come down to it. */
         const val PALM = 0.12f; const val TAKES = 0.3f; const val LEAN = 0.35f; /** So near the waiting tent a palm is held out for it, read as open or not. */ const val OFFERS = 0.20f

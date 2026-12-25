@@ -116,3 +116,22 @@ it needs the PC stubs.
 | harder | 97.4 | 94.4 | 96.2 | 88.7 |
 
 All over their floors, which were not moved; nobody reads closed at rest. Harder fingers were 98.3 and both 97.0 before: most likely the price of the 0.25 s, not taken out by itself.
+
+## 25 December, 02:20: ropes nobody wants, idle hands, and the look round
+
+- **Far pinches must come together** (`Grabber.wide`): the tips by 14 mm (`TipLesson.DEEP`), as for the tent. Expedition 1, harder people, fingers, of 1000: pulls with the hand
+  in the lap 87 before, 2 now; ropes tied with nobody wanting one 36, now 0; pulls begun unasked 33, now 0.
+
+| In time | fingers | system's | both | lap |
+|---|---|---|---|---|
+| 1, near | 99.9 | 95.6 | 99.6 | 97.3 |
+| 1, harder | 98.2 | 94.7 | 96.8 | 88.3 |
+| 2, harder | 98.0 | 90.5 | 97.0 | 84.5 |
+
+- Price: the first pinch from the lap takes the rope for 94.8 near and 81.0 harder (97.6 and 82.4 before).
+- Expeditions 2 to 8 on their new ledges passed, 28 of 28 groups, before that rule. After it: fingers on 6 97.5 and on 8 98.0; the other groups of 3 to 8 not played again.
+- **Wrong ledge on 2**, of 200: camp to rib where camp to meadow was meant, lap 29, system's 6, both 3, fingers 1. No other pair.
+- **The lesson rule did not cost the 0.9** of harder fingers: 98.2 without it, 98.1 with it, same tree.
+- **Idle at the tent** (PalmStart Idle, 100): taken by a pinch 5, now 0. All five were fists closing beside it.
+- **The look round** (`WHAT=LookStart`, new, 100 people of each kind; hands are made up): who wants the six gets them, palm 100, stiff palm 100, pinch at them 98. Taken without wanting it:
+  hands in the lap 39 before, 0 now; who talks with the hands 88, now 6; who waves and pokes at the six 82, now 20 (they do pinch or hold a palm right there).

@@ -35,7 +35,7 @@ class FirstRopeTest {
     }
 
     @Test fun clumsyHands_getTheFirstRope() {
-        System.getenv("STORY")?.takeIf { it.isNotBlank() }?.let { s -> val part = s.split(' '); val (l, w, n) = part; val level = Levels.of(l.toInt()); val rock = Massif(level); for (i in n.split(',')) { println("person $i"); firstRope(level, rock, Way.valueOf(w), i.toInt(), story = true, near = part.getOrNull(3) == "near", raised = System.getenv("RAISED") != null).story.forEach(::println) }; return }
+        System.getenv("STORY")?.takeIf { it.isNotBlank() }?.let { s -> val part = s.split(' '); val (l, w, n) = part; val level = Levels.of(l.toInt()); val rock = Massif(level); for (i in n.split(',')) { println("person $i"); firstRope(level, rock, Way.valueOf(w), i.toInt(), story = true, near = part.getOrNull(3) == "near", owner = part.getOrNull(3) == "owner", raised = System.getenv("RAISED") != null).story.forEach(::println) }; return }
         val many = System.getenv("ROPES")?.toIntOrNull() ?: 1000; val only = System.getenv("LEVELS")?.split(' ')?.mapNotNull { it.toIntOrNull() }
         // The floors hold for these people and no others.
         val full = many == 1000 && listOf("SHUT", "LEARNED", "NOLESSON", "KINDER", "BREAKS", "RAISED").all { System.getenv(it) == null }
@@ -48,12 +48,13 @@ class FirstRopeTest {
             if (only != null && level.id !in only || part != null && part.substringBefore(' ') != "${level.id}") continue
             val rock = Massif(level); val n = if (level.id == 1) many else many / 5
             // Expedition 1 with both kinds of people, never to be compared with each other: "near" are those of the first figures.
-            for (near in if (level.id == 1) listOf(true, false) else listOf(false)) for (way in Way.entries) {
-                if (part != null && part != "${level.id} ${if (near) "near" else "far"} $way") continue
-                val all = (0 until n).map { i -> pool.submit(Callable { firstRope(level, rock, way, i, near = near, raised = System.getenv("RAISED") != null) }) }.map { it.get() }
-                val s = Sum("${level.id} ${way.name.lowercase()}${if (near) ", near" else ""}", all); sums += s; println(s); System.out.flush()
+            // "owner": the hands of the headset log, only when asked for (WHO=owner).
+            for (who in if (part?.contains("owner") == true) listOf("owner") else if (level.id == 1) listOf("near", "far") else listOf("far")) for (way in Way.entries) { val near = who == "near"; val owner = who == "owner"
+                if (part != null && part != "${level.id} $who $way") continue
+                val all = (0 until n).map { i -> pool.submit(Callable { firstRope(level, rock, way, i, near = near, owner = owner, raised = System.getenv("RAISED") != null) }) }.map { it.get() }
+                val s = Sum("${level.id} ${way.name.lowercase()}${if (who == "far") "" else ", $who"}", all); sums += s; println(s); System.out.flush()
                 file?.run { for ((i, a) in all.withIndex()) println("${s.name} $i: ${a.ties} ${a.seconds} ${a.took} ${a.why} ${a.strange} ${a.tent} ${a.wrong} ${a.taught} ${a.unwanted.toList()}"); flush() }
-                val floor = if (level.id == 1 && full) (if (near) NEAR else FAR)[way.ordinal] else if (level.id == 1) 0f else when (way) { Way.System -> SYSTEM; Way.Lap -> LAP; else -> GOAL }
+                val floor = if (level.id == 1 && full) (if (near) NEAR else if (owner) OWNER else FAR)[way.ordinal] else if (level.id == 1) 0f else when (way) { Way.System -> SYSTEM; Way.Lap -> LAP; else -> GOAL }
                 if (s.within < floor) bad += "${s.name} %.1f under %.1f".format(s.within, floor)
                 val tied = all.count { it.unwanted[1] > 0 || it.unwanted[4] > 0 } * 100f / n
                 if (level.id == 1 && full && tied > UNWANTED) bad += "${s.name}: ropes nobody wanted %.1f over %.1f".format(tied, UNWANTED)
@@ -78,7 +79,7 @@ class FirstRopeTest {
         /** Not in the goal, watched: from the lap, one in five without eyes the app may know, so that the head alone says which ledge. */
         const val LAP = 80f
         /** Expedition 1, seeded, so the same each time: what was reached on 24 December less half a point, in the order of [Way]. Raise them, never lower them unseen. */
-        val NEAR = floatArrayOf(99.4f, 94.8f, 99.1f, 96.3f); val FAR = floatArrayOf(96.6f, 94.0f, 95.5f, 86.8f)
+        val OWNER = floatArrayOf(GOAL, SYSTEM, GOAL, LAP); val NEAR = floatArrayOf(99.4f, 94.8f, 99.1f, 96.3f); val FAR = floatArrayOf(96.6f, 94.0f, 95.5f, 86.8f)
         /** Percent of people with a rope nobody wanted, at the most. */
         const val UNWANTED = 5.5f
     }

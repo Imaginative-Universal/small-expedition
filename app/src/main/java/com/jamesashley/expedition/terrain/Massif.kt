@@ -112,6 +112,7 @@ class Massif(val level: Level) {
     internal val trims: List<Trim.Thing>
     internal val guise get() = shape.guise
     /** What kind of ledge [key] is: one of [Shelf]'s. */
+    internal fun rim(key: String) = shape.shelves.first { it.spec.key == key }.rim
     internal fun kind(key: String) = shape.shelves.first { it.spec.key == key }.kind
     /** The tips of the teeth of a ridge, for the tests. */
     internal val teeth: List<P3> get() = shape.beaks.map { it.first }

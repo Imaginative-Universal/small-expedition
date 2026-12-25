@@ -138,31 +138,100 @@ internal class Trim(private val level: Level, private val m: Body, private val s
             quad(at(i, low(i), 0.012f), at(i, foot, 0.012f), at(i + 1, foot, 0.012f), at(i + 1, low(i + 1), 0.012f), RockMesh.STONE, Tones.DEEP)
             face(s.world(0f, 0f, foot), at(i + 1, foot, 0.012f), at(i, foot, 0.012f), RockMesh.STONE, Tones.DEEP)
         }
+        val camp = s.spec === level.camp; if (!camp) behind(s)
         if (ice) return
-        // Trodden round the ring; and snow blown into the corners at the back, clear of the 12 x 8 cm.
+        // Trodden round the ring.
         val q = 7; val t = r(0f, 1f); val a = Array(q) { val b = t - 2 * PI.toFloat() * it / q; val g = r(0.85f, 1.15f); s.world(cos(b) * 0.030f * g, sin(b) * 0.0175f * g, 0.0004f) }
         for (i in 1 until q - 1) face(a[0], a[i], a[i + 1], p, Tones.MID)
-        if (s.kind == Shelf.SPLIT) {
-            // Cracked right across, from the wall to where the front gapes.
-            val k2 = 6; val us = FloatArray(k2 + 1) { s.crack + (if (it == k2) 0f else r(-0.0065f, 0.0065f)) }
-            fun at(i: Int, e: Float) = s.world(us[i] + e * (0.0011f + 0.0016f * i / k2), -s.back + 0.002f + (0.0385f + s.back) * i / k2, 0.0006f)
-            for (i in 0 until k2) quad(at(i, -1f), at(i + 1, -1f), at(i + 1, 1f), at(i, 1f), p, Tones.DEEP)
+        // The edge, told apart by mountain. What lies on the top is thinner than the yellow line that is drawn over it (view/PeakLive.kt).
+        fun back(i: Int) = s.rim[((2 * k - i) % k) * 2 + 1] < -0.034f
+        when (s.kind) {
+            Shelf.CUSHION -> curl(s, ::at)
+            Shelf.STEP -> {
+                // A slab of rock, its snow gone from the edge, a joint across.
+                for (i in 0 until k) if (!back(i) && !back(i + 1)) quad(at(i, 0.0005f, 0.0004f), at(i + 1, 0.0005f, 0.0004f), at(i + 1, 0.0005f, 0.0085f), at(i, 0.0005f, 0.0085f), RockMesh.STONE, Tones.LIGHT)
+                stone(k, ::at)
+                if (!camp) { val k2 = 6; val us = FloatArray(k2 + 1) { s.crack + (if (it == k2) 0f else r(-0.0065f, 0.0065f)) }
+                    fun gap(i: Int, e: Float) = s.world(us[i] + e * (0.0011f + 0.0016f * i / k2), -s.rear + (0.0385f + s.rear) * i / k2, 0.0006f)
+                    for (i in 0 until k2) quad(gap(i, -1f), gap(i + 1, -1f), gap(i + 1, 1f), gap(i, 1f), p, Tones.DEEP) }
+            }
+            Shelf.LIP -> {
+                // Bare rock like a blade: a broad dark margin, ragged where the snow begins.
+                val w = FloatArray(k) { r(0.009f, 0.017f) }
+                for (i in 0 until k) if (!back(i) && !back(i + 1)) quad(at(i, 0.0005f, 0.0004f), at(i + 1, 0.0005f, 0.0004f), at(i + 1, 0.0005f, w[(i + 1) % k]), at(i, 0.0005f, w[i]), RockMesh.STONE, Tones.MID)
+                stone(k, ::at)
+            }
+            Shelf.SCREE -> {
+                // Snow in patches, rubble between.
+                for (i in 0 until k) if (!back(i) && !back(i + 1) && (i % 4 != 1)) quad(at(i, 0.0005f, 0.0004f), at(i + 1, 0.0005f, 0.0004f), at(i + 1, 0.0005f, if (i % 4 == 0) 0.0008f else 0.013f), at(i, 0.0005f, if (i % 4 == 2) 0.0008f else 0.013f), RockMesh.STONE, Tones.MID)
+                stone(k, ::at); if (!camp) under(s)
+            }
+            else -> {
+                // A thick edge of clear ice under the snow.
+                for (i in 0 until k) if (!back(i) && !back(i + 1)) quad(at(i, -0.0028f, -0.0005f), at(i, -0.0135f, 0.002f), at(i + 1, -0.0135f, 0.002f), at(i + 1, -0.0028f, -0.0005f), RockMesh.ICE)
+                if (!camp) fringe(s)
+            }
         }
-        if (s.kind == Shelf.STEP) {
-            // Two steps of rock up to the wall, behind the room to stand.
-            val e = if (s.crack > 0) 1f else -1f; val far = -s.back - 0.014f; val w = s.halfW - 0.003f
-            fun step(a: Float, b: Float, v: Float, h: Float) = box(s, min(e * a, e * b), max(e * a, e * b), far, v, h)
-            step(-0.012f, w, -0.0415f, r(0.008f, 0.011f)); step(0.018f, w - 0.002f, -0.0470f, r(0.018f, 0.022f)); return
+    }
+
+    /** The front of a slab of bare rock: its joints and light, over the dark of the lip. */
+    private fun stone(k: Int, at: (Int, Float, Float) -> P3) {
+        for (i in 0 until k) { val low = r(0.0090f, 0.0125f); val cut = r(0.0035f, 0.0055f); quad(at(i, -0.0024f, -0.0004f), at(i, -low, cut * 0.5f), at(i + 1, -low, cut * 0.5f), at(i + 1, -0.0024f, -0.0004f), RockMesh.STONE) }
+    }
+
+    /** Every rope a player may hang near a ledge, on the way or not: nothing is built into them. */
+    private val lines: List<P3> by lazy { val l = level.ledges; l.indices.flatMap { i -> (i + 1 until l.size).filter { l[it].at.to(l[i].at) < 0.50f }.flatMap { j -> val c = level.rope(l[i].key, l[j].key); List(61) { c.at(it / 60f) } } } }
+    private fun near(p: P3, d: Float) = lines.any { it.to(p) < d }
+
+    /** The snow curls over the front of a cushion and hangs there, thickest off the middle. */
+    private fun curl(s: Shelf, at: (Int, Float, Float) -> P3) {
+        val k = s.rim.size / 2; fun v(i: Int) = s.rim[((2 * k - i) % k) * 2 + 1]
+        val run = (0 until 2 * k).map { it % k }.let { all -> val from = all.indexOfFirst { v(it) < 0.012f && v((it + 1) % k) >= 0.012f }; generateSequence(from + 1) { it + 1 }.takeWhile { v(it % k) >= 0.012f }.map { it % k }.toList() }; if (run.size < 4) return
+        val peak = r(0.30f, 0.70f); val out = FloatArray(run.size) { val g = it / (run.size - 1f); val fat = (1f - abs(g - peak) / max(peak, 1f - peak)).coerceIn(0f, 1f); if (it == 0 || it == run.size - 1 || near(at(run[it], -0.004f, -0.004f), 0.011f)) 0f else 0.0030f + 0.0085f * fat }
+        for (n in 0 until run.size - 1) { val i = run[n]; val j = run[n + 1]; val a = out[n]; val b = out[n + 1]; if (a + b == 0f) continue
+            // Bulging out under the edge, then back in below: a lip of snow, not a board.
+            val a1 = at(i, -0.0035f - 0.10f * a, -a); val b1 = at(j, -0.0035f - 0.10f * b, -b); val a2 = at(i, -0.0095f - 1.05f * a, -a * 0.75f); val b2 = at(j, -0.0095f - 1.05f * b, -b * 0.75f); val a3 = at(i, -0.0090f, 0.006f); val b3 = at(j, -0.0090f, 0.006f)
+            quad(at(i, 0f, 0f), a1, b1, at(j, 0f, 0f), RockMesh.SNOW, Tones.LIGHT); quad(a1, a2, b2, b1, RockMesh.SNOW, Tones.MID); quad(a2, a3, b3, b2, RockMesh.SNOW, Tones.SHADE)
         }
-        if (s.kind == Shelf.OVER) under(s)
-        for (e in -1..1 step 2) {
-            // A low mound with a foot 4 mm high all round, its back in the wall.
-            val w = s.halfW - 0.003f; val h = r(0.009f, 0.014f); val x = r(0.030f, 0.046f); val back = -s.back - 0.014f
-            val at = arrayOf(s.world(e * w, back, 0f), s.world(e * (w - x), back, 0f), s.world(e * (w - x * r(0.80f, 0.95f)), -0.0425f, 0f), s.world(e * (w - x * 0.35f), -0.0410f, 0f), s.world(e * w, r(-0.038f, -0.030f), 0f))
-            if (e < 0) at.reverse()
-            val m0 = at.reduce { a, b -> a + b } * 0.2f; val crown = m0 * 0.5f + s.world(e * (w - x * 0.4f), back, 0f) * 0.5f + P3(0f, h, 0f)
-            val up = Array(5) { at[it] + P3(0f, DRIFT, 0f) }
-            for (i in 0 until 5) { val o = (i + 1) % 5; quad(at[i], at[o], up[o], up[i], p, Tones.MID); face(up[i], up[o], crown, p); face(m0, at[o], at[i], p, Tones.DEEP) }
+    }
+
+    /** Icicles close together along the front of a shelf of ice. */
+    private fun fringe(s: Shelf) {
+        val n = 11; for (i in 0 until n) {
+            val u = (s.halfW - 0.008f) * (-1f + 2f * (i + r(0.2f, 0.8f)) / n); val v = s.front - 0.004f; val l = r(0.010f, 0.018f) + (if (i % 3 == 1) 0.014f else 0f); val top = s.world(u, v, -0.0095f); val tip = s.world(u, v, -0.0095f - l)
+            if (near(top, 0.014f) || near(tip, 0.014f) || near((top + tip) * 0.5f, 0.014f)) continue
+            cone(top, tip, 0.0022f + l * 0.07f, 4, r(0f, 1.5f)) { RockMesh.ICE }
+        }
+    }
+
+    /** The wall runs over the back edge of a ledge: rock, blocks, rubble or a drift, from where the flat top ends to the face behind. */
+    private fun behind(s: Shelf) {
+        val w = s.halfW + 0.004f; val far = -s.back - 0.030f; val kind = if (s.spec.ground == Ground.Ice) Shelf.SHELF else s.kind; val e = if (s.crack > 0) 1f else -1f
+        // As high as the ropes over it leave room for.
+        fun room(u: Float, h: Float): Float { var q = h; while (q > 0.003f && (0..3).any { near(s.world(u, -0.040f - 0.010f * it, q), 0.012f) }) q -= 0.002f; return if (q > 0.003f) q else 0f }
+        if (kind == Shelf.STEP) {
+            // Steps up to the wall, each a block of its own, higher to one side.
+            val n = 4; for (i in 0 until n) { val a = -w + 2 * w * i / n; val b = -w + 2 * w * (i + 1) / n; val g = (if (e > 0) i else n - 1 - i) / (n - 1f); val h = min(room(a, 0.007f + 0.019f * g), room(b, 0.007f + 0.019f * g)) * r(0.85f, 1.05f); if (h > 0.003f) box(s, a + 0.0006f, b - 0.0006f, far, -s.rear + r(0f, 0.004f) + 0.004f * g, h) }
+            return
+        }
+        val n = if (kind == Shelf.LIP) 7 else 6; val snow = kind == Shelf.CUSHION
+        val us = FloatArray(n + 1) { -w + 2 * w * (it + (if (it == 0 || it == n) 0f else r(-0.25f, 0.25f))) / n }
+        val hs = FloatArray(n + 1) { val u = us[it]; val side = abs(u) / w; room(u, when (kind) { Shelf.CUSHION -> r(0.004f, 0.006f); Shelf.SCREE -> r(0.004f, 0.009f); Shelf.SHELF -> r(0.006f, 0.013f); else -> r(0.007f, 0.012f) + 0.012f * side * (if (it % 2 == 0) 1f else 0.35f) }) }
+        val tall = FloatArray(n + 1) { val u = us[it]; if (hs[it] == 0f) 0f else room(u, hs[it] + when (kind) { Shelf.CUSHION -> 0.010f + 0.006f * e * u / w; Shelf.SCREE -> r(0.004f, 0.009f); Shelf.SHELF -> r(0.002f, 0.006f); else -> r(0.006f, 0.016f) }) }
+        val foot = Array(n + 1) { val side = abs(us[it]) / w; s.world(us[it], -s.rear + 0.0010f + (if (side > 0.80f) (if (snow) 0.008f else 0.011f) else r(0f, 0.004f)), -0.0005f) }
+        val brow = Array(n + 1) { val f = foot[it]; f + s.o * -(0.0025f + (if (snow) 0.005f else 0.002f)) + P3(0f, hs[it] + 0.0005f, 0f) }
+        val rear = Array(n + 1) { s.world(us[it], far, tall[it]) }; val deep = Array(n + 1) { s.world(us[it], far, -0.010f) }; val low = Array(n + 1) { P3(foot[it].x, s.c.y - 0.010f, foot[it].z) }
+        for (i in 0 until n) { val j = i + 1; if (hs[i] == 0f && hs[j] == 0f) continue
+            quad(foot[i], foot[j], brow[j], brow[i], if (snow) RockMesh.SNOW else RockMesh.STONE, if (snow) Tones.MID else -1); quad(brow[i], brow[j], rear[j], rear[i], if (kind == Shelf.SCREE && i % 3 != 1) RockMesh.STONE else RockMesh.SNOW); quad(deep[j], deep[i], rear[i], rear[j], RockMesh.STONE); quad(deep[i], deep[j], low[j], low[i], RockMesh.STONE, Tones.DEEP); quad(low[i], low[j], foot[j], foot[i], RockMesh.STONE, Tones.DEEP)
+            if (i == 0 || hs[i - 1] == 0f && hs[i] == 0f) { quad(deep[i], low[i], foot[i], rear[i], RockMesh.STONE); face(foot[i], brow[i], rear[i], RockMesh.STONE) }
+            if (j == n || hs[j] == 0f) { quad(low[j], deep[j], rear[j], foot[j], RockMesh.STONE); face(foot[j], rear[j], brow[j], RockMesh.STONE) }
+        }
+        // A few boulders at its foot, no two alike, gaps between them; a row of even ones looked like a comb.
+        if (kind == Shelf.SCREE) for ((where, size) in listOf(-0.84f to 0.0088f, -0.60f to 0.0050f, -0.12f to 0.0060f, 0.42f to 0.0086f, 0.63f to 0.0046f)) {
+            val rad = size * r(0.92f, 1.08f); val high = rad * r(0.95f, 1.25f); val u = (w - 0.006f) * (where + r(-0.05f, 0.05f)); val v = -s.rear + 0.0025f; if (near(s.world(u, v, high), 0.013f)) continue
+            val c = s.world(u, v, -0.0005f); val m = 5; val turn = r(0f, 6f); val dirs = Array(m) { val a = turn - 2 * PI.toFloat() * it / m; P3(cos(a), 0f, sin(a)) * (rad * r(0.82f, 1.06f)) }
+            val lid = P3(0f, high, 0f); val up = Array(m) { c + dirs[it] * 0.68f + lid + P3(0f, -high * r(0f, 0.30f), 0f) }
+            for (a in 0 until m) { val b = (a + 1) % m; quad(c + dirs[a], c + dirs[b], up[b], up[a], RockMesh.STONE); face(c + lid, up[a], up[b], if (size > 0.008f) RockMesh.SNOW else RockMesh.STONE); face(c, c + dirs[b], c + dirs[a], RockMesh.STONE, Tones.DEEP) }
         }
     }
 

@@ -64,7 +64,7 @@ internal class Meeting {
                 if (spot[n] < 0) { spot[n] = came++; if (hugger < 0 && (n == Figure.DOT || came == 1)) hugger = n; if (n == Figure.DOT && t < HUGS - 0.3f) hugger = n }
                 inIt[n] = true; deed[n] = if (n == hugger) Deed.Hug else Deed.Gather; role[n] = spot[n]
                 // The one who holds him is at his side; the others half round, a head behind.
-                val q = if (n == hugger) 0 else 1 + (spot[n] - (if (hugger >= 0 && spot[hugger] < spot[n]) 1 else 0)); val a = PLACE[q * 2] * side; val d = PLACE[q * 2 + 1]
+                val q = if (n == hugger) 0 else 1 + (spot[n] - (if (hugger >= 0 && spot[hugger] < spot[n]) 1 else 0)); val a = (PLACE[q * 2] + if (t < HUGS - 0.35f) APART[q] else 0f) * side; val d = PLACE[q * 2 + 1]
                 val near = if (n == hugger && t < HUGS - 0.35f) 1.5f else 1f // not at once: first she has to believe it
                 gx = homeX + (rightX * a + nearX * d) * 0.001f * near - c.at.x; gz = homeZ + (rightZ * a + nearZ * d) * 0.001f * near - c.at.z
             }
@@ -87,8 +87,10 @@ internal class Meeting {
     }
 
     private var topAt: com.jamesashley.expedition.sim.Level? = null
-    /** Away from the basket, and nearer to the player, from him, mm: whoever holds him, then the others as they come, in a row behind the two and past the basket, nobody behind it: on the other side the ledge ends. */
-    private val PLACE = floatArrayOf(15f, 1f, 4f, -24f, 26f, -19f, -17f, -21f, -82f, -20f, -59f, -18f); private var side = 1f
+    /** Away from the basket, and nearer to the player, from him, mm: whoever holds him, then the others as they come, two behind the two, three past the basket, where there is room: nobody straight behind him or it. */
+    private val PLACE = floatArrayOf(15f, 1f, -55f, -20f, 26f, -19f, -17f, -21f, -89f, -20f, -72f, -20f); private var side = 1f
+    /** So much farther to the side until he is held, mm: while he is large and alone in the middle he would hide those behind him. */
+    private val APART = floatArrayOf(0f, 0f, 8f, -7f, 0f, 0f)
     companion object {
         const val N = 7; private const val HOB = 6
         /** Seconds: he looks up, he is held, he goes into the basket. */
