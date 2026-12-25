@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 MAIL="$(gh api user --jq .id)+jamesashley1@users.noreply.github.com"
-git -c core.safecrlf=false add -A .; git reset -q .claude/settings.json
+git -c core.safecrlf=false add -A ${PATHS:-.}; git reset -q .claude/settings.json  # PATHS="docs production" commits only those
 if git diff --cached --name-only | grep -iE '\.(jks|keystore)$|local\.properties$|(^|/)\.env'; then echo "secret in the commit: stopped"; exit 1; fi
 git -c user.name=jamesashley1 -c user.email="$MAIL" commit -q -F -
 git log -1 --format='%h %an: %s'

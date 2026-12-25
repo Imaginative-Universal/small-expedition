@@ -31,38 +31,38 @@ Notes on how an AI studio of role agents built the first playable slice, kept as
 
 ## What worked
 
-- **One frozen contract.** The lead wrote the simulation's types and event list first. Five agents then worked at once
-  without a merge conflict, and the first full build had no errors.
+- **A fixed contract between agents.** The lead wrote the simulation's types and event list first. Five agents then
+  worked at the same time without a merge conflict, and the first full build had no errors.
 - **A simulation without the SDK.** The game's rules are plain Kotlin. `tools/studio/simtest.sh` compiles and tests them
-  in about 15 seconds without Gradle; 1,000 wild runs and hundreds of random rooms are part of the normal test run.
-- **Reviews by an agent that did not write the thing.** The first session had marked its own decision records as
-  accepted, naming reviewers who were never asked. Real reviews found SDK claims that were false, a design that could not
-  be won as written, and later three blocking faults in the code that all tests passed over.
-- **A sceptical reviewer for the evidence.** The qa-lead was told to look for what was *not* proven. It saw that the first
-  climber to slip hung behind a ledge, so the moment that teaches the rescue showed a ring with nobody in it. Every test
-  and every autoplay step had passed over that.
-- **Fake hands below the grab code.** Autoplay moves made-up hands and a made-up gaze; everything above that is the code
-  a player uses. The menus are pressed through the panel's real buttons.
+  in about 15 seconds without Gradle. 1,000 random runs and hundreds of random rooms are part of the normal test run.
+- **Reviews by agents who did not write the work.** The first session had marked its own decision records as accepted
+  and named reviewers who were never asked. Real reviews found false SDK claims, a design that could not be won as
+  written, and later three blocking faults in code that passed every test.
+- **A separate review of the evidence.** The qa-lead was asked to list what had not been proven. It noticed that the
+  first climber to slip hung behind a ledge, so the moment that teaches the rescue showed a ring with nobody in it. The
+  tests and the autoplay steps had all missed that.
+- **Fake hands below the grab code.** Autoplay moves made-up hands and a made-up gaze, and everything above that is the
+  code a player uses. The menus are pressed through the panel's real buttons.
 - **Two launches in one emulator session** (`ALSO=` in `tools/emu/check_app.sh`): the full game and a start at the wind.
 
 ## What did not
 
-- A test that asks the rule itself proves nothing. The first test for the hidden climber called the same function as the
-  fix, so it passed while the climber was still hidden. The second one compares with the geometry the view draws.
-- The sight rule was fixed three times. Each fix was tested only from where the player's head was at the start, and the
-  lead listed "a moving head" as untested instead of testing it. A reviewer worked out that a lean of 5 cm brought the
-  fault back. An item on the "not verified" list is a reason to look, not a place to put it.
-- Frame gaps were blamed on Android's memory, "likely, not proven". The app's own log already named the upload call; the
-  technical-director read it there.
-- A picture taken at a well chosen moment misled the lead too: 0.8 seconds after the slip all looked right, and at 2
-  seconds the climber was gone.
+- The first test for the hidden climber called the same function as the fix, so it passed while the climber was still
+  hidden. The second test compares with the geometry the view draws.
+- The sight rule was fixed three times. Each fix was tested only from the player's starting head position, and the lead
+  listed "a moving head" as untested without testing it. A reviewer worked out that a 5 cm lean brought the fault back.
+- Frame gaps were blamed on Android's memory, "likely, not proven". The app's own log already named the upload call, and
+  the technical-director found it there.
+- One picture misled the lead. 0.8 seconds after the slip everything looked right, and at 2 seconds the climber was gone.
 - Agents stop at a 20-turn limit. Two had to be told to go on.
-- The first wind run was recorded for 110 seconds, but the game's day lasts 150: its last step could not be reached.
-- The sun set behind the summit flag. No test looks at that; a screenshot showed it.
-- The stories' file lists were written before the code and named files that never came to be.
-- Autoplay's own drawn hand goes missing for a while in some recordings (TD-005 in the debt register).
+- The first wind run was recorded for 110 seconds, but the game's day lasts 150, so its last step was never reached.
+- The sun set behind the summit flag. No test checks for that. A screenshot showed it.
+- The stories' file lists were written before the code and named files that were never created.
+- Autoplay's own drawn hand disappears for a while in some recordings (TD-005 in the debt register).
 - The lead read the other arm's notes in a shared file by mistake (05:19 in the experiment log).
-- That stray touch had been in the logs since the second run (05:22). It had always met a button that did nothing, so no check showed it. "Stuck 0" in the run summary hid the first failure too: a paused game tries no step, so none gets stuck. The summary now says when a run ends paused.
+- The stray touch had been in the logs since the second run (05:22). It had always hit a button that did nothing, so no
+  check caught it. The run summary's "Stuck 0" hid the first failure too, because a paused game tries no step and none
+  gets stuck. The summary now says when a run ends paused.
 
 ## What nobody has seen yet
 
@@ -98,48 +98,45 @@ For `D:/Source/Repos/FUI-LAB-FINDINGS.md`. Not copied there yet: the other arm o
 | 14:52 | First ropes of 1000 simulated people through the real pinch code: 99.6 % of those using their fingers tie one within two tries |
 | 15:01 | Whole game by hand on the build with the review's fixes; a mountain made to fail gives the tent back instead of freezing |
 | 15:04 | First improvement cycle: a new player, a critic and an art director, all fresh, look at the pictures only |
-| 15:11-16:33 | Their seven faults go to the lanes as orders. Eight mountains get outlines and colours of their own, the six stand at the tent from the first second, the summit scene comes before the card |
+| 15:11-16:33 | Their seven faults go to the lanes as orders. Eight mountains get outlines and colors of their own, the six stand at the tent from the first second, the summit scene comes before the card |
 | 16:33, 16:46 | Whole game by hand and by gaze on that build, launch to Quit |
-| 18:16 | Second improvement cycle, three new reviewers: mean 3.5 of 5 (first 3.4). Their strongest wish: begin with the best idea, the open hand |
+| 18:16 | Second improvement cycle, three new reviewers: mean 3.5 of 5 (first 3.4). They most wanted the game to begin with its best idea, the open hand |
 | 18:57 | The game opens on the player's open hand, filmed on the emulator; 7.4 s of waiting between tent and mountain seen in that film |
 | 19:27 | Bots of three skills, 200 rooms a row: 9,600 of 9,600 climbs won, 1,440 of 1,440 in Free Climb |
 | 19:46 | The same opening again: 0.9 s of waiting, and the camp stands under the hand |
 
-What this part taught, so far:
+Lessons so far:
 
-- **Everything that thinks is plain Kotlin and runs on the PC.** Rules, rock, levels, figures, even the photograph and the
-  sound are drawn or computed without the SDK, so eight lanes could test at once while one emulator stayed with the lead.
-- **A bot that uses eyes and hands like a player finds what tests do not**, and a second player finds what the first
-  does not: the PC bot moved its hand straight to every ledge and won 144 of 144; the emulator's player, whose arm is
-  too short for one of them, found that a rope could not be tied to a ledge one only looks at.
-- **Forced mistakes find dead ends.** Tying a useless rope on purpose on every leg of every level found two that no
-  ordinary run met.
-- **Make the next thing while the player is looking at this one.** A mountain takes about 2.5 s to build on the emulator;
-  it is built out of sight, 60 m below the floor, while the party cheers.
-- **A script that waits for a log line breaks when the line is reworded.** The survey stood still for ten minutes that way.
-- **Check that a build succeeded before copying its APK.** Once the old app was copied under the new name.
-- **Model the person, not only the player.** Bots that know the way won everything while the owner could not tie the
-  first rope. Hands with shaky, short or broken-off pinches, a thousand of them, found that a look one degree beside the
-  first ring hit nothing at all, which had swallowed 42 % of first pinches.
-- **Break it on purpose.** A flag file makes every other mountain fail to build. Nobody would have waited for that to
-  happen by itself, and before the review it froze the game.
-- **A PC that builds, tests and films at once starves the emulator.** All PC tools now run on two cores at low priority;
-  before that the game ran at 13 to 17 loops a second and the pictures were no use for judging movement.
-- **Let strangers say what is wrong, not what to do.** All three named the same tiny reward and the same four mountains
-  in one shape, neither of which any test, bot or lane had mentioned in four hours. Orders went out as faults and a wish.
-- **Judge a landscape in black.** A sheet of eight plain silhouettes settled in one look what coloured pictures had hidden.
-- **A figure measured once sinks unseen.** The first-rope model gave 97.3 % for a pinch in the lap at 14:52 and 88.8 %
-  at 16:05, after changes in between that all passed their tests. It was found only because a lane ran it again.
-- **Place the camera where the player sits.** The first review film stood two metres from the bed; half its faults were
-  the camera's.
-- **Work while the player's eyes are elsewhere, and measure the wait in a film.** Every test was green while the player
-  would have looked at an empty bed for seven seconds. Splitting the view into "what does not depend on the place" and
-  "the edge of this table" took the wait to under one.
-- **A fake player can chase its own tail.** Its hand followed the outline, and the outline followed the hand. The film
-  showed a mountain walking off to the right, the log a perfect success.
-- **A check that cannot fail is worse than none.** The script for the first rope ended with "success" whatever its
-  numbers said; it was found when somebody split it into parts and killed one on purpose.
-- **Mending one wish can break another.** "The flag must be the highest point" was met by cutting off the peaks, and the
-  first mountain became a stump. Numbers were all green; one look at the sheet before and after was enough.
-- **Ask what happens without the sensor.** Without eye tracking the fifth expedition could not be finished by any bot,
-  since the ray of the face points above the ray of the eyes.
+- **Most of the game runs on the PC.** Rules, rock, levels, figures, sound, and the summit photograph are computed in
+  plain Kotlin without the SDK, so eight lanes could test at once while the lead used the one emulator.
+- **Two different bots found different faults.** The PC bot moved its hand straight to every ledge and won 144 of 144.
+  The emulator's player has a shorter arm, and it found a ledge that could be looked at but not tied to.
+- **Forced mistakes found dead ends.** Tying a useless rope on every leg of every level turned up two dead ends that
+  ordinary runs never reached.
+- **The next mountain is built during the summit scene.** It takes about 2.5 s to build on the emulator, so it is built
+  60 m below the floor while the party cheers.
+- **Scripts broke when log lines were reworded.** The survey script waited ten minutes for a line that had changed.
+- **An old APK was once copied under a new name** because nobody checked that the build had succeeded.
+- **The bots knew the way, and the owner did not.** Bots won everything while the owner could not tie the first rope. A
+  thousand simulated hands with shaky, short, or broken-off pinches showed that looking one degree beside the first ring
+  hit nothing at all. That had swallowed 42 % of first pinches.
+- **A flag file makes every other mountain fail to build.** Before the review, that failure froze the game.
+- **Building, testing, and filming at once starves the emulator.** The game ran at 13 to 17 loops a second and the
+  pictures were useless for judging movement. All PC tools now run on two cores at low priority.
+- **Fresh reviewers saw what the team had missed.** All three named the same tiny reward and the same four look-alike
+  mountains. No test, bot, or lane had mentioned either one in four hours.
+- **Black silhouettes made the mountains easy to compare.** A sheet of eight showed the similarity that color had hidden.
+- **Old measurements went stale.** The first-rope model gave 97.3 % for a pinch in the lap at 14:52 and 88.8 % at 16:05,
+  after changes that all passed their tests. It was found only because a lane ran it again.
+- **The first review film was shot from the wrong place.** The camera stood two meters from the bed, and half the faults
+  in that review came from the camera.
+- **Tests did not measure waiting.** They were all green while the player would have looked at an empty bed for seven
+  seconds. Building everything that does not depend on the table's edge ahead of time cut the wait to under one second.
+- **The fake player once followed its own outline.** Its hand followed the outline and the outline followed the hand.
+  The film showed a mountain walking off to the right while the log reported success.
+- **The first-rope script always reported success**, whatever its numbers said. That came out when somebody split it into
+  parts and killed one on purpose.
+- **One fix damaged something else.** To make the flag the highest point, the peaks were cut off and the first mountain
+  became a stump. The numbers were fine. Comparing the pictures before and after showed it.
+- **The game was tested without eye tracking.** No bot could finish the fifth expedition that way, because the ray of the
+  face points above the ray of the eyes.

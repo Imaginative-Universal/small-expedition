@@ -1,33 +1,36 @@
 # Loudness
 
 Made by `bash tools/studio/audio.sh listen`. The files are the game's own code playing climbs by the test bot, made on the PC;
-the volume is as in the game with both settings at full, so turn the PC up rather than expect a loud file. Nobody has listened to them yet.
+the volume is as in the game with both settings at full, so turn the PC up rather than expect a loud file. The owner has listened to `hand` and `first` as they were on 24 December, before the steps were thinned: "sound good".
 
 | What, and the one question | | Peak, dBFS | Average, LUFS |
 |---|---|---|---|
-| The first 36 s: the six, the open hand, the wait for the mountain, Ada with the rope. *Do you want to go on?* | `hand.m4a` | -12.8 | -27.2 |
-| What the music says as each of the eight finds is held up, 33 s. *From which one on do you know whose tune it is?* | `finds.m4a` | -15.4 | -28.6 |
-| 48 s of expedition 2, to the summit. *Which sound would you turn down first?* | `climb.m4a` | -9.2 | -25.5 |
-| 45 s of expedition 4 in the wind, somebody hangs on a rope. *Eyes shut: do you hear when they need you, and from which side?* | `help.m4a` | -7.3 | -23.2 |
+| The six, the open hand, the wait for the mountain, and Ada with the rope. *Do you want to go on?* | `hand.m4a` | -13.0 | -27.1 |
+| The title and the whole first expedition, to the summit and after it. *Does it still sound as good as when you first heard it?* | `first.m4a` | -8.4 | -26.0 |
+| What the music says as each of the eight finds is held up, one after another. *From which one on do you know whose tune it is?* | `finds.m4a` | -15.4 | -28.6 |
+| Expedition 2, to the summit. *Which sound would you turn down first?* | `climb.m4a` | -7.9 | -25.2 |
+| Expedition 4 in the wind, somebody hangs on a rope. *Eyes shut: do you hear when they need you, and from which side?* | `help.m4a` | -7.7 | -23.2 |
+| A minute of expedition 8, with Hob found in it. *Is the storm big without being tiring?* | `storm.m4a` | -6.5 | -24.7 |
+| The last summit, and the song after it. *Would you stay until it is over?* | `summit8.m4a` | -10.5 | -26.0 |
 
 **What is masked.** Best moment of each call or word against what sounds at the same time, 200 Hz to 4 kHz, dB. Above 0 it is the louder one.
 
 | File | | How many | Middle one | Weakest |
 |---|---|---|---|---|
-| launch | voices over the music | 34 | +1.6 | -15.7 at 53 s |
-| launch | voices over the wind and the rest | 34 | +1.6 | -11.1 at 31 s |
-| storm | calls for help over all else | 1 | +10.1 | +10.1 at 48 s |
-| storm | voices over the music | 48 | +4.3 | -16.4 at 51 s |
-| storm | voices over the wind and the rest | 48 | -2.9 | -15.1 at 40 s |
-| trouble | calls for help over all else | 17 | +12.2 | +5.1 at 32 s |
-| trouble | voices over the music | 76 | +2.2 | -19.2 at 99 s |
-| trouble | voices over the wind and the rest | 76 | -2.4 | -19.9 at 64 s |
-| expedition8 | voices over the music | 52 | +4.7 | -11.5 at 69 s |
-| expedition8 | voices over the wind and the rest | 52 | +1.0 | -18.5 at 37 s |
-| change | voices over the music | 5 | +9.7 | +1.7 at 13 s |
-| change | voices over the wind and the rest | 5 | +9.1 | +3.4 at 13 s |
+| launch | voices over the music | 29 | +3.5 | -14.6 at 31 s |
+| launch | voices over the wind and the rest | 29 | +5.7 | -15.3 at 31 s |
+| storm | calls for help over all else | 1 | +9.8 | +9.8 at 48 s |
+| storm | voices over the music | 50 | +6.1 | -14.7 at 51 s |
+| storm | voices over the wind and the rest | 50 | -2.3 | -17.1 at 46 s |
+| trouble | calls for help over all else | 17 | +11.5 | +4.6 at 32 s |
+| trouble | voices over the music | 76 | +4.4 | -12.4 at 94 s |
+| trouble | voices over the wind and the rest | 76 | -1.2 | -21.9 at 81 s |
+| expedition8 | voices over the music | 45 | +5.9 | -10.5 at 37 s |
+| expedition8 | voices over the wind and the rest | 45 | +1.5 | -22.5 at 18 s |
+| change | voices over the music | 4 | +10.6 | +4.6 at 12 s |
+| change | voices over the wind and the rest | 4 | +10.5 | +6.0 at 15 s |
 
-More than 6 dB from the middle of their group: flutter_2 -6.2, here +8.5, miffed +9.8. Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
+More than 6 dB from the middle of their group: flutter_2 -6.2, here +9.8, miffed +9.8. Peak and average of each sound half a metre away; the last column is its distance from the middle one of its group.
 
 | Sound | Peak, dBFS | Average, dB | From its group |
 |---|---|---|---|
@@ -125,7 +128,7 @@ More than 6 dB from the middle of their group: flutter_2 -6.2, here +8.5, miffed
 | breath | -19.8 | -32.3 | -0.7 |
 | poles | -16.8 | -33.2 | -1.6 |
 | canvas | -16.1 | -31.6 | +0.0 |
-| here | -14.6 | -23.1 | +8.5 |
+| here | -13.3 | -21.8 | +9.8 |
 | **The small stories** | | -33.2 | |
 | clatter | -17.6 | -36.2 | -2.9 |
 | miffed | -16.8 | -23.4 | +9.8 |
@@ -193,8 +196,8 @@ More than 6 dB from the middle of their group: flutter_2 -6.2, here +8.5, miffed
 | worry fitz | -16.8 | -23.5 | +1.8 |
 | worry hob | -16.8 | -26.4 | -1.0 |
 | **Voices: joy** | | -25.7 | |
-| joy ada | -19.7 | -25.5 | +0.1 |
-| joy ada 2 | -19.7 | -25.5 | +0.2 |
+| joy ada | -18.2 | -24.1 | +1.6 |
+| joy ada 2 | -18.2 | -24.0 | +1.6 |
 | joy bram | -16.8 | -25.7 | +0.0 |
 | joy bram 2 | -16.8 | -25.9 | -0.2 |
 | joy cora | -16.8 | -25.5 | +0.2 |
@@ -206,14 +209,14 @@ More than 6 dB from the middle of their group: flutter_2 -6.2, here +8.5, miffed
 | joy fitz | -16.8 | -26.8 | -1.1 |
 | joy fitz 2 | -16.8 | -26.8 | -1.1 |
 | joy hob | -16.8 | -26.6 | -1.0 |
-| **Voices: whoop** | | -24.7 | |
-| whoop ada | -16.1 | -23.2 | +1.5 |
-| whoop bram | -16.1 | -25.1 | -0.4 |
-| whoop cora | -16.1 | -26.2 | -1.5 |
-| whoop dot | -16.1 | -24.9 | -0.2 |
-| whoop evan | -16.1 | -23.7 | +1.0 |
-| whoop fitz | -16.1 | -24.7 | +0.0 |
-| whoop hob | -16.1 | -23.8 | +0.9 |
+| **Voices: whoop** | | -23.8 | |
+| whoop ada | -15.2 | -22.2 | +1.5 |
+| whoop bram | -15.2 | -24.1 | -0.4 |
+| whoop cora | -15.2 | -25.2 | -1.5 |
+| whoop dot | -15.2 | -23.9 | -0.2 |
+| whoop evan | -15.2 | -22.7 | +1.0 |
+| whoop fitz | -15.2 | -23.8 | +0.0 |
+| whoop hob | -15.2 | -22.8 | +0.9 |
 | **Voices: thanks** | | -25.3 | |
 | thanks ada | -16.5 | -24.8 | +0.5 |
 | thanks bram | -16.5 | -25.3 | +0.0 |
