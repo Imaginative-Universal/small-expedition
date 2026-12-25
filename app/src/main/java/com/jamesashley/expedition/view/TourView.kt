@@ -116,7 +116,7 @@ class Contours(tris: FloatArray, private val floorY: Float, private val eye: P3)
  */
 class TourView(private val ctx: SceneContext, root: Entity) {
     private val own = Entity().also { root.addChild(it) }; private val meshes = Meshes(); private var map: Contours? = null
-    private val parts = arrayOfNulls<Slim>(Contours.SECTORS); private var cloths: Slim? = null
+    private val parts = arrayOfNulls<Slim>(Contours.SECTORS); private var cloths: Slim? = null; private var steps: Slim? = null; private var trod = 0; private var faint = 0f
     /** How far the lines of a sector have run, seconds; how wide they are, 0..1; what the renderer has. */
     private val run = FloatArray(Contours.SECTORS); private var wide = 1f; private val has = IntArray(Contours.SECTORS) { -1 }; private var turn = 0
     private val fx = FloatArray(FLAGS); private val fy = FloatArray(FLAGS); private val fz = FloatArray(FLAGS); private val age = FloatArray(FLAGS); private var flags = 0; private var before = 0; private var t = 0f; private var stay = 1f
@@ -129,6 +129,7 @@ class TourView(private val ctx: SceneContext, root: Entity) {
     suspend fun build(pause: suspend () -> Unit = {}) {
         val mat = meshes.keep(flat()); val mid = Vector3(ctx.eye.x, ctx.eye.y - 0.8f, ctx.eye.z); val half = Vector3(5f, 2.5f, 5f)
         cloths = Slim(FLAGS * 250, mid, half, "tour flags").also { own.addChild(ModelEntity(meshes.keep(it.mesh), mat)) }; pause()
+        steps = Slim(PRINTS * 44, mid, half, "tour prints").also { own.addChild(ModelEntity(meshes.keep(it.mesh), mat)) }; pause()
         for (i in parts.indices) { parts[i] = Slim(Contours.MOST * 2, mid, half, "contours $i").also { own.addChild(ModelEntity(meshes.keep(it.mesh), mat)) }; pause() }
     }
     /** The lines of a room. A newer room in the middle of the tour would make them jump: the first good one stays. */
@@ -136,6 +137,13 @@ class TourView(private val ctx: SceneContext, root: Entity) {
 
     /** Flag [i] stands at (x, y, z), its foot on the furniture; [age] seconds since it went up, below 0 not yet; [waves] 0..1: it calls. Call for each flag, then [draw]. */
     fun flag(i: Int, x: Float, y: Float, z: Float, age: Float, waves: Float = 0f) { if (i >= FLAGS) return; fx[i] = x; fy[i] = y; fz[i] = z; this.age[i] = age; this.waves[i] = waves; flags = max(flags, i + 1) }
+
+    /** Hob's prints: [n] of them in [at], five floats each (x, y, z and the way it goes, x and z), their sizes in [big], [fade] 0..1 how whole (play/Tracks.kt). Sent only when one is new or they fade. After [draw]. */
+    internal fun prints(at: FloatArray, big: FloatArray, n: Int, fade: Float) {
+        val m = steps ?: return; if (meshes.gone || n == trod && fade == faint) return; val p = m.pen; m.begin(); p.eye(ctx.eye)
+        for (i in 0 until min(n, PRINTS)) { val o = i * 5; print(p, ctx.eye, at[o], at[o + 1], at[o + 2], at[o + 3], at[o + 4], big[i] * smooth(fade)) }
+        p.reset(); if (m.send()) { trod = n; faint = fade }; sent += m.sent
+    }
 
     /** [on]: the tour goes on; false: the lines draw in, and the flags too unless they [keep]. */
     fun draw(dt: Float, look: P3, on: Boolean, keep: Boolean = false) {
@@ -182,7 +190,18 @@ class TourView(private val ctx: SceneContext, root: Entity) {
     fun close() { meshes.close(own) }
 
     companion object {
-        const val FLAGS = 8; private const val SENDS = 2; /** Seconds the front stays yellow. */ private const val HOT = 0.22f; private const val OFF = 0.006f
+        /** One print: a boot's sole and heel in a small cake of snow with an ink edge, millimetres at size 1. The toe goes the way (dx, dz). It leans to the [eye], or from a chair it is only a line. */
+        internal fun print(pen: Pen, eye: Vector3, x: Float, y: Float, z: Float, dx: Float, dz: Float, k: Float) {
+            if (k < 0.02f) return; var nx = eye.x - x; var ny = eye.y - y; var nz = eye.z - z; val far = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(0.01f)
+            nx /= far; nz /= far; ny = ny / far + LEAN; val l = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(0.01f); nx /= l; ny /= l; nz /= l; val h = hypot(nx, nz).coerceAtLeast(1e-4f)
+            // Across and up in the print's own plane, as Pen.aim has them; turned so that up is the way it goes.
+            val across = (dx * nz - dz * nx) / h; val up = (dx * -nx * ny - dz * nz * ny) / h
+            pen.reset(); pen.aim(x, y, z, nx, ny, nz, 0.00145f * k); pen.turnZ(atan2(-across, up)); pen.shade = false
+            pen.paint(Paint.INK); pen.disc(0f, 0f, 0f, 17f, 26f, 12); pen.paint(Paint.SNOW); pen.disc(0f, 0f, 1.5f, 14.5f, 23.5f, 12)
+            pen.paint(Paint.INK); pen.disc(0f, 6f, 3f, 7.5f, 11f, 10); pen.disc(0f, -12f, 3f, 6f, 5.5f, 8)
+        }
+        private const val LEAN = 0.55f
+        const val PRINTS = 22; const val FLAGS = 8; private const val SENDS = 2; /** Seconds the front stays yellow. */ private const val HOT = 0.22f; private const val OFF = 0.006f
         /** The flags' size against those on a mountain, and the pole's height, metres. */
         const val SIZE = 4f; const val TALL = 0.25f
         /** A flag of furniture's size, turned to the eye. [k] 0..1.25 its size, [call] 0..1: it waves. */

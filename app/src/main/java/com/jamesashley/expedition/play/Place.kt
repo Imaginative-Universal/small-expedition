@@ -36,7 +36,8 @@ class Place(private val the: TheGame) : Chapter() {
         the.between.end(); the.mountains.ahead(the.trip.id)
         // Flag file `notour`: for films of the hand and of the first rope.
         if (ctx.flag("notour")) the.toured = true
-        if (!the.toured && the.trip.stand == null) look = LookRound(ctx, root, the.places, { the.surfaces.data }, { line, start -> the.say(line, start = start, toward = view.raftAt, button = com.jamesashley.expedition.ui.Say.run { if (line == LOOK || line == places(1)) SKIP else START }) }, the.sounds::across) { dt, to, risen, over -> view.scout(dt, to, risen, over, game.fade) }.also { it.begin() }
+        if (!the.toured && the.trip.stand == null) look = LookRound(ctx, root, the.places, { the.surfaces.data }, { line, start -> the.say(line, start = start, toward = view.raftAt, button = com.jamesashley.expedition.ui.Say.run { if (line == LOOK || line == places(1)) SKIP else START }) }, the.sounds::across,
+            { view.raftAt }, { view.raftAt?.let { r -> near()?.let { it.to(r) < Across.LEAD_HAND } } == true }) { dt, to, risen, over, lead -> view.scout(dt, to, risen, over, game.fade, lead.to, lead.point) }.also { it.begin() }
         Log.i(Kit.TAG, "place: the tent waits, expedition ${the.trip.id}, the room from ${the.surfaces.source}")
     }
 
@@ -46,7 +47,7 @@ class Place(private val the: TheGame) : Chapter() {
         look?.let {
             if (it.done) { it.after(dt); return@let }
             // While they look round there is no tent to be seen, but a hand under the six or a pinch on them takes it already, and that ends the looking.
-            placer.rests(view.raftAt); placer.update(dt); it.update(dt, placer.held); the.sayBeside(view.raftAt, dt); the.sounds.title(dt)
+            placer.rests(view.raftAt); placer.update(dt); it.update(dt, placer.held); the.sayBeside(P3(ctx.eye.x + ctx.look.x, ctx.eye.y, ctx.eye.z + ctx.look.z), dt); the.sounds.title(dt)
             if (it.done) { the.toured = true; placer.rests(null) }
             return
         }

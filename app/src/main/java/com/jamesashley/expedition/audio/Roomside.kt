@@ -20,6 +20,12 @@ internal interface Wayfare {
     val placeAt: P3? get() = null
     /** The scan is over. */
     val looked: Boolean get() = false
+    /** How often the six have called the player to follow them, and where they are. */
+    val beckons: Int get() = 0
+    val beckonAt: P3? get() = null
+    /** How many of Hob's prints there have been, and the newest. */
+    val prints: Int get() = 0
+    val printAt: P3? get() = null
     /** The end of the long rope while it is carried or thrown, null else; how much of it is out, m; 0..1 how nearly it is taut. */
     val ropeAt: P3? get() = null
     val ropeLong: Float get() = 0f
@@ -39,16 +45,16 @@ internal interface Wayfare {
 internal class Roomside(private val say: (Sound, P3, Float, Float) -> Unit, private val loop: (Snd, Float, P3?, Float, Float) -> Unit) {
     private class Due { var at = -1f; var snd: Sound = Snd.BUD; var where = P3.ZERO; var rate = 1f; var gain = 1f }
     private val due = Array(24) { Due() }; private var clock = 0f; private var next = 0f
-    private var places = 0; private var looked = false; private var tied = false; private var end: P3? = null; private var long = 0f; private var pace = 0f
+    private var places = 0; private var calls = 0; private var prints = 0; private var looked = false; private var tied = false; private var end: P3? = null; private var long = 0f; private var pace = 0f
     private val on = arrayOfNulls<P3>(MOST); private var gone = 0; private var speed = 0f; private var rider = -1
 
     /** Another scan or another rope begins. What [w] has already is old news: flags that stand are not heard again. */
-    fun reset(w: Wayfare) { for (d in due) d.at = -1f; next = 0f; places = w.places; looked = w.looked; tied = w.tied; end = null; long = 0f; pace = 0f; on.fill(null); gone = 0; speed = 0f; rider = -1 }
+    fun reset(w: Wayfare) { for (d in due) d.at = -1f; next = 0f; places = w.places; calls = w.beckons; prints = w.prints; looked = w.looked; tied = w.tied; end = null; long = 0f; pace = 0f; on.fill(null); gone = 0; speed = 0f; rider = -1 }
 
     fun step(dt: Float, w: Wayfare) {
         clock += dt
         val k = w.lines.coerceIn(0f, 1f); loop(Snd.CONTOUR, k.pow(0.7f), w.linesAt, 0.85f + 0.30f * k, 0.15f)
-        flags(w); rope(dt, w); riders(dt, w)
+        flags(w); led(w); rope(dt, w); riders(dt, w)
         for (d in due) if (d.at >= 0f && clock >= d.at) { d.at = -1f; say(d.snd, d.where, d.rate, d.gain) }
     }
 
@@ -61,6 +67,13 @@ internal class Roomside(private val say: (Sound, P3, Float, Float) -> Unit, priv
         }
         if (w.looked && !looked) { val p = w.placeAt; if (p != null && places > 0) for (i in 0 until min(places, STEPS.size)) soon(maxOf(0f, next - clock) + 0.35f + 0.11f * i, Snd.BUD, p, note(i), 1f) }
         looked = w.looked
+    }
+
+    /** "Over here", each time another of them; and every other print of Hob's is heard, softly, where it appears. */
+    private fun led(w: Wayfare) {
+        if (w.beckons > calls) w.beckonAt?.let { val who = CHEERS[calls % 6]; say(Word.HELLO.by(who), it, 1f, 0.9f) }
+        if (w.prints / 2 > prints / 2) w.printAt?.let { say(Snd.STEP, it, 0.85f, 0.6f) }
+        calls = w.beckons; prints = w.prints
     }
 
     private fun rope(dt: Float, w: Wayfare) {

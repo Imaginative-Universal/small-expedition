@@ -9,7 +9,7 @@ import org.junit.Test
 class RoomsideTest {
     private class Said(val snd: Sound, val rate: Float, val at: Float)
     private class Way : Wayfare { override var lines = 0f; override var linesAt: P3? = null; override var places = 0; override var placeAt: P3? = null; override var looked = false
-        override var ropeAt: P3? = null; override var ropeLong = 0f; override var tight = 0f; override var tied = false; val on = arrayOfNulls<P3>(7); override fun slides(who: Int) = on[who] }
+        override var ropeAt: P3? = null; override var ropeLong = 0f; override var tight = 0f; override var tied = false; override var beckons = 0; override var beckonAt: P3? = P3.ZERO; override var prints = 0; override var printAt: P3? = P3.ZERO; val on = arrayOfNulls<P3>(7); override fun slides(who: Int) = on[who] }
     private val said = ArrayList<Said>(); private val loops = HashMap<Snd, Pair<Float, Float>>(); private var clock = 0f; private val way = Way()
     private val side = Roomside({ s, _, rate, _ -> said += Said(s, rate, clock) }) { s, k, _, rate, _ -> loops[s] = k to rate }
     private fun step(seconds: Float) = repeat((seconds * 60).toInt()) { clock += DT; side.step(DT, way) }
@@ -21,6 +21,11 @@ class RoomsideTest {
         val notes = heard(Snd.BUD); assertEquals(3, notes.size); assertTrue(notes.zipWithNext().all { (a, b) -> b.rate > a.rate && b.at - a.at > 0.4f }); assertEquals(3, heard(Snd.FLUTTER).size)
         assertEquals("two voices each", 6, said.count { s -> (0..5).any { Word.JOY.by(it) === s.snd } })
         way.looked = true; way.lines = 0f; step(2f); assertEquals("the row once more", 6, heard(Snd.BUD).size); step(2f); assertEquals(6, heard(Snd.BUD).size); assertEquals(0f, loops[Snd.CONTOUR]!!.first, 0f)
+    }
+
+    @Test fun each_call_is_another_voice_and_every_other_print_a_step() {
+        repeat(3) { way.beckons++; step(1f) }; assertEquals("three voices", 3, (0..5).count { w -> said.any { it.snd === Word.HELLO.by(w) } }); assertEquals(3, said.size)
+        repeat(10) { way.prints++; step(.1f) }; assertEquals(5, heard(Snd.STEP).size); step(3f); assertEquals(8, said.size)
     }
 
     @Test fun the_rope_hums_as_it_draws_tight() {

@@ -69,8 +69,8 @@ class Tour {
     private var low = 0f; private var high = 0f; private var turned = 0f; private var before = Float.NaN
     private var last = -9f; private var on: Flag? = null; private var rest = 0f
 
-    /** [start]: the player has pinched "Start". */
-    fun step(dt: Float, eye: P3, look: P3, flags: Flags, start: Boolean) {
+    /** [start]: the player has pinched "Start". [led]: the six have led the player to this one and are looked at there ([Lead.shown]): it gets its flag, though it lies lower or higher than the look. */
+    fun step(dt: Float, eye: P3, look: P3, flags: Flags, start: Boolean, led: Flag? = null) {
         risen = null; if (done) return
         time += dt; for (f in flags.all) if (f.up) f.age += dt
         val yaw = Math.toDegrees(atan2(-look.x, -look.z).toDouble()).toFloat()
@@ -80,6 +80,7 @@ class Tour {
         if (time >= Across.TOUR_FLOOR && time - last >= Across.TOUR_APART) {
             var best: Flag? = null; var least = Across.TOUR_SEEN
             for (f in flags.all) { if (f.up) continue; val a = angle(eye, look, f.at); if (a < least) { least = a; best = f } }
+            if (led != null && !led.up) { best = led; on = led; rest = Across.TOUR_DWELL }
             if (best == null || best !== on) { on = best; rest = 0f } else rest += dt
             if (best != null && rest >= Across.TOUR_DWELL) { up(best); last = time }
         }
@@ -97,7 +98,7 @@ class Tour {
     private fun up(f: Flag) { f.up = true; f.age = 0f; found++; risen = f; on = null; rest = 0f }
 
     companion object {
-        const val LOOK = "Look for places to climb."
+        const val LOOK = "Help us find Hob's tracks."
         /** Degrees between the line [look] from [eye] and [p]. */
         internal fun angle(eye: P3, look: P3, p: P3): Float { val d = p - eye; val l = d.len() * look.len(); return if (l < 1e-5f) 180f else (acos(((d dot look) / l).coerceIn(-1f, 1f)) * 180f / PI.toFloat()) }
     }

@@ -10,9 +10,22 @@ pieces of furniture at once is the larger version. It comes later, if this one w
 
 ## 1. The guided scan (at the start, 6 to 20 s)
 
-1. The six stand in front of the player and look out into the room. One line of text: "Look for places to climb." Its button says "Skip" until two places are found, then "Start".
+Owner, 2026-12-25: "for the opening, you can have a guide that leads the user to look around the room as a setup round -- or
+subtly by having a story element to guide the player to look around. the game an earlier project does this already." Both are in:
+the six are the guide, and Hob's tracks are the story. From an earlier project comes the way of leading: the guide goes to one side
+and waits until the player has turned to it.
+
+1. The six stand on their raft in front of the player and greet them. One line of text: "Help us find Hob's tracks." Its button says "Skip" until two places are found, then "Start".
+   - **The raft leads** (`play/Lead.kt`). After 1.7 s it flies up to 38 degrees to one side, so it stays in view. One of the six calls, three point, and three wave the player over.
+     When the player has turned to it (within 20 degrees for 0.45 s), it goes on to the nearest place that has no flag yet.
+   - **Hob's tracks** (`play/Tracks.kt`). When the raft sets off for a piece of furniture, boot prints appear one by one from the raft to that place, each with a soft step.
+     They go when the place has its flag.
+   - **At a place** the raft waits 20 degrees beside the flag, so it never hides it.
+   - **Room not known yet:** the raft leads to the left and then to the right, without prints. Turning the head is what shows the headset the room.
+   - **Player does not follow:** after 4 s the raft comes back in front of them, and after 1.6 s it tries again. Nothing takes longer than before.
+   - **A hand near the raft** (22 cm, for 4 s at most): the raft keeps still. A look alone never holds it.
 2. Where the player looks, map contour lines run over the real surfaces the headset knows, floor first.
-3. Every piece of furniture that can carry a mountain gets a small flag, a sound, and a cheer. A line counts them:
+3. Every piece of furniture that can carry a mountain gets a small flag, a sound, and a cheer, when the player looks at it or has turned to the raft that waits there. A line counts them:
    "3 places to climb."
 4. It ends when two places are found and the player has looked around, or 1.5 s after every flag there is has been seen (6 s at least), or after 20 s, or at once with a pinch on "Start".
    A room the headset already knows takes about 6 s.

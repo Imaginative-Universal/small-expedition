@@ -23,6 +23,13 @@ object Across {
     const val TOUR_LONGEST = 20f; const val TOUR_NOTHING = 8f; /** So long the six cheer after it, before the tent is there; a hand cuts it short. */ const val TOUR_CHEER = 1.2f; const val TOUR_SOONEST = 6f; const val TOUR_ENOUGH = 2; const val TOUR_ROUND = 90f
     /** First the lines run over the floor alone; between two flags; how near to the look a place must be (degrees) and for how long; after the last flag. */
     const val TOUR_FLOOR = 1.6f; const val TOUR_APART = 0.9f; const val TOUR_SEEN = 24f; const val TOUR_DWELL = 0.25f; const val TOUR_REST = 1.2f; /** So long after the last flag of all, though the head has not turned that far. */ const val TOUR_ALL = 1.5f
+    // ---- The six lead the look (Lead). Angles in radians.
+    /** They greet first; the raft goes at most so far ahead of the look, and stops so far short of the flag, which would stand behind it. */
+    const val LEAD_FIRST = 1.7f; const val LEAD_HOP = 0.66f; const val LEAD_SHORT = 0.35f; /** How far to each side while the room is unknown. */ const val LEAD_SIDE = 1.30f
+    /** The player has turned to it: so near to the look, for so many seconds. It waits so long for that, and comes back at once when it is so far off; then so long until the next try. */
+    const val LEAD_FACED = 0.35f; const val LEAD_REST = 0.45f; const val LEAD_WAIT = 4f; const val LEAD_LOST = 1.15f; const val LEAD_BACK = 1.6f
+    /** After a flag they cheer before they go on; for a hand that is so near to it, metres, it keeps still, so long at most. */
+    const val LEAD_CHEER = 1.0f; const val LEAD_HAND = 0.22f; const val LEAD_HOLD = 4f
     // ---- The rope across the room (Ways, Crossing).
     /** Clear of real things; how high the rope ends over the new camp, by the flag's pole; how much it hangs through, of its length. */
     const val CLEAR = 0.10f; val POLES = floatArrayOf(0.25f, 0.40f, 0.60f); val SAGS = floatArrayOf(0.06f, 0.025f, 0f)

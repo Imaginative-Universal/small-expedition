@@ -109,12 +109,13 @@ class Places(private val ctx: SceneContext, private val data: () -> RoomData?) {
 
 /**
  * The guided look round the room as a chapter plays it: [Tour] with its lines, flags, words, sounds and the six. [say]: `the.say`; [sound]: `the.sounds::across`;
- * [six]: draws the six on their raft (`CampView.scout`): seconds, the look, the flag that has just gone up, whether it is over. It needs no waiting for: the words
+ * [six]: draws the six on their raft (`CampView.scout`): seconds, the look, the flag that has just gone up, whether it is over, where they lead ([Lead]). It needs no waiting for: the words
  * and the six are there in the first frame, lines and flags come when the headset knows the room. Example, in a chapter:
  * `look.begin(); each frame: if (!look.done) look.update(dt, placer.held) else look.after(dt)`; at the end [close].
  */
 internal class LookRound(private val ctx: SceneContext, root: Entity, private val places: Places, private val data: () -> RoomData?,
-                         private val say: (String?, (() -> Unit)?) -> Unit, private val sound: (Float, Wayfare, Boolean) -> Unit, private val six: (Float, P3, P3?, Boolean) -> Unit) {
+                         private val say: (String?, (() -> Unit)?) -> Unit, private val sound: (Float, Wayfare, Boolean) -> Unit, /** Where the six are, null before they are drawn; whether a hand comes for them. */ private val raft: () -> P3?, private val near: () -> Boolean, private val six: (Float, P3, P3?, Boolean, Lead) -> Unit) {
+    private val lead = Lead(); private val tracks = Tracks(); private var led: Flag? = null; private var fake = Float.NaN
     val tour = Tour(); private val view = TourView(ctx, root); private var start = false; private var fresh = true; private var asked = false; private var newest: P3? = null; private var said = 0f; private var ended = -1f; private var t = 0f
     /** Over, and the six have cheered: the tent's turn. While the lines still draw in, call [after]. */
     val done get() = tour.done && (tour.end == Tour.End.Taken || ended >= Across.TOUR_CHEER)
@@ -124,6 +125,10 @@ internal class LookRound(private val ctx: SceneContext, root: Entity, private va
         override val places get() = tour.found
         override val placeAt get() = newest
         override val looked get() = tour.done
+        override val beckons get() = lead.calls
+        override val beckonAt get() = raft()
+        override val prints get() = tracks.made
+        override val printAt get() = tracks.newest
     }
     private var ahead: P3? = null; private var heard = 0f
 
@@ -136,27 +141,31 @@ internal class LookRound(private val ctx: SceneContext, root: Entity, private va
     /** Once a frame while the game is not held, after [Places.poll]. [taken]: a hand or a pinch has the six. */
     fun update(dt: Float, taken: Boolean) {
         val eye = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val f = places.room; val d = data(); t += dt
-        // The debug build's player looks about by itself, to both sides.
-        if (ctx.autoplay) { val a = 1.1f * kotlin.math.sin(t * 0.7f); ctx.fakeLook = com.pico.spatial.core.math.Vector3(-kotlin.math.sin(a), -0.35f, -kotlin.math.cos(a)) }
+        val at = raft(); val turn = if (at == null) Lead.bearing(P3.ZERO, P3(ctx.look.x, 0f, ctx.look.z)) else Lead.bearing(eye, at)
+        // The debug build's player turns to the six when they are off to one side.
+        if (ctx.autoplay) { if (fake.isNaN()) fake = Lead.bearing(P3.ZERO, P3(ctx.look.x, 0f, ctx.look.z)); val d = Lead.turn(turn - fake); if (kotlin.math.abs(d) > 0.12f) fake += d.coerceIn(-1.4f * dt, 1.4f * dt); val a = fake; ctx.fakeLook = com.pico.spatial.core.math.Vector3(-kotlin.math.sin(a), -0.35f, -kotlin.math.cos(a)) }
         val look = P3(ctx.look.x, ctx.look.y, ctx.look.z)
         if (!asked && f != null && d != null) { asked = true; Places.worker.execute { val c = runCatching { Contours(d.tris, f.floor, eye) }.onFailure { Log.w(Kit.TAG, "tour: no lines ($it)") }.getOrNull(); if (c != null) ctx.scope.launch { view.show(c); Log.i(Kit.TAG, "tour: lines of floor, furniture and walls: ${c.pieces.toList()} pieces, ${c.dropped.toList()} left out") } } }
         heard -= dt; if (heard <= 0f) { heard = 0.1f; ahead = P3(eye.x + look.x * 1.5f, f?.floor ?: (eye.y - 1.2f), eye.z + look.z * 1.5f) }
         if (taken) tour.take(places.flags)
-        tour.step(dt, eye, look, places.flags, start)
+        tour.step(dt, eye, look, places.flags, start, lead.shown)
+        val was = lead.calls; lead.step(dt, eye, look, turn, places.flags, near(), tour.done); val g = lead.goal
+        if (g != null && g !== led && at != null) { led = g; tracks.begin(eye, at, g.at) }; tracks.step(dt, g != null && g === led); if (g == null) led = null
+        if (lead.calls > was) Log.i(Kit.TAG, "tour: the six lead %.0f deg to the ${if ((lead.to ?: turn) > turn) "left" else "right"}, to ${g?.piece?.said(eye) ?: "that side"}".format(Math.toDegrees(kotlin.math.abs(Lead.turn((lead.to ?: turn) - turn)).toDouble())))
         tour.risen?.let { newest = it.at; Log.i(Kit.TAG, "tour: flag ${tour.found} at %.1f s on ".format(tour.time) + it.piece.said(eye)) }
         if (!tour.done) say(if (tour.found == 0) Say.LOOK else Say.places(tour.found)) { start = true }
         else if (ended < 0f) { ended = 0f; if (ctx.autoplay) ctx.fakeLook = null; say(null, null); Log.i(Kit.TAG, "tour: over after %.1f s by ${tour.end}, looked round %.0f deg, ${tour.found} flags seen, ${places.flags.all.size} places".format(tour.time, tour.swept)) }
         else ended = if (taken) Across.TOUR_CHEER else ended + dt // a hand held out while they cheer has them at once
-        six(dt, look, tour.risen?.at, tour.done); draw(dt, look, !tour.done); sound(dt, way, fresh); fresh = false
+        six(dt, look, tour.risen?.at, tour.done, lead); draw(dt, look, !tour.done); sound(dt, way, fresh); fresh = false
         said += dt; if (said >= 1f && !tour.done) { said = 0f; Log.i(Kit.TAG, "pose: tour %.0f s, looked round %.0f deg, ${tour.found} of ${places.flags.all.size} flags seen, ${view.sent / 1024} KB".format(tour.time, tour.swept)) }
     }
     /** After it, once a frame until the chapter ends: the lines draw in; the flags stay and show where the six can be set down. */
-    fun after(dt: Float) { draw(dt, P3(ctx.look.x, ctx.look.y, ctx.look.z), false); sound(dt, way, false) }
+    fun after(dt: Float) { tracks.step(dt, false); draw(dt, P3(ctx.look.x, ctx.look.y, ctx.look.z), false); sound(dt, way, false) }
     private fun draw(dt: Float, look: P3, on: Boolean) {
         val all = places.flags.all
         // Those found after it go up without it.
         for (i in all.indices) { val g = all[i]; if (!on) { g.up = true; g.age += dt }; view.flag(i, g.at.x, g.at.y, g.at.z, if (g.up) g.age else -1f, 0.3f) }
-        view.draw(dt, look, on, true)
+        view.draw(dt, look, on, true); view.prints(tracks.at, tracks.big, tracks.n, tracks.fade)
     }
     fun close() { say(null, null); view.close() }
 }

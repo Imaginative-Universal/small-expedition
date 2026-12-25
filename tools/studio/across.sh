@@ -20,13 +20,13 @@ S=app/src/main/java/com/jamesashley/expedition/play; T=app/src/test/java/com/jam
 mkdir -p $OUT; mkdir $OUT/.runs 2>/dev/null || { OUT=$OUT-$$; mkdir -p $OUT/.runs; }; trap 'rmdir "$OUT/.runs" 2>/dev/null' EXIT; echo "ACROSS: in $OUT"
 [ -f $OUT/.wrote ] && (cd $OUT && while IFS= read -r f; do rm -f -- "$f"; done < .wrote; rm -f .wrote)
 B=$(cd $OUT && find . -type f | sort)
-SRC=; for f in $S/{Furniture,Tour,Crossing,Trail,Walk}.kt $S/../view/TourView.kt $T/{Furniture,Tour,Crossing,Trail,Walk}Test.kt $T/../view/ContoursTest.kt $Q/DenseRoom.kt $Q/DenseSearch.kt $(for f in ${ALSO:-}; do case $f in */Dense*) ;; *) echo $f;; esac; done); do [ -f $f ] && SRC="$SRC $f"; done
+SRC=; for f in $S/{Furniture,Tour,Lead,Tracks,Crossing,Trail,Walk}.kt $S/../figure/Scouts.kt $S/../view/TourView.kt $T/{Furniture,Tour,Lead,Crossing,Trail,Walk}Test.kt $T/../view/ContoursTest.kt $Q/DenseRoom.kt $Q/DenseSearch.kt $(for f in ${ALSO:-}; do case $f in */Dense*) ;; *) echo $f;; esac; done); do [ -f $f ] && SRC="$SRC $f"; done
 $J -Xmx768m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
   org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -module-name app_debug "-Xfriend-paths=$D/app,$D/kit" -cp "$D/app;$D/kit;$L" -d $OUT $SRC app/src/pc/java/stubs ; C=$?
 (cd $OUT && find . -type f ! -name .wrote | sort | comm -13 <(echo "$B") - > .wrote); [ $C = 0 ] || { echo "ACROSS: DOES NOT COMPILE"; exit 1; }
 [ -n "${ONLY:-}" ] && { echo "ACROSS: compiles ($SECONDS s)"; exit 0; }
 EVERY=$#
-if [ $# = 0 ]; then set -- $(cd $T && ls {Furniture,Tour,Crossing,Trail,Walk}Test.kt 2>/dev/null | sed 's/\.kt//') ContoursTest DenseSearch; fi # the last in the real room of the emulator, as dense as rooms are
+if [ $# = 0 ]; then set -- $(cd $T && ls {Furniture,Tour,Lead,Crossing,Trail,Walk}Test.kt 2>/dev/null | sed 's/\.kt//') ContoursTest DenseSearch; fi # the last in the real room of the emulator, as dense as rooms are
 RC=0; for c in "$@"; do $J -Xmx700m ${JAVA:-} -XX:+UnlockDiagnosticVMOptions -XX:-BytecodeVerificationRemote -cp "$OUT;$D/app;$D/kit;$L" org.junit.runner.JUnitCore com.jamesashley.expedition.$(case $c in Contours*) echo view;; *) echo play;; esac).$c 2>&1 | grep -vE "^\s+at (org.junit|java.base|jdk.internal)"; [ ${PIPESTATUS[0]} = 0 ] || RC=1; done
 [ $EVERY = 0 ] && { OUT= bash tools/studio/cards.sh || RC=1; }
 [ $RC = 0 ] && echo "ACROSS: OK ($SECONDS s)" || echo "ACROSS: FAILED ($SECONDS s)"; exit $RC

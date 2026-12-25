@@ -27,15 +27,15 @@ class Scouts(rigs: List<Rig>, /** The six themselves: those of a [Crew] when tha
     private var t = 0f; private var yaw = 0f; private var fresh = true; private var goes = false; private var flag: P3? = null; private var target = P3.ZERO; private var there = P3.ZERO; private var back = P3.ZERO; private var ended = -1f
 
     /** [look]: the way the player looks. [risen]: where a flag has just gone up, in that one frame, else null. [over]: the look round has ended: they turn to the player and cheer once more. */
-    fun step(dt: Float, eye: P3, look: P3, risen: P3?, over: Boolean, fade: Float = 1f) {
+    fun step(dt: Float, eye: P3, look: P3, risen: P3?, over: Boolean, fade: Float = 1f, /** They lead: the raft goes to this turn and not where the player looks (play/Lead.kt). */ ahead: Float? = null, /** What they look and point at then. */ goal: P3? = null) {
         t += dt; seen += dt; if (risen != null) { flag = over(risen, eye); seen = 0f }; ended = if (!over) -1f else if (ended < 0f) 0f else ended + dt
-        val flat = sqrt(look.x * look.x + look.z * look.z); val want = if (flat > 0.2f) atan2(-look.x, -look.z) else yaw
+        val flat = sqrt(look.x * look.x + look.z * look.z); val want = ahead ?: if (flat > 0.2f) atan2(-look.x, -look.z) else yaw
         var d = (want - yaw) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU
         // It stays while they look about a little, and then comes all the way.
-        if (fresh) { yaw = want; d = 0f } else { if (abs(d) > LEAVES) goes = true; if (abs(d) < COMES) goes = false; if (goes) yaw += (d * min(1f, dt / 0.35f)).coerceIn(-FAST * dt, FAST * dt) }
+        if (fresh) { yaw = want; d = 0f } else { if (abs(d) > if (ahead != null) COMES else LEAVES) goes = true; if (abs(d) < COMES) goes = false; if (goes) yaw += (d * min(1f, dt / 0.35f)).coerceIn(-FAST * dt, FAST * dt) }
         val s = sin(yaw); val c = cos(yaw); val x = eye.x - s * AWAY; val z = eye.z - c * AWAY; val y = eye.y - LOW; val e = if (fresh) 1f else min(1f, dt / 0.25f)
         middleX = if (fresh) x else middleX + (x - middleX) * e; middleY += (y - middleY) * e; middleZ = if (fresh) z else middleZ + (z - middleZ) * e; turn = yaw; fresh = false
-        val tx = eye.x + look.x * 2f; val ty = eye.y + look.y * 2f; val tz = eye.z + look.z * 2f; if (abs(target.x - tx) + abs(target.y - ty) + abs(target.z - tz) > 0.05f) { target = P3(tx, ty, tz); there = over(target, eye) }
+        val tx = goal?.x ?: (eye.x + look.x * 2f); val ty = goal?.y ?: (eye.y + look.y * 2f); val tz = goal?.z ?: (eye.z + look.z * 2f); if (abs(target.x - tx) + abs(target.y - ty) + abs(target.z - tz) > 0.05f) { target = P3(tx, ty, tz); there = over(target, eye) }
         if (back.to(eye) > 0.02f) back = eye
         for (i in figures.indices) { val f = figures[i]; val u = AT[i * 2] * 0.001f; val v = AT[i * 2 + 1] * 0.001f; val px = middleX + c * u + s * v; val pz = middleZ - s * u + c * v; val own = t - 0.09f * ORDER[i]
             f.tight = true; f.place(px, middleY, pz); f.big = Crew.BIG; f.fade = fade; f.clock = t; f.wave = 0f; f.cheer = 0f; f.deed = null; f.pointing = null; f.gazing = null; f.left = 1f
@@ -47,6 +47,9 @@ class Scouts(rigs: List<Rig>, /** The six themselves: those of a [Crew] when tha
                 g != null && at in 0f..POINTS -> { f.pointing = g; aim(f, g.x - px, g.z - pz, ex, ez, 0.6f) }
                 g != null && at in POINTS..CHEERS -> { f.gazing = back; f.faceX = ex; f.faceZ = ez; f.deed = Deed.Hooray; f.deedT = at - POINTS + 0.09f * i; f.deedN = i }
                 own < HELLO -> { f.gazing = back; f.faceX = ex; f.faceZ = ez; f.wave = 1f }
+                // This way! Three point there, three wave the player over, by turns.
+                ahead != null && goal != null -> { val p = (own + (i % 2) * 1.1f) % 2.2f
+                    if (p < 1.1f) { f.gazing = back; f.faceX = ex; f.faceZ = ez; if (i < 3) { f.deed = Deed.Come; f.deedT = p; f.deedN = i } else f.wave = 1f } else { f.pointing = there; aim(f, target.x - px, target.z - pz, ex, ez, 0.6f) } }
                 else -> { val p = (own - HELLO + i * 1.55f) % 9.3f
                     if (p > 7.4f) { f.gazing = back; f.faceX = ex; f.faceZ = ez; if (i % 2 == 0) { f.deed = Deed.Come; f.deedT = p - 7.4f; f.deedN = i } else f.wave = 1f }
                     else { f.gazing = target; aim(f, target.x - px, target.z - pz, ex, ez, 0.35f)

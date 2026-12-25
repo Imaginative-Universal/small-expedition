@@ -91,9 +91,9 @@ class CampView(private val ctx: SceneContext, private val root: Entity) {
      * The guided look round (play/LookRound.kt), once a frame instead of [draw]: nothing of the camp but the six on their raft. They are this view's six, raft and mesh;
      * the first [draw] afterwards takes them over where they stand, and the tent swells up among them. [look], [risen], [over]: as in [Scouts.step].
      */
-    fun scout(dt: Float, look: P3, risen: P3?, over: Boolean, fade: Float) {
+    fun scout(dt: Float, look: P3, risen: P3?, over: Boolean, fade: Float, ahead: Float? = null, goal: P3? = null) {
         if (meshes.gone) return; val c = crew ?: return; val d = people ?: return; val e = ctx.eye; val k = smooth(fade); t += dt; swell = 0f; gloves?.draw()
-        val s = scouts ?: Scouts(emptyList(), c.figures).also { scouts = it }; s.step(dt, P3(e.x, e.y, e.z), look, risen, over, k); val turn = yawQuat(s.turn)
+        val s = scouts ?: Scouts(emptyList(), c.figures).also { scouts = it }; s.step(dt, P3(e.x, e.y, e.z), look, risen, over, k, ahead, goal); val turn = yawQuat(s.turn)
         raft.put(s.middleX, s.middleY, s.middleZ, k, turn); shade?.put(s.middleX, s.middleY - UNDER, s.middleZ, k, turn)
         d.begin(e); for (f in c.figures) if (f.visible) { f.tintR = tint[0]; f.tintG = tint[1]; f.tintB = tint[2]; d.add(f) }; d.end()
         // Its meshes are made now, a few frames each: when the six wait for a hand it shows at once.
