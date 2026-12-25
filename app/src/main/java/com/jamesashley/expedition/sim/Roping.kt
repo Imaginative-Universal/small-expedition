@@ -27,6 +27,10 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     /** At most [SLICE] seconds of the run. */
     internal abstract fun slice(dt: Float)
     internal abstract fun hint(): Cue?
+    /** What a rope that was let go and does not hold says of itself, or null: nothing was refused. */
+    internal open fun refusal(p: Tow): Event.Recoiled? = null
+    /** [r] has just been tied; [steep]: too steep for them. */
+    internal open fun laid(r: Cord, steep: Boolean) {}
     /** After a rope has gone. */
     internal open fun gone(r: Cord) {}
     /** A surface as a ledge, or null where none can be. */
@@ -219,7 +223,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
     /** Holding [r] is of use now; else it is one more try. */
     internal open fun serves(r: Cord) = true
     /** A new stretch: the wait for the ghost hand begins anew. */
-    internal fun afresh() { ghostHand = false; idle = 0f; trying = -1f }
+    internal open fun afresh() { ghostHand = false; idle = 0f; trying = -1f }
     /** A try does not begin the wait for the ghost hand anew: only a rope does, or a hand at something else than a ledge. */
     internal open val counts get() = false
     /** All stands still for a moment: the wait goes on after it. */
@@ -392,7 +396,7 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         }
     }
 
-    private fun reaches(from: Ledge, to: P3) = Hang.length(from.at, to, tu) <= w.left + spare
+    internal fun reaches(from: Ledge, to: P3) = Hang.length(from.at, to, tu) <= w.left + spare
     /** How much longer than what is left a rope may be, metres: what the reckoning of ways on allows for rounding. */
     internal open val spare get() = 0f
     private fun free(p: Tow, a: Ledge) = a !== p.from && !w.joined(p.from, a) && reaches(p.from, a.at) && holds(a) && !blocked(p.from, a)
@@ -498,19 +502,19 @@ abstract class Roping internal constructor(internal val surfaces: Surfaces, eye:
         val g = if (old.target != null || old.tie == Tie.Recoil && old !== FREE) null else p.oldGhost ?: if (p.ghosted) p.lit else null
         val a = if (g != null) g.anchor else old.target; val place = if (g != null) g.place else old.place
         val made = g?.tie ?: old.tie
-        if (made == Tie.Recoil || (a != null && (a !in w.anchors || !free(p, a)))) { recoil(); return }
+        if (made == Tie.Recoil || (a != null && (a !in w.anchors || !free(p, a)))) { recoil(refusal(p)); return }
         val to = a ?: run {
             val cost = Hang.length(p.from.at, place!!.at, tu) + if (made == Tie.Peg) tu.pegCost else 0f
-            if (cost > w.left + 1e-5f) { recoil(); return }
+            if (cost > w.left + 1e-5f) { recoil(refusal(p)); return }
             w.add(if (made == Tie.Peg) AnchorKind.Peg else AnchorKind.Catch, place.at, place.normal, place.real, rock = place.rock)
         }
         knot(p, to, made)
     }
     private fun knot(p: Tow, to: Ledge, made: Tie) {
         if (p.far && to.kind != AnchorKind.Peg && to.kind != AnchorKind.Catch) aimedTo(to.at); end(p); tied = true; afresh()
-        val r = w.tie(p.from, to); w.events.add(Event.Tied(to.at, r.id, made, !r.climbable && !(r.zip && r.top === p.from)))
+        val r = w.tie(p.from, to); val steep = !r.climbable && !(r.zip && r.top === p.from); w.events.add(Event.Tied(to.at, r.id, made, steep)); laid(r, steep)
     }
-    internal fun recoil() { val p = pulling ?: return; end(p); w.events.add(Event.Recoiled(p.from.at)); tidy() }
+    internal fun recoil(why: Event.Recoiled? = null) { val p = pulling ?: return; end(p); w.events.add(why ?: Event.Recoiled(p.from.at)); tidy() }
     internal fun end(p: Tow) { pulling = null; if (p.far) aimedNo(); hands[p.hand].mode = Mode.Open }
 
     // ---- hints and habits ----

@@ -106,7 +106,7 @@ internal class Newcomer(run: Run, hands: Hands, step: (Float) -> Unit, foot: P3,
             c.kind == CueKind.GhostHand -> pull(near(c.at), listOf(near(c.to!!)), true)
             c.kind == CueKind.Rope -> {
                 val gust = run.gust.stage != GustStage.None; aim = c.at; wait(0.35f); if (!gaze) go(1, c.at); val n = run.ropes.size; val got = pinch(1); frame()
-                if (gust) { until(2.5f) { run.gust.stage == GustStage.None }; open(1) } else if (knows.pulse++ == 0) { wait(0.3f); open(1); frame(); if (run.ropes.size == n) slip("pinched the pulsing rope, and nothing came of it", got.name.lowercase()) }
+                if (gust) { until(2.5f) { run.gust.stage == GustStage.None }; open(1) } else if (c.to != null) { knows.pulse++; go(1, at[1] + (c.to!! - c.at)); open(1); until(4f) { run.ropes.size < n } } else if (knows.pulse++ == 0) { wait(0.3f); open(1); frame(); if (run.ropes.size == n) slip("pinched the pulsing rope, and nothing came of it", got.name.lowercase()) }
                 else { go(1, at[1] + P3(0f, 0.09f, 0.14f)); open(1); until(0.8f) { run.ropes.size < n }; if (run.ropes.size == n && run.cue?.kind == CueKind.Rope) slip("pulled at the pulsing rope, and it stayed", got.name.lowercase()) }
                 if (!gaze) go(1, rest[1]) else at[1] = rest[1]
             }

@@ -62,6 +62,15 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
         }
     }
 
+    /** Nothing before it: at both ends the fingertips are within a centimetre of the thing's edge, in depth too, and the wrist is nearer to the eye than they are. */
+    @Test fun reach_withoutRock_touchesTheThing_andLeansToThePlayer() {
+        val eye = P3(0f, 1.5f, 0f); val rim = FloatArray(16) { i -> val a = i / 2 * 0.7854f; if (i % 2 == 0) .06f * kotlin.math.cos(a) else .05f * kotlin.math.sin(a) }; val none = Reach.Front(FloatArray(0), P3(0f, 1.05f, -.75f), 0f, eye)
+        for (flat in listOf(false, true)) for (a in listOf(Reach.Touch(P3(-.2f, 1.15f, -.7f), .024f), Reach.Touch(P3(-.2f, 1.15f, -.7f), .03f, rim))) { val b = Reach.Touch(P3(.2f, 1.4f, -.8f), .03f, rim); val o = Reach.Pose()
+            val p = Reach.plan(flat, true, a, b, .03f, eye, Guide.HAND, emptyList(), none)
+            for ((go, t) in listOf(0f to a, 1f to b)) { assertEquals(1f, p.pull(go), 0f); Reach.pose(o, p, flat, go, 0f, eye, Guide.HAND); val w = if (t.wide) p.from + p.spin else p.from; val tip = P3(o.px, o.py, o.pz)
+                assertTrue("$flat $go", tip.to(t.edge(o, kotlin.math.cos(w), kotlin.math.sin(w), eye.y < t.at.y)) < .01f); assertTrue("$flat $go", eye.to(tip + P3(o.ax, o.ay, o.az) * .1f) < eye.to(tip) - .03f) } }
+    }
+
     /** They greet for a moment; then help is not held back, whatever they do on the hand. */
     @Test fun guide_whileTheyPlayOnTheHand_waitsForAMomentOnly() {
         val a = com.jamesashley.expedition.figure.Aboard.values()

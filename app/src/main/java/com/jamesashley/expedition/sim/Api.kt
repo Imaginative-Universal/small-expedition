@@ -70,6 +70,8 @@ interface Anchor {
     val crack: Float get() = 0f
     /** Night: the light on it now, 0..1. Always 1 where it is not night. */
     val lit: Float get() = 1f
+    /** The flag of this leg, while no rope and no palm gets there yet from where they gather: to be drawn dimmer, so that the eye goes to [Run.mark]. */
+    val distant: Boolean get() = false
 }
 
 /** Anything that hangs like a rope: [t] runs 0..1 along the horizontal distance from its start. */
@@ -175,6 +177,7 @@ enum class CueKind { Coil, Anchor, Rope, GhostHand, Look }
 /**
  * The "hand here" pulse (rule 13). GhostHand plays pinch, pull and release from [at] to [to]. So does Anchor where it has a [to]: straight up
  * for somebody who hangs (pinch and lift, no rope), and with [flat] for those the palm is to fetch from [at].
+ * A Rope with a [to] is to be taken back: pinch it at [at], pull to [to], toward the party, and let go. Without one it is only to be held (a gust).
  */
 class Cue(val kind: CueKind, val at: P3, val to: P3? = null, /** GhostHand: an open palm that carries them from [at] to [to], instead of a pinch. */ val flat: Boolean = false) {
     /**
@@ -193,13 +196,20 @@ class Result(val flag: Int, val there: BooleanArray, val ropeLeft: Float, val se
     val count get() = there.count { it }
 }
 
+/** Why a rope that was let go did not hold: the coil is too short for it, or rock is in the way. One that is too steep is tied, tried and comes off ([Event.TooSteep]). */
+enum class Refused { TooLong, Rock }
+
 /** One per thing a player can see or hear happen. Drained once a frame. */
 sealed class Event(val at: P3) {
     class Grabbed(at: P3, val target: Target) : Event(at)
     class DryClick(at: P3) : Event(at)
     class Tied(at: P3, val rope: Int, val tie: Tie, val steep: Boolean) : Event(at)
-    class Recoiled(at: P3) : Event(at)
-    /** A climber tugs a rope that is too steep. */
+    /**
+     * A rope sprang back. [why] is null where nothing was refused: thought better of, or it came off by itself. Else [to] is the ledge it was meant for, if one was,
+     * and [climber] who may try it and shake his head, or -1. For the picture only: the rules wait for nobody, and [Run.mark] is lit from this moment.
+     */
+    class Recoiled(at: P3, val why: Refused? = null, val to: P3? = null, val climber: Int = -1) : Event(at)
+    /** A climber tries a rope that is too steep, at its foot ([ClimberState.Tug]); [at]: where it gets too steep. After [Tuning.tryTime] it comes off by itself. */
     class TooSteep(at: P3, val climber: Int) : Event(at)
     class TakenBack(at: P3) : Event(at)
     /** A climber steps onto a rope. */
@@ -240,8 +250,11 @@ class Palm(val hand: Int, val at: P3, val normal: P3, val steady: Float, val abo
 /** The haul (rule Haul): the basket's way up 0..1, where it and the pulley hang, and the notch it slips back to. */
 class Basket(val up: Float, val at: P3, val pulley: P3, val handle: P3, val notch: Float, val held: Boolean)
 
-/** The lantern's light (rule Night): from the eye along [look], [wide] degrees across half. */
-class Lantern(val eye: P3, val look: P3, val wide: Float)
+/**
+ * The lantern's light (rule Night): from the eye along [look], [wide] degrees across half. In the first seconds of a night [look] runs from the camp to
+ * where the player looks, and something small is to answer there: [answer] is the place, [since] the seconds since it began (it lasts [Tuning.nightAnswer]). Else null.
+ */
+class Lantern(val eye: P3, val look: P3, val wide: Float, val answer: P3? = null, val since: Float = 0f)
 
 /** What a pinch took hold of. */
 enum class Grab { Nothing, Pull, Hold, Lift, Greet }
@@ -273,6 +286,12 @@ interface Run {
     /** Seconds left of the moment in which all stands still for Hob: no wind, no ice, no daylight lost, no haul; else 0.
      * It is there from when the first of them reaches him, but runs down only from [Event.HobFound], when all are there or 4 s later. */
     val still: Float get() = 0f
+    /** Hob is being found or hauled up: no gust, no streaks, no ice that cracks. The picture is his. */
+    val calm: Boolean get() = still > 0f
+    /** The ledge the hint means, for the bright ring: with every [cue] that leads to a ledge, and from the moment a rope is refused or taken back until the next is tied. */
+    val mark: Anchor? get() = null
+    /** Metres of the rope just taken back that are still on their way in: the coil shows [meter] less this. It runs down in [Tuning.reelTime]. */
+    val reel: Float get() = 0f
     val result: Result?
     /** The expedition being climbed, in the root's frame; null in the slice's run. */
     val level: Level? get() = null

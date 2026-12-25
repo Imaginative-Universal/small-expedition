@@ -4,6 +4,7 @@ import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.sim.Stand
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -28,8 +29,11 @@ object Homing {
     /** Their size, times the model's: up to so near the eye as on a mountain, the further the larger, at most the most; and so much larger still on the rope and on a hand (figure/Slide.kt). */
     const val MAN = 1.35f; const val NEAR = 0.75f; const val MOST = 4.5f; const val RIDES = 1.5f; const val HELD = 1.2f
     /** Whoever hangs on the rope reaches so far down from it at that size, and at the largest. Near the flag they pull their boots up. */ const val HANGS = 0.026f; const val BODY = 0.18f; const val PULLED = 0.24f
+    /** The rope is laid so far from the head if it can, and moves out of the way of a head that comes nearer, within so many seconds. */ const val ROOMY = 0.45f; const val YIELDS = 0.35f
+    /** Whoever comes to the pole stands so far round from the straight way, radians. */ val ROUND = floatArrayOf(0f, 0.6f, -0.6f, 1.2f, -1.2f)
+    /** So far from the pole the tent comes up. */ val TENT = floatArrayOf(0.18f, 0.24f, 0.13f)
     /** Where nothing else is free of things and of the head, the rope runs over a peg on a small cloud, so far beside the straight way. */
-    val ASIDES = floatArrayOf(0f, 0.45f, -0.45f, 0.90f, -0.90f)
+    val ASIDES = floatArrayOf(0f, 0.45f, -0.45f, 0.90f, -0.90f, 0.30f, -0.30f, 0.65f, -0.65f)
     /** The flag stands so far from the player at best, so that a hand reaches under it; and further than this from the eye no hand does. */
     const val WELL = 0.58f; const val REACH = 0.80f; /** Whoever stands so near is there before the last one lands. */ const val STRIDE = 1.60f
     /** A palm this near the line down from the rope's end, seen from above, is under it. */ const val UNDER = 0.16f
@@ -74,10 +78,23 @@ object Home {
             // The seven come down here, and a hand is held out here.
             if (!room.clear(s.x, s.y + 0.22f, s.z, Across.CLEAR)) continue
             val r = rope(room, from, s, eye) ?: continue
+            // Whoever walks over with the rope stands before it when it is tied, more to one side or the other: then there must be one that keeps clear of them too.
+            if (!seated && hypot(s.x - eye.x, s.z - eye.z) > Homing.WELL && Homing.ROUND.any { rope(room, from, s, before(s, eye, it)) == null }) continue
             return Way(f, Stand(s, atan2(eye.x - s.x, eye.z - s.z), Base.Top), s, r.first, r.second)
         }
         return null
     }
+    /** Where the tent comes up on the same top: beside or behind the pole as seen from [eye], out of the way of the hand. Null: no room for it. */
+    fun tent(room: Furniture, way: Way, eye: P3): P3? {
+        val l = way.land; val d = hypot(l.x - eye.x, l.z - eye.z).coerceAtLeast(0.01f); val ux = (l.x - eye.x) / d; val uz = (l.z - eye.z) / d; val c = cos(PI.toFloat() / 4)
+        for (r in Homing.TENT) for (s in SIDES) { val side = s[0]; val back = s[1]; val n = if (side != 0f && back != 0f) c else 1f
+            val x = l.x + (ux * back - uz * side) * r * n; val z = l.z + (uz * back + ux * side) * r * n
+            // The top is under all four corners (a piece's own spots are only where a whole mountain fits), and nothing stands there.
+            if (room.clear(x, l.y + 0.17f, z, 0.08f) && CORNERS.all { !room.clear(x + it[0], l.y - 0.02f, z + it[1], 0.03f) }) return P3(x, l.y, z) }
+        return null
+    }
+    private val CORNERS = arrayOf(floatArrayOf(0.07f, 0.07f), floatArrayOf(-0.07f, 0.07f), floatArrayOf(0.07f, -0.07f), floatArrayOf(-0.07f, -0.07f))
+    /** Right, back. */ private val SIDES = arrayOf(floatArrayOf(1f, 1f), floatArrayOf(-1f, 1f), floatArrayOf(1f, 0f), floatArrayOf(-1f, 0f), floatArrayOf(0f, 1f))
     /** Where on the top the flag could stand, the best first, and not two next to each other. */
     private fun spots(p: Piece, tent: P3?, eye: P3): List<P3> {
         val out = ArrayList<P3>(); if (tent != null && off(p, tent.x, tent.z) < 0.10f) out += P3(tent.x, p.y, tent.z)
@@ -94,11 +111,13 @@ object Home {
      */
     fun rope(room: Furniture, a: P3, land: P3, eye: P3, steps: Boolean = false): Pair<FloatArray, P3?>? {
         val d = hypot(eye.x - land.x, eye.z - land.z); if (steps && d > Homing.WELL && d <= Homing.STRIDE) {
-            val near = P3(land.x + (eye.x - land.x) / d * Homing.WELL, eye.y, land.z + (eye.z - land.z) / d * Homing.WELL); rope(room, a, land, listOf(eye, near, eye + (near - eye) * 0.5f))?.let { return it } }
-        return rope(room, a, land, listOf(eye))
+            val near = before(land, eye); rope(room, a, land, listOf(eye, near, eye + (near - eye) * 0.5f), Homing.ROOMY)?.let { return it } }
+        return rope(room, a, land, listOf(eye), Homing.ROOMY) ?: rope(room, a, land, listOf(eye), Across.FACE)
     }
-    private fun rope(room: Furniture, a: P3, land: P3, heads: List<P3>): Pair<FloatArray, P3?>? {
-        val eye = heads[0]; fun clear(l: FloatArray) = heads.all { faces(l, land, it) } && clear(room, l, land)
+    /** Where a player who comes from [eye] stands with a hand under the pole at [land]. */
+    private fun before(land: P3, eye: P3, turn: Float = 0f): P3 { val a = atan2(eye.x - land.x, eye.z - land.z) + turn; return P3(land.x + sin(a) * Homing.WELL, eye.y, land.z + cos(a) * Homing.WELL) }
+    private fun rope(room: Furniture, a: P3, land: P3, heads: List<P3>, face: Float): Pair<FloatArray, P3?>? {
+        val eye = heads[0]; fun clear(l: FloatArray) = heads.all { faces(l, land, it, face) } && clear(room, l, land)
         val poles = poles(land, eye)
         for (pole in poles) { val b = P3(land.x, land.y + pole, land.z); for (sag in Across.SAGS) { val l = Ways.hang(a, b, sag); if (clear(l)) return l to null } }
         val x = land.x - a.x; val z = land.z - a.z; val d = hypot(x, z).coerceAtLeast(0.01f)
@@ -112,19 +131,19 @@ object Home {
         return all.filter { good(it) } + all.filter { !good(it) } }
     /** The rope [l], and whoever hangs on it, touches nothing real. */
     private fun clear(room: Furniture, l: FloatArray, land: P3) = along(l, land) { x, y, z -> room.clear(x, y, z, Across.CLEAR + 0.01f) }
-    /** Nor the face of a head at [e]. */
-    private fun faces(l: FloatArray, land: P3, e: P3) = along(l, land) { x, y, z -> !faces(x, y, z, e) }
+    /** Nor comes nearer than [face] to the middle of a head at [e]. */
+    fun faces(l: FloatArray, land: P3, e: P3, face: Float) = along(l, land) { x, y, z -> !faces(x, y, z, e, face) }
     private inline fun along(l: FloatArray, land: P3, good: (Float, Float, Float) -> Boolean): Boolean {
         for (k in 2 * Ways.POINTS - 2 downTo 0) { val o = k / 2 * 3; val q = if (k % 2 == 0) o else o + 3; val x = (l[o] + l[q]) / 2; val z = (l[o + 2] + l[q + 2]) / 2
             var y = (l[o + 1] + l[q + 1]) / 2; val low = y - (if (hypot(x - land.x, z - land.z) < Homing.PULLED) 0f else Homing.BODY); while (true) { if (!good(x, y, z)) return false; if (y <= low + 1e-4f) break; y = max(low, y - 0.06f) } }
         return true
     }
-    /** Nearer than [Across.FACE] to the middle of a head at [e], or to the neck and chest under it. */
-    fun faces(x: Float, y: Float, z: Float, e: P3): Boolean { val d = y - e.y; val v = if (d > 0f) d else min(0f, d + 0.45f); val h = hypot(x - e.x, z - e.z); return h * h + v * v < Across.FACE * Across.FACE }
+    /** Nearer than [face] to the middle of a head at [e], or to the neck and chest under it. */
+    fun faces(x: Float, y: Float, z: Float, e: P3, face: Float = Across.FACE): Boolean { val d = y - e.y; val v = if (d > 0f) d else min(0f, d + 0.45f); val h = hypot(x - e.x, z - e.z); return h * h + v * v < face * face }
     private fun over(a: P3, p: P3, b: P3): FloatArray { val out = FloatArray(Ways.POINTS * 3); val l = a.to(p); val r = p.to(b); val n = ((Ways.POINTS - 1) * l / (l + r)).toInt().coerceIn(2, Ways.POINTS - 3)
         for (i in 0 until Ways.POINTS) { val one = i <= n; val t = if (one) i.toFloat() / n else (i - n).toFloat() / (Ways.POINTS - 1 - n); val u = if (one) a else p; val v = if (one) p else b
             out[i * 3] = u.x + (v.x - u.x) * t; out[i * 3 + 1] = u.y + (v.y - u.y) * t; out[i * 3 + 2] = u.z + (v.z - u.z) * t }; return out }
-    private val PLACES = floatArrayOf(0.5f, 0.3f, 0.7f); private const val HIGHEST = 2.1f; private const val TRIES = 7
+    private val PLACES = floatArrayOf(0.5f, 0.3f, 0.7f, 0.85f, 0.15f); private const val HIGHEST = 2.1f; private const val TRIES = 7
 }
 
 /** The player's open hands in this frame, as [Palms] reads them: where the palm is, or null when there is none, and how level it lies, 1 to 0. */
@@ -167,11 +186,11 @@ class Homeward(way: Way, val catches: Boolean, private val seated: Boolean = fal
     /** The palm they stand on is tilted or fast: they sit down. */
     val sits get() = who >= 0 && steady[who] < STEADY
     /** One of them slides for so many seconds. */
-    val ride get() = (way.length / Across.SPEED).coerceIn(Across.QUICKEST, Across.SLOWEST)
+    val ride get() = (if (long > 0f) long else way.length).let { it / Across.SPEED }.coerceIn(Across.QUICKEST, Across.SLOWEST)
 
     private val clock = FloatArray(Homing.SEVEN); private val fx = FloatArray(Homing.SEVEN); private val fy = FloatArray(Homing.SEVEN); private val fz = FloatArray(Homing.SEVEN)
     private val at = Array(2) { P3.ZERO }; private val seen = BooleanArray(2); private val speed = FloatArray(2); private val steady = FloatArray(2); private val lost = FloatArray(2)
-    private var missedAt = -1f; private var hx = 0f; private var hy = 0f; private var hz = 0f; private var eye = P3.ZERO; private var right = P3(1f, 0f, 0f); private var front = P3(0f, 0f, 1f)
+    private var long = 0f; private var missedAt = -1f; private var hx = 0f; private var hy = 0f; private var hz = 0f; private var eye = P3.ZERO; private var right = P3(1f, 0f, 0f); private var front = P3(0f, 0f, 1f)
     private var lain = 0f; private var beat = 0f; private var over = -1f; private var woodTo = P3.ZERO; private val out = FloatArray(3)
 
     /** The end of the rope. */ private val end get() = way.end
@@ -188,9 +207,9 @@ class Homeward(way: Way, val catches: Boolean, private val seated: Boolean = fal
         when (phase) {
             Phase.Carry -> { rope.step(dt, eye, look, d); if (rope.missed) missedAt = time
                 val late = time >= Homing.LATEST || rope.phase != Crossing.Phase.Held && time >= Homing.THROW && (missedAt < 0f || time >= missedAt + Homing.AGAIN)
-                if (rope.tied) tie(rope.by) else if (late) tie(if (rope.hot) rope.by else Crossing.By.Six) }
+                if (rope.tied) tie(rope.by, d) else if (late) tie(if (rope.hot) rope.by else Crossing.By.Six, d) }
             Phase.Flies -> { if (since >= Across.FLIGHT) enter(Phase.Rides) }
-            Phase.Rides -> { rides(); if (on.none { it == On.Summit || it == On.Rope }) { over = time; enter(if (catches) Phase.Gathers else Phase.Rests) } }
+            Phase.Rides -> { yields(dt); rides(); if (on.none { it == On.Summit || it == On.Rope }) { over = time; enter(if (catches) Phase.Gathers else Phase.Rests) } }
             Phase.Gathers -> { if (whole()) enter(Phase.Rests) }
             Phase.Rests -> { if (since >= Homing.AFTER + (if (catches) Homing.STEP else Homing.OFF)) enter(Phase.Done) }
             Phase.Done -> {}
@@ -205,16 +224,24 @@ class Homeward(way: Way, val catches: Boolean, private val seated: Boolean = fal
 
     // ---- The rope.
 
-    private fun tie(how: Crossing.By) {
+    private fun tie(how: Crossing.By, d: Doing) {
         tied = true; by = how; hx = rope.ex; hy = rope.ey; hz = rope.ez
-        aim(eye)?.let { way = Way(way.flag, way.stand, way.land, it.first, it.second) }
+        aimed = eye; aim(eye)?.let { way = Way(way.flag, way.stand, way.land, it.first, it.second) }; long = way.length
         val e = end; val x = P3(eye.x - e.x, 0f, eye.z - e.z).let { if (it.len() < 0.05f) P3(0f, 0f, 1f) else it.unit() }; front = x; right = P3(x.z, 0f, -x.x)
-        // Whoever cannot get a hand there, or has none, has the carved one from the start.
-        if (catches && (by == Crossing.By.Look || hypot(eye.x - e.x, eye.z - e.z) > (if (seated) Homing.REACH else Homing.STRIDE) || !seen[0] && !seen[1])) call(spot)
+        // Whoever cannot get a hand there, or has none, has the carved one from the start. The hand that ties is a closed one, which [Cup] does not know: [d] does.
+        if (catches && (by == Crossing.By.Look || hypot(eye.x - e.x, eye.z - e.z) > (if (seated) Homing.REACH else Homing.STRIDE) || !d.seen[0] && !d.seen[1])) call(spot)
         enter(Phase.Flies)
     }
+    /** The rope that was, and how far it has gone over into the one that is; where the head was for which that was laid. */
+    private var old: FloatArray? = null; private var moved = 1f; private var asked = 0f; private var aimed = P3.ZERO
+    private fun taut() { val o = old; val k = moved * moved * (3 - 2 * moved); if (o == null || k >= 1f) { old = null; way.line.copyInto(line) } else for (i in line.indices) line[i] = o[i] + (way.line[i] - o[i]) * k }
+    /** The head has come near the rope: another way for it to the same flag, if there is one. */
+    private fun yields(dt: Float) {
+        moved = min(1f, moved + dt / Homing.YIELDS); asked += dt; if (moved < 1f || asked < 0.25f || eye.to(aimed) < 0.05f || Home.faces(way.line, way.land, eye, Homing.ROOMY - 0.03f)) return
+        aimed = eye; asked = 0f; val n = aim(eye) ?: return; if (n.first.contentEquals(way.line)) return; old = line.copyOf(); moved = 0f; way = Way(way.flag, way.stand, way.land, n.first, n.second)
+    }
     private fun hang() {
-        when (phase) { Phase.Carry -> { rope.line.copyInto(line); return }; Phase.Flies -> {}; else -> { way.line.copyInto(line); return } }
+        when (phase) { Phase.Carry -> { rope.line.copyInto(line); return }; Phase.Flies -> {}; else -> { taut(); return } }
         val u = min(1f, since / Across.FLIGHT); val e = end; val ex = hx + (e.x - hx) * u; val ey = hy + (e.y - hy) * u + 0.25f * 4 * u * (1 - u) * min(1f, way.length / 2f); val ez = hz + (e.z - hz) * u
         val sx = way.line[0]; val sy = way.line[1]; val sz = way.line[2]; val deep = 0.4f * (1 - u) * sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy) + (ez - sz) * (ez - sz))
         // It goes taut into the shape it will have, with its peg if there is one.
@@ -245,7 +272,7 @@ class Homeward(way: Way, val catches: Boolean, private val seated: Boolean = fal
     }
     /** Where [i] holds on to the rope while it rides, into [out]: slowly off, and slowly in. */
     fun hangs(i: Int, out: FloatArray) { val u = t(i).coerceIn(0f, 1f); val e = (if (u < 0.5f) 2 * u * u else 1 - 2 * (1 - u) * (1 - u)) * 0.6f + u * 0.4f; val q = e * (Ways.POINTS - 1); val k = min(q.toInt(), Ways.POINTS - 2); val f = q - k
-        for (j in 0..2) out[j] = way.line[k * 3 + j] + (way.line[k * 3 + 3 + j] - way.line[k * 3 + j]) * f }
+        for (j in 0..2) out[j] = line[k * 3 + j] + (line[k * 3 + 3 + j] - line[k * 3 + j]) * f }
     private fun leap(i: Int, x: Float, y: Float, z: Float, long: Float, high: Float, out: FloatArray) { val u = min(1f, clock[i] / long); val k = u * u * (3 - 2 * u); out[0] = fx[i] + (x - fx[i]) * k; out[1] = fy[i] + (y - fy[i]) * k + high * 4 * u * (1 - u); out[2] = fz[i] + (z - fz[i]) * k }
 
     // ---- The hands.

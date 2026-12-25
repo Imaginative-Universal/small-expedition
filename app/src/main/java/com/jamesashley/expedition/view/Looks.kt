@@ -29,10 +29,10 @@ internal object Looks {
     /** What the colours of [level] are asked by: its number, or for Free Climb the family its seed draws. */
     fun key(level: com.jamesashley.expedition.sim.Level): Int = if (level.id != 0) level.id else FREE + Math.floorMod(level.seed, FAMILIES.size)
     const val FREE = 100
-    /** Free Climb's own rock, silver: cooler and lighter ([dim]) than wood, and none of the eight. What differs from one mountain to the next is the snow, and how blue the sunlit faces are. */
+    /** Free Climb's own rock, silver: cooler and lighter ([dim]) than wood, and none of the eight. What differs from one mountain to the next is the snow. */
     private val FAMILIES: Array<Look?> = arrayOf(
-        Look(Paint.FELT, 0.92f, Paint.ICE, 0.25f, 0.70f, 0.60f), Look(Paint.FELT, 0.92f, Paint.ROSE, 0.10f, 0.22f, 0.20f, Paint.ICE, 0.60f, 0.92f),
-        Look(Paint.FELT, 0.92f, Paint.PINE, 0.05f, 0.25f, 0.30f), Look(Paint.FELT, 0.92f, Paint.PLUM, 0.06f, 0.22f, 0.25f, Paint.ICE, 0.60f, 0.92f))
+        Look(Paint.FELT, 0.92f, Paint.ICE, 0.25f, 0.70f, 0.60f, Paint.ICE, 0.50f, 0.92f), Look(Paint.FELT, 0.92f, Paint.SNOW, 0.50f, 0.65f, 0.50f, Paint.ICE, 0.50f, 0.92f),
+        Look(Paint.FELT, 0.92f, Paint.PINE, 0.05f, 0.25f, 0.30f, Paint.ICE, 0.50f, 0.92f), Look(Paint.FELT, 0.92f, Paint.PLUM, 0.30f, 0.40f, 0.30f, Paint.ICE, 0.50f, 0.92f))
     val families get() = FAMILIES.size
 
     /** As [Tones.of], for expedition [level]. */
@@ -55,6 +55,6 @@ internal object Looks {
      */
     fun dim(level: Int, sky: Sky, paint: Int, band: Int): Float { val rock = paint == Paint.STONE.ordinal; val snow = paint == Paint.SNOW.ordinal
         return if (level == 8 && sky == Sky.Storm && rock) (if (band == Tones.LIGHT) 0.42f else 0.36f) else if (level >= FREE && rock && sky != Sky.Night) LIGHTER else if (sky == Sky.Night && (level == 5 || level == 8 || level >= FREE) && (rock || snow)) (if (rock) 0.72f else 0.62f) else 1f }
-    private const val LIGHTER = 1.6f
+    private const val LIGHTER = 2.2f
     private const val R = 0.2126f; private const val G = 0.7152f; private const val B = 0.0722f
 }

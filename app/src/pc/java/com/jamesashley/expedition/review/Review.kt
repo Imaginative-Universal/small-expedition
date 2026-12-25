@@ -54,9 +54,11 @@ private class Shots(val small: Boolean) { val r = if (small) Raster(480, 360) el
 }
 private class Paws(root: Entity) { val m = com.jamesashley.expedition.kit.scene.Solids(1800, Vector3(0f, 1f, 0f), Vector3(3f, 3f, 3f), "glove").also { root.addChild(ModelEntity(it.mesh, com.jamesashley.expedition.kit.scene.flat())) }
     /** Whatever a hand does is drawn; a hand at rest is in the lap and not in the picture. */
-    fun of(ctx: SceneContext, b: Bot?, still: Array<P3>) { m.begin(); m.pen.eye(ctx.eye); if (b != null) for (k in 0..1) { val q = b.palm[k]; val yaw = if (k == 1) -.35f else .35f
+    fun of(ctx: SceneContext, b: Bot?, still: Array<P3>) { for (p in ctx.poses) { p.tracked = false; p.indexTip = null }; m.begin(); m.pen.eye(ctx.eye); if (b != null) for (k in 0..1) { val q = b.palm[k]; val yaw = if (k == 1) -.35f else .35f
+        // The view knows of the hand what it would know of a real one.
+        val seen = q ?: if (b.closed[k] || b.at[k].to(still[k]) > .06f) b.at[k] else null; ctx.poses[k].tracked = seen != null; ctx.poses[k].indexTip = seen?.let { Vector3(it.x, it.y, it.z) }
         if (q != null) joints(ctx.jointPos, k, q, yaw, true) else if (b.closed[k]) joints(ctx.jointPos, k, b.at[k], yaw, false, .9f, b.at[k]) else if (b.at[k].to(still[k]) > .06f) joints(ctx.jointPos, k, b.at[k], yaw, false, .6f, b.at[k]) else continue; Mitts.hand(m.pen, ctx.jointPos, k) }; m.pen.reset(); m.send() }
-    fun hand(ctx: SceneContext, q: P3?, shut: Boolean) { m.begin(); m.pen.eye(ctx.eye); if (q != null) { joints(ctx.jointPos, 1, q, -.35f, false, if (shut) .9f else .6f, q); Mitts.hand(m.pen, ctx.jointPos, 1) }; m.pen.reset(); m.send() }
+    fun hand(ctx: SceneContext, q: P3?, shut: Boolean) { ctx.poses[1].tracked = q != null; ctx.poses[1].indexTip = q?.let { Vector3(it.x, it.y, it.z) }; m.begin(); m.pen.eye(ctx.eye); if (q != null) { joints(ctx.jointPos, 1, q, -.35f, false, if (shut) .9f else .6f, q); Mitts.hand(m.pen, ctx.jointPos, 1) }; m.pen.reset(); m.send() }
     fun palm(ctx: SceneContext, q: P3?) { m.begin(); m.pen.eye(ctx.eye); if (q != null) { joints(ctx.jointPos, 1, q, -.35f, true); Mitts.hand(m.pen, ctx.jointPos, 1) }; m.pen.reset(); m.send() }
 }
 private fun page(n: Int): Page = if (n < 9) Pages.all.first { it.level.id == n } else Free.page(7, 4)

@@ -344,7 +344,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         var a = q?.at ?: P3.ZERO; val b = q?.to ?: a; val up = act == Act.Tie && cast.offers && from === run.coilOn
         if (up) { val x = eye.x - a.x; val z = eye.z - a.z; val l = sqrt(x * x + z * z).coerceAtLeast(1e-3f); a += P3(x / l * END_NEAR, END_UP, z / l * END_NEAR) }
         // The rules draw it back while the player does the right thing; and it is gone as soon as a hand of theirs is there. While they carry somebody theirs is at the start.
-        own = act != null && mine(a, b, act, if (own) AWAY else CLOSE)
+        own = act != null && (if (own) AWAY else CLOSE).let { mine(a, b, act, it) || up && mine(q!!.at, b, act, it) }
         val need = q?.strength ?: 0f; val on = act != null && need > 0f && !own && Signs.free(cast.aboard, due)
         // Which way it comes is thought out while it is not seen, and anew before each round.
         val r = rock; if (on && r != null && !way.thinking && (way.differs(act!!, a, b) || g.renews && t - askedT > 1f)) {

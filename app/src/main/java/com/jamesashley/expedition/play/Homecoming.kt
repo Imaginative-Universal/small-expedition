@@ -6,6 +6,7 @@ import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
+import com.pico.spatial.core.math.Vector3
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
@@ -90,7 +91,7 @@ internal class Homecoming(private val the: Homely, private val view: HomewardVie
     }
     private fun start(): Homeward {
         val w = way!!; val room = the.room; val a = from; val sits = the.seated; val c = Homeward(w, catches, sits) { e -> if (room == null) null else Home.rope(room, a, w.land, e, !sits) }
-        h = c; t = 0f; told = 0f; fresh = true; said = false; overAt = -1f; phase = Homeward.Phase.Carry; called = CALLS; last = ctx.time; trail.begin(); view.begin(); Log.i(Kit.TAG, "home: the rope waits at the summit, for the flag at %.2f %.2f %.2f, %.2f m".format(w.end.x, w.end.y, w.end.z, w.length)); return c
+        h = c; t = 0f; told = 0f; fresh = true; said = false; overAt = -1f; phase = Homeward.Phase.Carry; called = CALLS; last = ctx.time; trail.begin(); view.begin(room?.let { r -> Home.tent(r, w, P3(the.ctx.eye.x, the.ctx.eye.y, the.ctx.eye.z)) }); Log.i(Kit.TAG, "home: the rope waits at the summit, for the flag at %.2f %.2f %.2f, %.2f m".format(w.end.x, w.end.y, w.end.z, w.length)); return c
     }
 
     private fun hands(c: Homeward, dt: Float) {
@@ -102,6 +103,14 @@ internal class Homecoming(private val the: Homely, private val view: HomewardVie
             cup.at[k] = if (r.on) r.at else null; cup.flat[k] = if (r.on) r.flat else 0f
         }
         did.closed[2] = carry && ctx.pinch.down && ctx.pinch.key === END; if (carry) ctx.targets.put(END, c.rope.ex, c.rope.ey, c.rope.ez, BALL)
+    }
+
+    /** Where the result card stands: at the height of the eyes beside the seven, on the side with nothing real in it. Null: they are not home. */
+    fun card(): Vector3? {
+        val c = h?.takeIf { it.done } ?: return null; val e = eye(); val m = c.wood ?: c.way.end; val u = P3(m.x - e.x, 0f, m.z - e.z).let { if (it.len() < 0.05f) P3(0f, 0f, -1f) else it.unit() }; val far = hypot(m.x - e.x, m.z - e.z).coerceIn(0.50f, 0.90f); val mine = if (Kit.leftHanded) 1f else -1f
+        fun at(side: Float) = P3(e.x + u.x * far - u.z * BESIDE * side, e.y - 0.14f, e.z + u.z * far + u.x * BESIDE * side)
+        fun free(p: P3) = the.room?.let { r -> (-1..1).all { k -> r.clear(p.x - u.z * 0.12f * k, p.y, p.z + u.x * 0.12f * k, 0.08f) } } ?: true
+        val p = at(mine).let { a -> if (free(a)) a else at(-mine).let { b -> if (free(b)) b else a } }; Log.i(Kit.TAG, "home: the card at %.2f %.2f %.2f".format(p.x, p.y, p.z)); return Vector3(p.x, p.y, p.z)
     }
 
     /** Something else is wanted, or the climb is over: all of it goes at once. */
@@ -133,6 +142,7 @@ internal class Homecoming(private val the: Homely, private val view: HomewardVie
         /** The only words of it. */ const val LINE = "Carry the rope home."
         val END = Any(); const val BALL = 0.09f
         /** Metres over the summit's ledge: at the top of its flag, as on every crossing. */ const val OVER = 0.12f
+        /** The card's middle from the seven, metres. */ const val BESIDE = 0.34f
         /** The scene at the summit; so long the card waits for the rope at the most; the mountain sinks in; and a gap in the clock that was a pause: seconds. */ const val SCENE = 5.0f; const val LATEST = 12f; const val SINKS = 0.6f; const val PAUSED = 0.15f; const val CALLS = 3f
     }
 }

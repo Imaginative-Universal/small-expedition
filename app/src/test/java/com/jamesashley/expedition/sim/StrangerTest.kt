@@ -91,7 +91,7 @@ class StrangerTest {
             val p = trek(level(far, listOf(Leg("gap", 1f, listOf("gap")), Leg("rock", .44f, listOf("floe", "rock"))), setOf(Idea.Ice, Idea.Wind))); p.hand("camp", "gap"); if (!p.until(60f) { p.trek.leg == 1 && p.allAt("gap") }) continue
             p.wait(k * .7f); val r = p.hand("gap", "floe") ?: continue
             if (!p.until(14f) { p.run.cue?.kind == CueKind.Rope && r.wasted > 0f && p.run.gust.stage != GustStage.None } || p.run.gust.stage == GustStage.None) continue
-            if (gaze) p.lookAt(r.at(.5f)) else p.at[1] = r.at(.5f); p.frame(); if (p.grab(1) != Grab.Hold) continue; p.slide(1, p.at[1] + P3(0f, .09f, .14f)); val blows = p.run.gust.stage != GustStage.None; p.release(1); p.wait(.3f)
+            if (gaze) p.lookAt(r.at(.5f)) else p.at[1] = r.at(.5f); p.frame(); if (p.grab(1) != Grab.Hold) continue; p.slide(1, p.at[1] + P3(0f, .09f, .14f)); val blows = p.run.gust.stage != GustStage.None; p.release(1); val over = p.trek.party.occupied(r as Cord); if (over) p.until(6f) { !p.trek.party.occupied(r) }; p.wait(.3f)
             if (blows) { seen++; assertTrue("gaze $gaze, after ${k * .5f} s", p.run.ropes.isEmpty()) }
         }
         println("offers in a gust: $seen"); assertTrue("$seen", seen >= 2)

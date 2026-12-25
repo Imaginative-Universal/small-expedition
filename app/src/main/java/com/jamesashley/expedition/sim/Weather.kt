@@ -55,12 +55,13 @@ internal class Weather(private val w: World, private val party: Party, private v
         return shown
     }
 
-    fun step(dt: Float) {
+    /** [rest]: only the day goes on. */
+    fun step(dt: Float, rest: Boolean = false) {
         if (day >= 0f) {
             day += dt
             if (!warned && day >= dayLong - tu.duskWarn) { warned = true; w.events.add(Event.DuskWarn(w.coilOn.at)) }
         }
-        if (!blows()) return
+        if (rest || !blows()) return
         calm += dt; since += dt
         when (stage) {
             GustStage.None -> if (coming >= 0f) { coming -= dt; if (coming <= 0f) { val r = chosen; coming = -1f; chosen = null; if (r == null || r in w.ropes) begin(r) } }

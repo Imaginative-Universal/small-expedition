@@ -66,16 +66,24 @@ Notes on how an AI studio of role agents built the first playable slice, kept as
 
 ## What nobody has seen yet
 
-State of 25 December, 03:20. The owner has played one version on the headset (full-19, expeditions 1 to 3). The log of
+State of 25 December, 09:15. The owner has played one version on the headset (full-19, expeditions 1 to 3). The log of
 that play shows no crash, no freeze, and 84 updates a second. Nobody has seen these on the headset yet:
 
 - Expeditions 4 to 8, Free Climb, and the end of the story.
 - Everything built after that version: the look around the room, the new reading of the open palm, the see-through guide
-  hand, and the redrawn expeditions 2, 6, and 8. They have not run on the emulator either.
-- Climbing from one piece of furniture to the next. It is in the game since version full-23. With the rule that comes in full-24, 173
-  of 200 seated players and 181 of 200 on foot get their second mountain on furniture, in made-up rooms. No real room has been tried.
+  hand, and the redrawn expeditions 2, 6, and 8.
+- Climbing from one piece of furniture to the next. On the emulator it works in a test build from 04:11: a rope from the bed to
+  the cabinet, six riders, and expedition 2 climbed on the cabinet. In versions full-23 and full-24 it never came, because the search
+  for the next place waited behind the room scan and was cut off.
 - Frame rate and warmth after 20 minutes, above all in the storm on 8.
-- The freeze of 5 to 40 seconds that the emulator shows at times. The one headset play did not have it. The cause is unknown.
+- The freeze of 5 to 40 seconds that the emulator showed at times. The one headset play did not have it, and eight launches on the
+  emulator on 25 December did not show it either. The cause is unknown.
+
+Known faults: over low furniture the mountain floats at hand height (a rock base is drawn but not connected), its height does
+not adjust when the player walks over, and snow spikes show while a mountain sinks at the edge of a table.
+
+The whole game was played on the emulator with version full-24, once by simulated hands and once by look and pinch only. Forty
+restarts in a row raised the memory of the game from 307 to 325 MB.
 
 The owner has listened to two of the sounds and liked them.
 

@@ -58,6 +58,8 @@ internal class Shelf(val spec: LedgeSpec, val halfW: Float, val front: Float, va
     var kind = CUSHION; var crack = 0f
     /** Where its flat top ends behind; on the last one a little sooner, no rope goes on from there. */
     var rear = REAR
+    /** Seen from a chair only its edge shows: snow hangs over it, whatever its [kind]. */
+    var laden = false
     /** Metres to the ledge's slab, negative inside. */
     fun slab(x: Float, y: Float, z: Float): Float {
         val dx = x - c.x; val dz = z - c.z; val dy = y - c.y; val far = dx * dx + dy * dy + dz * dz; if (far > 0.09f) return sqrt(far) - 0.13f
@@ -161,7 +163,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
             if (i == 0) Shelf(l, 0.080f, 0.050f, 0.072f) else Shelf(l, r(0.064f, 0.068f) + (if (l.at == goal(level)) 0.005f else 0f), r(0.042f, 0.045f), r(0.046f, 0.052f))
         }
         // The top is the mountain's own: whoever sees one ledge knows which mountain it is.
-        for ((i, s) in shelves.withIndex()) { if (s.c == goal(level)) s.rear = Shelf.REAR - 0.002f; s.kind = top(level); s.crack = 0.022f * (if (Math.floorMod(level.seed / 4 + i, 2) == 0) 1 else -1) }
+        for ((i, s) in shelves.withIndex()) { if (s.c == goal(level)) s.rear = Shelf.REAR - 0.002f; s.kind = top(level); s.laden = level.id == 2 && s.spec !== level.camp && s.c != goal(level) && s.c.y > 0.43f; s.crack = 0.022f * (if (Math.floorMod(level.seed / 4 + i, 2) == 0) 1 else -1) }
         // The air first: what is built after it can keep out of it, so that no half-cut horn is left hanging over a ledge.
         for (s in shelves) clear(s)
         for (l in level.legs.indices) {
@@ -364,7 +366,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         // Split across: the front gapes there.
         if (s.kind == Shelf.STEP && s.spec.ground == Ground.Rock && i0(s) % 2 == 1) { val i = (0 until p.size / 2).filter { p[it * 2 + 1] > 0.03f }.minBy { abs(p[it * 2] - s.crack) }; p[i * 2] = s.crack; p[i * 2 + 1] = min(p[i * 2 + 1], 0.0412f) }
         s.rim = p.toFloatArray()
-        s.lip = FloatArray(s.rim.size / 2) { val d = if ((it % 3 == 0) == odd) r(0.0070f, 0.0105f) else r(0.0028f, 0.0055f); if (s.kind == Shelf.CUSHION) d * 0.35f + 0.0080f else if (s.kind == Shelf.SHELF) 0.0110f else d * 0.30f + 0.0010f }
+        s.lip = FloatArray(s.rim.size / 2) { val d = if ((it % 3 == 0) == odd) r(0.0070f, 0.0105f) else r(0.0028f, 0.0055f); if (s.kind == Shelf.CUSHION || s.laden) d * 0.35f + 0.0080f else if (s.kind == Shelf.SHELF) 0.0110f else d * 0.30f + 0.0010f }
     }
 
     private fun i0(s: Shelf) = shelves.indexOf(s)

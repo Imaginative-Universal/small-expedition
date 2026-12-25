@@ -86,6 +86,14 @@ internal class Draw(private val eye: P3, look: P3, private val w: Int = 1200, pr
         /** The mountain on the board [t], seen from [eye]. */
         fun on(m: Massif, t: Tabletop, name: String, eye: P3, at: P3, fov: Float) { val d = Draw(eye, at, fov = fov); d.board(t); d.mesh(m.standing(t).mesh, m.level.sky)
             var a = m.level.camp; for (l in m.level.legs) for (k in l.way) { val b = m.level.ledge(k); d.rope(m.level.rope(a.key, b.key)); a = b }; d.party(Shape(m.level).shelves[0]); d.save(name) }
+        /** [m] lifted [drop] over the top [t] of a cabinet that stands on [floor], with the rock under it. */
+        fun lifted(m: Massif, drop: Float, t: Tabletop, floor: Float, name: String, eye: P3, at: P3, fov: Float) {
+            val up = P3(0f, drop, 0f); val d = Draw(eye + up, at + up, fov = fov); d.board(t, floor + drop); val r = t.rim; val n = r.size / 2; val low = P3(0f, floor + drop, 0f)
+            for (i in 0 until n) { val j = (i + 1) % n; val a = P3(r[i * 2], -0.025f, r[i * 2 + 1]); val b = P3(r[j * 2], -0.025f, r[j * 2 + 1]); val e = P3(0f, low.y + 0.025f, 0f); val l = if (i % 2 == 0) 1f else 0.8f
+                for ((p, q) in listOf(a to b, b to a)) { d.tri(p, q, q + e, 0.62f * l, 0.58f * l, 0.52f * l); d.tri(p, q + e, p + e, 0.62f * l, 0.58f * l, 0.52f * l) } }
+            fun up(q: RockMesh) = RockMesh(FloatArray(q.pos.size) { q.pos[it] + if (it % 3 == 1) drop else 0f }, q.normal, q.paint, q.band, q.shade, q.rock)
+            d.mesh(up(m.mesh), m.level.sky); Plinth.under(m, drop, t)?.let { d.mesh(up(it), m.level.sky, 0.6f) }; d.save(name)
+        }
         fun front(m: Massif, name: String, cloud: Boolean = false, ropes: Boolean = false, extras: Boolean = true) = view(m, name, P3(0f, 0.45f, 0.80f), P3(0f, 0.29f, 0f), cloud, ropes, fov = 82f, extras = extras)
         fun left(m: Massif, name: String) = view(m, name, P3(-0.85f, 0.62f, 0.80f), P3(0f, 0.27f, 0f))
         fun side(m: Massif, name: String) = view(m, name, P3(1.15f, 0.40f, 0.15f), P3(0f, 0.30f, 0f))

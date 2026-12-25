@@ -143,6 +143,8 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
             var y = at.y; while (y > 0.01f && !airy(P3(at.x, y, at.z), rad + 0.004f)) y -= 0.01f
             if (y <= 0.01f) pipe(at, rad)
         }
+        // Expedition 6 was one broad block in outline: a notch between the horn on the left and the pipes, open to the sky, along the player's line of sight.
+        if (level.id == 6) { val c = Cut(); val sight = -0.16f; c.through(P3(1f, -0.20f, sight), P3(-0.120f, 0.420f, -0.10f)); c.through(P3(-1f, -0.24f, -sight), P3(-0.148f, 0.420f, -0.10f)); c.plane(0f, -1f, 0f, -0.420f); voids += c.block() }
         // Rock behind them holds them up.
         val c = Cut(); val m = P3(0f, 0.51f, -0.10f); c.through(P3(0f, 0.16f, 1f), m); c.through(P3(1f, 0.30f, 0f), m + P3(0.10f, 0f, 0f)); c.through(P3(-1f, 0.30f, 0f), m - P3(0.10f, 0f, 0f)); c.through(P3(0.1f, 1f, 0f), m, 0.5f); c.plane(0f, 0f, -1f, Shape.BACK); blocks += c.block()
     }
@@ -201,6 +203,10 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
             val c = Cut(); val d = ys[i + 1] - ys[i]
             c.through(P3(1f, -((mid[i + 1] + half[i + 1]) - (mid[i] + half[i])) / d, sight), P3(mid[i] + half[i], ys[i], z)); c.through(P3(-1f, ((mid[i + 1] - half[i + 1]) - (mid[i] - half[i])) / d, -sight), P3(mid[i] - half[i], ys[i], z))
             c.plane(0f, -1f, 0f, -ys[i] + 0.002f); if (i < ys.size - 2) c.plane(0f, 1f, 0f, ys[i + 1] + 0.002f); voids += c.block()
+        }
+        // On expedition 2 the high field on the right was one green face: a gully runs down it, dark; the snow beside it is [Trim]'s.
+        if (level.id == 2) {
+            val g = Cut(); g.through(P3(1f, -0.12f, -0.24f), P3(0.214f, 0.400f, 0f)); g.through(P3(-1f, 0.04f, 0.24f), P3(0.178f, 0.400f, 0f)); g.through(P3(0.2f, -1f, 0.5f), P3(0.195f, 0.300f, 0f)); g.plane(0f, 0f, -1f, 0.075f); voids += g.block()
         }
         // A block that fell in and stuck.
         val at = P3(-0.166f, 0.452f, -0.045f); val c = Cut(); val turn = 0.42f

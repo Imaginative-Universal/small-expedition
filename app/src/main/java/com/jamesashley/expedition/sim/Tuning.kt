@@ -293,6 +293,19 @@ data class Tuning(
     val iceRun: Float = 2.4f,
     /** Seconds a rope behind them pulses until it comes off by itself, on ice. Safe: 3-7. */
     val iceWaste: Float = 5f,
+    /** The same until a hand has taken one back in this run: time to see what the sign means. Safe: 6-10. */
+    val iceFirst: Float = 8f,
+    /** Seconds in which a rope taken back runs onto the coil. For the picture only. Safe: 0.4-1.2. */
+    val reelTime: Float = 0.8f,
+    /** The first seconds of a night: how long the light answers the look, how long it runs from the camp to it, how long the look must rest, and how long an answer lasts. Safe: 2-5, 0.5-1.2, 0.15-0.4, 0.8-2. */
+    val nightBeat: Float = 3f,
+    val nightRun: Float = 0.8f,
+    val nightRest: Float = 0.25f,
+    val nightAnswer: Float = 1.2f,
+    /** Seconds the storm still rests after a hand has let go of the haul. Safe: 2-6. */
+    val haulCalm: Float = 4f,
+    /** Seconds one of them tries a rope that is too steep, at its foot, until it comes off. Safe: 1.5-3. */
+    val tryTime: Float = 2f,
     /** The haul: metres of rope through the hands for the whole way, notches, how much of the way slips back a second, ease of the grip. Safe: 1-1.8, 4-8, 0.05-0.2, 0.06-0.10. */
     val haulPull: Float = 1.3f,
     val haulNotches: Int = 6,

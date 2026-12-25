@@ -12,8 +12,9 @@ move "{\"kind\":\"in-place\",\"horizontalDegrees\":$T,\"verticalDegrees\":0,\"du
 L=$(wait_line "crossing: expedition [0-9]+ will stand on" 100) || exit 1
 read -r X Z Y <<< "$(sed -nE 's/.* at (-?[0-9.]+) -?[0-9.]+ (-?[0-9.]+), turned (-?[0-9]+).*/\1 \2 \3/p' <<< "$L")"
 wait_line "crossing: all across" 100 >/dev/null || exit 1
-# 0.72 m before the foot, on the side it faces; then facing it; a standing eye is 0.55 m higher than a seated one
-read -r B D R <<< "$(awk -v x=$X -v z=$Z -v y=$Y -v t=$T 'BEGIN{r=y/57.2958; ex=x+sin(r)*0.72; ez=z+cos(r)*0.72; b=atan2(ex,-ez)*57.2958; d=sqrt(ex*ex+ez*ez); f=atan2(x-ex,-(z-ez))*57.2958; printf "%d %.2f %d", b-t, d, f-b}')"
+# 0.72 m before the foot, on the side it faces; then facing it; a standing eye is 0.55 m higher than a seated one;
+# the camera looks 12 degrees down and moves along its own axes, so walking lowers it
+read -r B D R UP <<< "$(awk -v x=$X -v z=$Z -v y=$Y -v t=$T 'BEGIN{r=y/57.2958; ex=x+sin(r)*0.72; ez=z+cos(r)*0.72; b=atan2(ex,-ez)*57.2958; d=sqrt(ex*ex+ez*ez); f=atan2(x-ex,-(z-ez))*57.2958; printf "%d %.2f %d %.2f", b-t, d/0.978, f-b, (0.55+d*0.2126)/0.978}')"
 echo "stand $X $Z turned $Y: turn $B, walk $D, turn $R"
-move "{\"kind\":\"in-place\",\"horizontalDegrees\":$B,\"verticalDegrees\":0,\"durationMs\":300},{\"kind\":\"move\",\"direction\":\"forward\",\"distanceMeters\":$D},{\"kind\":\"move\",\"direction\":\"up\",\"distanceMeters\":0.55},{\"kind\":\"in-place\",\"horizontalDegrees\":$R,\"verticalDegrees\":0,\"durationMs\":300}"
+move "{\"kind\":\"in-place\",\"horizontalDegrees\":$B,\"verticalDegrees\":0,\"durationMs\":300},{\"kind\":\"move\",\"direction\":\"forward\",\"distanceMeters\":$D},{\"kind\":\"move\",\"direction\":\"up\",\"distanceMeters\":$UP},{\"kind\":\"in-place\",\"horizontalDegrees\":$R,\"verticalDegrees\":0,\"durationMs\":300}"
 $A logcat -d | grep -a SmallExpedition | grep -aE "walk:|furniture:|crossing: done" | tail -4 | cut -c1-200

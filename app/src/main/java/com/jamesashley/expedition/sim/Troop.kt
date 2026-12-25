@@ -75,10 +75,10 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
         val to = if (w.connected(p, g)) g else trek.gather
         if (strands(c, p, to, dt)) return
         if (c.dark && to !== p && c.stray == 0f) { c.state = ClimberState.Freeze; return }
-        if (to !== p) { w.reach(to).via[p.ix]?.let { if (it.zip && it.top === p) toRide(c, it, p) else if (mayGo(c, it, p)) { setOff(c, it, p); stepOut(c) } }; if (c.stray == 0f) return }
+        if (to !== p) { w.reach(to).via[p.ix]?.let { if (it.zip && it.top === p) toRide(c, it, p) else if (mayGo(c, it, p)) { setOff(c, it, p); stepOut(c); if (trek.reuses) moved = true } }; if (c.stray == 0f) return }
         if (!firstAt(c, p)) return
         for (r in w.cords) if ((r.a === p || r.b === p) && trek.barred(r, p)) { goTug(c, r, p); stepOut(c); return }
-        c.pointing = if (c.tried) (trek.todo?.second ?: g).at else g.at
+        c.pointing = trek.answer ?: if (c.tried) (trek.next ?: g).at else g.at
     }
     /** Counts how long [c], at [p] or in the row before it, is cut off from [to]; true: too long, back over the tent. */
     private fun strands(c: Walker, p: Ledge, to: Ledge, dt: Float): Boolean {
@@ -90,6 +90,9 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     /** The lowest number on a ledge does the pointing and tugging there. */
     private fun firstAt(c: Walker, p: Ledge): Boolean { for (o in all) if (o.id < c.id && o.ledge === p) return false; return true }
 
+    /** It slips from under whoever tried it, and the next rope can be pulled at once. */
+    override fun tugged(r: Cord) = tried(r)
+    override val tries get() = tu.tryTime
     /** Tugged once: nobody will ever cross it, so it comes off (decision 4). */
     override fun tried(r: Cord) { if (!r.fixed && !r.leaving) { r.leaving = true; r.recoil = true; w.age++ } }
 

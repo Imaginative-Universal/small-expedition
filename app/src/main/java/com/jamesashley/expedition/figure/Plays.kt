@@ -120,7 +120,7 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             Deed.Show -> { val up = ramp(t, 0.15f, 0.55f) * (1f - ramp(t, 3.75f, 4.0f)); val w = sin(t * 6.4f); hip(0.4f * up, 0f, 0.6f * w); feet(3.4f, 0f, 0.3f); p[Pose.LONG] = 1.0f * up; head(0.18f * up, 0f, 0.10f * w)
                 // Between both mittens; 5 his rope, 6 his ski, 7 his kettle: the first two slowly and still.
                 if (n == 0 || n >= COIL) { val q = if (n == COIL || n == SKI) 0.25f * sin(t * 1.7f) else w; if (n >= COIL) { hip(0.4f * up, 0f, 0.6f * q); head(0.18f * up, 0f, 0.10f * q) }; trunk(-0.10f * up, 0.05f * q); p.hands(7f, 9f, 5f); p.hand(false, 5.4f + 1.6f * q, 30.5f, 3.2f, up); p.hand(true, -5.4f + 1.6f * q, 30.5f, 3.2f, up)
-                    val k = ramp(t, 0.1f, 0.45f) * (1f - ramp(t, 3.9f, 4.2f)); when (n) { COIL -> box.put(toys.coil, Toybox.RIGHT, 5.4f, HELD_COIL, 0f, 0f, 0f, 0.06f * q, 1.15f * k); SKI -> box.put(toys.half, Toybox.RIGHT, 7.0f, 4.0f, 0f, -0.9f, 0f, 1.5708f, 1.5f * k, 0.86f * k); KETTLE -> box.put(toys.kettle, Toybox.RIGHT, 5.4f, HELD_KETTLE, 0f, 0f, 0f, 0.10f * q, 2.7f * k) } }
+                    val k = ramp(t, 0.1f, 0.45f) * (1f - ramp(t, 3.9f, 4.2f)); when (n) { COIL -> box.put(toys.coil, Toybox.RIGHT, 5.4f, HELD_COIL, 0f, 0f, 0f, 0.06f * q, 1.15f * k); SKI -> box.put(toys.half, Toybox.RIGHT, 7.0f, 4.0f, 0f, -0.9f, 0f, 1.5708f, 1.5f * k, 0.80f * k); KETTLE -> box.put(toys.kettle, Toybox.RIGHT, 5.4f, HELD_KETTLE, 0f, 0f, 0f, 0.10f * q, 2.7f * k) } }
                 else { val r = n == 1 || n == 3; val s = if (r) -1f else 1f; val own = n > 2; trunk(-0.06f * up, -s * 0.20f * up); p.hands(12f, 10f, 2f); p.hand(!r, -s * 15.5f, 17f + 2f * w, 1f, up); p.hand(r, s * 2.4f, 30.0f + 0.8f * w, 4.0f, up)
                     if (own) box.put(toys.mitten, if (r) Toybox.RIGHT else Toybox.LEFT, 0f, 3.0f, 0.6f, 0f, 0f, 0f, 2.3f * ramp(t, 0.35f, 0.7f) * (1f - ramp(t, 3.9f, 4.2f))) } }
             // Together, as if to wake it: three leaps that shake the snow, then ears and eyes on the ground; and again.
@@ -173,7 +173,7 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             Deed.Balk -> { val no = ramp(t, 0.74f, 0.90f); val c = kotlin.math.cos(t * 13f); val s = sin(t * 13f); p[Pose.LONG] = 0.5f + 0.5f * no
                 if (n == 0) { val go = 1f - ramp(t, 0.40f, 0.48f); val slip = span(t, 0.44f, 0.70f, 0.07f); val bump = hump(t - 0.68f, 0f, 0.09f); val w = sin(t * 34f)
                     hip(-0.6f - 2.6f * bump); trunk(0.46f * go * (1f - no) - 0.34f * slip, 0.10f * w * slip); p.foot(false, 3f, 2.4f * max(0f, w) * go + 1.5f * slip, 2f * w * go + 4.5f * slip, -0.5f * go - 0.4f * slip); p.foot(true, -3f, 2.4f * max(0f, -w) * go + 1.5f * slip, -2f * w * go + 4.5f * slip, -0.5f * go - 0.4f * slip)
-                    p.hands(5f, 16f + 2f * w * go, 9f * go + 2f); p.hands(13.5f, 20f + 3f * w, 1f, slip); head(-0.12f * go + 0.2f * slip); box.strokes.puff((t - 0.62f) * 1.5f, 0f, 2.6f, if (n % 2 == 0) 1f else -1f, 1.1f) }
+                    p.hands(5f, 16f + 2f * w * go, 9f * go + 2f); p.hands(13.5f, 20f + 3f * w, 1f, slip); head(-0.12f * go + 0.2f * slip); box.strokes.puff((t - 0.62f) * 1.5f, 0f, 2.6f, 1f, 0.8f) }
                 else { val r = ramp(t, 0f, 0.22f) * (1f - ramp(t, 0.60f, 0.74f)); val w = sin(t * 27f) * span(t, 0.30f, 0.66f, 0.1f); hip(0.5f * r, 0.8f * r); trunk(0.52f * r, 0.08f * w); p.foot(false, 3f, 0f, 1.5f * r, 0f); p.foot(true, -3f, 5f * r, -7f * r, 0.7f * r); p.hands(8f, 9f, 3f); p.hand(true, -2.5f, 17f + 1.6f * w, 17f, r); p.hand(false, 12f, 14f - 2f * w, -4f, r); head(-0.1f * r) }
                 if (no > 0f) { feet(4.0f, 0f, 0.3f); if (n == 0) p.hands(5.5f + 11f * c, 27f - 2f * c, 3.5f, no) else p.hands(15.5f + 1.2f * c, 17f, 5f, no); head(0.05f, 0.75f * s * no, 0f) } }
             Deed.Ground -> { val d = ramp(t, 0.22f, 0.46f) * (1f - ramp(t, Landfall.UP, Landfall.UP + 0.22f)); val up = ramp(t, Landfall.UP, Landfall.UP + 0.3f); val q = sin(t * 5f) * d; val knock = sin(t * 27f) * span(t, 0f, 0.3f, 0.08f); val pat = sin(t * 22f) * span(t, Landfall.UP + 0.3f, Landfall.UP + 0.75f, 0.08f); val stiff = ramp(t, Landfall.UP + 0.75f, Landfall.UP + 0.95f)
@@ -284,7 +284,7 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
 
     companion object {
         /** [Deed.Show] with one of Hob's things between the mittens, by number, and how far over them its middle is, mm. */
-        const val COIL = 5; const val SKI = 6; const val KETTLE = 7; const val HELD_COIL = 16f; const val HELD_SKI = 12f; const val HELD_KETTLE = 7.5f; const val HELD_MUG = 9.5f
+        const val COIL = 5; const val SKI = 6; const val KETTLE = 7; const val HELD_COIL = 16f; const val HELD_SKI = 11f; const val HELD_KETTLE = 7.5f; const val HELD_MUG = 9.5f
         /** An open mitten lies nearly level, tipped to somebody who looks down on it, radians. */
         private const val FLAT = -1.0f
         /** One leap of [Deed.Stamps], seconds; three of them and the listening after. */

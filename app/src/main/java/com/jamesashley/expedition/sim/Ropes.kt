@@ -125,6 +125,7 @@ internal class Ledge(override val id: Int, override var kind: AnchorKind, overri
     override var planted = false
     override var crack = 0f
     override var lit = 1f
+    override var distant = false
     /** An ice ledge that has been stood on: seconds since. */
     var iced = -1f; var ground = Ground.Rock
     /** The coil that paid for this peg. */

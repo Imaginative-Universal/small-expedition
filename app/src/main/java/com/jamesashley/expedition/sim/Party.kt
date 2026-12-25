@@ -118,6 +118,10 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
     protected open fun act(c: Walker, dt: Float) {}
     /** Where someone neither on a rope nor on a ledge is, to [f]; false: nowhere special. */
     protected open fun aloft(c: Walker) = false
+    /** Seconds they try a rope that is too steep, at its foot; 0: they walk out to where it gets too steep and tug there. */
+    protected open val tries get() = 0f
+    /** Tugged long enough: it is too steep. */
+    protected open fun tugged(r: Cord) {}
     /** After a tug, back on the ledge. */
     protected open fun tried(r: Cord) {}
     /** Whether a hand that opens leaves them hanging, or sets them down. */
@@ -240,10 +244,11 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
         if (c.leg < 2 && g != null && w.connected(c.last!!, g)) c.leg = 2
         when (c.leg) {
             0 -> {
-                val red = r.redFrom(c.dir); val there = (red - c.ropeT) * c.dir <= 0f || creep(c, dt, 1, 1f) || (red - c.ropeT) * c.dir <= 0f
+                val red = r.redFrom(c.dir); if (tries > 0f) { c.leg = 1; c.pulls = 0f; r.point(red, f); w.events.add(Event.TooSteep(P3(f[0], f[1], f[2]), c.id)); return }
+                val there = (red - c.ropeT) * c.dir <= 0f || creep(c, dt, 1, 1f) || (red - c.ropeT) * c.dir <= 0f
                 if (there) { c.ropeT = red; c.leg = 1; c.pulls = 0f; r.point(red, f); w.events.add(Event.TooSteep(P3(f[0], f[1], f[2]), c.id)) }
             }
-            1 -> { r.tug = 1f; c.pulls += dt; if (c.pulls >= tu.tugTime) c.leg = 2 }
+            1 -> { r.tug = 1f; c.pulls += dt; if (c.pulls >= (if (tries > 0f) tries else tu.tugTime)) { c.leg = 2; tugged(r) } }
             else -> if (c.ropeT == home || creep(c, dt, -1, 1f)) back(c)
         }
     }

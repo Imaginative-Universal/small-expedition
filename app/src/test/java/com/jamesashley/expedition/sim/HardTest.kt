@@ -60,7 +60,7 @@ class HardTest {
 
     @Test fun ropeBehind_pulses_comesBack_andGoesInFront_theIceFallsBehindThem() {
         for (gaze in listOf(false, true)) {
-            val p = icy(); assertNotNull(p.pull("camp", "floe", gaze)); assertTrue(p.until(12f) { p.all<Event.Wasted>().isNotEmpty() }); assertTrue("only once all are over", p.allAt("floe")); assertEquals(0, p.stages().first()); assertFalse("still there", 2 in p.stages()); assertEquals(CueKind.Rope, p.run.cue!!.kind)
+            val p = icy(); assertNotNull(p.pull("camp", "floe", gaze)); assertTrue(p.until(12f) { p.all<Event.Wasted>().isNotEmpty() }); assertTrue("only once all have set out over it", p.run.climbers.none { (it as Walker).ledge?.key == "camp" }); assertTrue(p.until(4f) { p.allAt("floe") }); assertEquals(0, p.stages().first()); assertFalse("still there", 2 in p.stages()); assertEquals(CueKind.Rope, p.run.cue!!.kind)
             p.takeBack(p.run.ropes.single(), gaze); assertTrue(p.run.ropes.isEmpty()); assertNotNull("gaze $gaze", p.pull("floe", "rock", gaze)); assertTrue(p.until(30f) { p.run.result != null }); assertEquals(6, p.run.result!!.count); assertEquals(0, p.all<Event.Fell>().size)
         }
     }

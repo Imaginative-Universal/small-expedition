@@ -62,8 +62,8 @@ class SightTest {
 
     /** What he lost has his colour, and nothing of the flag's red is left on it. */
     @Test fun dye_hisThings_noRedAndNoRope() {
-        for ((n, old) in listOf("mitten" to 0, "ski_broken" to 0, "rope_cut" to 6)) { val m = Kit.model(n); val had = m.parts.sumOf { p -> p.paint.count { it == old } }; assertTrue("$n had some", had > 0); Finds.dye(n, m)
-            assertEquals(n, 0, m.parts.sumOf { p -> p.paint.count { it == old } }); assertEquals(n, had, m.parts.sumOf { p -> p.paint.count { it == Paints.POSTER } }) }
+        for ((n, old) in listOf("mitten" to 0, "ski_broken" to 14, "rope_cut" to 6, "lantern_lit" to 10)) { val m = Kit.model(n); val had = m.parts.sumOf { p -> p.paint.count { it == old } }; assertTrue("$n had some", had > 0); Finds.dye(n, m)
+            assertEquals(n, 0, m.parts.sumOf { p -> p.paint.count { it == old } }); assertEquals(n, had, m.parts.sumOf { p -> p.paint.count { it == Paints.POSTER } }); assertEquals("$n: red", 0, m.parts.sumOf { p -> p.paint.count { it == 0 } }) }
         val other = Kit.model("lantern"); val was = other.parts.map { it.paint.toList() }; Finds.dye("lantern", other); assertEquals(was, other.parts.map { it.paint.toList() })
     }
 }

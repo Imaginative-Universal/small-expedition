@@ -48,7 +48,7 @@ internal class Trim(private val level: Level, private val m: Body, private val s
     }
     private fun build(sunk: Boolean) {
         rock(sunk); bare = n; for (s in shape.shelves) ledge(s); solid = n
-        cracks(); icicles(); if (shape.beaks.isEmpty()) cornice() else for ((tip, down) in shape.beaks) beak(tip, down); if (!sunk) { pines(); stones() }
+        cracks(); field(); icicles(); if (shape.beaks.isEmpty()) cornice() else for ((tip, down) in shape.beaks) beak(tip, down); if (!sunk) { pines(); stones() }
     }
 
     private fun rock(sunk: Boolean) {
@@ -67,6 +67,8 @@ internal class Trim(private val level: Level, private val m: Body, private val s
                 if (h > -0.004f && h < 0.058f && u < s.halfW + 0.02f && w in -s.back - 0.10f..0f) { calm[f] = true; pin[f] = true }
             }
             if (q.y < -0.30f) { dark[f] = true; pin[f] = true }
+            // The gully beside the field of snow on expedition 2 ([Mark]) lies in the deepest shade, whatever way its walls look.
+            if (level.id == 2 && mid.x in 0.160f..0.232f && mid.y in 0.300f..0.520f && mid.z < 0.075f - 0.17f * mid.x - 0.20f * mid.y) { dark[f] = true; pin[f] = true }
             white[f] = !pin[f] && q.y > -0.1f && (q.y >= 0.72f || shape.stuff == Shape.SNOW || q.y >= 0.45f && mid.y / top > 0.55f || !shape.hung && mid.y < 0.024f && q.y > -0.3f && m.depth(mid + P3(0f, 0.045f, 0f)) > 0.02f)
         }
         // Specks go: a patch smaller than a thumbnail takes the colour round it.
@@ -149,8 +151,10 @@ internal class Trim(private val level: Level, private val m: Body, private val s
             Shelf.CUSHION -> curl(s, ::at)
             Shelf.STEP -> {
                 // A slab of rock, its snow gone from the edge, a joint across.
-                for (i in 0 until k) if (!back(i) && !back(i + 1)) quad(at(i, 0.0005f, 0.0004f), at(i + 1, 0.0005f, 0.0004f), at(i + 1, 0.0005f, 0.0085f), at(i, 0.0005f, 0.0085f), RockMesh.STONE, Tones.LIGHT)
-                stone(k, ::at)
+                if (s.laden) curl(s, ::at) else {
+                    for (i in 0 until k) if (!back(i) && !back(i + 1)) quad(at(i, 0.0005f, 0.0004f), at(i + 1, 0.0005f, 0.0004f), at(i + 1, 0.0005f, 0.0085f), at(i, 0.0005f, 0.0085f), RockMesh.STONE, Tones.LIGHT)
+                    stone(k, ::at)
+                }
                 if (!camp) { val k2 = 6; val us = FloatArray(k2 + 1) { s.crack + (if (it == k2) 0f else r(-0.0065f, 0.0065f)) }
                     fun gap(i: Int, e: Float) = s.world(us[i] + e * (0.0011f + 0.0016f * i / k2), -s.rear + (0.0385f + s.rear) * i / k2, 0.0006f)
                     for (i in 0 until k2) quad(gap(i, -1f), gap(i + 1, -1f), gap(i + 1, 1f), gap(i, 1f), p, Tones.DEEP) }
@@ -187,7 +191,7 @@ internal class Trim(private val level: Level, private val m: Body, private val s
     private fun curl(s: Shelf, at: (Int, Float, Float) -> P3) {
         val k = s.rim.size / 2; fun v(i: Int) = s.rim[((2 * k - i) % k) * 2 + 1]
         val run = (0 until 2 * k).map { it % k }.let { all -> val from = all.indexOfFirst { v(it) < 0.012f && v((it + 1) % k) >= 0.012f }; generateSequence(from + 1) { it + 1 }.takeWhile { v(it % k) >= 0.012f }.map { it % k }.toList() }; if (run.size < 4) return
-        val peak = r(0.30f, 0.70f); val out = FloatArray(run.size) { val g = it / (run.size - 1f); val fat = (1f - abs(g - peak) / max(peak, 1f - peak)).coerceIn(0f, 1f); if (it == 0 || it == run.size - 1 || near(at(run[it], -0.004f, -0.004f), 0.011f)) 0f else 0.0030f + 0.0085f * fat }
+        val peak = r(0.30f, 0.70f); val out = FloatArray(run.size) { val g = it / (run.size - 1f); val fat = (1f - abs(g - peak) / max(peak, 1f - peak)).coerceIn(0f, 1f); if (it == 0 || it == run.size - 1 || near(at(run[it], -0.004f, -0.004f), 0.011f)) 0f else 0.0030f + (if (s.laden) 0.0070f else 0.0085f) * fat }
         for (n in 0 until run.size - 1) { val i = run[n]; val j = run[n + 1]; val a = out[n]; val b = out[n + 1]; if (a + b == 0f) continue
             // Bulging out under the edge, then back in below: a lip of snow, not a board.
             val a1 = at(i, -0.0035f - 0.10f * a, -a); val b1 = at(j, -0.0035f - 0.10f * b, -b); val a2 = at(i, -0.0095f - 1.05f * a, -a * 0.75f); val b2 = at(j, -0.0095f - 1.05f * b, -b * 0.75f); val a3 = at(i, -0.0090f, 0.006f); val b3 = at(j, -0.0090f, 0.006f)
@@ -302,6 +306,15 @@ internal class Trim(private val level: Level, private val m: Body, private val s
 
     /** Edges of the bare rock, each once, as the corner where it begins: it goes [from] a point [to] another, between facet [one] and the corner's own. */
     private val edges: IntArray by lazy { val q = m.pair; var k = 0; for (c in q.indices) if (q[c] in 0 until c) k++; val out = IntArray(k); k = 0; for (c in q.indices) if (q[c] in 0 until c) out[k++] = c; out }
+    /** Expedition 2: a field of snow on the high cliff beside the gully. The cliff is the edge of the air the ledges need, so the snow lies on it 5 mm thick at most, its rim sunk in the rock. */
+    private fun field() {
+        if (level.id != 2) return
+        fun on(x: Float, y: Float, out: Float): P3 { var z = 0.045f; while (z > -0.05f && m.depth(P3(x, y, z)) > 0f) z -= 0.0005f; return P3(x, y, z + out) }
+        val xs = floatArrayOf(0.046f, 0.078f, 0.106f, 0.136f, 0.166f, 0.172f, 0.162f, 0.169f, 0.142f, 0.114f, 0.088f, 0.062f); val ys = floatArrayOf(0.346f, 0.333f, 0.350f, 0.330f, 0.340f, 0.385f, 0.422f, 0.468f, 0.462f, 0.470f, 0.432f, 0.400f); val k = xs.size
+        val c = P3(0.120f, 0.392f, 0f); val rim = Array(k) { on(xs[it], ys[it], -0.0015f) }; val high = Array(k) { val q = if (it % 2 == 0) 0.62f else 0.74f; on(c.x + (xs[it] - c.x) * q, c.y + (ys[it] - c.y) * q, 0.0035f) }; val mid = on(c.x, c.y, 0.0050f)
+        for (i in 0 until k) { val j = (i + 1) % k; quad(rim[i], rim[j], high[j], high[i], RockMesh.SNOW, if (ys[i] + ys[j] < 0.72f) Tones.MID else Tones.LIGHT); face(mid, high[i], high[j], RockMesh.SNOW, Tones.LIGHT) }
+    }
+
     private fun one(c: Int) = m.pair[c] / 3
     private fun from(c: Int) = m.skin.t[c]
     private fun to(c: Int) = m.skin.t[if (c % 3 == 2) c - 2 else c + 1]

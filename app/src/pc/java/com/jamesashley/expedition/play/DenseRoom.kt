@@ -8,14 +8,14 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * A room as dense as the one PICO's emulator scans: some 96,000 triangles, no surface flat, things lying about. Made after the log of full-24 (2026-12-25, eight pieces
- * with their sizes, heights and distances, eye 1.05 m over the floor). `ROOM=<file>` reads a real one instead: nine floats a triangle, little endian, which the
- * game writes as `room.f32` when the flag file `survey` is there (RoomSurfaces.kt).
+ * PICO's own emulator room as its scan gives it to the game, 96,414 triangles (tools/studio/rooms/emulator-room.f32.gz, fetched on 2026-12-25; nobody's home): 11.3 by 6.3 m,
+ * eight pieces that carry a mountain, the player on [eye] before the bed. In it full-24 found no second place. The game writes a room of its own as `room.f32` when the flag file
+ * `survey` is there (RoomSurfaces.kt): nine floats a triangle, little endian; `ROOM=<file>` reads that instead. [made]: rooms as dense, made up.
  */
 internal object DenseRoom {
-    val eye = P3(0f, 1.05f, 0f)
-    val tris: FloatArray by lazy { System.getenv("ROOM")?.let { read(java.io.File(it)) } ?: made() }
-    private fun read(f: java.io.File): FloatArray { val b = java.nio.ByteBuffer.wrap(f.readBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer(); return FloatArray(b.remaining()).also { b.get(it) } }
+    val eye = P3(-0.46f, 1.44f, -1.98f)
+    val tris: FloatArray by lazy { val f = java.io.File(System.getenv("ROOM") ?: "tools/studio/rooms/emulator-room.f32.gz"); read(if (f.name.endsWith(".gz")) java.util.zip.GZIPInputStream(f.inputStream()).use { it.readBytes() } else f.readBytes()) }
+    private fun read(a: ByteArray): FloatArray { val b = java.nio.ByteBuffer.wrap(a).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer(); return FloatArray(b.remaining()).also { b.get(it) } }
 
     private const val GRAIN = 0.082f
     /** Another [seed]: the same pieces, other clutter, another roughness. */

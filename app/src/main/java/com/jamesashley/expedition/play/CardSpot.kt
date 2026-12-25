@@ -119,14 +119,22 @@ internal object CardSpot {
     /** The heights [find] tries, against the eye, the likeliest first: what is found early spares looking at most of the rest. */
     private val HEIGHTS: FloatArray = generateSequence(-HIGH) { it - 0.04f }.takeWhile { it >= -DEEP - 0.001f }.toList().sortedBy { abs(it + 0.12f) }.toFloatArray()
 
+    /** Where [find] has no place as usual (a high table and a near mountain): closer or further, and then over the usual heights. */
+    private val FURTHER = floatArrayOf(0.36f, 0.62f, 0.66f, 0.70f)
+    private val HIGHER = floatArrayOf(-0.02f, 0.02f, 0.06f, 0.10f, 0.14f, 0.18f)
+
     /** For a card [w] x [h] metres; [look]: what the player looks at; [side]: 1 rather to the left, -1 rather to the right. */
-    fun find(sight: Sight, w: Float, h: Float, look: P3, keep: List<Ball>, side: Float, away: FloatArray = AWAY): Spot? {
+    fun find(sight: Sight, w: Float, h: Float, look: P3, keep: List<Ball>, side: Float, away: FloatArray = AWAY): Spot? =
+        around(sight, w, h, look, keep, side, away, HEIGHTS) ?: around(sight, w, h, look, keep, side, FURTHER, HEIGHTS)
+            ?: around(sight, w, h, look, keep, side, away, HIGHER) ?: around(sight, w, h, look, keep, side, FURTHER, HIGHER)
+
+    private fun around(sight: Sight, w: Float, h: Float, look: P3, keep: List<Ball>, side: Float, away: FloatArray, heights: FloatArray): Spot? {
         val e = sight.eye; val mid = atan2(-(look.x - e.x), -(look.z - e.z)); var best: Spot? = null
         for (d in away) for (n in 0..2 * STEPS) {
             // From straight ahead outwards.
             val i = if (n % 2 == 0) n / 2 else -(n + 1) / 2
             val a = mid + i * STEP
-            for (y in HEIGHTS) {
+            for (y in heights) {
                 val cost0 = 0.6f * abs(-y - 0.12f) + 0.6f * abs(d - 0.46f) + if (i * side < 0f) 0.10f else 0f
                 if (best == null || cost0 < best.cost) judge(sight, P3(e.x - sin(a) * d, e.y + y, e.z - cos(a) * d), w, h, look, keep, cost0, best?.cost ?: 1e9f)?.let { best = it }
             }

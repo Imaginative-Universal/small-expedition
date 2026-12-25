@@ -61,7 +61,7 @@ class CastTest {
     /** Fallen onto the table: he sits up toward the player, a hand on the head, snow ploughed behind him. */
     @Test fun step_fallen_sitsAndRubsTheHeadBesideASkidMark() {
         val m = Man(4, ClimberState.Fall, P3(0f, 0f, 0f)).apply { facing = P3(0f, 0f, -1f) }; val r = Fake(listOf(m)); val c = Cast(Kit.rigs); m.at = P3(0f, 0.3f, 0f); for (i in 0 until 40) { m.clock += 1f / 72; m.at = P3(0f, 0.3f * (1f - i / 39f), 0f); c.step(r, 1f / 72, 0f, 0.3f, 0.6f) }
-        for (i in 0 until 60) { m.clock += 1f / 72; c.step(r, 1f / 72, 0f, 0.3f, 0.6f) }; val f = c.figures[4]; assertEquals("a skid mark", 1, f.toys); assertEquals(0f, f.heading, 0.15f); val h = FloatArray(3); f.mitten(true, h, 0); assertTrue("hand at ${h[1]}", h[1] > 0.017f)
+        for (i in 0 until 60) { m.clock += 1f / 72; c.step(r, 1f / 72, 0f, 0.3f, 0.6f) }; val f = c.figures[4]; assertEquals("a skid mark", 1, f.toys); assertEquals("to the player", 1f, kotlin.math.cos(f.heading), 0.02f); val h = FloatArray(3); f.mitten(true, h, 0); assertTrue("hand at ${h[1]}", h[1] > 0.017f)
     }
 
     /** Only those who just stand may be left out of a frame. */

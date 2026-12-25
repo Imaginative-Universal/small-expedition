@@ -168,12 +168,14 @@ class Guide internal constructor(private val root: Entity, private val meshes: M
             rider.move(put(sx + (o.x - sx) * on, sy + (o.y - sy) * on + hop, sz + (o.z - sz) * on, f * 0.985f), turn, large * f * 0.985f); friend.setOpacity(FRIEND * k)
         } else rider.move(PARKED)
 
-        if (act == Act.Tie && c > 1.1f) {
-            val n = (at.to(P3(o.px, o.py, o.pz)) / (BEAD * size)).toInt().coerceIn(1, BEADS - 1); beadMat.setOpacity(EDGE * k)
+        // A rope of light behind the hand; for a handle the way it is pulled, from the handle's edge, or the hand would seem to have let go of it.
+        if ((act == Act.Tie || act == Act.Pull) && c > 1.1f) {
+            var from = at; if (act == Act.Pull) { val hx = o.px; val hy = o.py; val hz = o.pz; Reach.pose(o, p, flat, 0f, 0f, e, size * HAND, sa, sb); from = P3(o.px, o.py, o.pz); o.px = hx; o.py = hy; o.pz = hz }
+            val droop = if (act == Act.Tie) 0.16f else 0f; val n = (from.to(P3(o.px, o.py, o.pz)) / (BEAD * size)).toInt().coerceIn(1, BEADS - 1); beadMat.setOpacity(EDGE * k)
             for (i in 0 until BEADS) { val m = beads[i] ?: continue; if (i > n) { if (strung) m.move(PARKED); continue }
                 // Both ends are where the thing and the hand are; between them it comes a little nearer, clear of the rock.
-                val v = i.toFloat() / (n + 1); val sag = 0.16f * go * v * (1f - v); val s = 1f + (f - 1f) * v - NEARER * sin(PI.toFloat() * v)
-                val px = at.x + (o.px - at.x) * v; val py = at.y + (o.py - at.y) * v - sag; val pz = at.z + (o.pz - at.z) * v; m.move(put(px, py, pz, s), turn, size * Reach.distant(e.to(P3(px, py, pz))) * s) }
+                val v = i.toFloat() / (n + 1); val sag = droop * go * v * (1f - v); val s = 1f + (f - 1f) * v - NEARER * sin(PI.toFloat() * v)
+                val px = from.x + (o.px - from.x) * v; val py = from.y + (o.py - from.y) * v - sag; val pz = from.z + (o.pz - from.z) * v; m.move(put(px, py, pz, s), turn, size * Reach.distant(e.to(P3(px, py, pz))) * s) }
             strung = true
         } else string(false)
     }

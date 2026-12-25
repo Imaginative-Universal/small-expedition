@@ -23,8 +23,8 @@ class HomewardTest {
     enum class Who(val sits: Boolean, val hands: Boolean) { Hand(false, true), Chair(true, true), Look(false, false), Nothing(true, false), Drops(false, true), Takes(false, true), TakesOpen(false, true) }
 
     /** What was seen of many rooms. */
-    class Sum { var rooms = 0; var home = 0; var tent = 0; var peg = 0; var low = 0; var thrown = 0; var caught = 0; var wooden = 0; var longest = 0f; var usual = ArrayList<Float>(); var quiet = 0f; val fails = ArrayList<String>()
-        override fun toString() = "$home of $rooms rooms get the rope home, $tent to the tent's own piece, $peg over a peg, $low end more than 45 cm under the eye; usual %.1f s, longest %.1f s, longest without anything new %.1f s; $thrown thrown by the seven, $caught riders caught by an own hand, $wooden rooms end on the carved hand${if (fails.isEmpty()) "" else "; FAILED (${fails.size}): ${fails.take(6)}"}".format(usual.sorted().getOrElse(usual.size / 2) { 0f }, longest, quiet) }
+    class Sum { var rooms = 0; var home = 0; var tent = 0; var peg = 0; var low = 0; var thrown = 0; var caught = 0; var wooden = 0; var longest = 0f; var usual = ArrayList<Float>(); var quiet = 0f; var aim = 0.0; var none = 0; val fails = ArrayList<String>()
+        override fun toString() = "$home of $rooms rooms get the rope home, $tent to the tent's own piece, $peg over a peg, $low end more than 45 cm under the eye; usual %.1f s, longest %.1f s, longest without anything new %.1f s; $thrown thrown by the seven, $caught riders caught by an own hand, $wooden rooms end on the carved hand; a new rope took %.1f ms at most, $none times there was none${if (fails.isEmpty()) "" else "; FAILED (${fails.size}): ${fails.take(6)}"}".format(usual.sorted().getOrElse(usual.size / 2) { 0f }, longest, quiet, aim) }
 
     /** The room, where the tent first stood, the mountain of 8 and its coil, and where the player is. */
     class Scene(val room: Furniture, val flags: List<Flag>, val tent: P3, val present: P3, val from: P3, val eye: P3)
@@ -51,20 +51,20 @@ class HomewardTest {
 
         /** One ending, checked in every frame; returns the finished one. */
         fun play(s: Scene, w: Way, who: Who, sum: Sum, name: String, catches: Boolean): Homeward {
-            val h = Homeward(w, catches, who.sits) { e -> Home.rope(s.room, s.from, w.land, e, !who.sits) }; val d = Doing(); val c = Cup(); var eye = s.eye; var look = (P3(w.line[0], w.line[1], w.line[2]) - eye).unit(); var hand = eye + P3(0.15f, -0.4f, -0.25f); var drops = if (who == Who.Drops) 2 else 0
+            val h = Homeward(w, catches, who.sits) { e -> val t0 = System.nanoTime(); val l = Home.rope(s.room, s.from, w.land, e, !who.sits); sum.aim = maxOf(sum.aim, (System.nanoTime() - t0) / 1e6); if (l == null) sum.none++; l }; val d = Doing(); val c = Cup(); var eye = s.eye; var look = (P3(w.line[0], w.line[1], w.line[2]) - eye).unit(); var hand = eye + P3(0.15f, -0.4f, -0.25f); var drops = if (who == Who.Drops) 2 else 0
             var ties = 0; var t = 0f; var news = 0f; var quiet = 0f; var help = false; val fails = ArrayList<String>(); val out = FloatArray(3); val was = Array(7) { FloatArray(3) }; var landed = 0; var fast = 0f; fun fail(x: String) { if (fails.size < 2) fails += "$name $who %.1f s: $x (eye %.2f from the coil, %.2f from the flag, they %.2f apart, by ${h.by}, aimed ${h.way !== w})".format(t, eye.to(s.from), hypot(eye.x - w.land.x, eye.z - w.land.z), hypot(s.from.x - w.land.x, s.from.z - w.land.z)) }
+            // Round the mountain, not through it.
+            fun walk(v: P3) { eye = eye + P3(v.x, 0f, v.z).unit() * (0.9f * DT); val mx = eye.x - s.present.x; val mz = eye.z - s.present.z; val m = hypot(mx, mz).coerceAtLeast(0.01f); if (m < 0.55f) { val side = if (mx * v.z - mz * v.x > 0f) 1f else -1f; eye = P3(s.present.x + mx / m * 0.55f + side * mz / m * 0.010f, eye.y, s.present.z + mz / m * 0.55f - side * mx / m * 0.010f) } }
             while (!h.done && t < 60f) { t += DT; val r = h.rope; val end = P3(r.ex, r.ey, r.ez); val goal = h.way.end; val shoulder = eye + P3(0f, -0.2f, 0f)
                 fun reach(to: P3): Float { val v = to - shoulder; val want = if (v.len() > 0.68f) shoulder + v.unit() * 0.66f else to; val m = want - hand; hand = if (m.len() < 1.2f * DT) want else hand + m.unit() * (1.2f * DT); return m.len() }
                 d.closed.fill(false); c.at[0] = null
                 if (h.phase == Homeward.Phase.Carry) { if (who != Who.Nothing && t > 1.5f) { val held = r.phase == Crossing.Phase.Held; val to = if (held) goal else end; look = (look + ((to - eye).unit() - look) * (DT / 0.15f).coerceAtMost(1f)).unit(); val aim = Tour.angle(eye, look, to) < 4f
                     if (!who.hands) d.closed[2] = if (held) !r.hot || r.since < 0.4f else r.phase == Crossing.Phase.Waits && aim && t % 1f > 0.3f
-                    else { val v = to - shoulder; if (!who.sits && v.len() > 0.65f) { eye = eye + P3(v.x, 0f, v.z).unit() * (0.9f * DT)
-                            // Round the mountain, not through it.
-                            val mx = eye.x - s.present.x; val mz = eye.z - s.present.z; val m = hypot(mx, mz).coerceAtLeast(0.01f); if (m < 0.55f) { val side = if (mx * v.z - mz * v.x > 0f) 1f else -1f; eye = P3(s.present.x + mx / m * 0.55f + side * mz / m * 0.010f, eye.y, s.present.z + mz / m * 0.55f - side * mx / m * 0.010f) } }
+                    else { val v = to - shoulder; if (!who.sits && v.len() > 0.65f) walk(v)
                         val left = reach(to); d.seen[0] = true; d.x[0] = hand.x; d.y[0] = hand.y; d.z[0] = hand.z
                         d.closed[0] = if (held) { if (drops > 0 && r.since > 0.5f) { drops--; false } else !r.hot || r.since < 0.4f || !who.sits && hand.to(goal) > 0.2f && r.since < 8f } else r.phase == Crossing.Phase.Waits && (hand.to(end) < 0.06f || aim && left < 0.02f) && t % 1f > 0.3f } } }
                 else if (who.hands) { // Now the hand lies under the pole, open.
-                    val gone = landed >= 3 && (who == Who.Takes || who == Who.TakesOpen); val f = P3(goal.x - eye.x, 0f, goal.z - eye.z).unit(); if (!who.sits && hypot(goal.x - eye.x, goal.z - eye.z) > 0.58f) eye = eye + f * (0.9f * DT); reach(if (gone) shoulder + f * 0.45f + P3(-f.z, 0f, f.x) * 0.35f + P3(0f, -0.15f, 0f) else h.spot); d.x[0] = hand.x; d.y[0] = hand.y; d.z[0] = hand.z; if (!gone || who == Who.TakesOpen) { c.at[0] = hand; c.flat[0] = 0.8f } }
+                    val gone = landed >= 3 && (who == Who.Takes || who == Who.TakesOpen); val f = P3(goal.x - eye.x, 0f, goal.z - eye.z).unit(); if (!who.sits && hypot(goal.x - eye.x, goal.z - eye.z) > 0.58f) walk(f); reach(if (gone) shoulder + f * 0.45f + P3(-f.z, 0f, f.x) * 0.35f + P3(0f, -0.15f, 0f) else h.spot); d.x[0] = hand.x; d.y[0] = hand.y; d.z[0] = hand.z; if (!gone || who == Who.TakesOpen) { c.at[0] = hand; c.flat[0] = 0.8f } }
                 h.step(DT, eye, look, d, c)
                 if (h.tied) ties++; if (h.landed >= 0) { landed++; if (h.on[h.landed] == Homeward.On.Palm) sum.caught++ }
                 if (h.tied || h.rope.taken || h.rope.missed || h.help && !help || h.landed >= 0 || h.stepped >= 0) { quiet = maxOf(quiet, t - news); news = t }; help = h.help
@@ -118,5 +118,15 @@ class HomewardTest {
     @Test fun find_theTentsPieceBeforeANearerOne() { val tent = P3(-1.4f, 0.7f, -0.6f); val w = home(room(tent, P3(0.9f, 0.7f, -0.3f)), tent, P3(0.3f, 0.4f, 0.9f)); assertNotNull(w); assertEquals(tent.x, w!!.land.x, 0.45f) }
     @Test fun find_theMountainStandsOnTheTentsPiece_theOther() { val tent = P3(-0.9f, 0.7f, -0.6f); val w = home(room(tent, P3(0.9f, 0.7f, -0.6f)), tent, tent); assertNotNull(w); assertEquals(0.9f, w!!.land.x, 0.45f) }
     @Test fun find_fromTheChairOutOfReach_none() { val t = P3(0f, 0.7f, -2.2f); assertNull(home(room(t), t, P3(0f, 0.4f, 0.8f), seated = true)); assertNotNull(home(room(t), t, P3(0f, 0.4f, 0.8f), P3(0f, 1.65f, 0f))) }
+    @Test fun tent_comesUpOnTheSameTopClearOfThePole() { var n = 0; var none = 0; val eye = P3(0f, 1.65f, 0f)
+        for (i in 0 until ROOMS) { val s = scene(furnished(i), eye, false); val w = Home.find(s.room, s.flags, s.tent, s.from, s.present, s.eye, false) ?: continue; n++; val t = Home.tent(s.room, w, s.eye); if (t == null) { none++; continue }
+            assertEquals("room $i", w.land.y, t.y, 0.001f); assertTrue("room $i: beside the pole", hypot(t.x - w.land.x, t.z - w.land.z) in 0.12f..0.25f) }
+        println("tent: $none of $n homes have no room for it"); assertTrue(none * 5 < n) }
+    /** A hand that ties is closed, so no palm is seen in that moment: the carved hand must not come for it. */
+    @Test fun carvedHand_tiedByAClosedHandWithinReach_staysAway() {
+        for (hands in listOf(true, false)) { val s = scene(Rooms.virtual(), P3(0f, 1.65f, 0f), false); val w = Home.find(s.room, s.flags, null, s.from, s.present, s.eye, false)!!; val at = P3(w.land.x, w.end.y + 0.2f, w.land.z + 0.58f)
+            val h = Homeward(w, true) { null }; val d = Doing(); val c = Cup(); d.seen[0] = hands; d.x[0] = 9f; var t = 0f
+            while (h.phase == Homeward.Phase.Carry && t < 20f) { h.step(1f / 60, at, P3(0f, 0f, 1f), d, c); t += 1f / 60 }
+            assertEquals("hands seen: $hands", !hands, h.wood != null) } }
     @Test fun find_tentNotKnown_stillAPiece() { val s = scene(Rooms.virtual(), P3(0f, 1.65f, 0f), false); assertNotNull(Home.find(s.room, s.flags, null, s.from, s.present, s.eye, false)) }
 }
