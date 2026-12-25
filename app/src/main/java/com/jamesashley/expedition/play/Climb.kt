@@ -45,6 +45,8 @@ class Climb(private val the: TheGame) : Chapter() {
         the.trip.begin(); the.trip.think(); mine = the.trip.id
         val which = the.trip.nameOf(the.trip.id)
         val m = the.mountains.take(the.trip.id, stand, the.trip.seen == which).also { mountain = it; the.trip.stand = it.stand }
+        // They are still on the long rope: nothing rises under their feet, and the old mountain goes first.
+        the.passage.landed()
         run = m.run; view = m.view
         Boards.stands(m.stand, m.drawn, run.level!!)
         grabber = Grabber(ctx); palms = Palms(ctx)
@@ -65,23 +67,25 @@ class Climb(private val the: TheGame) : Chapter() {
         // The mountain rises first; nobody walks on rock that is not there yet.
         com.jamesashley.expedition.view.Thrift.tick(rate = hertz)
         run.byEyes = ctx.lookFromEyes // without eye tracking the light of 5 follows the face, and is wider
-        if (view.risen) { grabber.feed(run); palms.feed(run, dt); run.step(dt) } else grabber.wait(run)
+        if (view.risen) { if (!the.passage.on) grabber.feed(run); if (!view.crossed) palms.feed(run, dt); run.step(dt) } else grabber.wait(run)
         val t1 = System.nanoTime()
         events.clear(); run.drain(events)
         for (e in events) { say(e); tally.saw(e) }
         view.draw(run, events, dt, game.fade)
-        if (!drawn) { drawn = true; the.between.end() }
+        if (!drawn) { drawn = true; the.between.end(); the.passage.risen() }
         val t2 = System.nanoTime()
         the.sounds.climb(run, events, dt, view.cast)
         if (ctx.autoplay) the.auto.saw(run, events)
         if (view.risen) { hint(dt); words(dt); up += dt; if (!early && up > EARLY) { early = true; the.trip.ahead(ctx.scope, the.trip.stand!!.on) } }
         run.result?.let {
-            if (it !== shown) { shown = it; since = 0f; the.over(it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
+            if (it !== shown) { shown = it; since = 0f; if (!it.dusk) { the.crossed = view; run.level?.let { l -> run.anchors.firstOrNull { a -> a.key == l.legs.last().goal } }?.let { a -> the.passage.summit(a.at) } }; the.over(it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
             // The next mountain is made while they cheer.
             val was = since; since += dt
             // First what they do up there, alone; then the card, or sooner for whoever pinches.
             if (!carded && (since >= (if (it.dusk) CARD_DUSK else CARD_AFTER) || hasty && since > CARD_SOONEST)) { carded = true; the.showResult(run, it, tally) }
             if (was < NEXT_AFTER && since >= NEXT_AFTER && !it.dusk && the.trip.id == mine) ctx.scope.launch {
+                // On another piece of furniture: what does not hang on the place is made now, the rest when the rope is tied.
+                if (the.passage.reached()) return@launch
                 val e = the.trip.after; the.trip.think(e)
                 if (the.trip.id == mine) the.mountains.prepare(e, Camps.fit(the.trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), the.trip.levelOf(e)))
             }

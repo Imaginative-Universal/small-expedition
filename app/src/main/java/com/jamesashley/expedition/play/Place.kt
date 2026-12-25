@@ -25,7 +25,7 @@ class Place(private val the: TheGame) : Chapter() {
     private var look: LookRound? = null
 
     override suspend fun build() {
-        TheGame.begun = true
+        TheGame.begun = true; the.passage.end()
         Boards.mountain = null
         the.trip.think()
         placer = CampPlacer(ctx, the.surfaces, the.trip.level)

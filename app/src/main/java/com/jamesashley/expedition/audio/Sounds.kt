@@ -9,6 +9,7 @@ import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.sim.Event
 import com.jamesashley.expedition.sim.Run
+import com.jamesashley.expedition.view.Guide
 
 /**
  * Every sound of the game and its music, synthesised in code (design/sound-sheet.md; [Snd] and [FOLK] say how each sound is made,
@@ -28,7 +29,7 @@ class Sounds(private val ctx: SceneContext) {
     private val director = Director(out, ear, if (wired) WiredPlayer(music) { Log.i(Kit.TAG, it) } else music) { Log.i(Kit.TAG, it) }
 
     /** Gets the sounds and starts the music, at the title; off the main thread. */
-    fun load() { music.start(); Box.load(ctx.context.cacheDir) }
+    fun load() { Guide.heard = director::light; music.start(); Box.load(ctx.context.cacheDir) }
 
     private val watch = Watch()
 
@@ -97,7 +98,7 @@ class Sounds(private val ctx: SceneContext) {
     }
 
     /** The app is done with sound: everything stops, also the music's thread. [load] starts it again. */
-    fun release() { quiet(); Box.hush(); music.stop() }
+    fun release() { Guide.heard = null; quiet(); Box.hush(); music.stop() }
 
     private companion object {
         val music = MusicOut(Box::hold)

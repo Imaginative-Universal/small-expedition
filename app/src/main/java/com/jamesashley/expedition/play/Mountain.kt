@@ -42,12 +42,12 @@ class Mountain(private val the: TheGame, /** Which mountain, wherever it will st
     /** False when that went wrong: then a new mountain is made from the start. */
     val sound get() = !gone && early?.isCancelled != true
 
-    /** Makes all that does not depend on where expedition [id]'s mountain will stand, on the likeliest base. */
-    fun ahead(id: Int) {
+    /** Makes all that does not depend on where expedition [id]'s mountain will stand, on the likeliest base, [on]. */
+    fun ahead(id: Int, on: Base = Base.Top) {
         early = ctx.scope.launch {
             val a = System.nanoTime()
-            try { val rock = the.trip.rock(ctx.scope, id).await(); withContext(Dispatchers.Default) { rock.mesh(Base.Top) }
-                view = PeakView(ctx, root); view.prepare(rock, Base.Top)
+            try { val rock = the.trip.rock(ctx.scope, id).await(); withContext(Dispatchers.Default) { rock.mesh(on) }
+                view = PeakView(ctx, root); view.prepare(rock, on)
                 Log.i(Kit.TAG, "mountain: expedition $id made ahead in %.0f ms".format((System.nanoTime() - a) / 1e6)) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { Log.e(Kit.TAG, "mountain: not made ahead", e); this@launch.cancel() }
@@ -126,10 +126,10 @@ class Mountains(private val the: TheGame) {
     fun keep(m: Mountain) { last?.dispose(); m.hide(); last = m }
     private fun drop() { making?.cancel(); making = null; next?.dispose(); next = null }
     /** Begins expedition [id]'s mountain while the player still carries the camp: the old one, out of sight, makes room for it. */
-    fun ahead(id: Int) {
+    fun ahead(id: Int, on: Base = Base.Top) {
         val named = the.trip.nameOf(id); if (early?.named == named && early?.sound == true) return
         drop(); early?.dispose(); last?.dispose(); last = null
-        early = Mountain(the, named).also { it.ahead(id) }
+        early = Mountain(the, named).also { it.ahead(id, on) }
     }
     fun clear() { drop(); early?.dispose(); early = null; last?.dispose(); last = null }
 }

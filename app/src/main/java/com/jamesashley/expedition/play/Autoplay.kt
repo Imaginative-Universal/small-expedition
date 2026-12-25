@@ -75,10 +75,28 @@ class Autoplay(game: TheGame) : Actor(game) {
             if (!won || if (only == null) id == 0 else climbed >= (if (only == 0) ROW else 1)) break
             look = { Boards.on(ctx, Boards.result(ctx), 0f, 0f) }; pause(3f)
             tap(Places.next, Boards.resultScale) { Boards.result(ctx) }
-            if (!await(20f) { run !== was }) { stuck(100 * id + 90, "on to the next expedition"); break }
+            cross(id)
+            if (!await(45f) { run !== was }) { stuck(100 * id + 90, "on to the next expedition"); break }
         }
         if (only == null && run.result != null) endSteps()
         left.park(); right.park(); pause(1f)
+    }
+
+    /** The rope across the room after expedition [id]: by hand after the even ones, by look and pinch after the odd ones, and always so with `gaze`. Step [id]95. */
+    private suspend fun cross(id: Int) {
+        val p = game.passage; if (!await(4f) { p.on }) { note("no crossing after expedition $id"); return }
+        val c = p.crossing ?: return; val far = gaze || id % 2 == 1; val how = if (far) "by looks and pinches" else "by hand"; val t0 = clock
+        for (go in 0..2) {
+            if (c.phase > Crossing.Phase.Back) break
+            look = { p.end }; right.want = 0f; right.send { if (far) freeSpot(1) else p.end }; arrive(right); looked(); pause(0.5f); shut(right)
+            if (!await(0.8f) { c.phase == Crossing.Phase.Held }) { note("the pinch did not take the long rope ($how): hand at ${right.at}, end at ${p.end}"); loosen(right); pause(0.5f); continue }
+            look = { p.goal }; if (!far) right.send(1.6f) { reach(p.goal) }
+            arrive(right); await(5f) { c.hot }; pause(0.5f); loosen(right)
+            if (await(1f) { c.phase > Crossing.Phase.Back }) break
+            note("the long rope was not tied ($how): hand at ${right.at}, flag at ${p.goal}")
+        }
+        val what = "the rope across the room after expedition $id $how"; right.park()
+        if (await(12f) { c.across }) pass(100 * id + 95, "$what, tied by ${c.by}, all six across %.1f s after it was there".format(clock - t0)) else stuck(100 * id + 95, "$what, ${c.phase}")
     }
 
     /** The climb started again [SOAK] times, for the memory reading of tools/studio/extra.sh. Flag file `soak`. */

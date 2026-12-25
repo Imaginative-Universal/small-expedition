@@ -296,7 +296,7 @@ at most once in 6 s. While somebody hangs on a rope or the wind blows, nobody as
 
 ### The hand of light (view/Guide.kt)
 
-**light**: G and D, low and soft, when it appears. **lighter**: the B that was missing, when the climber of light first steps on its palm. Both are quieter than a footstep. Later rounds are silent,
+**light**: G and D, low and soft, when it appears. **lighter**: the B that was missing, when the climber of light first steps on its palm. Both are about as quiet as a footstep. Later rounds are silent,
 and the same hand in the same place stays silent for 20 s. It is heard once shots/patches/guide-sound.patch is applied.
 
 ## The room: the scan and the rope across it

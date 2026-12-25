@@ -75,7 +75,9 @@ class Guide internal constructor(private val root: Entity, private val meshes: M
             this.at = at; this.to = to; shown = min(1f, shown + dt / COMES)
         } else shown -= dt / GOES
         if (shown <= 0f) { shown = 0f; this.act = null; hide(); return }
-        clock += dt; paint(eye, fade, need, size)
+        val was = clock; clock += dt; val s = STEPS_ON[this.act!!.ordinal]
+        if (fade > 0.5f) { if (was <= 0f) heard?.invoke(this.at, false); if (s > 0f && was < s && clock >= s) heard?.invoke(if (this.act == Act.Fetch) this.to else this.at, true) }
+        paint(eye, fade, need, size)
     }
 
     private fun hide() { if (out) return; out = true; hand.move(PARKED); rider.move(PARKED); string(false) }
@@ -191,6 +193,10 @@ class Guide internal constructor(private val root: Entity, private val meshes: M
         private const val POSES = 6; internal const val LAYERS = 5; private const val BEADS = 24; internal const val SHEETS = POSES * LAYERS + 2; private const val APART = 3
         /** Seconds of a round, by [Act]. */
         private val LONG = floatArrayOf(3.9f, 4.7f, 3.7f, 3.4f, 3.6f, 3.2f, 1e9f)
+        /** When the climber of light lands on the palm in the first round, by [Act]; 0: nobody steps on. */
+        private val STEPS_ON = floatArrayOf(0f, 1.45f, 0f, 2.60f, 0f, 0f, 0f)
+        /** For the sound: where the hand has just appeared, or (true) where the climber of light has just stepped on it; not in later rounds. Set by audio/Sounds.load. */
+        var heard: ((P3, Boolean) -> Unit)? = null
 
         /** Reckoned once for all views, away from the main thread: four corners a quad, each a place and a color in the bits of a float. */
         @Volatile internal var sheets: List<FloatArray> = emptyList(); private var begun = false

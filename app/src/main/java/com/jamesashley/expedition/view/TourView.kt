@@ -128,7 +128,7 @@ class TourView(private val ctx: SceneContext, root: Entity) {
     /** Makes the meshes, one after another: [pause] lets a frame pass between two. */
     suspend fun build(pause: suspend () -> Unit = {}) {
         val mat = meshes.keep(flat()); val mid = Vector3(ctx.eye.x, ctx.eye.y - 0.8f, ctx.eye.z); val half = Vector3(5f, 2.5f, 5f)
-        cloths = Slim(FLAGS * 170, mid, half, "tour flags").also { own.addChild(ModelEntity(meshes.keep(it.mesh), mat)) }; pause()
+        cloths = Slim(FLAGS * 250, mid, half, "tour flags").also { own.addChild(ModelEntity(meshes.keep(it.mesh), mat)) }; pause()
         for (i in parts.indices) { parts[i] = Slim(Contours.MOST * 2, mid, half, "contours $i").also { own.addChild(ModelEntity(meshes.keep(it.mesh), mat)) }; pause() }
     }
     /** The lines of a room. A newer room in the middle of the tour would make them jump: the first good one stays. */
@@ -191,7 +191,7 @@ class TourView(private val ctx: SceneContext, root: Entity) {
             val top = tall * 1000f; pen.shade = true
             // A little snow at its foot, with an ink edge: it stands on the real furniture and does not float before it.
             pen.paint(Paint.INK); pen.ball(0f, 0f, 0f, 45f, 5f, 45f, 12, 2); pen.paint(Paint.SNOW); pen.ball(0f, 2f, 0f, 39f, 13f, 39f, 12, 3); pen.paint(Paint.INK)
-            pen.tube(0f, 0f, 0f, 0f, top + 8f, 0f, 5.5f, 4.5f, 6, 2); pen.paint(Paint.YELLOW); pen.ball(0f, top + 14f, 0f, 9f, 9f, 9f, 7, 3)
+            pen.tube(0f, 0f, 0f, 0f, top + 8f, 0f, 5.5f, 4.5f, 6, 2); PeakLive.bands(pen, top, 6.2f); pen.paint(Paint.YELLOW); pen.ball(0f, top + 14f, 0f, 9f, 9f, 9f, 7, 3)
             // The cloth of the game's flags, larger: its middle is drawn 62 over the pole's foot when it is up.
             pen.push(); pen.shift(3f, top - 62f * SIZE - 22f * SIZE * 0.25f - 12f, 0f); pen.scale(SIZE); PeakLive.flag(pen, 1f, 1f, 0.25f * call, t, i); pen.pop(); pen.reset()
         }

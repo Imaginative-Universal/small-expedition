@@ -35,6 +35,13 @@ class TalesTest {
 
     // ---- played
 
+    /** Expedition 2 as it is drawn now: the player sees the camp from its side, and Dot's place at the rim is before the two. */
+    @Test fun step_zipLineSeenFromTheSide_dotLeavesTheTwoInView() {
+        val p = zip(); var pushed = 0f; var hidden = 0f; val ex = 0.6f; val ez = 0.12f
+        for (i in 0 until (7f / dt).toInt()) { p.c.step(p.r, dt, ex, 0.35f, ez); if (p.c.tale(Figure.EVAN) != Deed.Pushed) continue; pushed += dt; if (pushed < 0.7f) continue
+            val e = p.c.figures[Figure.EVAN]; val d = p.c.figures[Figure.DOT]; val vx = ex - e.x; val vz = ez - e.z; val v = kotlin.math.sqrt(vx * vx + vz * vz); val hx = d.x - e.x; val hz = d.z - e.z; if (hx * vx + hz * vz > 0f && kotlin.math.abs(hx * vz - hz * vx) / v < 0.018f) hidden += dt }
+        assertTrue("$pushed s", pushed > 0.9f); assertTrue("hidden for $hidden s", hidden < 0.1f)
+    }
     @Test fun step_zipLine_oneLooksDownOneIsPushedAndEndsAtThePole() {
         val p = zip(); p.run(7f); assertTrue(Deed.Down in p.seen[Figure.DOT]); assertEquals(setOf(Deed.Push, Deed.Shrug), p.seen[Figure.BRAM]); assertEquals(listOf(Deed.Pushed, Deed.Brink, Deed.Post), p.seen[Figure.EVAN].toList())
         val e = p.c.figures[Figure.EVAN]; val away = hypot(e.x - Tales.POLE_U, e.z - Tales.POLE_V); assertTrue("${away * 1000} mm from the pole", away in 0.005f..0.0095f * Figure.MAN); assertTrue("${p.worst} m/s", p.worst < 0.6f)

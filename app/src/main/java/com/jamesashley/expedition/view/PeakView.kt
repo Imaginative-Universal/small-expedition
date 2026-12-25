@@ -199,7 +199,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         // With time to spare the reckoning goes first: beside it every mesh takes the main thread longer.
         if (!asked) { works.wait(shelf); works.wait(rigs); works.wait(ground) }
         // Moving meshes: their box holds all that the player can reach, wherever the mountain will stand.
-        val centre = Vector3(ctx.eye.x, ctx.eye.y - 0.3f, ctx.eye.z); val half = Vector3(4f, 3f, 4f)
+        val centre = Vector3(ctx.eye.x, ctx.eye.y - 0.3f, ctx.eye.z); val half = Vector3(6f, 3f, 6f) // the next mountain is made while the player still stands at this one, up to four metres off
         moving = Slim(CAP, centre, half, "peak moving").also { meshes.keep(it.mesh); made++; val e = ModelEntity(it.mesh, plain).place(Vector3(0f, 0f, 0f)); root.addChild(e); movingBody = e }; gap("the moving mesh")
         still = dyn("peak still", STILL, centre, half); gap("the still ropes")
         if (ctx.autoplay) { hands = dyn("peak hands", HAND_CAP, centre, half); gap("the hands") }
@@ -313,7 +313,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
      */
     fun reset(run: Run) {
         if (meshes.gone) return
-        level = run.level ?: level; quick = true; came = false; rise = 0f; clock = 0f; dawdle = 0f; dark0 = 0f; for (p in shadows) p?.hide(); for (p in thins) p?.hide(); shadowOn = 0; dawned = 0f; shed1 = 0f; cast1 = -1f
+        level = run.level ?: level; crossed = false; quick = true; came = false; rise = 0f; clock = 0f; dawdle = 0f; dark0 = 0f; for (p in shadows) p?.hide(); for (p in thins) p?.hide(); shadowOn = 0; dawned = 0f; shed1 = 0f; cast1 = -1f
         cast = Cast(cast.figures.map { it.rig }); live.reset(cast)
         // Until the empty mesh has reached the screen, four sends long, the old ropes are out of sight.
         stillBody?.move(PARKED); going = false; away = 1f; patchBody?.move(Vector3(0f, 0f, 0f))
@@ -388,7 +388,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         for (n in 1..LOOPS) for (tag in if (n <= 2) TAGS else NO_TAG)
             all += thing("rope_coil", null, { it.model(shed["rope_coil"], wide = 1.2f, high = 0.6f) { p -> if (p == "tag") tag else p.last().digitToInt() <= n } }) { coils.add(it) }
         fun many(name: String, draw: (Pen) -> Unit, use: (MeshResource) -> Unit) { all += Job(name, { b -> val p = Pen(b::quadC); p.scale(0.001f); draw(p) }, use) }
-        many("pennant pole", { it.model(shed["pennant"]) { p -> p == "pole" } }) { m -> repeat(level.legs.size) { poles.add(prop(m)) } }
+        many("pennant pole", { it.model(shed["pennant"]) { p -> p == "pole" }; PeakLive.bands(it, 78f, 1.6f) }) { m -> repeat(level.legs.size) { poles.add(prop(m)) } }
         many("peg ledge", { Scenery.peg(it); it.model(shed["tie_ring"]); it.push(); it.shift(0f, -10f, -20f); it.model(shed["peg"]); it.pop() }) { m -> pegMesh = m; repeat(3) { spare.add(prop(m)) }; promise = prop(m) }
         level.find?.let { f -> FINDS[f.what]?.let { all += model(it, byFind, lift = 0.5f, only = { p -> p != "mound" }) { p -> find = p }; if (shed[it].parts.any { p -> p.name == "mound" }) all += model(it, byFind, only = { p -> p == "mound" }) { p -> mound = p } } ?: Log.w(Kit.TAG, "peak: no model for the find '${f.what}'") }
         if (level.haul != null) { all += model("basket", byBasket) { basket = it }; all += model("pulley", byPulley, only = { it == "block" }) { block = it }
@@ -774,15 +774,18 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
      * frames beside the moving mesh, never with the climbers, and are owed until they were accepted.
      */
     private var unseen = 0
+    /** The six have left on the long rope (play/Passage.kt) and are drawn there; Hob stays. */
+    var crossed = false
+    private fun here(g: com.jamesashley.expedition.figure.Figure) = g.visible && !(crossed && g.id < Figure.HOB)
     private fun send(night: Boolean) {
         var bytes = 0; frames++
         if (live.cords.changes != drawn) { drawn = live.cords.changes; still.begin(); live.cords.settled(still.pen, STILL); toSend = SENDS }
         // Before the party is there its mesh is sent empty a few times and then not at all: the camp's own six are still being sent.
-        var any = false; for (i in cast.figures.indices) if (cast.figures[i].visible) any = true; if (any) unseen = 0
+        var any = false; for (i in cast.figures.indices) if (here(cast.figures[i])) any = true; if (any) unseen = 0
         // The climbers have one frame and all else the next. When a body goes further than the eye forgives they go in every frame, but beside ropes that have just come to rest only the fastest.
         val party = figures; val mine = !even || stir.seen(cast.figures, eye) > (if (Thrift.on) Stir.FEWER else Stir.STEP) * (if (toSend > 0) 3f else 1f)
         if (mine && party != null && unseen <= SENDS + 1 && Hold.open()) {
-            party.begin(eye); for (i in cast.figures.indices) { val g = cast.figures[i]; if (drop >= 0f && !going || stand.on == Base.Wall && g.y < moving.ceil || drop < 0f && g.y + drop > stand.foot.y - 0.004f) party.add(g) }
+            party.begin(eye); for (i in cast.figures.indices) { val g = cast.figures[i]; if (crossed && !here(g)) continue; if (drop >= 0f && !going || stand.on == Base.Wall && g.y < moving.ceil || drop < 0f && g.y + drop > stand.foot.y - 0.004f) party.add(g) }
             val ok = party.end(); uploadNs += party.callNs; if (party.callNs > 0L) Hold.after(party.callNs, ok)
             if (ok) { stir.keep(cast.figures); if (!any) unseen++ }; bytes += note(0, party.bytes)
         }

@@ -70,11 +70,11 @@ class CrossingTest {
     @Test fun test_a_hand_carries_it_across_every_room() { val s = all(Who.Hand, P3(0f, 1.65f, 0f), false); assertTrue("${s.longest}", s.longest < 25f) }
     @Test fun test_a_look_and_a_pinch_are_enough_in_every_room() { all(Who.Look, P3(0f, 1.65f, 0f), false) }
     @Test fun test_whoever_never_leaves_the_chair_gets_only_places_by_turning() { all(Who.Seated, P3(0f, 1.15f, 0f), true) }
-    @Test fun test_whoever_does_nothing_is_carried_on_after_twenty_seconds() { val s = all(Who.Nobody, P3(0f, 1.15f, 0f), true); assertEquals(s.asked, s.thrown); assertTrue("${s.longest}", s.longest < 26f) }
+    @Test fun test_whoever_does_nothing_is_carried_on_after_fourteen_seconds() { val s = all(Who.Nobody, P3(0f, 1.15f, 0f), true); assertEquals(s.asked, s.thrown); assertTrue("${s.longest}", s.longest < 20f) }
 
-    @Test fun test_help_comes_after_ten_seconds_or_a_rope_let_go_elsewhere() {
+    @Test fun test_help_comes_after_seven_seconds_or_a_rope_let_go_elsewhere() {
         val eye = P3(0f, 1.65f, 0f); val w = first(Rooms.virtual(), eye, false).third; assertNotNull(w); val c = Crossing(w!!); val d = Doing(); val away = P3(0f, 1f, 0f); var s = 0f
-        while (s < 9.9f) { c.step(dt, eye, away, d); s += dt }; assertTrue(!c.help); repeat(20) { c.step(dt, eye, away, d) }; assertTrue(c.help)
+        while (s < 6.9f) { c.step(dt, eye, away, d); s += dt }; assertTrue(!c.help); repeat(20) { c.step(dt, eye, away, d) }; assertTrue(c.help)
         val e = Crossing(w); repeat(5) { e.step(dt, eye, away, d) }; d.seen[0] = true; d.x[0] = e.ex; d.y[0] = e.ey; d.z[0] = e.ez; e.step(dt, eye, away, d); d.closed[0] = true; e.step(dt, eye, away, d); assertEquals(Crossing.Phase.Held, e.phase); d.y[0] += 0.3f; repeat(30) { e.step(dt, eye, away, d) }
         d.closed[0] = false; repeat(60) { e.step(dt, eye, away, d) }; assertEquals(Crossing.Phase.Waits, e.phase); assertTrue("shown at once after a miss", e.help)
         // A pinch from before the menu does not take it.
@@ -87,14 +87,33 @@ class CrossingTest {
         println("made-up room, expeditions 2 to 8 on flags $names"); assertTrue(names.toSet().size >= 3)
     }
     /** The next place in a room with boxes at [tops] (x, height, z), for an eye at 1.2 m; the present mountain is behind the player. */
-    private fun next(vararg tops: P3): Way? {
+    private fun next(vararg tops: P3, floor: Boolean = false): Way? {
         val s = Soup(); fun p(x: Float, z: Float): Vector3 { return Vector3(x, 0f, z) }
         s.quad(p(-3f, -3f), p(3f, -3f), p(3f, 3f), p(-3f, 3f)); for (t in tops) s.box(t.x, 0f, t.z, 0.45f, t.y, 0.35f)
         val eye = P3(0f, 1.2f, 0f); val f = Furniture(s.result(), emptyList(), eye); val flags = Flags(); flags.take(f); val here = P3(0f, 0.3f, 0.6f)
-        return Ways.pick(f, flags.all.filter { it.piece.label != Label.Floor }, here + P3(0f, 0.42f, 0f), here, null, eye, P3(0f, -0.2f, -1f), false, Camps.Asks(Levels.of(2)))
+        if (floor) assertTrue("there is bare floor to choose", flags.all.any { it.piece.label == Label.Floor && Ways.way(f, it, here + P3(0f, 0.42f, 0f), here, eye, false, Camps.Asks(Levels.of(2))) != null })
+        return Ways.pick(f, flags.all.filter { floor || it.piece.label != Label.Floor }, here + P3(0f, 0.42f, 0f), here, null, eye, P3(0f, -0.2f, -1f), false, Camps.Asks(Levels.of(2)))
     }
     @Test fun pick_aNearHighCabinet_isPassedOverForALowerSofa() { val w = next(P3(0.7f, 0.93f, -0.9f), P3(-1.2f, 0.45f, -1.9f)); assertNotNull(w); assertEquals(0.45f, w!!.flag.at.y, 0.03f) }
     @Test fun pick_nothingButAHighCabinet_takesTheCabinet() { val w = next(P3(0.7f, 0.93f, -0.9f)); assertNotNull(w); assertEquals(0.93f, w!!.flag.at.y, 0.03f) }
+
+    @Test fun pick_aHighCabinetOrBareFloor_takesTheCabinet() { val w = next(P3(0.7f, 0.93f, -0.9f), floor = true); assertNotNull(w); assertEquals(0.93f, w!!.flag.at.y, 0.03f) }
+
+    /** The longest time without anything new to see, for somebody who [holds] the rope from [from] until [to] seconds and looks elsewhere. */
+    private fun quiet(from: Float, to: Float): Float {
+        val eye = P3(0f, 1.65f, 0f); val c = Crossing(first(Rooms.virtual(), eye, false).third!!); val d = Doing(); val away = P3(0f, 1f, 0f); var s = 0f; var news = 0f; var most = 0f; var phase = c.phase; var help = c.help
+        while (!c.done && s < 60f) { s += dt; d.seen[0] = true; d.x[0] = c.line[0]; d.y[0] = c.line[1]; d.z[0] = c.line[2]; d.closed[0] = s in from..to; c.step(dt, eye, away, d)
+            if (c.phase != phase || c.help && !help || c.landed >= 0) { most = maxOf(most, s - news); news = s }; phase = c.phase; help = c.help }
+        assertTrue("never over", c.done); return most
+    }
+    @Test fun waiting_neverLongerThanTenSecondsWithoutAnythingNew() {
+        for ((who, q) in listOf("does nothing" to quiet(99f, 99f), "holds it for ever" to quiet(1f, 99f), "drops it at once" to quiet(1f, 2f), "drops it late" to quiet(6f, 12f))) { println("$who: at most %.1f s without anything new".format(q)); assertTrue("$who: $q s", q <= 10f) }
+    }
+    @Test fun ropeDroppedOften_isNeverThrownInThePlayersPlace() {
+        val eye = P3(0f, 1.65f, 0f); val c = Crossing(first(Rooms.virtual(), eye, false).third!!); val d = Doing(); d.seen[0] = true; var s = 0f
+        // Takes it every 5 s for a second, and lets go elsewhere.
+        while (s < 60f) { s += dt; d.x[0] = c.line[0]; d.y[0] = c.line[1]; d.z[0] = c.line[2]; d.closed[0] = s % 5f > 4f; c.step(dt, eye, P3(0f, 1f, 0f), d); assertTrue("thrown at $s s", c.phase <= Crossing.Phase.Back) }
+    }
 
     private companion object { val ROOMS = (System.getenv("ROOMS") ?: "200").toInt() }
 }

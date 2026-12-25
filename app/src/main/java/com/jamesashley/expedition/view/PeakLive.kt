@@ -8,6 +8,7 @@ import com.jamesashley.expedition.kit.scene.smooth
 import com.jamesashley.expedition.sim.Anchor
 import com.jamesashley.expedition.sim.ClimberState
 import com.jamesashley.expedition.sim.Cue
+import com.jamesashley.expedition.sim.CueKind
 import com.jamesashley.expedition.sim.Event
 import com.jamesashley.expedition.sim.Ground
 import com.jamesashley.expedition.sim.GustStage
@@ -98,7 +99,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         pen.reset(); cords.line(pen, run, waist)
         for (i in run.anchors.indices) { val a = run.anchors[i]; val f = flagOf(a); if (f > 0) pennant(pen, a, f, dt, Rise.flag(rise)); cracks(pen, a, dt) }
         home(pen, run, dt, Rise.flag(rise))
-        if (rise >= Rise.LONG) { places(pen, run); signs.cue(pen, eye, run.cue, dt, fade); guide(run, dt) }
+        if (rise >= Rise.LONG) { places(pen, run); signs.cue(pen, eye, run.cue.takeIf { it?.kind != CueKind.Coil || !cast.showing }, dt, fade); guide(run, dt) }
         pen.reset(); palm(pen, run); if (rise >= HAUL) haul(pen, run, smooth((rise - HAUL) / 0.3f))
         // Wind from the left (side -1) blows to the player's right.
         val wx = gale * 0.6f
@@ -299,7 +300,8 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         val k = 0.001f * fade * smooth(flown[f]) * risen * (if (drop < 0f) ((a.at.y - stand.foot.y + drop) / 0.02f).coerceIn(0f, 1f) else 1f); if (k < 1e-5f) return
         val out = yawOf(a)
         // Spread toward the chair, whichever way its ledge looks: never seen edge on.
-        val turn = atan2(sin(stand.yaw) * SEAT - dx, cos(stand.yaw) * SEAT - dz); pen.frame(a.at.x + sin(out) * POLE_Z * k, a.at.y, a.at.z + cos(out) * POLE_Z * k, sin(turn), cos(turn), if (n == goal) k * GOAL else k)
+        // While the light is on a find the goal's cloth swings back behind the pole, or it would lie before the disc.
+        val turn = atan2(sin(stand.yaw) * SEAT - dx, cos(stand.yaw) * SEAT - dz) + (if (n == goal) way * BACK * smooth(praise) else 0f); pen.frame(a.at.x + sin(out) * POLE_Z * k, a.at.y, a.at.z + cos(out) * POLE_Z * k, sin(turn), cos(turn), if (n == goal) k * GOAL else k)
         flag(pen, raised[f], way, wind, t, f, n == goal); pen.reset()
     }
 
@@ -416,6 +418,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         /** Millimetres behind a ledge's middle: the pennant's pole. */
         /** Right of this a flag flies to the left; how far before the foot the chair stands, metres. */
         const val EDGE = 0.24f; private const val SEAT = 0.75f
+        /** How far it swings, radians. */ const val BACK = 0.75f
         const val POLE_Z = -26f
         /** Home's sign, between tent and coil at the back of the ledge, metres. */
         private const val HOME_U = 0.014f; private const val HOME_V = -0.046f
@@ -428,6 +431,8 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         /** A peg's small ledge, 7 x 5 cm. */
         private val PEG_RIM = FloatArray(20) { i -> val a = TAU * (i / 2) / 10; if (i % 2 == 0) cos(a) * 0.035f else sin(a) * 0.025f }
         /** The cloth in the pole's frame, millimetres. [up] 0 waiting .. 1 planted; [way] 1 to the right; [t] and [f] move it. */
+        /** Snow bands on a flag's ink pole [tall] high, as on a surveyor's rod: in a dark room the ink alone is not seen, and the flag would hang in the air. */
+        fun bands(pen: Pen, tall: Float, r: Float) { pen.paint(Paint.SNOW); for (i in 0..3) { val y = tall * (0.08f + 0.24f * i); pen.tube(0f, y, 0f, 0f, y + 0.12f * tall, 0f, r, r, 6, 2) } }
         fun flag(pen: Pen, up: Float, way: Float, wind: Float, t: Float, f: Int, goal: Boolean = false) {
             val was = pen.shade; pen.shade = false
             val size = 1f + 0.25f * up; val rim = 2.6f; val tall = 14f * size; val long = 11f * size * (1f + 0.30f * wind)

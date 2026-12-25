@@ -42,7 +42,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity) {
         cloud = Prop(meshes.keep(bake("title cloud", TitleHill::cloud)), mat, root); delay(PAUSE)
         sun = Prop(meshes.keep(bake("title sun") { it.shade = false; Scenery.sun(it, Paint.YELLOW) }), mat, root); delay(PAUSE)
         val flag = withContext(Dispatchers.IO) { Models.read(ctx.context.assets, "pennant") }
-        pole = Prop(meshes.keep(bake("title pole") { it.model(flag) { p -> p == "pole" } }), mat, root); delay(PAUSE)
+        pole = Prop(meshes.keep(bake("title pole") { it.model(flag) { p -> p == "pole" }; PeakLive.bands(it, 78f, 1.6f) }), mat, root); delay(PAUSE)
         rope = Prop(meshes.keep(bake("title rope", TitleHill::rope)), mat, root); delay(PAUSE)
         shadow = Prop(meshes.keep(bake("title shadow") { Contact.oval(it, 0.235f, 0.085f, 0.075f, Sky.Dawn) }), meshes.keep(Contact.material()), root); delay(PAUSE)
         if (ctx.autoplay) gloves = Gloves(ctx, root, meshes, mat)

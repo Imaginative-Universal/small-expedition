@@ -167,6 +167,8 @@ internal class Tales {
         val b = bram?.id ?: -1; val pushes = bram != null && !done[b] && bram.state == ClimberState.Wait && bram.rope < 0
         if (clock[e] < 0f) { if (done[e] || !free(evan) || arriving(e) || !pushes || !free(bram!!) || arriving(b)) return; clock[e] = 0f }
         val was = clock[e]; if (was < SHOVED && !pushes) clock[e] = SCARED else clock[e] += dt; val t = clock[e]
+        // Seen from the side Dot stands before the two: then she has seen enough, and [clear] sends her out of the way.
+        if (dot != null && !done[dot.id] && clock[dot.id] >= 0f && t < SHRUGGED && hides(dot, atX(-0.016f, 0.036f), atZ(-0.016f, 0.036f))) { done[dot.id] = true; on[dot.id] = false }
         if (pushes && t < SHRUGGED) { val q = ((t - MEET) / (SHOVED - MEET)).coerceIn(0f, 1f); val v = 0.019f + 0.011f * q
             val there = go(bram!!, atX(-0.016f, v), ay, atZ(-0.016f, v), if (t < MEET) 0.09f else 0.2f, dt)
             if (t < MEET || !there && t < SHOVED) play(b, null, dt) else if (t < SHOVED) { face(b, ox, oz); play(b, Deed.Push, dt) } else { toward(bram, ex, ez, 1f); play(b, if (t < SCARED) null else Deed.Shrug, dt) } }
@@ -175,6 +177,12 @@ internal class Tales {
         else if (t < SCARED) { face(e, ox + 0.35f * oz, oz - 0.35f * ox); play(e, Deed.Brink, dt) }
         else { val x = atX(POLE_U - 0.0045f * Figure.MAN, POLE_V + 0.0080f * Figure.MAN); val z = atZ(POLE_U - 0.0045f * Figure.MAN, POLE_V + 0.0080f * Figure.MAN); if (go(evan, x, ay, z, 0.16f, dt)) { face(e, atX(POLE_U, POLE_V) - x, atZ(POLE_U, POLE_V) - z); aimX[e] = ex; aimZ[e] = ez; play(e, Deed.Post, dt) } else play(e, null, dt) }
         if (t < SHRUGGED) clear(all, atX(-0.016f, 0.036f), atZ(-0.016f, 0.036f), 0.044f, dt)
+    }
+
+    /** [c], where it is drawn, stands between the player and (x, z), metres, or so nearly that the outlines run into one. */
+    private fun hides(c: Climber, x: Float, z: Float): Boolean {
+        val hx = c.at.x + offX[c.id] - x; val hz = c.at.z + offZ[c.id] - z; val vx = ex - x; val vz = ez - z; val v = sqrt(vx * vx + vz * vz).coerceAtLeast(0.01f)
+        return hx * vx + hz * vz > 0f && abs(hx * vz - hz * vx) / v < 0.045f
     }
 
     // ---- 7: the basket

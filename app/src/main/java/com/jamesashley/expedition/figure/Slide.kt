@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 /**
  * The six on the long rope from one piece of furniture to the next (design/across-the-room.md, 2). One after another they leap up to it, slide over the gap, leap off on a spot of their own round
  * the landing, turn round and wave the next one on; Evan is last and does not want to. Then, for [ARRIVED] seconds, they look where they are: one tries the ground (a sofa or a bed gives:
- * Dot bounces on it; on a table Bram stamps), Cora turns back to the old mountain and waves, Evan breathes again, Fitz laughs, the others cheer to the player. [home] ends that in the same frame. They are as large as it takes to be seen from where the player stands (the
+ * Dot bounces on it; on a table Bram stamps), Cora turns back to the old mountain and waves, Evan breathes again, Ada cheers to the player, the others laugh at the one who tries. [home] ends that in the same frame. They are as large as it takes to be seen from where the player stands (the
  * farther the larger, [MOST] at most), and shrink to the size of the mountain when the player comes near or [home] is set. The rope and the clock are the caller's: climber number i of the row is on the rope from
  * i times `next` seconds on, for `ride` seconds, as play/Crossing.kt has it, so its sounds fit. Knows nothing of the SDK or of play/Crossing.kt. No allocation in [step]. Main thread only.
  * Example: `slide.begin(cast.figures)` in the frame the rope is tied, and from then on instead of the mountain's own six
@@ -68,22 +68,22 @@ class Slide(rigs: List<Rig>) {
             f.place(off[o] + (rx - off[o]) * m, off[o + 1] + (land.y - off[o + 1]) * m + 0.014f * big[i] * 4f * l * (1f - l), off[o + 2] + (rz - off[o + 2]) * m); f.faceX = -wx; f.faceZ = -wz
             if (l < 1f) { f.cheer = 1f; continue }
             val ex = e.x - rx; val ez = e.z - rz; val g = sqrt(ex * ex + ez * ez).coerceAtLeast(0.01f)
-            if (landed == Crew.N) { f.gazing = eye; f.faceX = ex; f.faceZ = ez; if (!home) arrive(f, i, clock - next * (Crew.N - 1) - ride, wx, wz, ex / g, ez / g, rope, land) }
+            if (landed == Crew.N) { f.gazing = eye; f.faceX = ex; f.faceZ = ez; if (!home) arrive(f, i, clock - next * (Crew.N - 1) - ride, wx, wz, ex / g, ez / g, rope) }
             // Over here, the next one! Whoever has just come does it with both arms, the others with one.
             else { f.faceX = -wx + 0.7f * ex / g; f.faceZ = -wz + 0.7f * ez / g; val c = g0 - OFF; if (c < 1.5f) { f.deed = Deed.Come; f.deedT = c; f.deedN = i } else f.wave = 1f }
         }
         for (f in figures) f.step(dt, e.x, e.y, e.z)
     }
     /** All are over, [k] seconds ago: what each does on the new ground. ([wx], [wz]): the way they came; ([ex], [ez]): to the player. */
-    private fun arrive(f: Figure, i: Int, k: Float, wx: Float, wz: Float, ex: Float, ez: Float, rope: FloatArray, land: P3) {
+    private fun arrive(f: Figure, i: Int, k: Float, wx: Float, wz: Float, ex: Float, ez: Float, rope: FloatArray) {
         val own = k - 0.15f; if (own < 0f || own > ARRIVED) return
         when (i) {
             (if (soft) Figure.DOT else Figure.BRAM) -> { f.gazing = null; f.deed = if (soft) Deed.Bounce else Deed.Stamp; f.deedT = own }
             // Back to where they came from, so far round that the player sees whose arm it is.
-            Figure.CORA -> { if (back.x != rope[0] || back.y != rope[1] || back.z != rope[2]) back = P3(rope[0], rope[1], rope[2]); f.gazing = back; f.faceX = -wx + 0.45f * ex; f.faceZ = -wz + 0.45f * ez; f.wave = 1f }
+            Figure.CORA -> { if (back.x != rope[0] || back.y != rope[1] || back.z != rope[2]) back = P3(rope[0], rope[1], rope[2]); f.gazing = back; f.faceX = -wx + 0.25f * ex; f.faceZ = -wz + 0.25f * ez; f.wave = 1f }
             Figure.EVAN -> { f.deed = Deed.Phew; f.deedT = own }
-            // Laughs at whoever tries it, in the middle before him.
-            Figure.FITZ -> { f.gazing = null; f.faceX = land.x - f.x + 0.10f * ex; f.faceZ = land.z - f.z + 0.10f * ez; f.deed = Deed.Laugh; f.deedT = own; f.deedN = i }
+            // Laugh at whoever tries it.
+            Figure.FITZ, Figure.DOT, Figure.BRAM -> { val o = figures[if (soft) Figure.DOT else Figure.BRAM]; f.gazing = null; f.faceX = o.x - f.x + 0.10f * ex; f.faceZ = o.z - f.z + 0.10f * ez; f.deed = Deed.Laugh; f.deedT = own; f.deedN = i }
             else -> { f.deed = Deed.Hooray; f.deedT = own + 0.09f * i; f.deedN = i }
         }
     }

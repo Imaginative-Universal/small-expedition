@@ -46,7 +46,8 @@ object Ways {
         val far = flags.filter { !(seated && !it.piece.here) }.associateWith { hypot(it.at.x - present.x, it.at.z - present.z) }.filter { it.value in Across.SHORTEST..Across.LONGEST }
         val order = far.keys.sortedBy { f -> far.getValue(f) + (if (f.piece.label == Label.Floor) Across.BARE else 0f) + (if (side(eye, look, f.at) > Across.VIEW) Across.ASIDE else 0f) + (if (f === before) Across.BEEN else 0f) }
         var high: Way? = null
-        for (f in order) { val w = way(room, f, from, present, eye, seated, asks) ?: continue; if (eye.y - w.stand.foot.y >= Across.UNDER) return w; if (high == null) high = w }
+        for (f in order) { if (f.piece.label == Label.Floor && high != null) return high // high furniture before bare floor
+            val w = way(room, f, from, present, eye, seated, asks) ?: continue; if (eye.y - w.stand.foot.y >= Across.UNDER) return w; if (high == null) high = w }
         return high
     }
 

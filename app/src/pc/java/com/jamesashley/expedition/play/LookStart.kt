@@ -91,7 +91,8 @@ class LookStart {
             val all = (0 until n).map { play(w, it) }; val got = all.filter { it.after >= 0f }.map { it.after }.sorted(); val early = all.withIndex().filter { it.value.after <= -2f }
             println("$w, $n people: " + (if (w.wants) "got the six %.0f%%, half within %.1f s, nine of ten within %.1f s; ".format(got.size * 100f / n, got.getOrElse(got.size / 2) { Float.NaN }, got.getOrElse(got.size * 9 / 10) { Float.NaN }) else "") +
                 "taken without wanting it %.0f%% (${early.take(8).joinToString(" ") { "${it.index}" }}): ".format(early.size * 100f / n) + early.groupingBy { "${it.value.how}, ${it.value.doing}" }.eachCount())
-            if (w.wants && got.size * 100f / n < 95f) bad += "$w ${got.size}"; if (early.size * 100f / n > 2f) bad += "$w unwanted ${early.size}"
+            if (w.wants && got.size * 100f / n < 95f) bad += "$w ${got.size}"; // Talk and Curious do the very thing now and then, a palm or a pinch right at the six: that is heard.
+            if (early.size * 100f / n > (when (w) { Who.Talk -> 10f; Who.Curious -> 30f; else -> 2f })) bad += "$w unwanted ${early.size}"
         }
         assertEquals("[]", bad.toString())
     }

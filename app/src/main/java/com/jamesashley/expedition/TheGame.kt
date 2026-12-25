@@ -1,6 +1,7 @@
 package com.jamesashley.expedition
 
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import android.util.Log
 import androidx.compose.runtime.Composable
@@ -17,7 +18,9 @@ import com.jamesashley.expedition.kit.Panel
 import com.jamesashley.expedition.play.Autoplay
 import com.jamesashley.expedition.play.Boards
 import com.jamesashley.expedition.play.Climb
+import com.jamesashley.expedition.play.Passage
 import com.jamesashley.expedition.play.Place
+import com.jamesashley.expedition.play.Places
 import com.jamesashley.expedition.play.RoomSurfaces
 import com.jamesashley.expedition.play.Camps
 import com.jamesashley.expedition.play.Trip
@@ -85,6 +88,23 @@ class TheGame : Game() {
     /** What is seen while one mountain has gone and the next is not there yet. */
     internal lateinit var between: Between
         private set
+    /** The rope across the room from one mountain to the next. */
+    internal val passage by lazy { Passage(object : com.jamesashley.expedition.play.Voyage {
+        override val ctx get() = this@TheGame.ctx
+        override val planner = Places.worker.asCoroutineDispatcher()
+        override val room get() = places.room; override val flags get() = places.flags.all; override val version get() = places.version
+        /** Whoever plays by itself cannot get up, and neither does a player who never has. */
+        override val seated get() = places.chair.never || ctx.autoplay
+        override val now get() = trip.id; override val after get() = trip.after; override val climbing get() = index == CLIMB; override val plain get() = ctx.flag("nocross")
+        override var stand get() = trip.stand; set(s) { trip.stand = s }
+        override suspend fun level(e: Int): com.jamesashley.expedition.sim.Level { trip.think(e); return trip.levelOf(e) }
+        override fun ahead(e: Int, on: com.jamesashley.expedition.sim.Base) = mountains.ahead(e, on)
+        override fun prepare(e: Int, stand: com.jamesashley.expedition.sim.Stand) { mountains.prepare(e, stand) }
+        override fun say(line: String?, at: P3?) = this@TheGame.say(line, at)
+        override fun hear(dt: Float, way: com.jamesashley.expedition.audio.Wayfare, fresh: Boolean) = sounds.across(dt, way, fresh)
+    }, com.jamesashley.expedition.play.PassageView(ctx, { crossed?.cast?.figures }, { crossed?.crossed = true })) }
+    /** The mountain whose summit was reached last: the six leave it on the rope. */
+    internal var crossed: com.jamesashley.expedition.view.PeakView? = null
     val auto = Autoplay(this)
     val result = mutableStateOf<ResultCard?>(null)
     /** A mountain stands and can be moved. */
@@ -105,7 +125,7 @@ class TheGame : Game() {
         between = Between(ctx).also { it.build() }
     }
 
-    override fun always(dt: Float) { surfaces.poll(dt); places.poll(dt); between.draw(dt); if (::sounds.isInitialized) sounds.whirl(dt) }
+    override fun always(dt: Float) { surfaces.poll(dt); places.poll(dt); between.draw(dt); passage.draw(dt); if (::sounds.isInitialized) sounds.whirl(dt) }
 
     /** Beside the mountain, where one stands: ahead of the face it would open inside the rock. */
     override fun menuSpot() = Boards.menuSpot(ctx)
@@ -134,6 +154,10 @@ class TheGame : Game() {
     private fun onward() {
         val sky = trip.level.sky; val from = Looks.key(trip.level); trip.onward(); ctx.show(RESULT, null)
         ctx.scope.launch {
+            // Across the room, if there is another place; the card's result is spent, or "Move the mountain" would skip an expedition.
+            val stood = trip.stand
+            if (runCatching { trip.think(); passage.begin { stood?.let { between.begin(it, sky, from); sounds.sink() }; go(CLIMB) } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "no crossing", it) }.getOrDefault(false)) { result.value = null; return@launch }
+            if (index != CLIMB) return@launch
             val ready = runCatching { trip.think(); mountains.prepare(trip.id, Camps.fit(trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), trip.level)).await() }
             ready.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "no next mountain", it); failed(CLIMB) } ?: change(sky, from)
         }
@@ -143,14 +167,14 @@ class TheGame : Game() {
     /** From the settings: the tent again, for this mountain, or for the next one if this one is won. */
     private fun moveMountain() {
         if (!climbing.value || Kit.menu != "settings") return
-        climbing.value = false; if (result.value?.let { it.lost == null } == true) trip.onward()
+        climbing.value = false; passage.end(); if (result.value?.let { it.lost == null } == true) trip.onward()
         ctx.resume(); go(PLACE)
     }
     /** From the settings, "Look around again": every flag is found once more, and then the six wait for a hand, as at the start. */
     private fun lookAgain() {
         if (!toured || Kit.menu != "settings") return
         climbing.value = false; if (result.value?.let { it.lost == null } == true) trip.onward()
-        trip.stand = null; toured = false; places.again(); say(null); ctx.resume(); go(PLACE)
+        passage.end(); trip.stand = null; toured = false; places.again(); say(null); ctx.resume(); go(PLACE)
     }
     /** A mountain that could not be made: the tent again; in Free Climb for the mountain after it. */
     override fun failed(i: Int) { if (i == CLIMB) { trip.passOver(); go(PLACE) } else super.failed(i) }
@@ -195,6 +219,7 @@ class TheGame : Game() {
         // Closed, not started again from the menu: should the process live on, the next launch begins with the title.
         if (Kit.generation == born) { begun = false; Trip.left = null }
         if (::between.isInitialized) between.dispose()
+        passage.close()
         mountains.clear(); surfaces.stop(); sounds.release() }
 
     companion object {
