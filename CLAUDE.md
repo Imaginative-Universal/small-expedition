@@ -26,9 +26,10 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
 - **Evidence goes in `production/qa/evidence/<story>/`**: pictures copied there from
   `shots/` and looked at. How: `.claude/docs/run-and-observe.md`, "PicoSpatial". The
   emulator shows 60 fps whatever the load, so frame rate counts only from the headset.
-- **Always the owner's decision, in every automation mode:** using the headset, `git push`,
-  spending money or paid credits, deleting files. `settings.json` denies the first two, so
-  a refusal there is the rule working: do not look for a way round. When nobody answers, put the question in
+- **Always the owner's decision, in every automation mode:** using the headset,
+  spending money or paid credits, deleting files. Pushing finished work to `origin main` is
+  allowed (AGENTS.md, "Machine rules"). A refusal by `settings.json` or by the push check is
+  the rule working: do not look for a way round. When nobody answers, put the question in
   `active.md`, leave that step undone and go on with other work.
 
 ## Project Structure

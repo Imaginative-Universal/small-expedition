@@ -36,7 +36,7 @@ modes:
   # decisions are logged in production/session-logs/decision-log.md
   automation: autonomous
   # These still ask, whatever the mode. The schema has no category for the physical
-  # headset or for git push: .claude/settings.json denies both.
+  # headset: .claude/settings.json denies it. Pushing to origin main is allowed (AGENTS.md).
   # paid credits and services; deleting files
   automation_always_ask: [external_calls, file_deletions]
 

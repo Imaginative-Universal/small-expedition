@@ -64,7 +64,11 @@ string for them by hand. Package `com.jamesashley.expedition`. Store tag: Puzzle
 - **Headset:** PICO Space Pro at its adb address, lock folder `D:\Source\Repos\.headset-lock` with
   `owner.txt`. Ask the owner before taking headset screenshots.
 - **Never commit:** keystores, `local.properties`, `.env*`, or anything showing the owner's room.
-- Commit as you go; push only when the owner asks. Commit lines end with the attribution the session gives you.
+- **This repo is public.** Everything committed can be read by anyone, for good: files, every earlier version, messages.
+  Commit by `bash tools/studio/commit.sh`: `jamesashley1` alone, no co-author line. Push finished work to `origin main`, at
+  least on every day with commits. Never force, amend what was pushed, or change a date.
+- **Pictures from the headset** go in `shots-headset/` (ignored), never in `production/qa/evidence/`.
+- Working notes (log, questions to the owner, reviews) are ignored by git and stay on this PC. No other file may quote them.
 - SpatialUI (`com.pico.spatial.ui.*`) inside the kit's theme only, no Material. Public SDK APIs only; grep for a
   real use (here, in fui-lab, or `an earlier project`) before using any SDK class.
 - Don't call anything working without evidence: a build, an emulator run with every autoplay step reached, a log.

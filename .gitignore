@@ -60,3 +60,11 @@ production/session-state/
 .claude/agent-memory/
 .claude/worktrees/
 tests/sandboxes/
+# Working notes: they stay on this PC
+production/experiment-log.md
+production/owner-questions.md
+production/owner-session.md
+production/reviews/
+production/contest/
+# Pictures and films from the headset show a real room
+shots-headset/
