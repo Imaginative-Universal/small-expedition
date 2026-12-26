@@ -93,6 +93,8 @@ data class Bounds(
     val foot: ClosedFloatingPointRange<Float> = 0.45f..0.72f, val under: Float = 0.03f,
     /** Free Climb ends on top: the last goal is higher than every other ledge by [over], and a peak at most [beside] to its side goes up behind it by [peak]. */
     val over: Float = 0.02f, val beside: Float = 0.10f, val peak: Float = 0.08f,
+    /** The two ways of a fork differ by at most this share in rope and in steepness. */
+    val even: Float = 0.10f,
 )
 
 /** The goal of the last leg with a flag: where the party cheers. After it they only go home. */
@@ -177,7 +179,7 @@ class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
     private fun ClosedFloatingPointRange<Float>.miss(v: Float) = max(0f, max(start - v, v - endInclusive))
 
     private fun places(page: Page, out: MutableList<Fault>) {
-        val v = page.level; val needed = (listOf(v.camp.key) + v.legs.flatMap { it.way }).toSet(); val least = max(b.apart, 2 * tu.catchR)
+        val v = page.level; val needed = (listOf(v.camp.key) + v.legs.flatMap { it.ways.flatten() }).toSet(); val least = max(b.apart, 2 * tu.catchR)
         for ((i, p) in v.ledges.withIndex()) {
             val look = (p.at - b.eye).unit()
             val off = b.x.miss(p.at.x) + b.y.miss(p.at.y) + b.z.miss(p.at.z)
@@ -259,12 +261,33 @@ class Check(private val tu: Tuning = Tuning(), private val b: Bounds = Bounds(),
             (listOf(start) + o.way).zipWithNext().firstOrNull { (a, z) -> !clear(a, z) }?.let { (a, z) -> out += Fault({ "$n: by ${o.way}, $a-$z goes through rock" }, 10f) }
             val r = if (ice) most else len; if (r > l.coil) out += Fault({ "$n: by ${o.way} costs ${r.s} and should be paid for by ${l.coil.s}" }, (r - l.coil) * 100)
         }
+        if (l.fork != null) fork(page, i, s, out)
         for (o in page.dear) if (o.leg == i) other(v, start, o.way) { _, len, most ->
             val r = if (ice) most else len; if (r < l.coil + DEAR) out += Fault({ "$n: by ${o.way} costs ${r.s} only, against ${l.coil.s}" }, (l.coil + DEAR - r) * 100)
         }
         // No dead end: from every ledge the party can be led to, the goal can still be reached.
         val palm = Idea.Palm in v.ideas && !(handsOff && from(page, i).none { it in page.palms })
         for (x in s.stray(start, l.coil, i, palm)) if (!s.on(x, l.goal, l.coil, i, palm)) out += Fault({ "$n: no way on from $x" }, 20f, stray = true)
+    }
+
+    /** A fork offers two ways that are as good as each other, one to each side, and no third (design/small-stories.md, A). */
+    private fun fork(page: Page, i: Int, s: Search, out: MutableList<Fault>) {
+        val v = page.level; val l = v.legs[i]; val n = "leg ${i + 1}"; val start = v.start(i); val a = l.way[0]; val z = l.fork!!; val two = l.ways
+        if (l.way.size != 2 || i == 0 || Other(i, two[1]) !in page.pays) { out += Fault({ "$n: no place for a fork" }, 100f); return }
+        if (l.way.any { v.ledge(it).ground != Ground.Rock } || v.ledge(z).ground != Ground.Rock) out += Fault({ "$n: a fork on other ground than rock" }, 100f)
+        if (setOf(Idea.Palm, Idea.Ice, Idea.Night).any { it in v.ideas }) out += Fault({ "$n: a fork beside ${v.ideas}" }, 100f)
+        val len = two.map { w -> (listOf(start) + w).zipWithNext().sumOf { (p, q) -> Hang.length(v.ledge(p).at, v.ledge(q).at, tu).toDouble() }.toFloat() }
+        val steep = two.map { w -> (listOf(start) + w).zipWithNext().maxOf { (p, q) -> steep(v, p, q) } }
+        fun odd(x: List<Float>) = x.max() / x.min() - 1f
+        if (odd(len) > b.even) out += Fault({ "$n: one way of the fork takes ${len.max().s} of rope, the other ${len.min().s}" }, odd(len) * 100)
+        if (odd(steep) > b.even) out += Fault({ "$n: one way of the fork is ${steep.max().s} steep, the other ${steep.min().s}" }, odd(steep) * 100)
+        for (w in two) for ((p, q) in (listOf(start) + w).zipWithNext()) {
+            val m = steep(v, p, q); if (m > tu.climbLimit * b.climbShare) out += Fault({ "$n: $p-$q of the fork is ${m.s} steep" }, (m - tu.climbLimit * b.climbShare) * 50)
+            val low = lowest(v.ledge(p).at, v.ledge(q).at); if (low < b.clear) out += Fault({ "$n: $p-$q hangs down to ${low.s}" }, (b.clear - low) * 100)
+        }
+        if (l.coil < len.max() * page.slack.start - 1e-4f) out += Fault({ "$n: a coil of ${l.coil.s} is short for the longer way, ${len.max().s}" }, (len.max() * page.slack.start - l.coil) * 100)
+        val from = v.ledge(start).at; if ((v.ledge(a).at.x - from.x) * (v.ledge(z).at.x - from.x) >= 0f) out += Fault({ "$n: both ways of the fork go to one side" }, 20f)
+        for (w in s.ways(start, l.goal, l.coil, 2, false)) if (w !in two) out += Fault({ "$n: a third way at the fork: $start-${w.joinToString("-")}" }, 5f)
     }
 
     private fun lowest(p: P3, q: P3): Float {

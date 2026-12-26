@@ -335,7 +335,7 @@ internal object Boards {
     /** What a card shown during the climb may not cover: every ledge with who stands there, and the ropes of the level's own way. */
     internal fun way(level: Level): List<CardSpot.Ball> {
         val at = level.ledges.associate { it.key to it.at }
-        return level.ledges.map { CardSpot.Ball(it.at + P3(0f, 0.025f, 0f), 0.04f) } + level.legs.flatMapIndexed { i, l -> (listOf(if (i == 0) level.camp.key else level.legs[i - 1].goal) + l.way).zipWithNext().flatMap { (a, b) -> val p = at[a]; val q = at[b]; if (p == null || q == null) emptyList() else hangs(p, q) } }
+        return level.ledges.map { CardSpot.Ball(it.at + P3(0f, 0.025f, 0f), 0.04f) } + level.legs.flatMapIndexed { i, l -> l.ways.flatMap { way -> (listOf(if (i == 0) level.camp.key else level.legs[i - 1].goal) + way).zipWithNext() }.distinct().flatMap { (a, b) -> val p = at[a]; val q = at[b]; if (p == null || q == null) emptyList() else hangs(p, q) } }
     }
     /** Along a rope from [a] to [b]: where it hangs and who walks on it. */
     private fun hangs(a: P3, b: P3) = (1..7).map { k -> val f = k / 8f; CardSpot.Ball(a + (b - a) * f + P3(0f, -0.12f * f * (1f - f), 0f), 0.03f) }

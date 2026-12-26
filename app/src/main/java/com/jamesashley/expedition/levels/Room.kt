@@ -32,7 +32,7 @@ internal fun Level.heads(ledge: String): List<P3> {
 /** Whether they are seen, when [free] says which of [heads] are: two heads of three, and one of the middles (as film/Judge.kt asks). */
 internal fun Level.seen(ledge: String, free: (P3) -> Boolean): Boolean { val h = heads(ledge); return h.take(3).count(free) >= 2 && h.drop(3).any(free) }
 /** The ledges of the ways, or those [of] them, that the rock's shape hides from [eye]. The shape is a few millimetres off the Massif: the tests ask that. */
-internal fun hidden(p: Page, eye: P3 = Bounds().eye, of: List<String> = (listOf(p.level.camp.key) + p.level.legs.flatMap { it.way }).distinct(), s: Shape = Shape(p.level), near: Float = INTO): List<String> {
+internal fun hidden(p: Page, eye: P3 = Bounds().eye, of: List<String> = (listOf(p.level.camp.key) + p.level.legs.flatMap { it.ways.flatten() }).distinct(), s: Shape = Shape(p.level), near: Float = INTO): List<String> {
     return of.filter { !p.level.seen(it) { h -> s.between(h, eye, near) == null } }
 }
 /** The first place on the way from [h] to [eye] that has the rock's shape nearer than [near], but for the way's first centimetres; null when there is none. */

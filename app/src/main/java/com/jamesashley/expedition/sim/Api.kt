@@ -261,6 +261,12 @@ class Lantern(val eye: P3, val look: P3, val wide: Float, val answer: P3? = null
 /** What a pinch took hold of. */
 enum class Grab { Nothing, Pull, Hold, Lift, Greet }
 
+/**
+ * A choice by the rope ([Leg.fork]): from [from] the way goes over [one] or over [two], and both are as good. [taken]: 0 while neither is tied,
+ * else 1 or 2, and 0 again when that rope comes off. While it is 0 no hint shows a way and no ledge is lit ([Run.mark]).
+ */
+class Fork(val from: Anchor, val one: Anchor, val two: Anchor, val taken: Int)
+
 /** All that view, sound, panels and autoplay may read. */
 interface Run {
     val phase: Phase
@@ -300,6 +306,10 @@ interface Run {
     /** Which of the level's legs is being climbed, from 0. */
     val leg: Int get() = 0
     val palm: Palm? get() = null
+    /** The choice of this leg, if it has one. */
+    val fork: Fork? get() = null
+    /** Which way they came at the last choice whose flag is planted, 1 or 2; 0 before that. */
+    val chose: Int get() = 0
     val basket: Basket? get() = null
     /** The goal of a stretch without a flag, from its first moment until somebody is there: to be marked, as no flag marks it.
      * Not as a "hand here" pulse: whoever pinches there only puts off the ghost hand, which shows the way. */

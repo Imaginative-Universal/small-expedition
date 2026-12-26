@@ -12,7 +12,7 @@ internal val Bounds.eyes: List<P3> get() = listOf(eye, P3(eye.x, eye.y + rise, e
 /** The ropes of all ways that hang at the same time, leg by leg; not the line home, which runs before everything. */
 internal fun strung(p: Page): List<Pair<String, String>> {
     val v = p.level; val out = ArrayList<Pair<String, String>>()
-    for (i in v.legs.indices) if (v.legs[i].flag) for (r in (listOf(v.start(i)) + v.legs[i].way).zipWithNext()) if (r !in p.palms) out += r
+    for (i in v.legs.indices) if (v.legs[i].flag) for (w in v.legs[i].ways) for (r in (listOf(v.start(i)) + w).zipWithNext()) if (r !in p.palms) out += r
     return out
 }
 
@@ -51,7 +51,7 @@ private fun cross(p: FloatArray, i: Int, q: FloatArray, j: Int): Boolean {
 }
 
 /** Every rope of the ways, the line home as well. */
-internal fun lines(p: Page): List<Pair<String, String>> = p.level.legs.indices.flatMap { i -> (listOf(p.level.start(i)) + p.level.legs[i].way).zipWithNext() }.filter { it !in p.palms }.distinct()
+internal fun lines(p: Page): List<Pair<String, String>> = p.level.legs.indices.flatMap { i -> p.level.legs[i].ways.flatMap { (listOf(p.level.start(i)) + it).zipWithNext() } }.filter { it !in p.palms }.distinct()
 /** How much of a rope may be out of sight, as a share. Near its ends, for [BEHIND] of its length, it may go behind the rim of the ledge it is tied to; behind anything else nowhere. */
 internal const val DIPPED = 0.06f
 private const val BEHIND = 0.21f

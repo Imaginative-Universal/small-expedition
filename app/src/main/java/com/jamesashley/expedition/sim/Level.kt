@@ -31,8 +31,12 @@ enum class Sky { Dawn, Noon, Dusk, Night, Storm }
  * [way]: the intended ledges in order, the goal last, starting from the last goal: for hints, bots and the solver's proof.
  * [flag]: false for a stretch that ends without planting (the way home). [basket]: done only when the haul is up as well.
  * [sky]: the light changes to this when the stretch begins, and with it Night's rule; null: as before.
+ * [fork]: a ledge that stands for the first of [way] just as well: where the player ties the rope is a choice in a story (design/small-stories.md, A).
  */
-class Leg(val goal: String, val coil: Float, val way: List<String>, val flag: Boolean = true, val basket: Boolean = false, val sky: Sky? = null)
+class Leg(val goal: String, val coil: Float, val way: List<String>, val flag: Boolean = true, val basket: Boolean = false, val sky: Sky? = null, val fork: String? = null) {
+    /** The ways of this stretch: the intended one, and at a fork the other. */
+    val ways: List<List<String>> get() = if (fork == null) listOf(way) else listOf(way, listOf(fork) + way.drop(1))
+}
 
 /** A thing found: [what] names a prop ("mitten", "campfire", "rope end", "lantern"), at a ledge, shown when its flag is planted. */
 class Find(val what: String, val ledge: String)

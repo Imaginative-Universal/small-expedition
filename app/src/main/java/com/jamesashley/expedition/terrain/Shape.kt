@@ -168,7 +168,7 @@ internal class Shape(val level: Level, private val ban: Set<String> = emptySet()
         for (s in shelves) clear(s)
         for (l in level.legs.indices) {
             var a = if (l == 0) level.camp else level.ledge(level.legs[l - 1].goal)
-            for (k in level.legs[l].way) { val b = level.ledge(k); corridor(a, b); a = b }
+            val from = a; for (way in level.legs[l].ways) { a = from; for (k in way) { val b = level.ledge(k); corridor(a, b); a = b } }
         }
         for (s in shelves) repeat(9) { beads += s.world(0.04f * (it / 3 - 1), 0f, 0.03f) }; for (s in shelves) for (i in -1..1) heads += s.world(0.02f * i, 0f, 0.03f)
         // Where another ledge hangs close over the line from a ledge to the player's eye, its bracket leaves that line free.

@@ -11,7 +11,7 @@ All six stand on a ledge with two ledges above it, one to each side. Two climber
 - The other thrower pulls their thing back on a thread.
 - From either ledge one more rope reaches the flag.
 
-**It counts** when that flag is planted, by the ledge they came through, and only if the mountain is won. Until the flag the rope can be taken back.
+**It counts** when that flag is planted, by the ledge they came through, and only if the mountain is won. The climbers set out as soon as a rope hangs, and a rope that somebody has stepped on stays, so in practice the choice is final at once (seen in the tests, 2026-12-25).
 
 | The player | What happens |
 |---|---|

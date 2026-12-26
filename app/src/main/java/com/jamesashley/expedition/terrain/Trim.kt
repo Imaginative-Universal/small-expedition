@@ -250,7 +250,7 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         quad(at(a + k, v1 - k, h), at(b - k, v1 - k, h), at(b - k, v0, h), at(a + k, v0, h), RockMesh.SNOW, Tones.LIGHT); quad(at(a, v0, 0f), at(b, v0, 0f), at(b, v1, 0f), at(a, v1, 0f), RockMesh.STONE, Tones.DEEP)
     }
 
-    private val ropes: List<P3> by lazy { level.legs.indices.flatMap { i -> val from = if (i == 0) level.camp.key else level.legs[i - 1].goal; (listOf(from) + level.legs[i].way).zipWithNext { a, b -> val c = level.rope(a, b); List(61) { c.at(it / 60f) } }.flatten() } }
+    private val ropes: List<P3> by lazy { level.legs.indices.flatMap { i -> val from = if (i == 0) level.camp.key else level.legs[i - 1].goal; level.legs[i].ways.flatMap { way -> (listOf(from) + way).zipWithNext { a, b -> val c = level.rope(a, b); List(61) { c.at(it / 60f) } }.flatten() } } }
 
     /** What hangs from under an overhang: roots, or stones about to fall. Never where a rope passes. */
     private fun under(s: Shelf) {
@@ -276,7 +276,7 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         for (i in ways.indices) { val (a, b) = ways[i]; val dx = b.x - a.x; val dy = b.y - a.y; val dz = b.z - a.z; val dd = dx * dx + dy * dy + dz * dz; val k = (((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / dd).coerceIn(0f, 1f); val cy = a.y + dy * k; val x = a.x + dx * k - p.x; val z = a.z + dz * k - p.z; if (sqrt(x * x + z * z) < 0.03f + w && p.y + h > cy - dd * 0.25f - 0.03f && p.y < cy + 0.05f) return false }
         return true
     }
-    private val ways: List<Pair<P3, P3>> = level.legs.indices.flatMap { i -> val from = if (i == 0) level.camp.key else level.legs[i - 1].goal; (listOf(from) + level.legs[i].way).zipWithNext { a, b -> level.ledge(a).at to level.ledge(b).at } }
+    private val ways: List<Pair<P3, P3>> = level.legs.indices.flatMap { i -> val from = if (i == 0) level.camp.key else level.legs[i - 1].goal; level.legs[i].ways.flatMap { way -> (listOf(from) + way).zipWithNext { a, b -> level.ledge(a).at to level.ledge(b).at } } }
 
     /** A cone of [k] sides from a ring at [c] to [tip]; [side] tells the paint of each side. */
     private fun cone(c: P3, tip: P3, r: Float, k: Int, turn: Float, tone: Int = -1, side: (Int) -> Int) {
