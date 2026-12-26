@@ -5,15 +5,15 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * The recorded music (design/sound-sheet.md, "Recordings"): what plays while they climb. The [Band] keeps the title, the summits and every
- * [Piece], and plays in a recording's place where that cannot be had. Made by tools/music/cut_loops.py, which prints [frames] and [back]:
+ * The recorded music (design/sound-sheet.md, "Recordings"): what plays while they climb. They play at the title too, and after a summit's own bars. The [Band] keeps every
+ * [Piece], the song of the seven and Hob in the storm, and plays in a recording's place where that cannot be had. Made by tools/music/cut_loops.py, which prints [frames] and [back]:
  * a recording plays from its beginning to [frames] and goes on from [back], again and again. [lufs]: how loud it is heard at gain 1;
- * the title is -29.
+ * the band is -29, the wind and the voices about -27 (production/listen/loudness.md).
  */
 internal enum class Record(val file: String, val frames: Int, val back: Int, val lufs: Float) {
     None("", 0, 0, 0f),
-    Day("climb-day", 3377929, 731887, -30f), Alps("alps", 3687607, 175343, -30f), Himalaya("himalaya", 3461959, 562159, -30f),
-    Night("night", 4495380, 801519, -35f), Storm("storm", 3558363, 427759, -34f), Home("way-home", 4191535, 222447, -30f);
+    Day("climb-day", 3377929, 731887, -25f), Alps("alps", 3687607, 175343, -25f), Himalaya("himalaya", 3461959, 562159, -25f),
+    Night("night", 4495380, 801519, -27f), Storm("storm", 3558363, 427759, -28f), Home("way-home", 4191535, 222447, -26f);
 
     /** From the file's samples to what is heard. */
     val gain = 10f.pow((lufs - FILE_LUFS) / 20f)
@@ -21,8 +21,8 @@ internal enum class Record(val file: String, val frames: Int, val back: Int, val
     companion object {
         /** Frames in a file after [frames]: the same music as after [back], to compare. */
         const val EXTRA = 8192
-        /** For the mountains of Free Climb by day, in turn, until each range has its own. */
-        val DAYS = arrayOf(Day, Alps, Himalaya)
+        /** For the mountains of Free Climb by day, in turn, until each range has its own. The expeditions have had [Day] all along: it comes last. */
+        val DAYS = arrayOf(Alps, Himalaya, Day)
     }
 }
 

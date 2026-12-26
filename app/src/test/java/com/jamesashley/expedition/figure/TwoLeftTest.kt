@@ -48,7 +48,8 @@ class TwoLeftTest {
         fun until(limit: Float, what: () -> Boolean): Boolean { var s = 0f; while (s < limit) { if (what()) return true; tick(); s += DT }; return what() }
         /** All of them are on [a], where the rules have them. */
         fun on(a: Shelf) { for (m in men) m.at = a.at + slot(m.id); was.fill(null) }
-        fun before() { run.leg = 1; run.fork = Fork(low, one, two, 0); on(low) }
+        /** On the ledge before the fork; [camp]: what was in the camp has been told, or a hand has been at the rope. */
+        fun before(camp: Boolean = true) { run.leg = 1; run.fork = Fork(low, one, two, 0); on(low); if (camp) { run.pull = Reach(low, low.at, null); tick(); run.pull = null } }
         fun tie(way: Int) { run.fork = Fork(low, one, two, way); run.ropes = listOf(Cord(low, if (way == 1) one else two)); run.pull = null }
         fun over(way: Int) { on(if (way == 1) one else two) }
         fun flag(way: Int) { run.fork = null; run.leg = 2; run.chose = way; on(high) }
@@ -59,6 +60,20 @@ class TwoLeftTest {
     @Test fun step_camp_sheGoesRoundHimAndTheHandIsBare() {
         val h = Hill(); assertTrue(h.until(12f) { h.c.two.part == TwoLeft.Part.None && h.time > 1f }); assertEquals(Hand.Bare, h.hand)
         assertTrue("${h.seen[Figure.EVAN]}", h.seen[Figure.EVAN].containsAll(listOf(Deed.Hide, Deed.Look, Deed.Shrug))); assertTrue("${h.seen[Figure.CORA]}", h.seen[Figure.CORA].containsAll(listOf(Deed.Peek, Deed.Gape))); assertTrue("${h.worst} m/s", h.worst < 0.6f); assertNull(h.c.lark)
+    }
+    /** A rope in the hand does not keep them from it, and one that is tied not before they are wanted. */
+    @Test fun step_camp_goesOnWithTheRopeInHandAndTied() {
+        val h = Hill(); h.run.pull = Reach(h.camp, P3(0.05f, 0.05f, 0f), null); assertTrue(h.until(4f) { h.deed(Figure.CORA) == Deed.Peek && h.c.two.plays }); h.run.pull = null; h.run.ropes = listOf(Cord(h.camp, h.low)); h.run(1f); assertTrue(h.c.two.plays)
+        assertTrue(h.until(8f) { h.c.two.part == TwoLeft.Part.None }); assertTrue(Deed.Gape in h.seen[Figure.CORA]); assertTrue(Deed.Shrug in h.seen[Figure.EVAN])
+        h.before(camp = false); h.run(3.6f); assertEquals("told once", Deed.Tug, h.deed(Figure.CORA))
+    }
+    /** Who sets out before it is told sees it on the ledge before the fork; a hand at the rope there makes room for the choice. */
+    @Test fun step_quickPlayer_theCampsSceneComesBeforeTheFork() {
+        for (pulls in listOf(false, true)) { val h = Hill(); h.run.ropes = listOf(Cord(h.camp, h.low)); h.run(1f); assertFalse(Deed.Peek in h.seen[Figure.CORA]); h.before(camp = false); h.run.ropes = emptyList()
+            var out = 0f; assertTrue(h.until(6f) { h.deed(Figure.CORA) == Deed.Peek && h.c.two.plays }); assertEquals(TwoLeft.Part.Camp, h.c.two.part)
+            if (pulls) { h.run.pull = Reach(h.low, h.one.at, h.one); h.run(DT * 1.5f); assertEquals(TwoLeft.Part.Open, h.c.two.part); h.run.pull = null; h.run(0.2f); assertEquals(TwoLeft.Part.Open, h.c.two.part) }
+            else { assertTrue(h.until(9f) { for (id in listOf(Figure.CORA, Figure.EVAN)) { val f = h.c.figures[id]; if (h.time > 1.5f) out = max(out, max(kotlin.math.abs(f.x - h.low.at.x) - 0.072f, kotlin.math.abs(f.z - h.low.at.z) - 0.045f)) }; h.c.two.part == TwoLeft.Part.Open }); assertTrue(Deed.Gape in h.seen[Figure.CORA]); assertTrue("$out m off the ledge", out <= 0f) }
+            assertTrue(h.until(5f) { h.deed(Figure.CORA) == Deed.Tug }) }
     }
     /** In every scene but the camp's walk round him, nobody stands in anybody. */
     @Test fun step_scenes_nobodyStandsInAnybody() {

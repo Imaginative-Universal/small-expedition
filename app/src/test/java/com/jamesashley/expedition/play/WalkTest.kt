@@ -10,7 +10,9 @@ import com.jamesashley.expedition.terrain.Massif
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /** A mountain the player has to walk over to, or has brought to them. */
@@ -42,4 +44,10 @@ class WalkTest {
         repeat(72 * 90) { walk?.hold(run); run.step(dt); walk?.step(dt, chair, false) }; return run.daylight
     }
     @Test fun hold_playerIsAway_duskWaits() { val without = left(null); assertTrue("without it: $without", without < 0.9f); assertEquals(1f, left(walk()), 0.02f) }
+
+    /** Back in the chair after a mountain across the room: the next one comes to the player, and one in reach stays where it is. */
+    @Test fun next_comesToWhoeverHasGoneFromTheLast() {
+        val eye = P3(0f, 1.15f, 0f); val near = Stand(P3(0f, 0.58f, -0.75f), 0f, Base.Top); val far = Stand(P3(0.87f, 1.17f, -3.25f), 2.7f, Base.Top); val place = Stand(P3(0.1f, 0.58f, -0.73f), 0f, Base.Top)
+        assertSame(place, Walk.next(far, eye, Levels.of(4)) { place }); assertEquals(near.foot, Walk.next(near, eye, Levels.of(4)) { fail("asked for another place"); place }.foot)
+    }
 }

@@ -210,17 +210,22 @@ The light decides between climbing, night and storm, and a stretch can change it
 
 ### Recordings
 
-While they climb, recorded music plays in the live band's place (`audio/Record.kt`; made with Gemini Lyria from `design/music-prompts.md`).
-The band keeps the title, the summits, Hob's four notes and the dawn. If a recording cannot be played, the band plays there as in the table above.
+At the title, while they climb and after a summit's own bars, recorded music plays in the live band's place (`audio/Record.kt`; made with
+Gemini Lyria from `design/music-prompts.md`). The band keeps each summit's own bars, Hob's four notes, the storm after Hob is found, the song
+of the seven and the dawn. If a recording cannot be played, the band plays there as in the table above.
 
 | Where | Recording | Loudness at its full gain |
 |---|---|---|
-| camp and climbing, expeditions 1 to 8 | climb-day | -30 LUFS; 0.7 of it at the camp, all of it with six on the mountain |
-| camp and climbing in Free Climb by day | climb-day, alps, himalaya in turn, one a mountain, until each range has its own | the same |
-| night | night | -35 |
-| storm, until Hob is found | storm | -34 |
-| way home, and the climb with Hob in the party | way-home | -30, played at 0.9 |
+| title and the wait for the mountain | way-home | -26 LUFS |
+| camp and climbing, expeditions 1 to 8 | climb-day | -25; 0.7 of it at the camp, all of it with six on the mountain |
+| camp and climbing in Free Climb by day | alps, himalaya, climb-day in turn, one a mountain, until each range has its own | the same |
+| night | night | -27 |
+| storm, until Hob is found | storm | -28 |
+| after a summit's own bars, and the way home | way-home | -26, played at 0.9; summits 4 and 6 stay silent |
 
+- **Loudness.** In build 36 they were 5 to 8 dB lower, and on the headset (December 25) they were hardly noticed: the wind and the voices are
+  at about -27, and the setting for music starts at 4 of 5, another 2 dB down. Calls for help still stand 10 dB over everything else, at worst 4.6
+  (`production/listen/loudness.md`).
 - **Cross-fades.** One recording comes in while the last one goes, over 2.4 s, as loud together as each alone. The title's tune goes under the
   climb's recording in the same way. Only the moment when all stands still (Hob is heard in the storm) cuts the music off.
 - **Rounds.** Each file goes round from a note to the same note of a later repeat. `tools/music/cut_loops.py` finds the place, cross-fades the join

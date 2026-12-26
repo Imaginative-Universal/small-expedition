@@ -5,28 +5,28 @@ both settings at full, so turn up the PC if a file is quiet. The owner has liste
 
 | What it is, and the question | File | Peak, dBFS | Average, LUFS |
 |---|---|---|---|
-| The start of the game: the six climbers, your open hand, the wait for the mountain, and Ada holding up the rope. *Do you want to keep playing?* | `hand.m4a` | -13.6 | -27.2 |
-| The title and the whole first expedition, up to the summit and a little after. *Does it still sound as good as the first time?* | `first.m4a` | -10.1 | -26.2 |
+| The start of the game: the six climbers, your open hand, the wait for the mountain, and Ada holding up the rope. *Do you want to keep playing?* | `hand.m4a` | -12.7 | -27.1 |
+| The title and the whole first expedition, up to the summit and a little after. *Does it still sound as good as the first time?* | `first.m4a` | -9.4 | -26.3 |
 | The short tune you hear as each of the eight finds is held up, one after another. *At which find do you know whose tune it is?* | `finds.m4a` | -15.4 | -28.6 |
-| Expedition 2, up to the summit. *Which sound would you turn down first?* | `climb.m4a` | -7.1 | -24.1 |
-| Expedition 4 in the wind. A climber hangs from a rope and calls. *With your eyes closed, can you tell when they need you, and from which side?* | `help.m4a` | -6.5 | -23.0 |
-| One minute of expedition 8, the storm. Hob is found. *Does finding Hob feel like the big moment?* | `storm.m4a` | -8.3 | -25.2 |
-| The last summit and the song after it. *Would you stay until the song is over?* | `summit8.m4a` | -9.7 | -26.0 |
+| Expedition 2, up to the summit. *Which sound would you turn down first?* | `climb.m4a` | -7.0 | -22.9 |
+| Expedition 4 in the wind. A climber hangs from a rope and calls. *With your eyes closed, can you tell when they need you, and from which side?* | `help.m4a` | -6.1 | -22.0 |
+| One minute of expedition 8, the storm. Hob is found. *Does finding Hob feel like the big moment?* | `storm.m4a` | -8.3 | -24.9 |
+| The last summit and the song after it. *Would you stay until the song is over?* | `summit8.m4a` | -9.7 | -25.9 |
 
 **What can be drowned out.** The clearest moment of each call or word, compared with everything else playing then (200 Hz to 4 kHz, dB). Above 0, the call or word is louder.
 
 | File | Compared | Count | Median | Weakest |
 |---|---|---|---|---|
-| launch | voices over the music | 33 | +5.6 | -14.9 at 54 s |
+| launch | voices over the music | 33 | +4.3 | -15.2 at 54 s |
 | launch | voices over the wind and the rest | 33 | +5.3 | -15.3 at 31 s |
-| storm | voices over the music | 45 | +9.3 | -8.0 at 41 s |
+| storm | voices over the music | 45 | +5.1 | -12.1 at 17 s |
 | storm | voices over the wind and the rest | 45 | -0.4 | -23.3 at 28 s |
-| trouble | calls for help over all else | 17 | +12.4 | +4.7 at 32 s |
-| trouble | voices over the music | 73 | +8.1 | -18.5 at 63 s |
+| trouble | calls for help over all else | 17 | +10.3 | +4.6 at 32 s |
+| trouble | voices over the music | 73 | +3.1 | -23.5 at 63 s |
 | trouble | voices over the wind and the rest | 73 | -1.3 | -19.4 at 83 s |
-| expedition8 | voices over the music | 34 | +10.8 | -3.4 at 34 s |
+| expedition8 | voices over the music | 34 | +6.9 | -6.6 at 18 s |
 | expedition8 | voices over the wind and the rest | 34 | +3.6 | -18.5 at 39 s |
-| change | voices over the music | 4 | +16.2 | +9.3 at 12 s |
+| change | voices over the music | 4 | +13.1 | +9.0 at 12 s |
 | change | voices over the wind and the rest | 4 | +10.2 | +4.7 at 13 s |
 
 More than 6 dB from the median of their group: flutter_2 -6.2, here +9.8, miffed +9.8. Peak and average of each sound at half a meter. The last column is the difference from the median of its group.

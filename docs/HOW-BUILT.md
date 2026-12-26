@@ -171,3 +171,6 @@ Lessons so far:
   Every line had fitted its box, which was all the test asked.
 - **The recorded music came from Gemini Lyria, with prompts written by the agent and tracks made by the owner.** A script found where each track
   repeats itself and cut the loops there. The first version faded one track out before the next came in. The owner asked for a cross-fade.
+- **The recorded music was in the game and the owner did not hear it.** The log showed every track playing without a gap. They were set 5 dB
+  under the wind, the title and the summits still had the old band, and one prompt had asked for the old band's own sound. The log could
+  say that a track played, but not that anybody noticed it.

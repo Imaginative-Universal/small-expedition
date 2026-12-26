@@ -98,14 +98,15 @@ class RecordTest {
         val m = Mood(); fun of(s: Scene, hob: Boolean = false, free: Boolean = false, passes: Int = 0): Record { m.show(s, 6, passes, hob, free); return m.record }
         assertEquals(Record.Day, of(Scene.Camp)); assertEquals(Record.Day, of(Scene.Climb)); assertEquals(Record.Night, of(Scene.Night)); assertEquals(Record.Storm, of(Scene.Storm))
         assertEquals(Record.Home, of(Scene.Home)); assertEquals(Record.Home, of(Scene.Climb, hob = true))
-        // The band's own: the title, the summits, Hob in the storm.
-        for (s in listOf(Scene.Title, Scene.Summit, Scene.Hushed, Scene.Seven, Scene.Dusk)) assertEquals(s.name, Record.None, of(s))
-        assertEquals(Record.None, of(Scene.Storm, hob = true)); m.show(Scene.Climb, 6); m.title(); assertEquals(Record.None, m.record); assertEquals(0f, m.recordGain, 0f)
+        assertEquals("after the summit's bars", Record.Home, of(Scene.Summit)); m.title(); assertEquals(Record.Home, m.record)
+        // The band's own: no cheer over his rope and his ski, the song of the seven, the dusk, Hob in the storm.
+        for (s in listOf(Scene.Hushed, Scene.Seven, Scene.Dusk)) assertEquals(s.name, Record.None, of(s))
+        assertEquals(Record.None, of(Scene.Storm, hob = true)); assertEquals(0f, m.recordGain, 0f); assertEquals(Record.Home, of(Scene.Seven, passes = 1))
     }
 
     @Test fun free_climb_takes_the_day_recordings_in_turn() {
         val m = Mood(); val heard = List(4) { m.mountain(it); m.mountain(it); m.show(Scene.Climb, 3, free = true); val r = m.record; m.show(Scene.Camp, 0, free = true); assertEquals("camp and climb are one, and so is a second try", r, m.record); r }
-        assertEquals(Record.DAYS.toList() + Record.DAYS[0], heard)
+        assertEquals(listOf(Record.Alps, Record.Himalaya, Record.Day, Record.Alps), heard)
     }
 
     @Test fun every_recording_has_something_to_go_back_to() {

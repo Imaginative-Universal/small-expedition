@@ -21,7 +21,7 @@ internal class Mood {
     /** A climb begins on the mountain of Free Climb grown from [seed]: another one has the next recording, the same one again keeps its own. */
     fun mountain(seed: Int) { if (turn < 0 || seed != this.seed) turn++; this.seed = seed }
 
-    fun title() { scene = Scene.Title; clear(); play(Record.None, 0f); put(Part.TUNE, 1f); put(Part.WALTZ, 0.85f); put(Part.REEDS, 0.45f) }
+    fun title() { scene = Scene.Title; clear(); play(Record.Home, 1f); put(Part.TUNE, 1f); put(Part.WALTZ, 0.85f); put(Part.REEDS, 0.45f) }
 
     /** Any moment of a climb. [passes]: how often the theme has gone round since the summit; [found]: the summit's scene that was, 0 none. */
     fun climb(run: Run, passes: Int, found: Int = 0) {
@@ -48,7 +48,8 @@ internal class Mood {
             Scene.Night -> play(Record.Night, 1f)
             // Hob is found: the band has the tune over the pulse, till the dawn.
             Scene.Storm -> play(if (hob) Record.None else Record.Storm, 1f)
-            Scene.Home -> play(Record.Home, 0.9f)
+            // After the summit's own bars: a recording waits for the theme's first one (Handover.Wait).
+            Scene.Home, Scene.Summit -> play(Record.Home, 0.9f)
             Scene.Seven -> play(if (passes < 1) Record.None else Record.Home, 0.9f)
             else -> play(Record.None, 0f)
         }

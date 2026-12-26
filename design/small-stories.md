@@ -70,7 +70,7 @@ Camp: The strap breaks. A turquoise bedroll falls out. He stuffs it back. Dot sa
 | Stays | a wide strap across his chest | the turquoise roll on Dot's pack |
 
 **3. Cora: Two Left.** With Evan, who has lost his right mitten. She wants to knit one; he wants to take the spare.
-Camp: Evan hides his hand. Cora walks round him to see it. Throw: yellow wool, a spare left mitten.
+Camp: Evan hides his hand. Cora walks round him to see it. It goes on while a rope is in the hand; a player who is too quick for it sees it on the ledge before the fork, until a rope is pulled there. Throw: yellow wool, a spare left mitten.
 
 | | Cora's ledge | Evan's ledge |
 |---|---|---|

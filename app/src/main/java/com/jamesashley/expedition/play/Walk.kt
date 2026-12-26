@@ -60,5 +60,7 @@ internal class Walk {
         const val CALM = 0.5f; private const val STILL = 0.04f; private const val FIDGETS = 3f
         /** Where the last mountain stood, [last], for the mountain of [level] and an eye at [eye]; null when that is not in reach (any more), and another place is to be found. */
         fun back(last: Stand?, eye: P3, level: Level?): Stand? = last?.let { Camps.fit(it, eye, level) }?.takeIf { Ways.reaches(it, eye) }
+        /** The next mountain when no rope has carried them to it: where the last one stood, [last], or, when the player has gone from there, as to their chair, at [near]. */
+        fun next(last: Stand, eye: P3, level: Level?, near: () -> Stand): Stand = back(last, eye, level) ?: near()
     }
 }

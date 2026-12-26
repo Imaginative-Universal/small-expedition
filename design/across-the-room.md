@@ -63,6 +63,8 @@ place found means the game plays as it does today, on one place, or on a cloud.
 - **No dead end.** 7 s without a rope: the ghost hand shows it, and it stays. 14 s: the six throw the rope themselves.
   A place that is lost by a new scan is replaced by the next one, last of all by the present one.
 - **Nothing is hidden.** The rope is drawn over the real room and passes at least 10 cm clear of real things on the way.
+- **Back in the chair.** When no rope has carried them to the next mountain and the player has gone from where the last one stood, the next one
+  rises within their reach. On the headset Free Climb once began 3 m from a player who had sat down again.
 - **Restart, Journal, Free Climb** use the same places. "Move the mountain" stays in the settings.
 
 ## Data (one tuning object, no bare numbers in the logic)

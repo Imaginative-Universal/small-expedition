@@ -184,12 +184,15 @@ class TheGame : Game() {
             val stood = trip.stand; this@TheGame.stood = stood
             if (runCatching { trip.think(); passage.begin { stood?.let { between.begin(it, sky, from); sounds.sink() }; go(CLIMB) } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "no crossing", it) }.getOrDefault(false)) { result.value = null; return@launch }
             if (index != CLIMB) return@launch
-            val ready = runCatching { trip.think(); mountains.prepare(trip.id, Camps.fit(trip.stand!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), trip.level)).await() }
-            ready.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "no next mountain", it); failed(CLIMB) } ?: change(sky, from)
+            var to = stood
+            val ready = runCatching { trip.think()
+                to = com.jamesashley.expedition.play.Walk.next(stood!!, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), trip.level) { com.jamesashley.expedition.play.CampPlacer(ctx, surfaces, trip.level).suggest().also { Log.i(Kit.TAG, "walk: the player has gone from it, the next one comes to them, ${Place.said(it)}") } }
+                mountains.prepare(trip.id, to!!).await() }
+            ready.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "no next mountain", it); failed(CLIMB) } ?: run { stood?.let { between.begin(it, sky, from); sounds.sink() }; trip.stand = to; go(CLIMB) }
         }
     }
-    /** The mountain that stands sinks, in the snow of its [sky] and of expedition [from], and the next one rises. */
-    private fun change(sky: Sky = trip.level.sky, from: Int = Looks.key(trip.level)) { trip.stand?.let { between.begin(it, sky, from); sounds.sink() }; go(CLIMB) }
+    /** The mountain that stands sinks, in its own snow, and rises anew. */
+    private fun change() { trip.stand?.let { between.begin(it, trip.level.sky, Looks.key(trip.level)); sounds.sink() }; go(CLIMB) }
     /**
      * "Bring it here": the same mountain where the last one stood, or, when that is not in reach, at the best place that is. [still]: the player has not begun to
      * climb meanwhile; [failed]: it could not be made there, and stays where it is.

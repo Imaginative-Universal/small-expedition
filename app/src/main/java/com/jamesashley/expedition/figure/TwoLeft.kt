@@ -17,7 +17,7 @@ import kotlin.math.sqrt
 
 /**
  * Two Left (design/small-stories.md, B 3): Evan has lost his right mitten. Cora wants to knit one, he wants to take his spare, which is a left one. Told on a mountain with a fork
- * ([Fork]) as long as he still has his own: in the camp she goes round him to see the hand; before the fork she throws her wool to the ledge [Fork.one] and he his mitten to
+ * ([Fork]) as long as he still has his own: in the camp she goes round him to see the hand (with a quick player on the ledge before the fork, while no rope is pulled there); before the fork she throws her wool to the ledge [Fork.one] and he his mitten to
  * [Fork.two], each on its yarn; whoever's ledge a rope is pulled to hops, the other's arms sink; on the ledge that is tied to the thing is done; and at that leg's flag the thumb goes up.
  * What he has on his hand from then on is [hand]; play/Choices.kt keeps it. Decides through [Tales], whose rules hold here too: whoever is wanted is let go in that frame.
  * [step] first, [strand] once they are posed, then [write]. No allocation. Main thread only.
@@ -70,16 +70,17 @@ class TwoLeft internal constructor(private val t: Tales, private val toys: Toys)
         if (run.chose > 0) { made = true; taken = run.chose }; hand = if (!made) Hand.Bare else if (taken == 2) Hand.Left else Hand.Knitted
         val c = t.find(all, Figure.CORA); val e = t.find(all, Figure.EVAN); val f = run.fork
         if (f != null && f.taken != taken && !made) { turned(f.taken); taken = f.taken }
-        val now = if (run.result != null) Part.None else if (run.leg == 0 && !camp && untied(run)) Part.Camp else if (f != null && f.taken == 0) Part.Open else if (f != null && !ledge) Part.Ledge else if (run.leg == leg + 1 && run.chose > 0 && !top) Part.Top else Part.None
+        if (f != null && run.pull != null) camp = true // the choice is being made: that is not kept waiting
+        val now = if (run.result != null) Part.None else if (!camp && (run.leg == 0 && (untied(run) || part == Part.Camp && was) || f != null && f.taken == 0)) Part.Camp else if (f != null && f.taken == 0) Part.Open else if (f != null && !ledge) Part.Ledge else if (run.leg == leg + 1 && run.chose > 0 && !top) Part.Top else Part.None
         if (now != part) { said("$now is due, leg ${run.leg}, way $taken, hand $hand"); part = now; clock = -1f; tries = 0 }
-        val at = when (now) { Part.None -> null; Part.Camp -> run.anchors.firstOrNull(); Part.Open -> f!!.from; Part.Ledge -> if (f!!.taken == 1) f.one else f.two; Part.Top -> goal(run, v) }
+        val at = when (now) { Part.None -> null; Part.Camp -> f?.from ?: run.anchors.firstOrNull(); Part.Open -> f!!.from; Part.Ledge -> if (f!!.taken == 1) f.one else f.two; Part.Top -> goal(run, v) }
         if (at != null && c != null && e != null && still && (was || !busy) && here(at, c) && here(at, e)) { t.stage(run, at); plays = true; if (!was) said("$now plays")
             when (now) { Part.Camp -> camp(all, at, c, e, dt); Part.Open -> open(run, all, f!!, c, e, dt); Part.Ledge -> ledge(all, at, c, e, dt); else -> top(all, at, c, e, dt) } }
-        else { if (now == Part.Open) { wool.none(); spare.none() }; if (clock > SAID) when (now) { Part.Camp -> camp = true; Part.Top -> top = true; Part.Ledge -> if (made || ++tries > 2) ledge = true; else -> {} }; clock = -1f }
+        else { if (now == Part.Open) { wool.none(); spare.none() }; if (clock > (if (now == Part.Camp) SHOWN else SAID)) when (now) { Part.Camp -> camp = true; Part.Top -> top = true; Part.Ledge -> if (made || ++tries > 2) ledge = true; else -> {} }; clock = -1f }
         wool.step(dt); spare.step(dt)
     }
     private fun reset() { camp = false; ledge = false; top = false; made = false; taken = 0; clock = -1f; part = Part.None; wool.none(); spare.none() }
-    private fun untied(run: Run): Boolean { if (run.pull != null) return false; val l = run.ropes; for (i in l.indices) if (!l[i].fixed) return false; return true }
+    private fun untied(run: Run): Boolean { val l = run.ropes; for (i in l.indices) if (!l[i].fixed) return false; return true }
     private fun goal(run: Run, v: Level): Anchor? { val k = v.legs[leg].goal; val l = run.anchors; for (i in l.indices) if (l[i].key == k) return l[i]; return null }
     private fun here(a: Anchor, c: Climber) = c.state == ClimberState.Wait && t.free(c) && !t.arrives(c.id) && t.near(a, c)
     /** The rope hangs to the ledge of [way], or does not any more: the other thing is pulled back, and this one waits there for whom it is for. */
@@ -205,7 +206,7 @@ class TwoLeft internal constructor(private val t: Tales, private val toys: Toys)
         private const val ROUND = 1.2f; private const val SEEN = 3.2f
         /** Cora's ledge: the wool fits; it is knitted. Evan's: it is on. The flag: how long; she turns it. */
         private const val FITS = 2.0f; const val KNITTED = 4.4f; const val PUTS = 1.9f; private const val TOP_LONG = 3.9f; private const val TURNS = 1.3f
-        /** So far into a scene it counts as told when it is broken off, seconds. */ private const val SAID = 1.2f
+        /** So far into a scene it counts as told when it is broken off, seconds; and the camp's: she has seen the hand. */ private const val SAID = 1.2f; private const val SHOWN = SEEN + 1.3f
         /** Metres: the ball's radius; for a millimetre of the mitten and half a millimetre of yarn; where they lie before a ledge's middle, toward the player. */
         private const val WOOL = 0.0075f; private const val SPARE = 0.00125f; private const val YARN = 0.0009f; private const val LIES = 0.022f
         /** On a ledge, metres: at the rim, each to one side; the two of them together; with an arm between them. In the camp: he; and how far from him she goes round. */
