@@ -139,7 +139,7 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
                 if (c.ropeT == (if (c.dir > 0) 1f else 0f) && roomy(l, c)) { if (c.wild) fly(c, r, l) else arrive(c, l) }
             }
             ClimberState.Freeze -> if (!c.dark) c.state = if (c.ledge != null) ClimberState.Wait else ClimberState.Walk
-            ClimberState.Fly -> if (c.clock >= tu.flyTime) { c.back = c.last; c.state = ClimberState.Tent; c.out = tu.flyBack }
+            ClimberState.Fly -> if (c.landed >= tu.sits) { c.back = c.last; c.state = ClimberState.Tent; c.out = tu.flyBack }
             else -> {}
         }
     }
@@ -153,13 +153,35 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
     private fun fly(c: Walker, r: Cord, l: Ledge) {
         val a = r.other(l).at; val on = P3(l.at.x - a.x, 0f, l.at.z - a.z).unit(); val you = P3(eye.x - l.at.x, 0f, eye.z - l.at.z).unit(); var way = you
         for (k in LEANS) { val d = (on + you * k).unit(); val e = l.at + d * tu.flyFar; if (trek.surfaces.depth(e) > CLEAR && trek.surfaces.depth(e - d * (tu.flyFar / 2)) > CLEAR / 2) { way = d; break } }
-        c.on = null; c.ledge = null; c.last = l; c.fell = l.at; c.flight = way; c.state = ClimberState.Fly; c.wild = false
+        c.on = null; c.ledge = null; c.last = l; c.fell = l.at; c.flight = way; c.state = ClimberState.Fly; c.wild = false; comeDown(c)
+    }
+    /** Where the arc of a flight, from [Walker.fell] along [Walker.flight], is at [t] seconds, to [f]. */
+    private fun arc(c: Walker, t: Float) {
+        val p = (t / tu.flyTime).coerceIn(0f, 1f); val out = tu.flyFar * (1 - (1 - p) * (1 - p))
+        f[0] = c.fell.x + c.flight.x * out; f[2] = c.fell.z + c.flight.z * out; f[1] = c.fell.y + tu.flyUp * 4 * p * (1 - p) - tu.flyFar * p * p * p
+    }
+    /** The arc is flown until it meets something, or to its end; from there they drop to the first place to sit on. */
+    private fun comeDown(c: Walker) {
+        val g = trek.below.under(c.fell + c.flight * tu.flyFar + P3(0f, tu.flyUp, 0f)); var t = OFF
+        while (t < tu.flyTime) { arc(c, t); if (f[1] <= g || trek.surfaces.depth(P3(f[0], f[1], f[2])) < 0f) break; t += GLANCE }
+        c.arc = (t - GLANCE).coerceIn(OFF, tu.flyTime); arc(c, c.arc); c.turn = P3(f[0], f[1], f[2]); val p = c.arc / tu.flyTime
+        c.sink = maxOf(LEAST, (tu.flyUp * 4 * (2 * p - 1) + 3 * tu.flyFar * p * p) / tu.flyTime); c.land = trek.below.land(c.turn)
+        val a = tu.flyDrop; val h = maxOf(0f, c.turn.y - c.land.y); c.air = c.arc + maxOf((kotlin.math.sqrt(c.sink * c.sink + 2 * a * h) - c.sink) / a, c.turn.to(P3(c.land.x, c.turn.y, c.land.z)) / ASIDE, 1e-3f); c.aside = trek.below.aside(c, c.land)
+    }
+    override fun ground(c: Walker) {
+        val l = trek.below.land(c.at); c.land = l; c.aside = trek.below.aside(c, l); c.deep = maxOf(0f, c.at.y - l.y); c.sideX = l.x - c.at.x; c.sideZ = l.z - c.at.z
+        // A short fall is over sooner; how long it is until they are back does not change.
+        c.air = tu.respawn * LANDED * kotlin.math.sqrt(c.deep / DROP).coerceIn(SHORT, 1f)
     }
     override fun aloft(c: Walker): Boolean {
         when (c.state) {
             ClimberState.Fly -> {
-                val p = (c.clock / tu.flyTime).coerceIn(0f, 1f); val out = tu.flyFar * (1 - (1 - p) * (1 - p))
-                f[0] = c.fell.x + c.flight.x * out; f[2] = c.fell.z + c.flight.z * out; f[1] = maxOf(trek.low, c.fell.y + tu.flyUp * 4 * p * (1 - p) - tu.flyFar * p * p * p)
+                if (c.clock <= c.arc) arc(c, c.clock) else {
+                    val all = c.air - c.arc; val t = minOf(c.clock - c.arc, all); val q = t / all; val s = 1 - (1 - q) * (1 - q)
+                    val k = t * (c.sink + tu.flyDrop * t / 2) / (all * (c.sink + tu.flyDrop * all / 2))
+                    f[0] = c.turn.x + (c.land.x - c.turn.x) * s; f[1] = c.turn.y + (c.land.y - c.turn.y) * k; f[2] = c.turn.z + (c.land.z - c.turn.z) * s
+                }
+                bend(c, c.clock / c.air)
                 face(c, c.flight.x, c.flight.z); c.slope = 0f
             }
             ClimberState.Held -> { f[0] = c.fell.x + c.held.x; f[1] = c.fell.y + c.held.y; f[2] = c.fell.z + c.held.z }
@@ -222,6 +244,8 @@ internal class Troop(w: World, eyeNow: () -> P3, planted: (Ledge, Walker) -> Uni
          * the right at the back; between the ring in the middle and the eye nobody stands, nor where a basket waits.
          */
         val CAMP = arrayOf(floatArrayOf(0.0301f, -0.0137f), floatArrayOf(-0.0434f, 0.0341f), floatArrayOf(0.0018f, -0.0171f), floatArrayOf(0.0614f, -0.0087f), floatArrayOf(-0.0592f, 0.0393f), floatArrayOf(0.0375f, -0.0442f), floatArrayOf(-0.0136f, 0.0165f))
+        /** A flight: seconds until he is clear of the ledge, seconds between two looks at what is under the arc, the least speed downward and the speed aside after it, metres a second; the shortest fall as a share of a long one. */
+        const val OFF = 0.4f; const val GLANCE = 0.05f; const val LEAST = 0.05f; const val ASIDE = 0.4f; const val SHORT = 0.3f
         const val NO_WAY = 100f; const val BEHIND = 0.01f; const val EVAN = 4; const val FITZ = 5; const val HOB = 6; /** The expedition Fitz is hurt on. */ const val HURT = 7; /** Metres over the basket's floor. */ const val ON_LOAD = 0.012f
         /** The longest walk from a rim to a place on the ledge, metres; how near those who set out come to each other, of `spacing`. */
         const val HOP = 0.2f; const val CROWD = 0.6f; /** How far behind the next one those who hurry stay, of `spacing`. */ const val ROOM = 1.3f

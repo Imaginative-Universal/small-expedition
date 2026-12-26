@@ -40,7 +40,7 @@ internal class Gale(private val level: Level, private val stand: Stand, rims: Ma
     }
 
     /** [wind] is signed: over 0 it blows to the player's right; its size 0..1. [lift] 0..1: how far a gust is on its way. */
-    fun draw(pen: Pen, eye: Vector3, t: Float, wind: Float, lift: Float, fade: Float, tone: FloatArray) {
+    fun draw(pen: Pen, eye: Vector3, t: Float, wind: Float, lift: Float, fade: Float, tone: FloatArray, sock: Float = 1f) {
         val w = abs(wind); if (w < 0.04f || fade < 0.02f) return
         val way = if (wind > 0f) 1f else -1f; val dx = c * way; val dz = -s * way
         pen.reset(); pen.shade = false
@@ -65,7 +65,7 @@ internal class Gale(private val level: Level, private val stand: Stand, rims: Ma
                 pen.color(tone[k * 3], tone[k * 3 + 1], tone[k * 3 + 2]); pen.quad(x - c * a, y - a * 0.6f, z + s * a, x + c * a * 0.8f, y - a, z - s * a * 0.8f, x + c * a, y + a * 0.7f, z - s * a, x - c * a * 0.7f, y + a, z + s * a * 0.7f, s, 0f, c)
             }
         }
-        last?.let { sock(pen, it.at, atanOut(it.out), t, way, w, fade) }
+        last?.let { sock(pen, it.at, atanOut(it.out), t, way, w, fade * sock) }
         pen.shade = true; pen.reset()
     }
     private fun atanOut(o: P3) = kotlin.math.atan2(o.x, o.z)

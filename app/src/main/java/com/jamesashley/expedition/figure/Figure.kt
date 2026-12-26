@@ -105,7 +105,7 @@ class Figure(val rig: Rig) {
 
     /** 0 not there .. 1 full size. */
     var size = 0f; private set
-    /** True for the one frame in which a fall comes to rest. */
+    /** True for the one frame in which a fall or a flight comes down on something. */
     var landed = false; private set
     /** Now and then a step puts a foot down: true for that frame, for sounds and snow. */
     var stepped = false; private set
@@ -116,8 +116,16 @@ class Figure(val rig: Rig) {
     /** False: too small to draw. */
     var visible = false; private set
 
-    /** Sits where it fell; for how long, s. */
-    private var down = false; private var downT = 0f
+    /** Fall and Fly: seconds since they came down, 0 in the air ([Climber.landed]): from then on they sit where [place] says, on the ground. */
+    var rest = 0f
+    /** Sitting: which way the furrow in the snow runs from the seat, radians about +y (0: +z); NaN where there is no snow to plough or no room for it. */
+    var trail = Float.NaN
+    /** Sitting: the way up out of the ground under them, a unit vector. Level until somebody knows better ([Cast.ground]). */
+    var groundX = 0f; var groundY = 1f; var groundZ = 0f
+    private val down get() = rest > 0f && (state == ClimberState.Fall || state == ClimberState.Fly)
+    private var wasDown = false
+    /** How far the body is lifted off the place under it, metres, so that nothing of it goes through the ground; how much of that counts yet. */
+    private var lift = 0f; private var clear = 0f; private var falls = false; private var sits = false; private var laid = 0f
     /** The pose without what the head and one arm do on top of it; the one it runs over from; and the one shown. */
     private val base = Pose(); private val from = Pose(); private val shown = Pose()
     private var blend = 1f; private var blendTime = BLEND; private var act = -1
@@ -154,7 +162,7 @@ class Figure(val rig: Rig) {
 
     /** Takes over all that the simulation says of [c]. */
     fun follow(c: Climber) {
-        state = c.state; clock = c.clock; place(c.at.x, c.at.y, c.at.z)
+        state = c.state; clock = c.clock; rest = c.landed; place(c.at.x, c.at.y, c.at.z)
         faceX = c.facing.x; faceZ = c.facing.z; slope = c.slope; walked = c.walked; grip = c.grip; left = c.left
         cheer = c.cheer; wave = c.wave; onRope = c.rope >= 0; ropeT = c.ropeT; pointing = c.pointing; gazing = c.gazing
     }
@@ -170,7 +178,7 @@ class Figure(val rig: Rig) {
         val here = state != ClimberState.Tent
         if (here && size < 0.02f) { fresh = true; pop = 0f }
         size = if (here) (size + dt / APPEAR).coerceAtMost(1f) else (size - dt / APPEAR).coerceAtLeast(0f)
-        pop += dt
+        pop += dt; val fresh0 = fresh
         swell += ((if (hover) 1.22f else 1f) - swell) * (dt / 0.07f).coerceAtMost(1f)
         landed = false; stepped = false
         if (here) {
@@ -190,6 +198,7 @@ class Figure(val rig: Rig) {
         val up = if (onRope && !hanging && state != ClimberState.Fall && state != ClimberState.Zip && state != ClimberState.Fly) ROPE_R else 0f
         val turn = deeds.whirl
         skeleton.solve(shown, x, y + up, z, yaw + turn, scale)
+        ground(dt, here, fresh0)
         if (toys > 0 || box.signs > 0) { mitten(false, mits, 0); mitten(true, mits, 3); box.solve(bones, mits, x, y + up, z, yaw + turn, scale) }
         lag(dt, scale / MM)
         // The lantern, stick and all, in the mitten instead of on the pack.
@@ -236,9 +245,40 @@ class Figure(val rig: Rig) {
 
     // ---- where
 
+    /**
+     * Whoever tumbles through the air turns about the middle of the body, and whoever has come down has the lowest point of it, seat or boots, on the ground: the bones are laid along the ground
+     * ([groundX]) and moved off it by as much as is missing. Back to nothing once they do something else.
+     */
+    private fun ground(dt: Float, here: Boolean, first: Boolean) {
+        // Whoever goes back to the tent shrinks away as he sat.
+        if (here) { falls = state == ClimberState.Fall || state == ClimberState.Fly; sits = down; laid = if (down) rest else 0f }
+        clear = if (first) (if (sits) 1f else 0f) else if (falls) (if (sits) 1f else (clear + dt / CLEARS).coerceAtMost(1f)) else (clear - dt / LETS_GO).coerceAtLeast(0f)
+        // [lift] stays what it was at the last moment of the fall, and less and less of it counts.
+        if (!falls) { val l = lift * soft(clear); if (l > 0f) for (i in 0 until Bone.N) bones[i * 12 + 7] += l; return }
+        var nx = 0f; var ny = 1f; var nz = 0f
+        if (sits) { val k = soft(laid / LAID); nx = groundX * k; nz = groundZ * k; ny = 1f + (groundY - 1f) * k; val l = sqrt(nx * nx + ny * ny + nz * nz); nx /= l; ny /= l; nz /= l; if (ny < 0.9999f) lay(nx, ny, nz) }
+        var low = Float.MAX_VALUE; var pack = Float.MAX_VALUE; val all = rig.flesh
+        for (i in all.indices) { val f = all[i]; if (f.bone == Bone.Scarf1.ordinal || f.bone == Bone.Scarf2.ordinal || f.bone == Bone.Scarf3.ordinal || f.bone == Bone.Tip.ordinal) continue // cloth: it swings where it likes ([lag])
+            val o = f.bone * 12; val m = bones; val p = f.pts
+            val a = nx * m[o] + ny * m[o + 4] + nz * m[o + 8]; val b = nx * m[o + 1] + ny * m[o + 5] + nz * m[o + 9]; val c = nx * m[o + 2] + ny * m[o + 6] + nz * m[o + 10]
+            val d = nx * (m[o + 3] - x) + ny * (m[o + 7] - y) + nz * (m[o + 11] - z); var k = 0; var least = Float.MAX_VALUE
+            while (k < p.size) { val h = a * p[k] + b * p[k + 1] + c * p[k + 2]; if (h < least) least = h; k += 3 }
+            if (f.bone == Bone.Pack.ordinal || f.bone == Bone.Lamp.ordinal) pack = min(pack, least + d) else low = min(low, least + d) }
+        // In the air the pack is a part of the body; who sits, sits on the seat, and not on the handle of an axe.
+        if (pack < low) low += (pack - low) * (if (sits) 1f - soft((laid - 0.12f) / 0.22f) else 1f)
+        lift = if (sits) -low else max(0f, -low); val l = lift * soft(clear)
+        for (i in 0 until Bone.N) { val o = i * 12; bones[o + 3] += nx * l; bones[o + 7] += ny * l; bones[o + 11] += nz * l }
+    }
+    /** Turns all bones about the place under them, so that what was up is (nx, ny, nz). */
+    private fun lay(nx: Float, ny: Float, nz: Float) {
+        // About the level axis (nz, 0, -nx), written out.
+        val q = 1f / (1f + ny); val xx = ny + nz * nz * q; val xz = -nx * nz * q; val zz = ny + nx * nx * q; val m = bones
+        for (i in 0 until Bone.N) for (c in 0..3) { val o = i * 12 + c; val e = c == 3; val vx = m[o] - if (e) x else 0f; val vy = m[o + 4] - if (e) y else 0f; val vz = m[o + 8] - if (e) z else 0f
+            m[o] = xx * vx + nx * vy + xz * vz + if (e) x else 0f; m[o + 4] = -nx * vx + ny * vy - nz * vz + if (e) y else 0f; m[o + 8] = xz * vx + nz * vy + zz * vz + if (e) z else 0f }
+    }
+
     private fun move(dt: Float) {
         val gx = tx - x; val gy = ty - y; val gz = tz - z; val gap = sqrt(gx * gx + gy * gy + gz * gz)
-        val before = if (fresh) 0f else gap
         if (fresh || tight) { x = tx; y = ty; z = tz; leap = 1f }
         else if (leap < 1f || gap > JUMP) {
             // Too far to slide: over in one leap, with an arc, to wherever the place is by then.
@@ -257,9 +297,7 @@ class Figure(val rig: Rig) {
         fast += (soft((pace - 0.05f) / 0.05f) - fast) * (1f - exp(-dt / 0.15f))
         if (!fresh) { val was = phase; phase += min(gone, 0.05f) / (man.stride * big.coerceAtLeast(0.2f) * (1f + 0.25f * fast)); if ((was * 2f).toInt() != (phase * 2f).toInt()) stepped = true; if (phase > 1000f) phase -= 1000f }
 
-        if (state == ClimberState.Fall) {
-            if (clock > 0.4f && before / dt.coerceAtLeast(1e-3f) < 0.03f) { if (!down) landed = true; down = true }; if (down) downT += dt
-        } else { down = false; downT = 0f }
+        val sat = down; if (sat && !wasDown && !fresh) landed = true; wasDown = sat
     }
     /** The short way round, -pi..pi. */
     /** How far a mitten is from where it hangs, and from the ground's height, mm. */
@@ -270,10 +308,9 @@ class Figure(val rig: Rig) {
 
     /** Which act is played; a new one starts from the pose shown. */
     private fun choose() {
-        val now = state.ordinal * ACTS + when (state) {
+        val now = if (down) SITS else state.ordinal * ACTS + when (state) {
             ClimberState.Wait -> if (moving > 0.5f && deed != Deed.Rim) 1 else if (cheer > 0f) 2 else if (crack > 0f) 5 else if (windy) 3 else if (hauling) 4 else deed.let { if (it != null) DEEDS + it.ordinal else 0 }
             ClimberState.Tug -> if (moving > 0.5f) 1 else 0
-            ClimberState.Fall -> if (down) 1 else 0
             ClimberState.Ride -> if (boxed) 2 else if (steady < 0.5f || act == ClimberState.Ride.ordinal * ACTS + 1 && steady < 0.7f) 1 else 0
             else -> 0
         }
@@ -281,11 +318,11 @@ class Figure(val rig: Rig) {
         if (fresh) blend = 1f else {
             // Turned over more than once: the same pose with the fewest turns.
             from.set(base); from[Pose.SPIN] = round(from[Pose.SPIN]); from[Pose.SWING] = round(from[Pose.SWING]); blend = 0f
-            blendTime = when (state) { ClimberState.Fall -> if (down) 0.16f else if (act / ACTS == ClimberState.Crouch.ordinal) 0.13f else 0.08f; ClimberState.Zip, ClimberState.Fly -> 0.14f; ClimberState.Ride, ClimberState.Freeze -> 0.26f; ClimberState.Crouch -> if (onRope) 0.24f else BLEND; else -> BLEND }
+            blendTime = if (down) 0.16f else when (state) { ClimberState.Fall -> if (act / ACTS == ClimberState.Crouch.ordinal) 0.13f else 0.08f; ClimberState.Zip, ClimberState.Fly -> 0.14f; ClimberState.Ride, ClimberState.Freeze -> 0.26f; ClimberState.Crouch -> if (onRope) 0.24f else BLEND; else -> BLEND }
             // Down from the wind, for all to see: a hand has done that.
             if (from[Pose.LONG] > 1.6f && state != ClimberState.Fall) blendTime = max(blendTime, 0.34f)
             // Broken off head over heels or with the arms thrown far out: the way back takes its time.
-            if (state != ClimberState.Fall) blendTime *= 1f + 0.35f * abs(from[Pose.SPIN]) / PI.toFloat() + (max(out(from, Pose.HAND_L, 1f), out(from, Pose.HAND_R, -1f)) / 60f - 0.2f).coerceIn(0f, 0.6f)
+            if (state != ClimberState.Fall && !down) blendTime *= 1f + 0.35f * abs(from[Pose.SPIN]) / PI.toFloat() + (max(out(from, Pose.HAND_L, 1f), out(from, Pose.HAND_R, -1f)) / 60f - 0.2f).coerceIn(0f, 0.6f)
         }
         if (now / ACTS != act / ACTS) spin = 0f
         yaw = round(yaw + deeds.unwind())
@@ -305,7 +342,7 @@ class Figure(val rig: Rig) {
             ClimberState.Fall -> if (down) sitUp() else tumble(dt)
             ClimberState.Cheer -> cheers()
             ClimberState.Zip -> zip()
-            ClimberState.Fly -> fly(dt)
+            ClimberState.Fly -> if (down) sitUp() else fly(dt)
             ClimberState.Ride -> when (kind) { 1 -> holdOn(); 2 -> inBasket(); else -> ride() }
             ClimberState.Freeze -> freeze()
         }
@@ -546,15 +583,16 @@ class Figure(val rig: Rig) {
 
     /** Slid to a stop on the seat: the snow it ploughed lies behind, a cloud of it on both sides; sits, legs out, sees stars and rubs its head. */
     private fun sitUp() {
-        val k = downT; val jolt = 1f - soft(k / 0.35f); val rub = soft((k - 0.30f) / 0.25f); val r = sin(own * 15f); val sway = sin(own * 4f)
-        hip(-4.6f - 1.2f * jolt, -0.6f); trunk(-0.16f * jolt + 0.10f * rub, 0.10f * sway + 0.10f * rub)
-        base.foot(false, 4.2f, 1.2f + 5f * jolt, 6.6f, -0.8f - 0.5f * jolt, 0.4f); base.foot(true, -4.2f, 1.2f + 5f * jolt, 6.6f, -0.8f - 0.5f * jolt, 0.4f)
+        val k = rest; val jolt = 1f - soft(k / 0.35f); val rub = soft((k - 0.30f) / 0.25f); val r = sin(own * 15f); val sway = sin(own * 4f)
+        // Longer legs have farther to go down; and an axe or a ski on the back is swung aside, not stuck into the ground.
+        base[Pose.PACK] = (when (id) { ADA -> 0.5f; HOB -> 0.75f; FITZ -> 0.15f; else -> 0f }) * soft(k / 0.2f); hip(-4.6f - (rig.pivot[1] / rig.size - HIPS) - 1.2f * jolt, -0.6f); trunk(-0.16f * jolt + 0.10f * rub, 0.05f * sway + 0.10f * rub)
+        base.foot(false, 4.2f, 5f * jolt, 6.6f, -0.8f - 0.5f * jolt, 0.4f); base.foot(true, -4.2f, 5f * jolt, 6.6f, -0.8f - 0.5f * jolt, 0.4f)
         base.hand(false, 8.6f + 4f * jolt, 1.8f + 14f * jolt, -1.6f); base.hand(true, -8.6f - 4f * jolt, 1.8f + 14f * jolt, -1.6f)
         base[Pose.LONG] = 0.5f; hat(true, 4.4f + 1.3f * r, rub); base.hand(true, base[Pose.HAND_R] + 1.6f * r * rub, base[Pose.HAND_R + 1], base[Pose.HAND_R + 2] + 1.2f, rub)
         head(0.16f - 0.3f * jolt, 0.10f * sway, -0.20f * rub + 0.05f * r * rub)
         box.strokes.stars(soft((k - 0.10f) / 0.2f) * (1f - soft((k - 2.2f) / 0.4f)), k, 19f); box.strokes.puff(k * 1.25f + 0.05f, -7f, 3.4f, -1f, 1.5f); box.strokes.puff(k * 1.05f + 0.02f, 8f, 3.0f, 1f, 1.25f)
-        // Beside and behind him, so that he does not hide it.
-        val s = soft(k / 0.16f); box.put(rig.toys.skid, Toybox.NONE, 0f, 0.5f, -2f, -PI.toFloat() / 2f, SKIDS, 0f, 1.15f, 1.25f * s)
+        // It stays where it was ploughed, however he turns.
+        if (!trail.isNaN()) { val s = soft(k / 0.16f); val a = trail - yaw; box.put(rig.toys.skid, Toybox.NONE, 2f * sin(a), 0.5f, 2f * cos(a), -PI.toFloat() / 2f, a, 0f, 1.15f, 1.25f * s) }
     }
 
     /** Each in their own way. */
@@ -667,7 +705,7 @@ class Figure(val rig: Rig) {
         val at = deed != null && act >= ClimberState.Wait.ordinal * ACTS + DEEDS; val idle = calm && cheer <= 0f && !at; val turnTaken = (own * (0.23f + id * 0.021f)) % 1f
         val look = gazing; val pal = friend
         val on = when {
-            state == ClimberState.Fall -> false
+            state == ClimberState.Fall || down -> false
             look != null -> { sight(look.x, look.y, look.z, dt, 0.09f); true }
             state == ClimberState.Held || state == ClimberState.Dangle || waveK > 0.3f && wave > 0f -> { sight(ex, ey, ez, dt, 0.12f); true }
             h != null -> { sight(h.x, h.y, h.z, dt, 0.12f); true }
@@ -753,10 +791,10 @@ class Figure(val rig: Rig) {
 
     private fun faces(dt: Float) {
         val brave = id == ADA || id == CORA || id == DOT || id == HOB
-        val want = when (state) {
+        val want = if (down) (if (rest < 0.25f) Face.Fright else if (rest % 1.6f < 0.8f) Face.Effort else Face.Worry) else when (state) {
             ClimberState.Dangle -> if (left < 0.4f || clock < 0.5f) Face.Fright else Face.Worry
             ClimberState.Held -> if (clock < 0.35f) Face.Worry else Face.Joy
-            ClimberState.Fall -> if (!down || downT < 0.25f) Face.Fright else if (downT % 1.6f < 0.8f) Face.Effort else Face.Worry
+            ClimberState.Fall -> Face.Fright
             ClimberState.Tug -> if (moving > 0.5f || own % 3f > 2.2f) Face.Worry else Face.Effort
             ClimberState.Crouch -> if (grip < 0.5f || onRope) Face.Fright else Face.Worry
             ClimberState.Zip -> if (dread) Face.Effort else if (id == EVAN) Face.Fright else if (id == BRAM) Face.Effort else Face.Joy
@@ -803,12 +841,13 @@ class Figure(val rig: Rig) {
         /** Half a rope's thickness, m. */
         const val ROPE_R = 0.002f
         private const val MM = 0.001f
-        /** The way the skid mark runs away from one who sits facing the player, radians. */
-        private const val SKIDS = 4.15f
+        /** Seconds: until a body that falls turns about its middle and not about its place on the rope; until one that is caught hangs where the rules have it; until one who has come down is laid along the ground. */
+        private const val CLEARS = 0.25f; private const val LETS_GO = 0.20f; private const val LAID = 0.16f
         /** The height the trunk turns about, and how far under a rope it is for one who hangs, mm. */
         /** How many times the size of their models they are on ledges and ropes ([Cast]): what two bodies keep between them grows with it, a place on a ledge does not. */
         const val MAN = 1.35f
         /** How far over the rope's own line they fly in a gust, radians. */ private const val FLIES = 0.72f; /** Level; and from which way up on they fly level under the rope, not over it. */ private const val LEVEL = 1.6f; private const val STEEP = 0.5f; private const val HIPS = 6.2f; private const val HANG = -21f
+        /** The act of all who have come down, from a fall or a flight. */ private val SITS = ClimberState.Fall.ordinal * 128 + 1
         /** Acts a state may have; how much longer than usual an arm gets in a cheer; how far from the player's eye a face turns to a friend, radians; pulls a haul. */
         private const val ACTS = 128; private const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
         /** How far a mitten that points is from the shoulder, mm. */

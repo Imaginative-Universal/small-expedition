@@ -285,7 +285,7 @@ Cheap for every range: rock and snow paints (`view/Looks.kt`), which outlines co
 
 *Swiss, German-speaking, unless noted.*
 - **Rock:** pale limestone with dark shade, towers, an arch, green at the foot.
-- **Camp:** the tent has painted shutters. All take their boots off at the door and stand in hut shoes that are too big. Six pairs of boots in a row, one spare.
+- **Camp:** the tent has painted shutters.
 - **Summit book:** a tin on the last ledge. Each signs; Dot signs for the hand. This is also how a lore piece can be found. The book is common in Austria and Bavaria too. No summit cross: it is a religious sign, and we do not need it.
 - **Food:** rösti, which Bram takes for a pancake that has gone wrong. **Bird:** an alpine chough that steals the late cup's biscuit.
 - **Sound:** cowbells far below, tuned to G like our far bell; one alphorn call as an answer to Hob's whistle. The Betruf, an evening prayer, is left alone.

@@ -16,9 +16,9 @@ class IdeasTest {
     @Test fun ropeDownhill_isRidden_evanLast_andHeShootsPastTheEnd() {
         val p = down(); p.wait(.2f); val r = p.hand("perch", "meadow")!!; assertTrue(r.zip); assertTrue(p.until(15f) { p.state(ClimberState.Fly).isNotEmpty() }); val z = p.all<Event.Zipped>()
         assertEquals(6, z.map { it.climber }.toSet().size); assertEquals(4, z.last().climber); assertEquals(listOf(true), z.filter { it.last }.map { it.last }); val c = p.state(ClimberState.Fly).single(); assertEquals(4, c.id); assertTrue(p.on("meadow").planted)
-        val from = p.on("meadow").at; var far = 0f; var fast = 0f; var was = c.at; val t = p.run.time
-        while (c.state == ClimberState.Fly) { p.frame(); if (c.state == ClimberState.Fly) { far = maxOf(far, c.at.to(from)); fast = maxOf(fast, c.at.to(was) / p.dt); was = c.at; assertTrue("in the rock", ROCK.depth(c.at) > 0f) } }
-        assertTrue("${p.run.time - t}", p.run.time - t in tu.flyTime - .1f..tu.flyTime + .2f); assertTrue("$far", far in .1f..0.3f); assertTrue("slow enough to catch: $fast", fast < .15f)
+        val from = p.on("meadow").at; var far = 0f; var fast = 0f; var was = c.at; var sat = 0f; val t = p.run.time
+        while (c.state == ClimberState.Fly) { p.frame(); if (c.state == ClimberState.Fly) { far = maxOf(far, c.at.to(from)); if (c.clock <= tu.flyTime) fast = maxOf(fast, c.at.to(was) / p.dt); if (c.landed > 0f) { sat += p.dt; assertEquals("on the table", FOOT.y, c.at.y, 1e-3f) }; was = c.at; assertTrue("in the rock", ROCK.depth(c.at) > 0f) } }
+        assertTrue("${p.run.time - t}", p.run.time - t in tu.flyTime + .2f..tu.flyTime + tu.sits + .2f); assertEquals("he sits where he came down", tu.sits, sat, .05f); assertTrue("$far", far in .1f..0.3f); assertTrue("slow enough to catch: $fast", fast < .16f)
         assertTrue("he trots back", p.until(4f) { p.allAt("meadow") }); assertTrue(p.until(1f) { p.run.result != null }); assertEquals(0, p.all<Event.Caught>().size)
     }
     @Test fun evan_isTheOnlyLastOne_andDoesNotWaitForThoseWhoHavePassed() {

@@ -39,7 +39,7 @@ class DirectorTest {
         override val kind = AnchorKind.Stone; override val normal = P3.UP; override val real = false; override val flag = 0; override val planted = false
     }
     private class Soul(override val id: Int) : Climber {
-        override var at = P3(0f, 0f, -0.5f); override var state = ClimberState.Wait; override var rope = -1; override var left = 1f; override var walked = 0f
+        override var at = P3(0f, 0f, -0.5f); override var state = ClimberState.Wait; override var rope = -1; override var left = 1f; override var walked = 0f; override var landed = 0f
         override val clock = 0f; override val facing = P3(0f, 0f, 1f); override val slope = 0f; override val ropeT = 0f; override val grip = 1f
         override val cheer = 0f; override val wave = 0f; override val pointing: P3? = null; override val gazing: P3? = null; override val front = false
     }
@@ -94,11 +94,12 @@ class DirectorTest {
         go(0.2f, Event.Slipped(P3.ZERO, 1)); assertTrue(loud() < 0.6f * before); assertTrue(gust.volume < 0.6f * blast); go(1.5f); assertEquals(before, loud(), 0.02f); assertEquals(blast, gust.volume, 0.01f)
     }
 
-    @Test fun a_flier_puffs_where_they_vanish_not_where_they_come_back() {
-        run.soul(2).state = ClimberState.Fly; run.soul(2).at = P3(0.6f, 0f, -0.2f); go(0.5f)
-        run.soul(2).state = ClimberState.Tent; run.soul(2).at = P3(-0.6f, 0f, -0.2f); go(0.1f)
-        assertTrue(book[Snd.PUFF]!!.pan > 0f)
-        book.turn(); run.soul(3).state = ClimberState.Fly; go(0.5f); run.soul(3).state = ClimberState.Held; go(0.1f); assertEquals(null, book[Snd.PUFF])
+    @Test fun whoever_comes_down_puffs_once_where_they_land() {
+        for (state in listOf(ClimberState.Fly, ClimberState.Fall)) {
+            book.turn(); val s = run.soul(2); s.landed = 0f; s.state = state; s.at = P3(0.6f, 0f, -0.2f); go(0.5f); assertEquals("in the air, $state", null, book[Snd.PUFF])
+            s.landed = 0.05f; go(0.1f); assertTrue("lands, $state", book[Snd.PUFF]!!.pan > 0f)
+            book.turn(); s.landed = 1f; go(0.5f); s.landed = 0f; s.state = ClimberState.Tent; s.at = P3(-0.6f, 0f, -0.2f); go(0.1f); assertEquals("back in the tent, $state", null, book[Snd.PUFF])
+        }
     }
 
     @Test fun a_ledge_sounds_of_what_it_is_made_of() {

@@ -46,12 +46,19 @@ place found means the game plays as it does today, on one place, or on a cloud.
 
 - **Seated players.** If the player has not left their chair, only places they can reach by turning are offered. Nothing
   ever requires getting up.
-- **Order of places.** Furniture first, for everybody: what is in reach by turning, then what the player walks over to; a top
-  well under the eye before a higher one. Bare floor only when no furniture fits at all, about 1 m away, so that the whole
+- **Order of places.** Furniture first, for everybody: what is in reach by turning, then what the player walks over to. In each of
+  these two groups a top at the height of the hands comes before a low one over which the mountain would be lifted, also when
+  the low one is nearer; a top well under the eye before a higher one. Bare floor only when no furniture fits at all, about 1 m away, so that the whole
   mountain is in view. Never straight back while there is another piece of furniture; from the chair, while there is one in reach.
 - **Out of reach.** The mountain is fitted to somebody who stands before that furniture. Once it has risen, "Walk over, or bring it here."
   stands on that side with the button "Bring it here". It goes when the player is near or takes a rope from afar. The button sets the
   same mountain where the last one stood, or at the best place in reach. The dusk waits until one of these happens.
+- **Lifted on rock.** Where the top is too low for the hands, the mountain stands on rock that goes down to the real top. The rock
+  grows as soon as the rope waits, so the six land on it; it sinks with the mountain. On a very small top, or where something stands
+  on it, a cloud carries the mountain.
+- **Height on arrival.** When the player stands near the mountain and has been still for 0.5 s with nothing taken yet, it is set once
+  to a good height for their eyes, if it is more than 12 cm out. It sinks and rises again on the same spot. Never after something
+  was taken, never twice, and not where the player put the mountain down by hand.
 - **Where to.** The next flag is mostly out of view. From the first second dots of light run to it from the end of the rope, the six turn and point, and the flag calls every 3 s, all until it has been in view for 1 s.
 - **No dead end.** 7 s without a rope: the ghost hand shows it, and it stays. 14 s: the six throw the rope themselves.
   A place that is lost by a new scan is replaced by the next one, last of all by the present one.

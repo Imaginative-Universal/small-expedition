@@ -47,7 +47,7 @@ class DenseSearch {
             fun p(x: Float, z: Float): com.pico.spatial.core.math.Vector3 { return com.pico.spatial.core.math.Vector3(x, 0f, z) }; s.quad(p(-h, -h), p(h, -h), p(h, h), p(-h, h)); repeat(7) { s.box(r(-2f, 2f), 0f, r(-2f, 2f), r(0.1f, 0.6f), r(0.3f, 1.4f), r(0.1f, 0.5f)) }; return s.result() }
         fun print(f: Furniture, e: P3): Int { var k = f.refused * 31 + f.floor.toRawBits(); val asks = Camps.Asks(Levels.of(3))
             for (q in f.offers) { for (v in floatArrayOf(q.x, q.y, q.z, q.wide, q.deep, q.area, q.flag.x, q.flag.z)) k = k * 31 + v.toRawBits(); k = k * 31 + q.spots.contentHashCode()
-                for (st in listOf(q.stand, f.refit(q, e, asks)?.stand, f.refit(q, e + P3(0.6f, 0.5f, -0.4f), asks)?.stand)) k = k * 31 + (if (st == null) 7 else (st.foot.x.toRawBits() * 31 + st.foot.y.toRawBits()) * 31 + st.foot.z.toRawBits() + st.yaw.toRawBits() * 17 + st.on.ordinal) }
+                for (st in listOf(q.stand, f.refit(q, e, asks)?.stand, f.refit(q, e + P3(0.6f, 0.5f, -0.4f), asks)?.stand)) k = k * 31 + (if (st == null) 7 else (st.foot.x.toRawBits() * 31 + st.foot.y.toRawBits()) * 31 + st.foot.z.toRawBits() + st.yaw.toRawBits() * 17 + (if (st.on == com.jamesashley.expedition.sim.Base.Rock) com.jamesashley.expedition.sim.Base.Cloud else st.on).ordinal /* the rock came later, on the same places */) }
             return k }
         val out = ArrayList<Int>()
         for (i in 0 until 60) for (h in listOf(1.1f, 1.62f)) { val e = P3(0.05f * (i % 5), h, 0f); out += print(Furniture(simple(i), emptyList(), e), e) }

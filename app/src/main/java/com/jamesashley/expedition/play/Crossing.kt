@@ -65,7 +65,7 @@ object Ways {
     /**
      * The best next place. [from]: the rope's coil at the summit; [present]: the foot of the mountain they are on; [before]: the flag they came from, or null;
      * [seated]: see [Chair]; [asks]: what the next mountain wants (a `Camps.Asks`). Furniture first, for everybody: what is in reach by turning, then what the player
-     * walks over to ([Walk]); one whose top is well under the eye ([Across.UNDER]) before a higher one. Bare floor only when no furniture fits at all. Straight back
+     * walks over to ([Walk]); a top at the height of the hands before a low one over which the mountain would be lifted, also when the low one is nearer; one whose top is well under the eye ([Across.UNDER]) before a higher one. Bare floor only when no furniture fits at all. Straight back
      * goes only whoever has no other furniture; from the chair, whoever has none in reach. Null: there is none, and the game goes on where it is; or [hunt], which can be
      * read meanwhile, was stopped.
      */
@@ -87,7 +87,8 @@ object Ways {
         val things = far.keys.filter { it.piece.label != Label.Floor }.sortedBy { far.getValue(it) + side(eye, look, it.at) * Across.ASIDE }
         val fresh = things.filter { it !== before }; val old = things.filter { it === before }; var high: Way? = null
         fun first(of: List<Flag>, turning: Boolean): Way? {
-            for (f in of) { if (hunt.stopped) return null; val w = ask(f, turning) ?: continue; if ((if (turning) eye.y else reaching(room, w.stand, eye)) - w.stand.foot.y >= Across.UNDER) return w; if (high == null) { high = w; hunt.best = w } }
+            // As [Furniture.fit] decides it: under that the mountain is lifted.
+            val high0 = if (turning) eye.y else room.stands(eye.y); for (f in of.sortedBy { (if (turning || room.near(it.piece, eye)) eye.y else high0) - it.piece.y > Camps.LOW_HAND }) { if (hunt.stopped) return null; val w = ask(f, turning) ?: continue; if ((if (turning) eye.y else reaching(room, w.stand, eye)) - w.stand.foot.y >= Across.UNDER) return w; if (high == null) { high = w; hunt.best = w } }
             return null }
         val low = if (seated) first(fresh, true) ?: first(old, true) ?: first(fresh, false) ?: first(old, false) else first(fresh, true) ?: first(fresh, false) ?: first(old, true) ?: first(old, false)
         (low ?: high)?.let { return it }

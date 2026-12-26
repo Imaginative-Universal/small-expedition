@@ -53,6 +53,12 @@ class Cast(rigs: List<Rig>) {
     val looked: Int get() = if (dark) -1 else notice.looked
     val fingered: Int get() = notice.fingered
     private var dark = false; private val cups = Cups(rigs[0].toys)
+    /**
+     * How far a place is off the rock, metres, below 0 inside it (sim/Api.kt, Surfaces.depth); null: not known. With it whoever comes down on a slope sits along the slope, without it level. Asked
+     * seven times a landing, not each frame. Example: `cast.ground = { solid.depth(it) }`.
+     */
+    var ground: ((P3) -> Float)? = null
+    private val sat = BooleanArray(Notice.N)
     private val arriving: (Int) -> Boolean = { pastime.arriving(it) }; private var side = 0f
     /** The part [id] plays in a small story of this expedition, or null, and for how long, s; who wears the cap, -1 nobody, and whether it is in the air. For logs, pictures and sound. */
     fun tale(id: Int): Deed? = if (id < Tales.N && tales.on[id]) tales.deed[id] else null
@@ -119,7 +125,7 @@ class Cast(rigs: List<Rig>) {
             f.help = if (c.id == helper || c.id == helped) meet else null
             // They keep the size of the summit for as long as this mountain is there.
             if (fin != null && f.state == ClimberState.Wait && c.id < Finale.N) f.big = fin.size(c.id) else if (c.id < Meeting.N && meeting.inIt[c.id]) f.big = if (c.id == Figure.HOB) meeting.sizeHob else meeting.size else { val own = if (c.state == ClimberState.Ride && run.palm != null) Finale.ON_PALM else Figure.MAN; if (f.size <= 0f) f.big = own else if (f.big != own) f.big += (own - f.big) * (dt / 0.15f).coerceAtMost(1f) }
-            showFace(f, c.id == helper || c.id == helped); f.step(dt, eyeX, eyeY, eyeZ)
+            comesDown(run, f, c); showFace(f, c.id == helper || c.id == helped); f.step(dt, eyeX, eyeY, eyeZ)
         }
         finale?.carry(figures)
         cups.step(run, dt, fade); var one = true; for (f in figures) { f.cups = if (one && f.visible) cups else null; if (f.visible) one = false }
@@ -170,6 +176,22 @@ class Cast(rigs: List<Rig>) {
         for (i in all.indices) { val c = all[i]; val n = c.id; if (n >= Aloft.N) continue; val s = scene && !fin!!.broken; baseX[n] = if (s) fin!!.x[n] else c.at.x; baseZ[n] = if (s) fin!!.z[n] else c.at.z }
         // The scene of the last expedition stays for as long as the player likes: after its first seconds a face near by is greeted, then they go on with their tea.
         aloft.step(run, dt, ex, ey, ez, player, baseX, baseZ, run.result != null, scene && (fin!!.over > 0f || fin.scene == 8 && fin.t > 4f), if (scene) Finale.ON_PALM else 1f)
+    }
+    /**
+     * Down from a fall or a flight ([Climber.landed]): exactly where the rules say, whatever story had them elsewhere, along the slope there. The furrow in the snow is there only on what the
+     * mountain itself stands on, and runs back toward its foot, for between the two there is ground: not on a ledge, not on the room's floor, not on a cloud.
+     */
+    private fun comesDown(run: Run, f: Figure, c: Climber) {
+        if (c.id >= sat.size) return; val falls = f.state == ClimberState.Fall || f.state == ClimberState.Fly
+        if (c.landed <= 0f || !falls) { if (c.state != ClimberState.Tent) sat[c.id] = false; return }
+        f.place(c.at.x, c.at.y, c.at.z); if (sat[c.id]) return; sat[c.id] = true
+        f.groundX = 0f; f.groundY = 1f; f.groundZ = 0f; f.trail = Float.NaN; val p = c.at; val d = ground; var rock = false
+        if (d != null && abs(d(p)) < TOUCHES) {
+            val x = d(P3(p.x + FEEL, p.y, p.z)) - d(P3(p.x - FEEL, p.y, p.z)); val y = d(P3(p.x, p.y + FEEL, p.z)) - d(P3(p.x, p.y - FEEL, p.z)); val z = d(P3(p.x, p.y, p.z + FEEL)) - d(P3(p.x, p.y, p.z - FEEL)); val l = kotlin.math.sqrt(x * x + y * y + z * z)
+            if (l > 1e-6f && y > UPRIGHT * l) { f.groundX = x / l; f.groundY = y / l; f.groundZ = z / l; rock = f.groundY < FLAT }
+        }
+        val foot = run.level?.foot ?: return; val x = foot.x - p.x; val z = foot.z - p.z
+        if (!rock && abs(p.y - foot.y) < TOUCHES && x * x + z * z > FURROW * FURROW) f.trail = kotlin.math.atan2(x, z)
     }
     private fun carried(f: Figure, c: Climber) {
         val n = c.id; if (n >= Aloft.N) return; f.tight = false; if (!aloft.on[n]) return
@@ -372,6 +394,8 @@ class Cast(rigs: List<Rig>) {
     }
 
     private companion object {
+        /** A landing: as good as on the ground, metres; how far to each side the slope is felt; less upright than this is no ground to lie along; nearly level; no furrow so near the foot. */
+        private const val TOUCHES = 0.004f; private const val FEEL = 0.004f; private const val UPRIGHT = 0.6f; private const val FLAT = 0.97f; private const val FURROW = 0.012f
         /** As far aside as somebody who waits looks past the player: 50 degrees. */
         private const val ASIDE_COS = 0.643f; private const val ASIDE_SIN = 0.766f
         /** How near a hand is given, m, and from which slope on. */

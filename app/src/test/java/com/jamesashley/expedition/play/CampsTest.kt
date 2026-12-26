@@ -225,7 +225,7 @@ class CampsTest {
 
     /** The promise: all eight, two eyes, wherever an arm gets to, on tables, at walls and in the air: the camp is at the hand, or a hop away, on a table 30 cm ahead at most, or nothing is offered. */
     @Test fun test_the_camp_of_all_eight_is_where_the_hand_is() {
-        val over = ArrayList<Float>(); val hops = List(3) { ArrayList<Float>() }; var none = 0; var asked = 0; val reach = IntArray(3); val shoulder = 0.25f
+        val over = ArrayList<Float>(); val hops = List(Base.entries.size) { ArrayList<Float>() }; var none = 0; var asked = 0; val reach = IntArray(Base.entries.size); val shoulder = 0.25f
         for (level in Levels.all) { val a = Camps.Asks(level); var some = 0
             for (seed in 0 until 60) { val rnd = Random(seed); fun f(x: Float, y: Float) = x + rnd.nextFloat() * (y - x)
                 val eye = if (seed % 2 == 0) seated else standing; val high = eye.y - f(0.45f, 0.70f); val kind = seed % 3
@@ -309,7 +309,7 @@ class CampsTest {
 
     /** Two hundred furnished rooms, each asked from both heights, ahead and by the hand: always an answer, always in reach. */
     @Test fun test_any_room_gives_a_place_in_reach() {
-        val n = IntArray(3); var made = 0L; var asked = 0L; var offers = 0L; var worst = 0L; var none = 0
+        val n = IntArray(Base.entries.size); var made = 0L; var asked = 0L; var offers = 0L; var worst = 0L; var none = 0
         for (seed in 0 until 200) {
             val rnd = Random(seed); fun r(a: Float, b: Float) = a + rnd.nextFloat() * (b - a)
             val tris = room(r(1f, 3f)) { repeat(6) { box(r(-1.8f, 1.8f), 0f, r(-1.8f, 1.8f).let { z -> if (abs(z) < 0.5f) z + 1f else z }, r(0.1f, 0.6f), r(0.3f, 1.4f), r(0.1f, 0.5f)) } }

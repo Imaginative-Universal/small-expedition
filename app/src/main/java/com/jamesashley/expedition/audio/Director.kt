@@ -67,7 +67,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     private var stepIn = 0f; private var stepNext = 0
     private val roped = BooleanArray(MOST); private val trodden = FloatArray(MOST); private val callAt = FloatArray(MOST)
     /** What each was doing a frame ago, and where. */
-    private val was = arrayOfNulls<ClimberState>(MOST); private val from = arrayOfNulls<P3>(MOST)
+    private val was = arrayOfNulls<ClimberState>(MOST); private val from = arrayOfNulls<P3>(MOST); private val sat = BooleanArray(MOST)
     private var wooden = false; private var wasAt: P3? = null; private var gliding = false; private var unsteadyAt = 0f; private var aground = false
     private var party = 0; private val greeted = BooleanArray(MOST); private var worryAt = 0f
     private var zipSpeed = 0f; private var loadIn = 0f; private var tickIn = 0f; private var hauled = 0f; private var haulSpeed = 0f
@@ -443,9 +443,10 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         val all = run.climbers
         for (i in 0 until min(all.size, MOST)) {
             val c = all[i]; val old = was[i]; was[i] = c.state
+            // They come down in the snow, and are heard where they sit.
+            val sits = c.landed > 0f; if (sits && !sat[i]) play(Snd.PUFF, c.at, step(i), if (c.state == ClimberState.Fly) 1f else 0.6f); sat[i] = sits
             if (old == null || old == c.state) continue
             if (c.state == ClimberState.Freeze) worry(i, 0.15f)
-            if (old == ClimberState.Fly && (c.state == ClimberState.Walk || c.state == ClimberState.Wait || c.state == ClimberState.Tent)) play(Snd.PUFF, from[i] ?: c.at, step(i)) // [at] is already the ledge they come back to
         }
         // The basket is up: Hob climbs out and says so.
         val b = run.basket

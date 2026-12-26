@@ -15,7 +15,7 @@ D=${BUILD:-$(ls -dt $W/build-*- 2>/dev/null | head -1)}; [ -n "$D" ] && [ -d "$D
 jar() { cygpath -m "$(find $G/$1 -name "$2" 2>/dev/null | sort | tail -1)"; }
 L="$(ls $W/lib/*.jar | tr '\n' ';')$(jar androidx.collection 'collection-jvm-*[0-9].jar');$(cygpath -m ~/AppData/Local/Android/Sdk/platforms/android-35/android.jar);$K/kotlin-stdlib.jar;$K/kotlinx-coroutines-core-jvm.jar;$(jar junit/junit junit-4.13.2.jar);$(jar org.hamcrest hamcrest-core-1.3.jar)"
 S=app/src/main/java/com/jamesashley/expedition; T=app/src/test/java/com/jamesashley/expedition/play; mkdir -p $OUT
-SRC="$S/play/CardSpot.kt $S/play/Grabber.kt $S/play/CampPlacer.kt $(find $S/sim $S/levels $S/terrain -name '*.kt' -not -path '*/sdk/*') $T/CardSpotTest.kt app/src/pc/java/stubs"
+SRC="$S/play/CardSpot.kt $S/play/Grabber.kt $S/play/CampPlacer.kt $S/play/Lift.kt $S/play/Furniture.kt $(find $S/sim $S/levels $S/terrain -name '*.kt' -not -path '*/sdk/*') $T/CardSpotTest.kt app/src/pc/java/stubs"
 # A jar, written anew each time: no folder of old classes to empty.
 $J -Xmx900m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
   org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -module-name app_debug "-Xfriend-paths=$D/app,$D/kit" -cp "$D/app;$D/kit;$L" -d $OUT/cards.jar $SRC || { echo "CARDS: DOES NOT COMPILE"; exit 1; }

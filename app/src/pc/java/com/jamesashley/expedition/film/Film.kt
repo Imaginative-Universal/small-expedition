@@ -27,7 +27,7 @@ internal class Said(val t: Float, val s: String)
 /** One level put up on the table, and a bot that plays it. */
 internal class Stage(val page: Page, private val massif: Massif, private val on: Base = Base.Top) {
     val level = page.level.placed(FOOT, 0f); private val tu = Tuning()
-    val run = Trek(level, massif.placed(Stand(FOOT, 0f, on), NoSurfaces), FOOT + P3(0f, .45f, .75f), tu, 0)
+    val run = Trek(level, massif.placed(Stand(FOOT, 0f, on), NoSurfaces), FOOT + P3(0f, .45f, .75f), tu, 0, Stand(FOOT, 0f, on))
     val judge = Judge(massif); val scene by lazy { Scene(massif, level, tu, on) }
     lateinit var bot: Bot; private set
     /** [Bot.strayLeg]. */

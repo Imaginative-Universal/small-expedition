@@ -44,7 +44,7 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
     @Test fun guide_everyCue_showsItsOwnGesture() {
         val a = P3(0f, 1f, 0f); val b = P3(.2f, 1.1f, 0f); fun g(flat: Boolean, to: P3 = b) = Cue(CueKind.GhostHand, a, to, flat)
         assertEquals(Act.Carry, Signs.act(g(true), false, true)); assertEquals(Act.Bring, Signs.act(g(true), true, true)); assertEquals(Act.Fetch, Signs.act(g(true), false, false))
-        assertEquals(Act.Tie, Signs.act(g(false), false, true)); assertEquals(Act.Pull, Signs.act(g(false, a + P3(0f, -.05f, 0f)), false, false)); assertEquals(Act.Hold, Signs.act(Cue(CueKind.Rope, a), false, false))
+        assertEquals(Act.Tie, Signs.act(g(false), false, true)); assertEquals(Act.Pull, Signs.act(g(false, a + P3(0f, -.05f, 0f)), false, false)); assertEquals(Act.Hold, Signs.act(Cue(CueKind.Rope, a), false, false)); assertEquals(Act.Pull, Signs.act(Cue(CueKind.Rope, a, b), false, false))
         val hangs = a + P3(0f, .08f, 0f); assertEquals(Act.Pull, Signs.act(Cue(CueKind.Anchor, a, hangs), false, true)); assertEquals(Act.Fetch, Signs.act(Cue(CueKind.Anchor, a, hangs, true), false, false))
         for (k in listOf(CueKind.Coil, CueKind.Anchor, CueKind.Look)) assertEquals(null, Signs.act(Cue(k, a), false, true)); assertEquals(null, Signs.act(null, true, true))
     }
@@ -111,6 +111,34 @@ abstract class PeakChecks(private val rocks: List<Pair<Level, Massif>>) {
             assertTrue("${l.id}", seen.all { it == 1 }); assertTrue(all.all { it.facets.size in 1..Cutter.MOST })
             println("level ${l.id}: ${m.count} facets, ${all.size} pieces: ${all.groupBy { it.part }.map { (k, v) -> "$k ${v.size} (${v.sumOf { it.facets.size }})" }}")
         }
+    }
+
+    /** At a table's edge the sheet the rock comes up through ends with the foot and with the table: it ran on along the edge to 75 cm, a white spike. */
+    @Test fun riseDrift_atATablesEdge_endsWithTheFootAndTheTable() {
+        val n = 72; val cz = 0.03f; var cut = 0
+        for ((l, r) in rocks) for (w in listOf(0.27f, 1.2f)) {
+            val top = com.jamesashley.expedition.terrain.Tabletop(floatArrayOf(-1.2f, -.45f, w, -.45f, w, .17f, -1.2f, .17f)); val o = r.standing(top) ?: continue; val s = Layers.saw(o.mesh, l, o.snow)
+            val line = Hem.outline(s.mesh, s.pieces, n, cz); val all = Hem.reach(s.mesh, s.pieces); val d = Hem.drift(s.mesh, s.pieces, line, cz, top)
+            for (i in 0 until n) { val c = kotlin.math.cos(6.2831855f * i / n); val z = kotlin.math.sin(6.2831855f * i / n); if (line[i] <= 0f) cut++
+                var foot = 0.75f; while (foot > 0f && Hem.at(all, c * foot, cz + z * foot) < 0.5f) foot -= 0.004f
+                assertTrue("${l.id} $w $i: ${d[i]} of $foot", d[i] <= maxOf(foot, line[i]) * 1.05f + 0.005f); assertTrue("${l.id} $w $i over the edge", top.beyond(c * d[i], cz + z * d[i]) < 0f) }
+        }
+        assertTrue("$cut directions over an edge", cut >= 5 * rocks.size)
+    }
+
+    /** Sinking, a ledge leaves nothing of its rim behind in the rock: that lay on the ground as an empty outline. */
+    @Test fun ledges_theBareRimRoundTheirTop_goesWithThem() {
+        for ((l, r) in rocks) { val m = r.mesh; for (p in Cutter.cut(m, l)) if (p.part <= Part.Main) for (f in p.facets) if (m.paint[f].toInt() == Paint.STONE.ordinal) for (a in l.ledges) {
+            val hs = (0..2).map { m.pos[f * 9 + 1 + it * 3] - a.at.y }; if (hs.any { abs(it) > Cutter.RIM } || hs.max() > 0.001f) continue
+            val x = (m.pos[f * 9] + m.pos[f * 9 + 3] + m.pos[f * 9 + 6]) / 3 - a.at.x; val z = (m.pos[f * 9 + 2] + m.pos[f * 9 + 5] + m.pos[f * 9 + 8]) / 3 - a.at.z; val o = a.out.unit(); val u = abs(x * o.z - z * o.x); val v = x * o.x + z * o.z
+            assertTrue("${l.id} ${a.key} keeps a facet of its rim in the rock", u > 0.08f || v < -0.07f || v > 0.064f) } }
+    }
+
+    /** Expedition 2's gully stays dark in the far third; elsewhere the far rock has no deep tone. */
+    @Test fun depth_theGullyOfTwo_staysDark() {
+        for ((l, r) in rocks) if (l.id == 2 || l.id == 4) { val m = r.mesh; val was = r.bands(l.sky); val cut = Cutter.cut(m, l); val now = Depth.bands(m, was, l.sky, cut, l); val far = Depth.far(m)
+            val deep = cut.filter { it.part in Part.Left..Part.Main }.flatMap { it.facets.toList() }.count { m.paint[it].toInt() == Paint.STONE.ordinal && (m.pos[it * 9 + 2] + m.pos[it * 9 + 5] + m.pos[it * 9 + 8]) / 3 < far && was[it].toInt() == com.jamesashley.expedition.terrain.Tones.DEEP && now[it].toInt() == com.jamesashley.expedition.terrain.Tones.DEEP }
+            if (l.id == 2) assertTrue("$deep", deep > 20) else assertEquals(0, deep) }
     }
 
     @Test fun ledges_everyLevel_haveTheirOwnPieceWithARimAsWideAsALedge() {

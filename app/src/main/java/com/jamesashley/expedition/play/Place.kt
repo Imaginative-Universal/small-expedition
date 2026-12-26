@@ -85,6 +85,6 @@ class Place(private val the: TheGame) : Chapter() {
     override fun dispose() { look?.close(); if (::view.isInitialized) { if (rising) the.between.take(view) else view.dispose() }; ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
 
     companion object {
-        fun said(s: Stand) = "on ${s.on} at %.2f %.2f %.2f, turned %.0f deg".format(s.foot.x, s.foot.y, s.foot.z, Math.toDegrees(s.yaw.toDouble()))
+        fun said(s: Stand) = "on ${s.on} at %.2f %.2f %.2f, turned %.0f deg".format(s.foot.x, s.foot.y, s.foot.z, Math.toDegrees(s.yaw.toDouble())) + if (s.drop > 0f) ", %.2f m of rock down to the furniture".format(s.drop) else ""
     }
 }

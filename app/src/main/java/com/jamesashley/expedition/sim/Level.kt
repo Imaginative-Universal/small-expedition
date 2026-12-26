@@ -53,6 +53,8 @@ class Level(
     val find: Find? = null, val haul: Haul? = null,
     /** Ada's line after the summit, twelve words at most. */
     val diary: String = "",
+    /** The middle of its foot: zero in the mountain's frame, and where [placed] has put it. */
+    val foot: P3 = P3.ZERO,
 ) {
     val camp get() = ledges[0]
     fun ledge(key: String) = ledges.first { it.key == key }
@@ -62,11 +64,17 @@ class Level(
         fun dir(p: P3): P3 { val c = cos(yaw); val s = sin(yaw); return P3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z) }
         fun put(p: P3) = foot + dir(p)
         return Level(id, name, ideas, sky, seed, ledges.map { LedgeSpec(it.key, put(it.at), dir(it.out), it.ground) },
-            peaks.map { k -> val f = put(P3(k.footX, 0f, k.footZ)); Peak(put(k.tip), f.x, f.z, k.radius) }, legs, day, find, haul, diary)
+            peaks.map { k -> val f = put(P3(k.footX, 0f, k.footZ)); Peak(put(k.tip), f.x, f.z, k.radius) }, legs, day, find, haul, diary, put(this.foot))
     }
 }
 
-/** Where a mountain stands: its foot, the way it faces, and on what. */
-class Stand(val foot: P3, val yaw: Float, val on: Base)
-/** A real top; the foot of a real wall; or, when nothing real is in reach, a bank of cloud drawn on purpose. */
-enum class Base { Top, Wall, Cloud }
+/**
+ * Where a mountain stands: its foot, the way it faces, and on what. On [Base.Rock] [drop] is the height of the rock under the foot, metres, and [rim] the outline of the
+ * real top it stands on, x and z in turn, in the mountain's frame.
+ */
+class Stand(val foot: P3, val yaw: Float, val on: Base, val drop: Float = 0f, val rim: FloatArray? = null) {
+    /** The foot of all that is drawn: on [Base.Rock] the place on the real top right under the mountain's own foot. */
+    val ground: P3 get() = if (drop > 0f) P3(foot.x, foot.y - drop, foot.z) else foot
+}
+/** A real top; the foot of a real wall; when nothing real is in reach, a bank of cloud drawn on purpose; a real top that is too low for the hands, with a base of rock on it that lifts the mountain. */
+enum class Base { Top, Wall, Cloud, Rock }

@@ -32,7 +32,7 @@ internal object Looks {
     /** Free Climb's own rock, silver: cooler and lighter ([dim]) than wood, and none of the eight. What differs from one mountain to the next is the snow. */
     private val FAMILIES: Array<Look?> = arrayOf(
         Look(Paint.FELT, 0.92f, Paint.ICE, 0.25f, 0.70f, 0.60f, Paint.ICE, 0.50f, 0.92f), Look(Paint.FELT, 0.92f, Paint.SNOW, 0.50f, 0.65f, 0.50f, Paint.ICE, 0.50f, 0.92f),
-        Look(Paint.FELT, 0.92f, Paint.PINE, 0.05f, 0.25f, 0.30f, Paint.ICE, 0.50f, 0.92f), Look(Paint.FELT, 0.92f, Paint.PLUM, 0.30f, 0.40f, 0.30f, Paint.ICE, 0.50f, 0.92f))
+        Look(Paint.FELT, 0.92f, Paint.PINE, 0.05f, 0.25f, 0.30f, Paint.ICE, 0.50f, 0.92f), Look(Paint.FELT, 0.92f, Paint.PLUM, 0.18f, 0.40f, 0.30f, Paint.ICE, 0.50f, 0.92f))
     val families get() = FAMILIES.size
 
     /** As [Tones.of], for expedition [level]. */

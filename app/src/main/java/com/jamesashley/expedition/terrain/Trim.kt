@@ -48,7 +48,7 @@ internal class Trim(private val level: Level, private val m: Body, private val s
     }
     private fun build(sunk: Boolean) {
         rock(sunk); bare = n; for (s in shape.shelves) ledge(s); solid = n
-        cracks(); field(); icicles(); if (shape.beaks.isEmpty()) cornice() else for ((tip, down) in shape.beaks) beak(tip, down); if (!sunk) { pines(); stones() }
+        cracks(); icicles(); if (shape.beaks.isEmpty()) cornice() else for ((tip, down) in shape.beaks) beak(tip, down); if (!sunk) { pines(); stones() }
     }
 
     private fun rock(sunk: Boolean) {
@@ -98,6 +98,8 @@ internal class Trim(private val level: Level, private val m: Body, private val s
         }
         for (f in 0 until nt) {
             var tone = Tones.band(mean[f]!! dot sun); if (calm[f]) tone = max(tone, Tones.MID); if (free[f] < NOOK && !white[f]) tone = min(tone + 1, Tones.DEEP); if (dark[f]) tone = Tones.DEEP
+            // The drift in the couloir of expedition 2: its low front and the side away from the sun are a tone darker than its top.
+            if (level.id == 2 && white[f] && ups[f].y < 0.31f && center(f).let { it.x in 0.035f..0.155f && it.y in 0.335f..0.450f }) tone = Tones.MID
             tones[f] = tone
         }
         // Calm faces: a small patch of one band takes the band it borders most, unless a real edge lies between.
@@ -298,6 +300,7 @@ internal class Trim(private val level: Level, private val m: Body, private val s
             }
             if (at.size < 15) continue
             val wide = r(0.0022f, 0.0042f); made++
+            if (level.id == 2 && at.any { it.at.x in 0.035f..0.155f && it.at.y in 0.335f..0.450f }) continue // not over the snow in its couloir
             fun edge(i: Int, k: Float): P3 { val g = i.toFloat() / (at.size - 1); val w = wide * min(1f, min(g * 7f + 0.05f, (1 - g) * 2.2f)) * (if (i % 5 < 2) 1.25f else 0.85f)
                 val d = (at[min(i + 1, at.size - 1)].at - at[max(i - 1, 0)].at).unit(); val n = (at[i].normal + at[max(i - 1, 0)].normal + at[min(i + 1, at.size - 1)].normal).unit(); return at[i].at + n * 0.0011f + n.cross(d).unit() * (w * k) }
             for (i in 0 until at.size - 1) quad(edge(i, 1f), edge(i, -1f), edge(i + 1, -1f), edge(i + 1, 1f), RockMesh.STONE, Tones.DEEP)
@@ -306,19 +309,12 @@ internal class Trim(private val level: Level, private val m: Body, private val s
 
     /** Edges of the bare rock, each once, as the corner where it begins: it goes [from] a point [to] another, between facet [one] and the corner's own. */
     private val edges: IntArray by lazy { val q = m.pair; var k = 0; for (c in q.indices) if (q[c] in 0 until c) k++; val out = IntArray(k); k = 0; for (c in q.indices) if (q[c] in 0 until c) out[k++] = c; out }
-    /** Expedition 2: a field of snow on the high cliff beside the gully. The cliff is the edge of the air the ledges need, so the snow lies on it 5 mm thick at most, its rim sunk in the rock. */
-    private fun field() {
-        if (level.id != 2) return
-        fun on(x: Float, y: Float, out: Float): P3 { var z = 0.045f; while (z > -0.05f && m.depth(P3(x, y, z)) > 0f) z -= 0.0005f; return P3(x, y, z + out) }
-        val xs = floatArrayOf(0.046f, 0.078f, 0.106f, 0.136f, 0.166f, 0.172f, 0.162f, 0.169f, 0.142f, 0.114f, 0.088f, 0.062f); val ys = floatArrayOf(0.346f, 0.333f, 0.350f, 0.330f, 0.340f, 0.385f, 0.422f, 0.468f, 0.462f, 0.470f, 0.432f, 0.400f); val k = xs.size
-        val c = P3(0.120f, 0.392f, 0f); val rim = Array(k) { on(xs[it], ys[it], -0.0015f) }; val high = Array(k) { val q = if (it % 2 == 0) 0.62f else 0.74f; on(c.x + (xs[it] - c.x) * q, c.y + (ys[it] - c.y) * q, 0.0035f) }; val mid = on(c.x, c.y, 0.0050f)
-        for (i in 0 until k) { val j = (i + 1) % k; quad(rim[i], rim[j], high[j], high[i], RockMesh.SNOW, if (ys[i] + ys[j] < 0.72f) Tones.MID else Tones.LIGHT); face(mid, high[i], high[j], RockMesh.SNOW, Tones.LIGHT) }
-    }
-
     private fun one(c: Int) = m.pair[c] / 3
     private fun from(c: Int) = m.skin.t[c]
     private fun to(c: Int) = m.skin.t[if (c % 3 == 2) c - 2 else c + 1]
     private fun point(i: Int) = P3(m.skin.v[i * 3], m.skin.v[i * 3 + 1], m.skin.v[i * 3 + 2])
+    /** The middle of a facet of the bare rock. */
+    private fun center(f: Int) = (point(m.skin.t[f * 3]) + point(m.skin.t[f * 3 + 1]) + point(m.skin.t[f * 3 + 2])) * (1 / 3f)
     private fun up(f: Int) = P3(nor[f * 3], nor[f * 3 + 1], nor[f * 3 + 2])
 
     /** Ice hangs from edges between a front and the underside of an overhang. */

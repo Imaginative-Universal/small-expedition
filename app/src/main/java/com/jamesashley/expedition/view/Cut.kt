@@ -34,6 +34,8 @@ internal object Cutter {
     const val FOOT = 0.05f
     /** How thick a layer of rock is. */
     const val THICK = 0.05f
+    /** How far under a ledge's top the bare rim of rock round it reaches, metres. */
+    const val RIM = 0.0035f
 
     /** [over]: the facets of the body of snow over the edge ([com.jamesashley.expedition.terrain.Standing]); its icicles go with it. */
     fun cut(m: RockMesh, level: Level, over: IntRange = IntRange.EMPTY): List<Piece> {
@@ -54,7 +56,8 @@ internal object Cutter {
                 if (u > wide || v < back || v > 0.064f) continue
                 val white = m.paint[f].toInt().let { it == RockMesh.SNOW || it == RockMesh.ICE }
                 val flat = m.normal[f * 3 + 1] > 0.98f && abs(h) < 0.001f; val lip = h < 0.001f && h > -0.012f && abs(m.normal[f * 3 + 1]) < 0.35f
-                if (white && (flat || lip) || m.paint[f].toInt() == RockMesh.STONE && m.band[f].toInt() == Tones.DEEP && h < -0.003f && m.shade[f * 3] == 1f) of[f] = i
+                // The bare rim of rock round a ledge's top and its underside go with their ledge: left in the rock it stayed on the ground as an empty outline when the mountain sank.
+                if (white && (flat || lip) || m.paint[f].toInt() == RockMesh.STONE && (flat || high(m, f) - l.at.y in -RIM..0.001f) || m.paint[f].toInt() == RockMesh.STONE && m.band[f].toInt() == Tones.DEEP && h < -0.003f && m.shade[f * 3] == 1f) of[f] = i
             }
         }
         val main = level.peaks.maxByOrNull { it.tip.y }; val mx = main?.tip?.x ?: 0f; val half = (main?.radius ?: 0.3f) * 0.5f

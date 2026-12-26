@@ -2,7 +2,8 @@
 
 A reviewer, cycle 4: "end the game across the room." Owner, 2026-12-24: "climb from furniture to furniture." Today expedition 8
 ends on its own mountain: a zip line down to the tent, then seven on the palm. This page chooses another ending. It is
-built behind a setting, off until the owner has seen it on the headset. The present ending stays as the fallback.
+on wherever the room has a home, with no switch in Settings (lead, 2026-12-25). The present ending is the fallback. The flag
+file `nohome` turns it off, for films that compare the two.
 
 ## Three versions
 
@@ -20,17 +21,17 @@ built behind a setting, off until the owner has seen it on the headset. The pres
 
 B is the only version that sends them straight at the face. It is turned down because a lost pinch breaks it and look and
 pinch cannot play it. In C "past the face" means within arm's reach, between chest and eye height, 35 cm clear of the head.
-Level 8 keeps its ledges and ropes. With the setting on and a home found, its last stretch (the zip line down to the tent,
+Level 8 keeps its ledges and ropes. With a home found, its last stretch (the zip line down to the tent,
 about 15 s today) is skipped: the rope home is that zip line, moved into the room.
 
 ## Beats (0 s = the end of 8's summit scene)
 
 1. **0 s.** The home flag waves where the tent first stood. The coil at the summit glows, dots of light run to the flag, the seven turn and point. The line of text shows.
-2. **0 to 10 s, mostly 6.** The player carries the rope's end to the flag, or pinches and looks at the flag. Ghost hand at 5 s. At 10 s the seven throw the rope themselves.
+2. **0 to 10 s, mostly 6.** The player carries the rope's end to the flag, or pinches and looks at the flag. Ghost hand at 5 s, at 7 s for a player who has already tied a rope across the room. At 10 s the seven throw the rope themselves.
 3. **+0.5 s.** The rope flies to the top of the pole and goes taut. The ghost palm lies under its end; for look and pinch the carved hand stands there.
 4. **+0.5 to +6.5 s.** They set off 0.55 s apart, Hob last, each riding 1.1 to 2.8 s, as large as in the summit scene, scarves out, a trail of snow. Each lands on the hand if it is there, beside the pole if it is away.
-5. **Up to 4 s more.** Whoever stands beside the pole steps onto the palm, or onto the carved hand, which comes at once. The far mountain sinks. The tent comes up by the flag.
-6. **2 s after the last one is on the hand:** the card "SEVEN COME HOME", as now. Usual 14 s, longest 23 s.
+5. **Up to 4 s more.** Whoever stands beside the pole steps onto the palm, or onto the carved hand, which comes at once. The far mountain sinks. The tent comes up by the flag, if there is room for it.
+6. **2 s after the last one is on the hand:** the card "SEVEN COME HOME", as now, but beside the seven and half way up from them to the eyes: the mountain it used to stand by is gone. Usual 14 s, longest 23 s.
 
 ## Rules
 
@@ -53,9 +54,9 @@ about 15 s today) is skipped: the rope home is that zip line, moved into the roo
 
 ## Proof on the PC
 
-1. The 200 made-up rooms, three players each (standing with hands, in a chair with hands, look and pinch), setting on, from 8's summit to the card: every run reaches the card within 25 s; no stretch over 10 s with nothing for the hands; rope and riders 10 cm clear of real things and 35 cm clear of the head in every frame; all seven on one hand at the card. Report per player how many rooms get the rope home.
+1. The 200 made-up rooms, three players each (standing with hands, in a chair with hands, look and pinch), from 8's summit to the card: every run reaches the card within 25 s; no stretch over 10 s with nothing for the hands; rope and riders 10 cm clear of real things and 35 cm clear of the head in every frame; all seven on one hand at the card. Report per player how many rooms get the rope home.
 2. Three careless players in the same rooms: one does nothing, one lets the rope go in midair twice, one takes the palm away after the third rider. The same checks.
-3. Setting off: the film of 8 is frame for frame what it is today.
+3. No home, or the file `nohome`: the film of 8 is frame for frame what it is today.
 4. A sheet of twelve pictures from the player's eye, drawn like `shots/view/c5-crossing.png`: before landing, the seventh rider is at least 5% of the picture's height (the riders in picture 7 of that sheet: about 2%, measured by eye).
 5. The PC cannot show whether a flat hand is tracked under the pole, or whether the catch feels good. That check is the owner's, on the headset.
 

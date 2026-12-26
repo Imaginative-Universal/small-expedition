@@ -7,14 +7,13 @@ import kotlin.math.sqrt
  * One expedition of the full game: a run over a placed [Level] (design/gdd/full-game-rules.md; the call order is at the end of Api.kt).
  * The ledges are there from the start; each leg has its goal and its coil. [surfaces] knows the rock and the room.
  */
-class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tuning = Tuning(), startLeg: Int = 0) :
+class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tuning = Tuning(), startLeg: Int = 0, /** What the mountain stands on: where somebody who falls comes down. */ stand: Stand = Stand(level.foot, 0f, Base.Top)) :
     Roping(surfaces, eye, acrossTo(level, eye).let { World(tuning, it, it, level.legs.size) }, ::Troop) {
     internal val troop = (party as Troop).also { it.trek = this }
     private val outlook = Outlook(w, surfaces)
     private val ledges = HashMap<String, Ledge>()
 
-    /** Nobody falls lower than this: the snow at the foot. */
-    internal val low = level.ledges.minOf { it.at.y } - 0.04f
+    internal val below = Below(this, stand)
 
     override var leg = 0; private set
     private val now get() = level.legs[leg]
@@ -92,6 +91,8 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     private val frost = Frost(this, Idea.Ice in level.ideas)
     internal val hoist: Hoist? = level.haul?.let { Hoist(this, ledges.getValue(it.top), ledges.getValue(it.bottom)) }
     override val basket: Basket? get() = hoist?.shown
+    /** The rope home waits in the room (play/Homeward.kt): the last stretch, down to the tent, is not climbed, and the run ends with its last flag. To be set before that is won. */
+    var homeward = false
     /** Home, and nothing left to climb: they wait for the player's palm ([Leg.flag] false on the last leg). */
     internal var farewell = false; private set
     /** Seconds since the first of them came home without a hand held out; then the carved one comes by itself. */
@@ -202,7 +203,7 @@ class Trek(override val level: Level, surfaces: Surfaces, eye: P3, tuning: Tunin
     override fun wants(at: P3, eye: P3, look: P3) = hoist?.let { if (!it.shown.held && it.meant(at, eye, look)) it.shown.handle else null }
     override fun letGoSpecial(hand: Int) { hoist?.letGo(hand) }
     override fun planted(flag: Ledge, by: Walker) {
-        val n = party.all.size; if (leg + 1 < level.legs.size) show(leg + 1) else { over = true; if (!now.flag) weather.hush() /* home: the storm is done */ }
+        val n = party.all.size; if (leg + 1 < level.legs.size && !(homeward && leg + 2 == level.legs.size && !level.legs[leg + 1].flag)) show(leg + 1) else { over = true; if (!now.flag) weather.hush() /* home: the storm is done */ }
         if (party.all.size > n) { still = tu.hobStill; hobFor = 0f; met = false; weather.hush() }
         reckon()
     }

@@ -51,8 +51,8 @@ class HomewardTest {
 
         /** One ending, checked in every frame; returns the finished one. */
         fun play(s: Scene, w: Way, who: Who, sum: Sum, name: String, catches: Boolean): Homeward {
-            val h = Homeward(w, catches, who.sits) { e -> val t0 = System.nanoTime(); val l = Home.rope(s.room, s.from, w.land, e, !who.sits); sum.aim = maxOf(sum.aim, (System.nanoTime() - t0) / 1e6); if (l == null) sum.none++; l }; val d = Doing(); val c = Cup(); var eye = s.eye; var look = (P3(w.line[0], w.line[1], w.line[2]) - eye).unit(); var hand = eye + P3(0.15f, -0.4f, -0.25f); var drops = if (who == Who.Drops) 2 else 0
-            var ties = 0; var t = 0f; var news = 0f; var quiet = 0f; var help = false; val fails = ArrayList<String>(); val out = FloatArray(3); val was = Array(7) { FloatArray(3) }; var landed = 0; var fast = 0f; fun fail(x: String) { if (fails.size < 2) fails += "$name $who %.1f s: $x (eye %.2f from the coil, %.2f from the flag, they %.2f apart, by ${h.by}, aimed ${h.way !== w})".format(t, eye.to(s.from), hypot(eye.x - w.land.x, eye.z - w.land.z), hypot(s.from.x - w.land.x, s.from.z - w.land.z)) }
+            val ropes = Home.Ropes(s.room, s.from, w.land); val h = Homeward(w, catches, who.sits) { e -> val t0 = System.nanoTime(); val l = ropes.best(e, !who.sits); sum.aim = maxOf(sum.aim, (System.nanoTime() - t0) / 1e6); if (ropes.pick(e, !who.sits) == null) sum.none++; l }; val d = Doing(); val c = Cup(); var eye = s.eye; var look = (P3(w.line[0], w.line[1], w.line[2]) - eye).unit(); var hand = eye + P3(0.15f, -0.4f, -0.25f); var drops = if (who == Who.Drops) 2 else 0
+            var ties = 0; var t = 0f; var news = 0f; var quiet = 0f; var help = false; val fails = ArrayList<String>(); val out = FloatArray(3); val was = Array(7) { FloatArray(3) }; var landed = 0; var fast = 0f; var tied = -1f; fun fail(x: String) { if (fails.size < 2) fails += "$name $who %.1f s: $x (eye %.2f from the coil, %.2f from the flag, they %.2f apart, by ${h.by}, aimed ${h.way !== w})".format(t, eye.to(s.from), hypot(eye.x - w.land.x, eye.z - w.land.z), hypot(s.from.x - w.land.x, s.from.z - w.land.z)) }
             // Round the mountain, not through it.
             fun walk(v: P3) { eye = eye + P3(v.x, 0f, v.z).unit() * (0.9f * DT); val mx = eye.x - s.present.x; val mz = eye.z - s.present.z; val m = hypot(mx, mz).coerceAtLeast(0.01f); if (m < 0.55f) { val side = if (mx * v.z - mz * v.x > 0f) 1f else -1f; eye = P3(s.present.x + mx / m * 0.55f + side * mz / m * 0.010f, eye.y, s.present.z + mz / m * 0.55f - side * mx / m * 0.010f) } }
             while (!h.done && t < 60f) { t += DT; val r = h.rope; val end = P3(r.ex, r.ey, r.ez); val goal = h.way.end; val shoulder = eye + P3(0f, -0.2f, 0f)
@@ -66,10 +66,10 @@ class HomewardTest {
                 else if (who.hands) { // Now the hand lies under the pole, open.
                     val gone = landed >= 3 && (who == Who.Takes || who == Who.TakesOpen); val f = P3(goal.x - eye.x, 0f, goal.z - eye.z).unit(); if (!who.sits && hypot(goal.x - eye.x, goal.z - eye.z) > 0.58f) walk(f); reach(if (gone) shoulder + f * 0.45f + P3(-f.z, 0f, f.x) * 0.35f + P3(0f, -0.15f, 0f) else h.spot); d.x[0] = hand.x; d.y[0] = hand.y; d.z[0] = hand.z; if (!gone || who == Who.TakesOpen) { c.at[0] = hand; c.flat[0] = 0.8f } }
                 h.step(DT, eye, look, d, c)
-                if (h.tied) ties++; if (h.landed >= 0) { landed++; if (h.on[h.landed] == Homeward.On.Palm) sum.caught++ }
+                if (h.tied) { ties++; tied = t }; if (h.landed >= 0) { landed++; if (h.on[h.landed] == Homeward.On.Palm) sum.caught++ }
                 if (h.tied || h.rope.taken || h.rope.missed || h.help && !help || h.landed >= 0 || h.stepped >= 0) { quiet = maxOf(quiet, t - news); news = t }; help = h.help
-                // The rope once it is taut, and all who ride.
-                if (h.phase == Homeward.Phase.Rides) for (i in 0 until Ways.POINTS) { val x = h.line[i * 3]; val y = h.line[i * 3 + 1]; val z = h.line[i * 3 + 2]; if (!s.room.clear(x, y, z, Across.CLEAR)) { fail("the rope touches something"); break }; if (Home.faces(x, y, z, eye)) { fail("the rope passes the face"); break } }
+                // The rope once it is taut, also when nobody rides yet, and all who ride.
+                if (tied >= 0f && t - tied > Across.FLIGHT + 0.001f && h.phase <= Homeward.Phase.Rides) for (i in 0 until Ways.POINTS) { val x = h.line[i * 3]; val y = h.line[i * 3 + 1]; val z = h.line[i * 3 + 2]; if (!s.room.clear(x, y, z, Across.CLEAR)) { fail("the rope touches something"); break }; if (Home.faces(x, y, z, eye)) { fail("the rope passes the face"); break } }
                 if (h.phase >= Homeward.Phase.Rides) for (i in 0 until 7) { if (h.on[i] == Homeward.On.Summit) { h.at(i, was[i]); continue }; h.at(i, out)
                     if (h.on[i] == Homeward.On.Rope) { if (hypot(out[0] - w.land.x, out[2] - w.land.z) > Homing.PULLED + 0.02f && !s.room.clear(out[0], out[1], out[2], Across.CLEAR)) fail("rider $i touches something"); if (h.clock(i) > 0.1f) fast = maxOf(fast, hypot(hypot(out[0] - was[i][0], out[1] - was[i][1]), out[2] - was[i][2]) / DT) }
                     if (P3(out[0], out[1], out[2]).to(eye) < Across.FACE) fail("rider $i is in the face, ${h.on[i]}"); if (h.clock(i) > 0.05f && hypot(hypot(out[0] - was[i][0], out[1] - was[i][1]), out[2] - was[i][2]) > 0.12f) fail("rider $i jumps, ${h.on[i]}"); out.copyInto(was[i]) }
@@ -105,9 +105,9 @@ class HomewardTest {
     @Test fun caught_handTakenAwayOpenAfterTheThird() = good(Who.TakesOpen, true)
 
     // ---- Off, and the rooms without a home.
-    @Test fun wanted_settingAndFileOff_neverAndOnlyForTheLastExpedition() {
-        for (id in 1..8) { assertFalse("$id", Home.wanted(false, false, Levels.of(id))); assertEquals("$id", id == 8, Home.wanted(true, false, Levels.of(id))); assertEquals("$id", id == 8, Home.wanted(false, true, Levels.of(id))) }
-        for (n in 1..5) assertFalse("free $n", Home.wanted(true, true, Levels.free(7, n)))
+    @Test fun wanted_onlyForTheLastExpedition_andNeverWithNohome() {
+        for (id in 1..8) { assertFalse("$id", Home.wanted(true, Levels.of(id))); assertEquals("$id", id == 8, Home.wanted(false, Levels.of(id))) }
+        for (n in 1..5) assertFalse("free $n", Home.wanted(false, Levels.free(7, n)))
     }
     private fun room(vararg tops: P3): FloatArray { val s = Soup(); fun p(x: Float, z: Float) = Vector3(x, 0f, z)
         s.quad(p(-3f, -3f), p(3f, -3f), p(3f, 3f), p(-3f, 3f)); for (t in tops) s.box(t.x, 0f, t.z, 0.45f, t.y, 0.35f); return s.result() }
@@ -122,6 +122,14 @@ class HomewardTest {
         for (i in 0 until ROOMS) { val s = scene(furnished(i), eye, false); val w = Home.find(s.room, s.flags, s.tent, s.from, s.present, s.eye, false) ?: continue; n++; val t = Home.tent(s.room, w, s.eye); if (t == null) { none++; continue }
             assertEquals("room $i", w.land.y, t.y, 0.001f); assertTrue("room $i: beside the pole", hypot(t.x - w.land.x, t.z - w.land.z) in 0.12f..0.25f) }
         println("tent: $none of $n homes have no room for it"); assertTrue(none * 5 < n) }
+    /** The card: beside the seven and not over them, to be read, and out of the furniture if either side is free. */
+    @Test fun card_besideTheSeven_clearOfRealThings() { var n = 0; var inside = 0; val w = 0.273f; val h = 0.238f
+        for (sits in listOf(false, true)) for (i in 0 until ROOMS) { val s = scene(furnished(i), P3(0f, if (sits) 1.15f else 1.65f, 0f), sits); val way = Home.find(s.room, s.flags, s.tent, s.from, s.present, s.eye, sits) ?: continue; n++
+            val eye = if (sits) s.eye else Home.before(way.land, s.eye); val seven = P3(way.end.x, way.end.y - Homing.BELOW, way.end.z)
+            for (right in listOf(false, true)) { val c = Home.card(s.room, eye, seven, w, h, right); val d = hypot(c.x - eye.x, c.z - eye.z); assertTrue("room $i: $d m off", d in 0.5f..1.0f)
+                val ux = (seven.x - eye.x); val uz = (seven.z - eye.z); val far = hypot(ux, uz); val side = abs((c.x - eye.x) * uz - (c.z - eye.z) * ux) / far; assertTrue("room $i: it hides the seven", side > w / 2 + 0.08f)
+                assertTrue("room $i: %.2f m under the eye".format(eye.y - c.y), eye.y - c.y in 0.09f..0.31f); if (!s.room.clear(c.x, c.y, c.z, 0.04f)) inside++ } }
+        println("card: $inside of ${2 * n} stand in something"); assertTrue("$inside of ${2 * n}", inside * 10 < 2 * n) }
     /** A hand that ties is closed, so no palm is seen in that moment: the carved hand must not come for it. */
     @Test fun carvedHand_tiedByAClosedHandWithinReach_staysAway() {
         for (hands in listOf(true, false)) { val s = scene(Rooms.virtual(), P3(0f, 1.65f, 0f), false); val w = Home.find(s.room, s.flags, null, s.from, s.present, s.eye, false)!!; val at = P3(w.land.x, w.end.y + 0.2f, w.land.z + 0.58f)

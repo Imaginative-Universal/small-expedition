@@ -19,7 +19,7 @@ import kotlin.math.sqrt
 object Homing {
     /** How many ride, Hob last. */ const val SEVEN = 7
     /** Without a rope: the ghost hand shows it; the seven throw it. After a miss so long again, but never later than the latest. */
-    const val HELP = 5f; const val THROW = 10f; const val AGAIN = 5f; const val LATEST = 12f
+    const val HELP = 5f; const val STILL = 7f; const val THROW = 10f; const val AGAIN = 5f; const val LATEST = 12f
     /** The leap off the rope; and so long they all stand on the hand before the card. */
     const val OFF = 0.34f; const val AFTER = 2f
     /** The flag's pole: the highest clear one first; the first only over a low top, where the others end under a standing player's chest. */
@@ -30,7 +30,9 @@ object Homing {
     const val MAN = 1.35f; const val NEAR = 0.75f; const val MOST = 4.5f; const val RIDES = 1.5f; const val HELD = 1.2f
     /** Whoever hangs on the rope reaches so far down from it at that size, and at the largest. Near the flag they pull their boots up. */ const val HANGS = 0.026f; const val BODY = 0.18f; const val PULLED = 0.24f
     /** The rope is laid so far from the head if it can, and moves out of the way of a head that comes nearer, within so many seconds. */ const val ROOMY = 0.45f; const val YIELDS = 0.35f
-    /** Whoever comes to the pole stands so far round from the straight way, radians. */ val ROUND = floatArrayOf(0f, 0.6f, -0.6f, 1.2f, -1.2f)
+    /** A head moves so far without a step. And while the rope is in the player's face, because they stand where nobody was expected, the seven wait at the summit, so long at most. */ const val SWAYS = 0.05f; const val WAITS = 3f
+    /** In so many places round the pole the player may stand: 10 cm apart, so that [SWAYS] to either side leaves no gap between them. */ const val ROUND = 36
+    /** The card is so near and so far off at most, so much under the eye at least and at most, and so far clear of the seven. */ const val READ = 0.50f; const val READS = 0.90f; const val LOWER = 0.10f; /** The line is so much before the rope's end. */ const val BEFORE = 0.10f; const val LOWEST_CARD = 0.30f; const val BESIDE = 0.12f
     /** So far from the pole the tent comes up. */ val TENT = floatArrayOf(0.18f, 0.24f, 0.13f)
     /** Where nothing else is free of things and of the head, the rope runs over a peg on a small cloud, so far beside the straight way. */
     val ASIDES = floatArrayOf(0f, 0.45f, -0.45f, 0.90f, -0.90f, 0.30f, -0.30f, 0.65f, -0.65f)
@@ -45,10 +47,22 @@ object Homing {
 
 /** Whether there is a way home, and which. Pure arithmetic of some milliseconds. */
 object Home {
+    /** This is the last expedition, the one that ends with a way down that has no flag; and nobody has turned the ending [off] (flag file `nohome`). */
+    fun wanted(off: Boolean, level: Level) = !off && level.legs.size > 1 && !level.legs.last().flag
+
+    /** What the line "Carry the rope home." is put under, for a rope's end at [end]: nearer to [eye] than the rope of 8's pulley, which hangs before it. */
+    fun line(end: P3, eye: P3): P3 { val x = eye.x - end.x; val z = eye.z - end.z; val d = hypot(x, z); val k = min(Homing.BEFORE, d / 3) / d.coerceAtLeast(0.01f); return P3(end.x + x * k, end.y, end.z + z * k) }
+
     /**
-     * The ending is wanted: by the setting, or by the flag file `home`; and this is the last expedition. Off, nothing of this file is asked for anything.
+     * Where the middle of the result card stands, [w] x [h] metres: beside the seven at [seven], half way up from them to the eyes, so that whoever looks at them has all of it in view, to the left of them, or to the right if [right]; on the
+     * other side if something real is in it there. As far off as they are, but always to be read.
      */
-    fun wanted(setting: Boolean, file: Boolean, level: Level) = (setting || file) && level.legs.size > 1 && !level.legs.last().flag
+    fun card(room: Furniture?, eye: P3, seven: P3, w: Float, h: Float, right: Boolean): P3 {
+        val d = hypot(seven.x - eye.x, seven.z - eye.z); val u = if (d < 0.05f) P3(0f, 0f, -1f) else P3((seven.x - eye.x) / d, 0f, (seven.z - eye.z) / d); val far = d.coerceIn(Homing.READ, Homing.READS); val y = ((eye.y + seven.y) / 2).coerceIn(eye.y - Homing.LOWEST_CARD, eye.y - Homing.LOWER)
+        fun at(s: Float) = P3(eye.x + u.x * far - u.z * (w / 2 + Homing.BESIDE) * s, y, eye.z + u.z * far + u.x * (w / 2 + Homing.BESIDE) * s)
+        fun free(p: P3) = room == null || (-1..1).all { i -> (-1..1).all { j -> room.clear(p.x - u.z * w * 0.45f * i, p.y + h * 0.45f * j, p.z + u.x * w * 0.45f * i, 0.04f) } }
+        val mine = at(if (right) 1f else -1f); if (free(mine)) return mine; val other = at(if (right) -1f else 1f); return if (free(other)) other else mine
+    }
 
     /**
      * The rope home, or null: then the ending is the one on the mountain. [first]: where the tent first stood, or null when that is not known; [from]: the coil at the
@@ -77,9 +91,9 @@ object Home {
             if (hypot(s.x - eye.x, s.z - eye.z) < Across.FACE + 0.08f) continue
             // The seven come down here, and a hand is held out here.
             if (!room.clear(s.x, s.y + 0.22f, s.z, Across.CLEAR)) continue
-            val r = rope(room, from, s, eye) ?: continue
-            // Whoever walks over with the rope stands before it when it is tied, more to one side or the other: then there must be one that keeps clear of them too.
-            if (!seated && hypot(s.x - eye.x, s.z - eye.z) > Homing.WELL && Homing.ROUND.any { rope(room, from, s, before(s, eye, it)) == null }) continue
+            val ropes = Ropes(room, from, s); if (ropes.none) continue; val r = ropes.pick(eye) ?: continue
+            // Wherever the player will stand there must be a rope that keeps clear of them, with something to spare, for nobody holds still: else this is no home.
+            if (!stands(from, s, eye, seated).all { ropes.serves(it) }) continue
             return Way(f, Stand(s, atan2(eye.x - s.x, eye.z - s.z), Base.Top), s, r.first, r.second)
         }
         return null
@@ -104,31 +118,53 @@ object Home {
         out += p.flag; return out
     }
 
+    /** One rope of [Ropes.pick], for whoever asks once: [steps] as there. */
+    fun rope(room: Furniture, a: P3, land: P3, eye: P3, steps: Boolean = false): Pair<FloatArray, P3?>? = Ropes(room, a, land).pick(eye, steps)
+    /** Where the player's head will be: here; at the coil at [a], to take it; and somewhere round the pole at [land], for nobody knows from which side they come. In a chair only here. */
+    private fun stands(a: P3, land: P3, eye: P3, seated: Boolean): List<P3> { if (seated) return listOf(eye); val d = hypot(eye.x - a.x, eye.z - a.z); val out = arrayListOf(eye)
+        if (d > Homing.WELL) out += P3(a.x + (eye.x - a.x) / d * Homing.WELL, eye.y, a.z + (eye.z - a.z) / d * Homing.WELL)
+        for (t in 0 until Homing.ROUND) out += before(land, eye, 2 * PI.toFloat() * t / Homing.ROUND); return out }
+    /** Where a player who comes from [eye] stands with a hand under the pole at [land], or so far round from there. */
+    internal fun before(land: P3, eye: P3, turn: Float = 0f): P3 { val a = atan2(eye.x - land.x, eye.z - land.z) + turn; return P3(land.x + sin(a) * Homing.WELL, eye.y, land.z + cos(a) * Homing.WELL) }
+
     /**
-     * A rope from [a] to a pole over [land], which with those who hang on it stays [Across.CLEAR] of everything real and [Across.FACE] of a head at [eye]: straight, else
-     * over a peg on a small cloud, above the straight way or beside it. [steps]: the player will come up to the flag with a hand out, and the rope keeps clear of the way there
-     * too, if it can. The rope and the peg, or null.
+     * Every rope from [a] to a pole over [land] which with those who hang on it stays [Across.CLEAR] of everything real: straight, or over a peg on a small cloud, above the
+     * straight way or beside it. Made once, on any thread, in some milliseconds; then [pick] takes the best one for a head in much less than one.
      */
-    fun rope(room: Furniture, a: P3, land: P3, eye: P3, steps: Boolean = false): Pair<FloatArray, P3?>? {
-        val d = hypot(eye.x - land.x, eye.z - land.z); if (steps && d > Homing.WELL && d <= Homing.STRIDE) {
-            val near = before(land, eye); rope(room, a, land, listOf(eye, near, eye + (near - eye) * 0.5f), Homing.ROOMY)?.let { return it } }
-        return rope(room, a, land, listOf(eye), Homing.ROOMY) ?: rope(room, a, land, listOf(eye), Across.FACE)
+    class Ropes(room: Furniture, a: P3, private val land: P3) {
+        /** [rank]: the straight ones first, then the pegs from near the straight way to far beside it. */
+        private class One(val line: FloatArray, val peg: P3?, val rank: Int, val pole: Float, val turn: Int)
+        private val all = ArrayList<One>()
+        init {
+            for (pole in Homing.POLES) { val b = P3(land.x, land.y + pole, land.z); for ((k, sag) in Across.SAGS.withIndex()) { val l = Ways.hang(a, b, sag); if (clear(room, l, land)) all += One(l, null, 0, pole, k) } }
+            val x = land.x - a.x; val z = land.z - a.z; val d = hypot(x, z).coerceAtLeast(0.01f); var rank = 0
+            for (aside in Homing.ASIDES) for (up in Across.PEGS) { rank++; for (pole in Homing.POLES) for ((k, at) in PLACES.withIndex()) { val b = P3(land.x, land.y + pole, land.z)
+                val p = P3(a.x + x * at - z / d * aside, max(a.y, b.y) + up - (if (aside == 0f) 0f else Across.PEGS[0]), a.z + z * at + x / d * aside); if (p.y - room.floor > HIGHEST) continue
+                val l = over(a, p, b); if (clear(room, l, land)) all += One(l, p, rank, pole, k) } }
+        }
+        val none get() = all.isEmpty()
+        /**
+         * The best rope for a head at [eye], and its peg: [Homing.ROOMY] from it if there is one, else [Across.FACE]; or null. [steps]: the player will come up to the flag with a hand
+         * out, and the rope keeps clear of the way there too, if it can.
+         */
+        fun pick(eye: P3, steps: Boolean = false): Pair<FloatArray, P3?>? {
+            val d = hypot(eye.x - land.x, eye.z - land.z); if (steps && d > Homing.WELL && d <= Homing.STRIDE) { val near = before(land, eye); pick(listOf(eye, near, eye + (near - eye) * 0.5f), Homing.ROOMY)?.let { return it } }
+            return pick(listOf(eye), Homing.ROOMY) ?: pick(listOf(eye), Across.FACE)
+        }
+        /** For somebody who stands where none is far enough away: the one that is furthest from their head. */
+        fun widest(eye: P3): Pair<FloatArray, P3?>? = all.maxByOrNull { o -> var m = 99f; for (i in 0 until Ways.POINTS) m = min(m, hypot(hypot(o.line[i * 3] - eye.x, o.line[i * 3 + 1] - eye.y), o.line[i * 3 + 2] - eye.z)); m }?.let { it.line to it.peg }
+        /** What the game hangs up for a head at [eye]: [pick], or [widest] where nothing keeps its distance. */
+        fun best(eye: P3, steps: Boolean = false) = pick(eye, steps) ?: widest(eye)
+        /** There is one for a head at [eye] that need not hold still. */
+        fun serves(eye: P3) = pick(listOf(eye), Across.FACE + Homing.SWAYS) != null
+        private fun pick(heads: List<P3>, face: Float): Pair<FloatArray, P3?>? {
+            // The poles, those first that end where a hand under it is between chest and eye; the tallest only over a low top.
+            val e = heads[0].y - land.y; fun order(p: Float) = Homing.POLES.indexOfFirst { it == p } + if (p - e in -Homing.LOWEST..Homing.TOPMOST) 0 else Homing.POLES.size
+            var best: One? = null; var least = Int.MAX_VALUE
+            for (o in all) { if (o.pole > 0.60f && e <= Homing.LOWEST + 0.60f) continue; val k = (o.rank * 2 * Homing.POLES.size + order(o.pole)) * 8 + o.turn; if (k < least && heads.all { faces(o.line, land, it, face) }) { best = o; least = k } }
+            return best?.let { it.line to it.peg }
+        }
     }
-    /** Where a player who comes from [eye] stands with a hand under the pole at [land]. */
-    private fun before(land: P3, eye: P3, turn: Float = 0f): P3 { val a = atan2(eye.x - land.x, eye.z - land.z) + turn; return P3(land.x + sin(a) * Homing.WELL, eye.y, land.z + cos(a) * Homing.WELL) }
-    private fun rope(room: Furniture, a: P3, land: P3, heads: List<P3>, face: Float): Pair<FloatArray, P3?>? {
-        val eye = heads[0]; fun clear(l: FloatArray) = heads.all { faces(l, land, it, face) } && clear(room, l, land)
-        val poles = poles(land, eye)
-        for (pole in poles) { val b = P3(land.x, land.y + pole, land.z); for (sag in Across.SAGS) { val l = Ways.hang(a, b, sag); if (clear(l)) return l to null } }
-        val x = land.x - a.x; val z = land.z - a.z; val d = hypot(x, z).coerceAtLeast(0.01f)
-        for (aside in Homing.ASIDES) for (up in Across.PEGS) for (pole in poles) for (at in PLACES) { val b = P3(land.x, land.y + pole, land.z)
-            val p = P3(a.x + x * at - z / d * aside, max(a.y, b.y) + up - (if (aside == 0f) 0f else Across.PEGS[0]), a.z + z * at + x / d * aside); if (p.y - room.floor > HIGHEST) continue
-            val l = over(a, p, b); if (clear(l)) return l to p }
-        return null
-    }
-    /** The poles, those first that end where a hand under it is between chest and eye. */
-    private fun poles(land: P3, eye: P3): List<Float> { val all = Homing.POLES.filter { it <= 0.60f || eye.y - land.y > Homing.LOWEST + 0.60f }; fun good(p: Float) = land.y + p - eye.y in -Homing.LOWEST..Homing.TOPMOST
-        return all.filter { good(it) } + all.filter { !good(it) } }
     /** The rope [l], and whoever hangs on it, touches nothing real. */
     private fun clear(room: Furniture, l: FloatArray, land: P3) = along(l, land) { x, y, z -> room.clear(x, y, z, Across.CLEAR + 0.01f) }
     /** Nor comes nearer than [face] to the middle of a head at [e]. */
@@ -155,7 +191,7 @@ class Cup { val at = arrayOfNulls<P3>(2); val flat = FloatArray(2) }
  * out of reach or holds none out; without it they land beside the pole. Whatever the player does, all are over [LONGEST] seconds after the start at the latest, with
  * [catches] all seven on one hand. Knows no SDK. [step] once a frame while the game is not held, [hold] when it is. [aim]: the rope to the same flag for where
  * the player stands when it is tied, or null to keep it; [seated]: they cannot step nearer. Example:
- * `val h = Homeward(way, true, seated, { e -> Home.rope(room, from, way.land, e, !seated) }); h.step(dt, eye, look, doing, cup); for (i in 0 until 7) h.at(i, out); if (h.done) card()`.
+ * `val ropes = Home.Ropes(room, from, way.land); val h = Homeward(way, true, seated, { e -> ropes.best(e, !seated) }); h.step(dt, eye, look, doing, cup); for (i in 0 until 7) h.at(i, out); if (h.done) card()`.
  */
 class Homeward(way: Way, val catches: Boolean, private val seated: Boolean = false, private val aim: (P3) -> Pair<FloatArray, P3?>? = { null }) {
     enum class Phase { Carry, Flies, Rides, Gathers, Rests, Done }
@@ -178,7 +214,8 @@ class Homeward(way: Way, val catches: Boolean, private val seated: Boolean = fal
     val done get() = phase == Phase.Done
     /** How large each of them is now, times the model's size. */ val size = FloatArray(Homing.SEVEN) { Homing.MAN }
     /** The ghost hand shows how the rope is carried; and where the open hand is to be, or null: it is there, or the carved one is. */
-    val help get() = phase == Phase.Carry && (time >= Homing.HELP || rope.help)
+    val help get() = phase == Phase.Carry && (time >= (if (taught) Homing.STILL else Homing.HELP) || !taught && rope.help)
+    /** The player has carried a rope across before: the ghost hand shows it only to whoever does nothing for longer. */ var taught = false
     val cup: P3? get() = if (!catches || phase !in Phase.Flies..Phase.Gathers || wood != null || who >= 0 && under(at[who])) null else spot
     /** The hand of the player's that has them, 0 or 1, or -1; and the carved hand, or null. */
     var who = -1; private set
@@ -208,7 +245,7 @@ class Homeward(way: Way, val catches: Boolean, private val seated: Boolean = fal
             Phase.Carry -> { rope.step(dt, eye, look, d); if (rope.missed) missedAt = time
                 val late = time >= Homing.LATEST || rope.phase != Crossing.Phase.Held && time >= Homing.THROW && (missedAt < 0f || time >= missedAt + Homing.AGAIN)
                 if (rope.tied) tie(rope.by, d) else if (late) tie(if (rope.hot) rope.by else Crossing.By.Six, d) }
-            Phase.Flies -> { if (since >= Across.FLIGHT) enter(Phase.Rides) }
+            Phase.Flies -> { if (since >= Across.FLIGHT) { yields(dt); if (since >= Across.FLIGHT + Homing.WAITS || moved >= 1f && Home.faces(way.line, way.land, eye, Across.FACE)) enter(Phase.Rides) } }
             Phase.Rides -> { yields(dt); rides(); if (on.none { it == On.Summit || it == On.Rope }) { over = time; enter(if (catches) Phase.Gathers else Phase.Rests) } }
             Phase.Gathers -> { if (whole()) enter(Phase.Rests) }
             Phase.Rests -> { if (since >= Homing.AFTER + (if (catches) Homing.STEP else Homing.OFF)) enter(Phase.Done) }
@@ -241,7 +278,7 @@ class Homeward(way: Way, val catches: Boolean, private val seated: Boolean = fal
         aimed = eye; asked = 0f; val n = aim(eye) ?: return; if (n.first.contentEquals(way.line)) return; old = line.copyOf(); moved = 0f; way = Way(way.flag, way.stand, way.land, n.first, n.second)
     }
     private fun hang() {
-        when (phase) { Phase.Carry -> { rope.line.copyInto(line); return }; Phase.Flies -> {}; else -> { taut(); return } }
+        when (phase) { Phase.Carry -> { rope.line.copyInto(line); return }; Phase.Flies -> if (since >= Across.FLIGHT) { taut(); return }; else -> { taut(); return } }
         val u = min(1f, since / Across.FLIGHT); val e = end; val ex = hx + (e.x - hx) * u; val ey = hy + (e.y - hy) * u + 0.25f * 4 * u * (1 - u) * min(1f, way.length / 2f); val ez = hz + (e.z - hz) * u
         val sx = way.line[0]; val sy = way.line[1]; val sz = way.line[2]; val deep = 0.4f * (1 - u) * sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy) + (ez - sz) * (ez - sz))
         // It goes taut into the shape it will have, with its peg if there is one.

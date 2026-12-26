@@ -61,7 +61,7 @@ class Between(private val ctx: SceneContext) {
         size = (size + if (going) -dt / OUT else dt / IN).coerceIn(0f, 1f)
         if (going && size <= 0f) { stand = null; sent = 0; body?.move(PARKED); here = false; return }
         s.begin(); val pen = s.pen; pen.reset(); pen.eye(ctx.eye); pen.shade = false
-        val k = smooth(size); val y = at.foot.y + if (at.on == Base.Cloud) 0.010f else 0f
+        val k = smooth(size); val y = at.ground.y + if (at.on == Base.Cloud) 0.010f else 0f
         pen.frame(at.foot.x, y, at.foot.z, sin(at.yaw), cos(at.yaw), k)
         val tone = Looks.snow(level, sky)
         Bank.lobe(pen, tone, sky, 0f, 0f, 0.150f, 0.100f, 0.030f, 0.2f, 0.004f); Bank.lobe(pen, tone, sky, -0.120f, 0.035f, 0.085f, 0.060f, 0.018f, 1.1f, 0.004f); Bank.lobe(pen, tone, sky, 0.115f, 0.030f, 0.095f, 0.065f, 0.022f, 2.3f, 0.004f)

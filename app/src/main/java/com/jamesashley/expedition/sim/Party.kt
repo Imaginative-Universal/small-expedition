@@ -45,6 +45,13 @@ internal class Walker(override val id: Int, flags: Int = 3) : Climber {
     var hang = 1f; var slipT = 0f
     val reached = BooleanArray(flags + 1)
     var fell = P3.ZERO
+    /** A fall: how far down and aside from [fell] the ground is, and the seconds down to it. */
+    var deep = 0f; var sideX = 0f; var sideZ = 0f; var air = 0f
+    /** A flight: the arc ends at [arc] seconds in [turn], there they have the speed [sink] downward, and come down on [land] at [air]. */
+    var arc = 0f; var turn = P3.ZERO; var sink = 0f; var land = P3.ZERO
+    /** Room to sit: how far aside from [land] they come down in the end, and there. The whole way down bends toward it, in the same time. */
+    var aside = P3.ZERO; val lies get() = land + aside
+    override val landed get() = if (state == ClimberState.Fall || state == ClimberState.Fly) max(0f, clock - air) else 0f
     /** Caught out of the air: how far the hand has carried them from [fell]. */
     var held = P3.ZERO
     /** Metres still to go over the ledge to the rim where [on] begins, of [steps], from [stood]. */
@@ -375,13 +382,18 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
 
     /** Back on the rope where they slipped: a slip gains no ground. */
     open fun rescue(c: Walker) { slide(c, c.slipT); c.state = ClimberState.Walk; c.grip = 1f; c.left = 1f; c.wave = tu.waveTime; w.events.add(Event.Rescued(c.at, c.id)) }
-    protected fun fall(c: Walker) { w.events.add(Event.Fell(c.at, c.id)); c.fell = c.at; c.on = null; c.state = ClimberState.Fall; c.left = 0f }
+    protected fun fall(c: Walker) { w.events.add(Event.Fell(c.at, c.id)); c.fell = c.at; c.on = null; c.state = ClimberState.Fall; c.left = 0f; ground(c) }
+    /** Finds out where a fall from `fell` ends. */
+    protected open fun ground(c: Walker) { c.aside = P3.ZERO; c.deep = DROP; c.sideX = 0f; c.sideZ = 0f; c.air = tu.respawn * LANDED }
 
     /** Dusk: whoever hangs, falls or is held is set down at the ledge they left. */
     fun setDown() {
         for (c in all) if (c.state == ClimberState.Dangle || c.state == ClimberState.Held || c.state == ClimberState.Fall || c.state == ClimberState.Fly || c.state == ClimberState.Ride)
             stand(c, c.last?.takeIf { it in w.anchors } ?: home, ClimberState.Wait)
     }
+
+    /** [f] on the way down, of which the share [p] is over, bent toward the place with room to sit. */
+    protected fun bend(c: Walker, p: Float) { val a = c.aside; if (a === P3.ZERO) return; val q = p.coerceIn(0f, 1f); val k = q * q * (3 - 2 * q); f[0] += a.x * k; f[1] += a.y * k; f[2] += a.z * k }
 
     /** Where everyone is shown, once a frame after the ropes have moved. */
     fun place(dt: Float) {
@@ -396,8 +408,8 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
                 l != null -> { slot(l, c.id); val g = w.goal
                     val to = c.pointing ?: if (g == null || l === g || w.phase == Phase.Done) eye else g.at; face(c, to.x - l.at.x, to.z - l.at.z) }
                 c.state == ClimberState.Fall -> {
-                    val p = min(1f, c.clock / (tu.respawn * LANDED)); val a = p * 2 * PI.toFloat()
-                    f[0] = c.fell.x + CURL * sin(a); f[1] = c.fell.y - DROP * p * p; f[2] = c.fell.z + CURL * (1 - cos(a))
+                    val p = min(1f, c.clock / c.air); val a = p * 2 * PI.toFloat(); val curl = CURL * min(1f, c.deep / DROP)
+                    f[0] = c.fell.x + c.sideX * p + curl * sin(a); f[1] = c.fell.y - c.deep * p * p; f[2] = c.fell.z + c.sideZ * p + curl * (1 - cos(a)); bend(c, p)
                 }
                 else -> if (!aloft(c)) { f[0] = home.at.x; f[1] = home.at.y; f[2] = home.at.z }
             }
@@ -444,7 +456,7 @@ internal open class Party(protected val w: World, private val eyeNow: () -> P3, 
         f[0] = l.at.x + rx * s - rz * d; f[1] = l.at.y; f[2] = l.at.z + rz * s + rx * d
     }
 
-    private companion object {
+    protected companion object {
         /** Looks only: how fast a step from ledge to rope settles; the fall's shares of `respawn`, depth and curl in metres. */
         const val GLIDE = 9f; /** Metres a second. */ const val SINKS = 0.6f; /** Between two on a peg, metres. */ const val PEG_APART = 0.021f; const val LANDED = 0.35f; const val DUSTED = 0.65f; const val DROP = 0.30f; const val CURL = 0.04f
         /** Half sizes of a stone's rim as view/Props.kt draws it, with half a body more; the camp's against the others'. */

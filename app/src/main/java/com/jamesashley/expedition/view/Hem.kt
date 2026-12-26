@@ -31,6 +31,8 @@ internal object Hem {
         val b = FloatArray(W * H); for (j in 1 until H - 1) for (i in 1 until W - 1) { var s = 0f; for (y in -1..1) for (x in -1..1) s += a[(j + y) * W + i + x] * (2 - x * x) * (2 - y * y); b[j * W + i] = s / 16f }
         return b
     }
+    /** The same of all that stands or lies round the foot: snow on the table and over its edge, and the lowest rock. */
+    fun reach(m: RockMesh, pieces: List<Piece>) = cover(m, pieces) { it.ground || it.layer && it.order == 0 }
     private fun gx(x: Float) = x / CELL + W / 2f
     private fun gz(z: Float) = z / CELL + H / 2f
     private fun x(i: Float) = (i - W / 2f) * CELL
@@ -46,6 +48,19 @@ internal object Hem {
         val a = cover(m, pieces) { it.ground && !it.hang || it.layer && it.order == 0 }; val over = if (pieces.any { it.hang }) cover(m, pieces, true) else null
         return FloatArray(n) { i -> val c = kotlin.math.cos(6.2831855f * i / n); val s = kotlin.math.sin(6.2831855f * i / n); var r = 0.75f; while (r > 0f && at(a, c * r, cz + s * r) < HALF) r -= 0.004f
             if (over != null && (at(over, c * (r + 0.012f), cz + s * (r + 0.012f)) > 0f || at(over, c * r, cz + s * r) > 0f)) 0f else r }
+    }
+
+    /**
+     * How far the sheet lies that the rock comes up through, in as many directions as [outline]: as far as the foot, with its bays filled. Where the foot goes on over the
+     * edge of the [table] it ends with the foot or the edge, whichever comes first: the table alone ran on to 75 cm along its edge, a white spike far beside the mountain.
+     */
+    fun drift(m: RockMesh, pieces: List<Piece>, outline: FloatArray, cz: Float, table: com.jamesashley.expedition.terrain.Tabletop?): FloatArray {
+        val n = outline.size; val a = if (outline.all { it > 0f }) null else reach(m, pieces)
+        fun x(i: Int, q: Float) = kotlin.math.cos(6.2831855f * i / n) * q
+        fun z(i: Int, q: Float) = cz + kotlin.math.sin(6.2831855f * i / n) * q
+        val r = FloatArray(n) { i -> if (a == null || outline[i] > 0f) outline[i] else { var q = 0.75f; while (q > 0.05f && at(a, x(i, q), z(i, q)) < HALF) q -= 0.004f; q } }
+        return FloatArray(n) { i -> var s = 0f; for (d in -2..2) s += r[(i + d + n) % n]; var q = min(s / 5, r[i] * 1.05f)
+            if (table != null) while (q > 0.05f && table.beyond(x(i, q), z(i, q)) >= 0f) q -= 0.004f; q }
     }
 
     /** The lip as quads of twelve floats. None where the snow goes on over the table's edge. */

@@ -46,6 +46,8 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
     private val windy = Idea.Wind in level.ideas; private val blow = Gale(level, stand, rims, tips)
     /** Snow in light and in shade under the sky of now ([Gale.tones]); the mountain is on its way out. */
     val snow = FloatArray(9) { 1f }; var leaving = false
+    /** How much of the weather is left while the mountain goes, 1..0; and climbers under this number have left it: they still cheer in the rules, but throw up no snow. */
+    var wane = 1f; var left = 0
     /** How far the mountain is under its place, metres, 0 or less: a flag is gone when its ledge comes to the ground. */
     var drop = 0f
     /** The haul as it is this frame: the rules make a new one each time they are asked. */
@@ -62,7 +64,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
     private val v = FloatArray(3); /** For a measurement: before and after the cast's step. */ internal var lap: ((Int) -> Unit)? = null
     private val waist: (Int, FloatArray, Int) -> Unit = { id, to, o -> cast.figures[id].waist(to, o) }
     /** Everything as before the first frame, with the climbers of [fresh]. */
-    fun reset(fresh: Cast) { cast = fresh; cords.clear(); scraps.clear(); litter?.clear(); rifts.clear(); raised.fill(0f); flown.fill(0f); gale = 0f; lift = 0f; side = 1; leaving = false }
+    fun reset(fresh: Cast) { cast = fresh; cords.clear(); scraps.clear(); litter?.clear(); rifts.clear(); raised.fill(0f); dulled.fill(0f); markAt = null; markK = 0f; flown.fill(0f); gale = 0f; lift = 0f; side = 1; leaving = false }
 
     /** The sky's tint for the climbers, and the dark they have outside the lantern's light. */
     val tint = floatArrayOf(1f, 1f, 1f)
@@ -78,8 +80,8 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         pen.count = 0; pen.eye(eye); pen.reset()
         val gust = run.gust
         if (gust.stage != GustStage.None) side = gust.side
-        // While all stand still for Hob, and while the basket hangs, only that is to be seen. A gust of the rules is drawn all the same: nobody is taken by a wind one does not see.
-        val rests = run.still > 0f || basket.let { it != null && (it.held || it.up > 0.02f && it.up < 0.98f) }
+        // While all stand still for Hob, and while somebody hauls, only that is to be seen. A gust of the rules is drawn all the same: nobody is taken by a wind one does not see.
+        val rests = run.calm
         // Where wind is the idea there is always some; a gust announces itself: the plumes turn, grow and rise, then it blows.
         val warn = if (gust.stage == GustStage.Warn) (gust.strength / 0.3f).coerceIn(0f, 1f) else 0f
         val force = if (gust.stage == GustStage.Blow) 0.75f + 0.25f * gust.strength else if (gust.stage == GustStage.Warn) 0.30f + 0.35f * warn else if ((windy || storm) && !rests && rise >= Rise.LONG) 0.30f else 0f
@@ -95,18 +97,18 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         if (praise > 0f) rays(pen, run)
         for (i in run.climbers.indices) {
             val k = run.climbers[i]; val f = cast.figures[k.id]
-            if (f.landed) scraps.puff(f.x, f.y + 0.004f, f.z, 6, 0.09f, Paint.SNOW)
+            if (f.landed && k.id >= left) scraps.puff(f.x, f.y + 0.004f, f.z, 6, 0.09f, Paint.SNOW)
             if (k.state == ClimberState.Dangle) signs.ring(pen, eye, f.x, f.y - 0.013f, f.z, k.left, t, fade)
         }
         pen.reset(); cords.line(pen, run, waist)
         for (i in run.anchors.indices) { val a = run.anchors[i]; val f = flagOf(a); if (f > 0) pennant(pen, a, f, dt, Rise.flag(rise)); cracks(pen, a, dt) }
         home(pen, run, dt, Rise.flag(rise))
-        if (rise >= Rise.LONG) { places(pen, run); signs.cue(pen, eye, run.cue.takeIf { it?.kind != CueKind.Coil || !cast.showing }, dt, fade); guide(run, dt) }
+        if (rise >= Rise.LONG) { places(pen, run); marked(pen, run, dt); signs.cue(pen, eye, run.cue.takeIf { it?.kind != CueKind.Coil || !cast.showing }, dt, fade); guide(run, dt) }
         pen.reset(); palm(pen, run); if (rise >= HAUL) haul(pen, run, smooth((rise - HAUL) / 0.3f))
         // Wind from the left (side -1) blows to the player's right.
         val wx = gale * 0.6f
-        scraps.draw(pen, eye, dt, wx * c, -wx * s, fade)
-        blow.draw(pen, eye, t, gale, lift, fade, snow)
+        scraps.draw(pen, eye, dt, wx * c, -wx * s, fade * wane)
+        blow.draw(pen, eye, t, gale, lift, fade * wane, snow, 1f - praise)
         clockStep = dt; stormy = (stormy + (if (storm && !rests) dt else -dt) / 0.9f).coerceIn(0f, 1f); if (stormy > 0f) snow(pen); if (night && lamp[3] > 0.03f) motes(pen)
         litter?.let { it.wind(gale, (windy || storm) && !rests && rise >= Rise.LONG && !leaving, dt); it.draw(pen, snow, dt, if (leaving) 0f else 1f) }
         pen.reset(); pulls = run.pull != null || basket?.held == true; blows = gust.stage == GustStage.Blow || gust.stage == GustStage.Warn; falls = false; for (i in run.anchors.indices) { val f = rifts[run.anchors[i].key]; if (f != null && f.fell < FALL) falls = true }
@@ -206,6 +208,19 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         } else { asked = -1; if (h != null && h.target == Target.Anchor) for (i in run.anchors.indices) { val a = run.anchors[i]; if (a.id == h.id) { lip(pen, a, 1.6f); signs.here(pen, a.at.x, a.at.y, a.at.z, t, fade) } } }
     }
 
+    private var markAt: P3? = null; private var markK = 0f
+    /**
+     * The bright ring on the ledge the rules mean ([Run.mark]), with a cue or without one; it opens and closes in a quarter of a second. None where the player's own rope or hand
+     * has lit that ledge already. And what answers the first look of a night.
+     */
+    private fun marked(pen: Pen, run: Run, dt: Float) {
+        val m = if (leaving) null else run.mark?.at; val at = markAt; val same = m != null && at != null && m.to(at) < 0.001f
+        if (at == null || same) { if (m != null) markAt = m; markK = (markK + (if (m != null) dt else -dt) / 0.25f).coerceIn(0f, 1f) } else { markK -= dt / 0.25f; if (markK <= 0f) { markK = 0f; markAt = m } }
+        val p = markAt
+        if (p != null && markK > 0f) { val lit = run.pull?.target?.at ?: run.hover?.takeIf { it.target == Target.Anchor }?.at; if (lit == null || lit.to(p) > 0.03f) signs.here(pen, p.x, p.y, p.z, t, fade * smooth(markK)) }
+        pen.reset(); run.lantern?.let { l -> l.answer?.let { signs.spark(pen, eye, it.x, it.y, it.z, l.since, fade) } }
+    }
+
     private fun far(a: P3, b: P3): Float { val x = a.x - b.x; val y = a.y - b.y; val z = a.z - b.z; return sqrt(x * x + y * y + z * z) }
     /** A ledge's lip again in yellow with an ink line under it, seen from above and below. [fat] 0: only a thin line in half yellow, as bright as the sky lets it. */
     private fun lip(pen: Pen, a: Anchor, fat: Float) {
@@ -286,7 +301,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
     private val goalKey = if (goal > 0) level.legs[goal - 1].goal else ""
     /** The number of the flag to draw at [a], 0 for none: the goal's stands from the first moment, long before the rules show it. */
     fun flagOf(a: Anchor): Int = if (goalKey.isNotEmpty() && a.key == goalKey) goal else a.flag
-    private val raised = FloatArray(FLAGS); private val flown = FloatArray(FLAGS)
+    private val raised = FloatArray(FLAGS); private val dulled = FloatArray(FLAGS); private val flown = FloatArray(FLAGS)
     /**
      * The cloth, edged in snow so that it stands out from dark rock, and spread at all times. Until the flag is planted it
      * waves slowly at half height; then it runs up to the top, grows by a quarter and flutters. It leans out from the face
@@ -302,9 +317,11 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         val k = 0.001f * fade * smooth(flown[f]) * risen * (if (drop < 0f) ((a.at.y - stand.foot.y + drop) / 0.02f).coerceIn(0f, 1f) else 1f); if (k < 1e-5f) return
         val out = yawOf(a)
         // Spread toward the chair, whichever way its ledge looks: never seen edge on.
-        // While the light is on a find the goal's cloth swings back behind the pole, or it would lie before the disc.
-        val turn = atan2(sin(stand.yaw) * SEAT - dx, cos(stand.yaw) * SEAT - dz) + (if (n == goal) way * BACK * smooth(praise) else 0f); pen.frame(a.at.x + sin(out) * POLE_Z * k, a.at.y, a.at.z + cos(out) * POLE_Z * k, sin(turn), cos(turn), if (n == goal) k * GOAL else k)
-        flag(pen, raised[f], way, wind, t, f, n == goal); pen.reset()
+        // While the light is on a find the goal's cloth is furled to the pole: nothing red behind what they hold up. Then it runs out again.
+        val turn = atan2(sin(stand.yaw) * SEAT - dx, cos(stand.yaw) * SEAT - dz); pen.frame(a.at.x + sin(out) * POLE_Z * k, a.at.y, a.at.z + cos(out) * POLE_Z * k, sin(turn), cos(turn), if (n == goal) k * GOAL else k)
+        // Out of reach yet: dimmer, so that the eye goes to the marked ledge first.
+        dulled[f] = (dulled[f] + (if (a.distant && a.flag == n) dt else -dt) / 0.4f).coerceIn(0f, 1f)
+        flag(pen, raised[f], way, wind, t, f, n == goal, if (n == goal) smooth(praise) else 0f, 1f - DULL * smooth(dulled[f])); pen.reset()
     }
 
     /** An expedition that ends without a flag ends at home: this ledge, the tent's on 8. */
@@ -351,10 +368,10 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         // Which way it comes is thought out while it is not seen, and anew before each round.
         val r = rock; if (on && r != null && !way.thinking && (way.differs(act!!, a, b) || g.renews && t - askedT > 1f)) {
             askedT = t; val e = P3(eye.x, eye.y, eye.z); val flat = act == Act.Carry || act == Act.Bring || act == Act.Fetch; val moves = act != Act.Hold && act != Act.Offer; val things = seen(run, a, b)
-            val ball = basket?.let { it.handle.to(a) < 0.03f } == true
+            val rope = q!!.kind == CueKind.Rope; val ball = basket?.let { it.handle.to(a) < 0.03f } == true
             // What it takes goes with it: the end of a pull is no other thing.
-            val ta = if (!up && from != null && act != Act.Pull) Reach.Touch(a, LEDGE, rims[from!!.key]) else Reach.Touch(a, if (up || act == Act.Hold) ROPE else if (ball) KNOB else if (act == Act.Pull) MAN else LEDGE)
-            val tb = if (act == Act.Pull) Reach.Touch(b, if (ball) KNOB else MAN) else if (goal != null) Reach.Touch(b, LEDGE, rims[goal!!.key]) else Reach.Touch(b, LEDGE)
+            val ta = if (!up && from != null && act != Act.Pull) Reach.Touch(a, LEDGE, rims[from!!.key]) else Reach.Touch(a, if (up || rope) ROPE else if (ball) KNOB else if (act == Act.Pull) MAN else LEDGE)
+            val tb = if (act == Act.Pull) Reach.Touch(b, if (rope) ROPE else if (ball) KNOB else MAN) else if (goal != null) Reach.Touch(b, LEDGE, rims[goal!!.key]) else Reach.Touch(b, LEDGE)
             way.ask(act, a, b, atOnce) { Reach.plan(flat, moves, ta, tb, if (act == Act.Pull) 0f else Guide.ARC, e, Guide.HAND, things, Reach.Front(r, stand.foot, stand.yaw, e)) }
         }
         g.draw(if (on && (r == null || way.plan != null && !way.differs(act!!, a, b))) act else null, a, b, eye, dt, fade, need, 1f, plan = way.plan)
@@ -418,7 +435,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         val q = sqrt(dx * dx + dz * dz).coerceAtLeast(1e-3f); val rx = -dz / q; val rz = dx / q; pen.shade = false; pen.paint(Paint.YELLOW, 0.95f)
         for (i in 0 until MOTES) {
             val h = (i * 0.618034f) % 1f; val g = (i * 0.754878f + t * (0.05f + 0.03f * h)) % 1f; val u = 0.45f + 0.48f * h; val r = lamp[3] * u * 0.85f; val a = 2.4f * i + 0.35f * sin(t * 0.5f + i)
-            val x = r * sqrt((i + 0.5f) / MOTES) * cos(a); val y = r * (1f - 2f * g); val s = 0.0016f * sin(PI.toFloat() * g) * fade; if (s < 2e-4f || x * x + y * y > r * r) continue
+            val x = r * sqrt((i + 0.5f) / MOTES) * cos(a); val y = r * (1f - 2f * g); val s = 0.0016f * sin(PI.toFloat() * g) * fade * wane; if (s < 2e-4f || x * x + y * y > r * r) continue
             pen.face(eyeNow, bx + dx * u + rx * x, by + dy * u + y, bz + dz * u + rz * x); pen.quad(-s, 0f, 0f, 0f, -s, 0f, s, 0f, 0f, 0f, s, 0f, 0f, 0f, 1f)
         }
         pen.shade = true; pen.reset()
@@ -438,7 +455,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         for (i in 0 until Thrift.some(FLAKES)) {
             val h = (i * 0.618034f) % 1f; val d = (i * 0.754878f) % 1f; val w = (i * 0.569840f) % 1f; val u = (drive * (0.8f + 0.5f * d) + h * 7f) % 1f
             put(-0.68f + 1.36f * u, 0.03f + (top + 0.22f) * d - 0.20f * (u - 0.5f) + 0.012f * sin(t * 3f + i), -0.24f + 0.60f * w)
-            val k = sin(PI.toFloat() * u) * fade * stormy * bare(v[0], v[1], v[2]); if (k < 0.05f) continue
+            val k = sin(PI.toFloat() * u) * fade * wane * stormy * bare(v[0], v[1], v[2]); if (k < 0.05f) continue
             val long = (0.012f + 0.018f * w) * k; val thin = (0.0009f + 0.0011f * d) * k;
             pen.face(eye, v[0], v[1], v[2])
             pen.paint(Paint.SNOW); pen.quad(-long, 0.16f * long - thin, 0f, long, -0.16f * long - thin, 0f, long, -0.16f * long + thin, 0f, -long, 0.16f * long + thin, 0f, 0f, 0f, 1f)
@@ -454,7 +471,7 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         /** Millimetres behind a ledge's middle: the pennant's pole. */
         /** Right of this a flag flies to the left; how far before the foot the chair stands, metres. */
         const val EDGE = 0.24f; private const val SEAT = 0.75f
-        /** How far it swings, radians. */ const val BACK = 0.75f
+        /** How much of its light a flag loses while no rope gets there yet. */ private const val DULL = 0.45f
         const val POLE_Z = -26f
         /** Home's sign, between tent and coil at the back of the ledge, metres. */
         private const val HOME_U = 0.014f; private const val HOME_V = -0.046f
@@ -474,9 +491,9 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
         /** The cloth in the pole's frame, millimetres. [up] 0 waiting .. 1 planted; [way] 1 to the right; [t] and [f] move it. */
         /** Snow bands on a flag's ink pole [tall] high, as on a surveyor's rod: in a dark room the ink alone is not seen, and the flag would hang in the air. */
         fun bands(pen: Pen, tall: Float, r: Float) { pen.paint(Paint.SNOW); for (i in 0..3) { val y = tall * (0.08f + 0.24f * i); pen.tube(0f, y, 0f, 0f, y + 0.12f * tall, 0f, r, r, 6, 2) } }
-        fun flag(pen: Pen, up: Float, way: Float, wind: Float, t: Float, f: Int, goal: Boolean = false) {
-            val was = pen.shade; pen.shade = false
-            val size = 1f + 0.25f * up; val rim = 2.6f; val tall = 14f * size; val long = 11f * size * (1f + 0.30f * wind)
+        fun flag(pen: Pen, up: Float, way: Float, wind: Float, t: Float, f: Int, goal: Boolean = false, furl: Float = 0f, light: Float = 1f) {
+            val open = 1f - furl; if (open < 0.04f) return; val was = pen.shade; pen.shade = false
+            val size = 1f + 0.25f * up; val rim = 2.6f * open; val tall = 14f * size * (0.35f + 0.65f * open); val long = 11f * size * (1f + 0.30f * wind) * open
             var x0 = way * 1.6f; var y0 = 46f + 16f * up; var z0 = 0f
             // The goal's is a banner with two tails and the mountain on it: snow, and a yellow sun over its shoulder.
             val thin = if (goal) 0.05f else 1f / 5; val px = foldX; val pz = foldZ
@@ -485,33 +502,33 @@ internal class PeakLive(budget: Int, private val stand: Stand, private val level
                 val band = i == 0; val q = i - 1
                 val sag = if (band) 0f else 0.10f * (1f - up) * (1f - wind).coerceAtLeast(0f)
                 val wave = if (band) 0f else ((0.16f + 0.16f * up) * (1f - 0.6f * wind) + 0.10f * wind) * sin(t * (2.6f + 4f * up + 11f * wind) - q * 1.1f + f)
-                val len = if (band) 3f else long; val a = LEAN + wave
+                val len = if (band) 3f * open else long; val a = LEAN + wave
                 val x1 = x0 + way * len * cos(a); val y1 = y0 - len * sin(sag); val z1 = z0 + len * sin(a)
                 val h0 = if (band) tall else tall * (1f - q * thin); val h1 = if (band) tall else tall * (1f - (q + 1) * thin)
                 if (!band) { px[q] = x0; pz[q] = z0; px[q + 1] = x1; pz[q + 1] = z1 }
                 // Paper folds: the pieces that turn away are a shade darker, and nothing is lost in the dark.
-                pen.paint(if (band) Paint.SNOW else Paint.RED, if (wave > 0.12f) 0.80f else 1f)
+                pen.paint(if (band) Paint.SNOW else Paint.RED, (if (wave > 0.12f) 0.80f else 1f) * light)
                 if (goal && i == CLOTH) { pen.quad(x0, y0 + h0, z0, x1, y1 + h1, z1, x1, y1 + h1 * 0.55f, z1, x0, y0, z0, 0f, 0f, 1f); pen.quad(x0, y0, z0, x1, y1 - h1 * 0.55f, z1, x1, y1 - h1, z1, x0, y0 - h0, z0, 0f, 0f, 1f) }
                 else pen.quad(x0, y0 + h0, z0, x1, y1 + h1, z1, x1, y1 - h1, z1, x0, y0 - h0, z0, 0f, 0f, 1f)
-                pen.paint(Paint.SNOW)
+                pen.paint(Paint.SNOW, light)
                 pen.quad(x0, y0 + h0 + rim, z0, x1, y1 + h1 + rim, z1, x1, y1 + h1, z1, x0, y0 + h0, z0, 0f, 0f, 1f)
                 pen.quad(x0, y0 - h0, z0, x1, y1 - h1, z1, x1, y1 - h1 - rim, z1, x0, y0 - h0 - rim, z0, 0f, 0f, 1f)
                 x0 = x1; y0 = y1; z0 = z1
             }
-            if (goal) { emblem(pen, 46f + 16f * up, tall); pen.shade = was; return }
+            if (goal) { emblem(pen, 46f + 16f * up, tall, light); pen.shade = was; return }
             val x1 = x0 + way * 6f * cos(LEAN); val z1 = z0 + 6f * sin(LEAN)
             pen.quad(x0, y0 + rim, z0, x1, y0, z1, x1, y0, z1, x0, y0 - rim, z0, 0f, 0f, 1f)
             pen.shade = was
         }
         private val foldX = FloatArray(6); private val foldZ = FloatArray(6)
         /** Laid on the folds of the cloth, on both its sides: [y] its middle, [h] half its height. */
-        private fun emblem(pen: Pen, y: Float, h: Float) {
+        private fun emblem(pen: Pen, y: Float, h: Float, light: Float) {
             for (side in 0..1) { val off = if (side == 0) 0.5f else -0.5f
                 fun tri(a: Float, ay: Float, b: Float, by: Float, c: Float, cy: Float) { fun x(s: Float): Float { val i = s.toInt().coerceAtMost(4); return foldX[i] + (foldX[i + 1] - foldX[i]) * (s - i) }; fun z(s: Float): Float { val i = s.toInt().coerceAtMost(4); return foldZ[i] + (foldZ[i + 1] - foldZ[i]) * (s - i) + off }
                     pen.quad(x(a), y + ay * h, z(a), x(b), y + by * h, z(b), x(c), y + cy * h, z(c), x(c), y + cy * h, z(c), 0f, 0f, 1f) }
-                pen.paint(Paint.YELLOW); for (i in 0 until 6) { val a = TAU * i / 6; val b = TAU * (i + 1) / 6; tri(2.85f, 0.36f, 2.85f + 0.36f * cos(a), 0.36f + 0.30f * sin(a), 2.85f + 0.36f * cos(b), 0.36f + 0.30f * sin(b)) }
+                pen.paint(Paint.YELLOW, light); for (i in 0 until 6) { val a = TAU * i / 6; val b = TAU * (i + 1) / 6; tri(2.85f, 0.36f, 2.85f + 0.36f * cos(a), 0.36f + 0.30f * sin(a), 2.85f + 0.36f * cos(b), 0.36f + 0.30f * sin(b)) }
                 // Cut along the folds, so that the cloth never comes through.
-                pen.paint(Paint.SNOW); tri(0.45f, -0.62f, 1f, -0.62f, 1f, 0.02f); tri(1f, -0.62f, 1.55f, 0.66f, 1f, 0.02f); tri(1f, -0.62f, 2f, -0.62f, 1.55f, 0.66f); tri(2f, -0.62f, 2f, 0.05f, 1.55f, 0.66f)
+                pen.paint(Paint.SNOW, light); tri(0.45f, -0.62f, 1f, -0.62f, 1f, 0.02f); tri(1f, -0.62f, 1.55f, 0.66f, 1f, 0.02f); tri(1f, -0.62f, 2f, -0.62f, 1.55f, 0.66f); tri(2f, -0.62f, 2f, 0.05f, 1.55f, 0.66f)
                 tri(2f, -0.62f, 2.45f, 0.10f, 2f, -0.10f); tri(2f, -0.62f, 3f, -0.62f, 2.45f, 0.10f); tri(3f, -0.62f, 3f, -0.45f, 2.45f, 0.10f)
             }
         }

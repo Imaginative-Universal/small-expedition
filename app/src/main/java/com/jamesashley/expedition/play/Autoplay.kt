@@ -107,6 +107,25 @@ class Autoplay(game: TheGame) : Actor(game) {
         if (await(12f) { c.across }) pass(100 * id + 95, "$what, tied by ${c.by}, all six across %.1f s after it was there".format(clock - t0)) else stuck(100 * id + 95, "$what, ${c.phase}")
     }
 
+    /** The rope home after the last expedition: by hand to a flag in reach, then an open palm under its end; else, and always with `gaze`, by look and pinch. Step [id]96. */
+    private suspend fun wayHome(id: Int) {
+        if (!await(14f) { game.home.rope != null }) { stuck(100 * id + 96, "the rope home never came"); return }
+        val h = game.home.rope!!; val t0 = clock; val e = eye(); val far = gaze || kotlin.math.hypot(h.way.end.x - e.x, h.way.end.z - e.z) > 0.62f; val how = if (far) "by looks and pinches" else "by hand"
+        fun end() = P3(h.rope.ex, h.rope.ey, h.rope.ez)
+        for (go in 0..2) {
+            if (h.phase != Homeward.Phase.Carry) break
+            look = { end() }; right.want = 0f; right.send { if (far) freeSpot(1) else end() }; arrive(right); looked(); pause(0.4f); shut(right)
+            if (!await(0.8f) { h.rope.phase == Crossing.Phase.Held }) { note("the pinch did not take the rope home ($how): hand at ${right.at}, end at ${end()}"); loosen(right); pause(0.4f); continue }
+            look = { h.way.end }; if (!far) right.send(1.4f) { reach(h.way.end) }
+            arrive(right); await(4f) { h.rope.hot }; pause(0.4f); loosen(right)
+            if (await(1f) { h.phase != Homeward.Phase.Carry }) break
+            note("the rope home was not tied ($how): hand at ${right.at}, flag at ${h.way.end}")
+        }
+        look = { h.spot }; if (far) right.park() else { right.flat = true; right.send(0.5f) { reach(h.spot) } }
+        val what = "the rope home $how"
+        if (await(18f) { h.done }) pass(100 * id + 96, "$what, tied by ${h.by}, all seven on ${h.on.toSet().joinToString()}, %.1f s after it was there".format(clock - t0)) else stuck(100 * id + 96, "$what, ${h.phase}, ${h.on.toList()}")
+    }
+
     /** The climb started again [SOAK] times, for the memory reading of tools/studio/extra.sh. Flag file `soak`. */
     private suspend fun soak() {
         for (n in 0..SOAK) {
@@ -236,7 +255,7 @@ class Autoplay(game: TheGame) : Actor(game) {
                 }
             }
         }
-        val r = run.result!!
+        val r = run.result!!; if (!r.dusk && game.home.holds) wayHome(id)
         val count = "${count<Event.Tied>(from)} ropes tied, ${count<Event.Recoiled>(from)} sprang back, ${count<Event.Slipped>(from)} slips"
         if (!r.dusk) pass(100 * id + 1 + leg, "expedition $id leg $leg done in %.1f s, rope left %.2f".format(run.time - legAt, run.meter))
         val up = await(11f) { game.result.value != null && Press.has(if (r.dusk) Places.tryAgain.name else Places.next.name) }

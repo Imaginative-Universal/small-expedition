@@ -10,12 +10,14 @@
 #   view.sh camp                        shots/view/camp.png: the place for the tent, and what stays between two mountains
 #   view.sh leave 8 [Wall]              shots/view/leave-8-Top.png: a mountain rising, and sinking after its end
 #   view.sh gust 4                      shots/view/gust-4.png: calm, warning and blow
-#   view.sh edge 1                      shots/view/edge-1.png: a table that ends under the foot, rising, done and sinking
+#   view.sh edge 1 [near|long|room]     shots/view/edge-1-near.png: a table that ends under the foot, rising, done and sinking
 #   view.sh over 1                      shots/view/over-1.png: from the camp to its mountain, across the change of chapter
 #   view.sh seat                        shots/view/seat.png: all eight from the chair, just risen
 #   view.sh load                        bytes given to mesh updates a frame, every expedition
 #   view.sh opening                     shots/view/opening.png: the first ten seconds, two pictures a second
 #   view.sh signs                       shots/view/signs.png: look here, a rope back to the coil, the lit handle, home
+#   view.sh points                      shots/view/points.png: the marked ledge and the dimmed flag, the star of 5, a rope to take back
+#   view.sh finds                       shots/view/finds.png: the light on what each expedition found
 #   view.sh contrast [3,6]              every rope against what is beside it, in numbers
 #   view.sh joins [2,8,1]               shots/view/joins.png: the foot on a dark cloth: no lip, lip, lip and a painted shadow
 #   view.sh waits                       shots/view/waits.png: the six at their tent until the mountain comes
@@ -33,7 +35,7 @@ mkdir -p $OUT shots/view
 [ -n "${KEEP:-}" ] || { rm -rf $OUT; mkdir -p $OUT
 bash tools/studio/java.sh -Xmx1400m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
   org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -module-name expedition -cp "$CP" -d $OUT $X/Dyn.kt $X/BakeMesh.kt $X/Solids.kt \
-  $(find ${VIEW:-$P/view} ${LAND:-$P}/sim ${LAND:-$P}/terrain ${LAND:-$P}/levels ${LAND:-$P}/figure ${PCVIEW:-$H/view} ${FILM:-$H/film} -name '*.kt' ! -name Snapshot.kt ! -name Bench.kt) ${TESTS:-$T/PeakChecks.kt $T/PeakTest.kt} || { echo "VIEW: DOES NOT COMPILE"; exit 1; }; }
+  $(find ${VIEW:-$P/view} ${LAND:-$P}/sim ${LAND:-$P}/terrain ${LAND:-$P}/levels ${LAND:-$P}/figure ${PCVIEW:-$H/view} ${FILM:-$H/film} -name '*.kt' ! -name Snapshot.kt ! -name Bench.kt ! -name TourPic.kt) ${TESTS:-$T/PeakChecks.kt $T/PeakTest.kt} || { echo "VIEW: DOES NOT COMPILE"; exit 1; }; }
 run() { bash tools/studio/java.sh -Xmx1500m -Djava.awt.headless=true -cp "$OUT;$CP" "$@"; }
 case ${1:-} in
   strips) run com.jamesashley.expedition.film.StripsKt "shots/view/$2.png" "$2" "${3:-Top}" ;;
@@ -49,13 +51,15 @@ case ${1:-} in
   free) run com.jamesashley.expedition.film.FreePicKt shots/view/free.png "${2:-7}" ;;
   leave) run com.jamesashley.expedition.film.ChangeKt "shots/view/leave-$2-${3:-Top}.png" leave "$2" "${3:-Top}" ;;
   gust) run com.jamesashley.expedition.film.ChangeKt "shots/view/gust-$2.png" gust "$2" ;;
-  edge) run com.jamesashley.expedition.film.ChangeKt "shots/view/edge-$2.png" edge "$2" ;;
+  edge) run com.jamesashley.expedition.film.ChangeKt "shots/view/${PRE:-}edge-$2-${3:-near}.png" edge "$2" "${3:-near}" ;;
   over) run com.jamesashley.expedition.film.CampPicKt "shots/view/over-$2.png" "$2" ;;
   seat) run com.jamesashley.expedition.film.ShotsKt shots/view/seat.png seat ;;
   load) run com.jamesashley.expedition.film.ShotsKt - load ;;
   best) run com.jamesashley.expedition.film.BestKt shots/view/best.png "${2:-best}" ;;
   opening) run com.jamesashley.expedition.film.OpeningKt shots/view/opening.png ;;
   signs) run com.jamesashley.expedition.film.SignsPicKt shots/view/signs.png ;;
+  points) run com.jamesashley.expedition.film.SignsPicKt shots/view/points.png points ;;
+  finds) run com.jamesashley.expedition.film.SignsPicKt "shots/view/${PRE:-}finds.png" find ;;
   contrast) run com.jamesashley.expedition.film.ContrastKt ${2:-} | grep -v '^peak' ;;
   joins) run com.jamesashley.expedition.film.JoinsKt shots/view/joins.png "${2:-2,8,1}" ;;
   waits) run com.jamesashley.expedition.film.WaitsKt shots/view/waits.png ;;

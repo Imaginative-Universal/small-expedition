@@ -98,7 +98,7 @@ internal class PassageView(private val ctx: SceneContext, private val party: () 
             if (!here) party()?.let { s.begin(it) }
             if (c.phase >= Crossing.Phase.Flies) for (i in 0..2) tint[i] += (tintTo[i] - tint[i]) * (dt / 0.5f).coerceAtMost(1f)
             // They shrink to the mountain's own size, and are gone when the tent comes up among them.
-            s.home = ups >= 0f; s.soft = w.flag.piece.label.let { it == Label.Sofa || it == Label.Bed }; s.step(dt, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), if (c.phase < Crossing.Phase.Slides) w.line else c.line, Ways.POINTS, w.land, c.clocked, c.ride, Across.NEXT, if (ups < 0f) 1f else 1f - smooth((ups - 0.55f) / 0.35f))
+            s.home = ups >= 0f; s.soft = w.stand.on == Base.Top && w.flag.piece.label.let { it == Label.Sofa || it == Label.Bed }; s.step(dt, P3(ctx.eye.x, ctx.eye.y, ctx.eye.z), if (c.phase < Crossing.Phase.Slides) w.line else c.line, Ways.POINTS, w.land, c.clocked, c.ride, Across.NEXT, if (ups < 0f) 1f else 1f - smooth((ups - 0.55f) / 0.35f))
             // While all of them stand, they let the mountain's large frames pass; and the first two of the next mountain, which are its largest.
             val rides = c.clocked > -dt && c.clocked < c.ride + (Crossing.SIX - 1) * Across.NEXT + Slide.OFF + dt
             if ((rides || ups !in 0f..FIRST && free()) && Hold.open()) { m.begin(ctx.eye); for (i in s.figures.indices) { val f = s.figures[i]; if (f.visible && f.fade > 0.02f) { f.tintR = tint[0]; f.tintG = tint[1]; f.tintB = tint[2]; m.add(f) } }; val ok = m.end(); sent += m.bytes; if (ok) came++; if (m.callNs > 0L) Hold.after(m.callNs, ok) }

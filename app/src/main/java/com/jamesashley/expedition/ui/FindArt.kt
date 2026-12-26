@@ -64,13 +64,13 @@ object FindArt {
         line(Paint.INK, 5f, 61f, 39f, 54f, 41.3f); line(Paint.INK, 5f, 33f, 39f, 40f, 41.3f)
         for ((i, x) in floatArrayOf(24f, 36f, 49f, 61f, 70f).withIndex()) stone(x, 52f + (i % 2) * 1.5f, 5.6f)
         if (warm) {
-            // Hob's kettle, still on the boil, large in front: brass, with his turquoise lid.
+            // Hob's kettle, still on the boil, large in front: turquoise, with a brass lid.
             line(Paint.INK, 3.4f, 71f, 29f, 74f, 12f, 90f, 12f, 93f, 29f)
-            line(Paint.INK, 5.4f, 70f, 40f, 59f, 27f); line(Paint.BRASS, 3f, 70f, 40f, 59f, 27f)
-            poly(Paint.INK, 70f, 25f, 94f, 25f, 99f, 52f, 65f, 52f); poly(Paint.BRASS, 71.8f, 27f, 92.2f, 27f, 96.6f, 50f, 67.4f, 50f)
+            line(Paint.INK, 5.4f, 70f, 40f, 59f, 27f); line(Paint.HOB, 3f, 70f, 40f, 59f, 27f)
+            poly(Paint.INK, 70f, 25f, 94f, 25f, 99f, 52f, 65f, 52f); poly(Paint.HOB, 71.8f, 27f, 92.2f, 27f, 96.6f, 50f, 67.4f, 50f)
             smooth(argb(Paint.INK), 71f, 27f, 74f, 20f, 82f, 17.5f, 90f, 20f, 93f, 27f, 82f, 28.6f)
-            smooth(argb(Paint.HOB), 73.2f, 25.8f, 75.6f, 21.4f, 82f, 19.4f, 88.4f, 21.4f, 90.8f, 25.8f, 82f, 26.8f)
-            disc(Paint.INK, 82f, 17f, 3f); disc(Paint.HOB, 82f, 17f, 1.8f)
+            smooth(argb(Paint.BRASS), 73.2f, 25.8f, 75.6f, 21.4f, 82f, 19.4f, 88.4f, 21.4f, 90.8f, 25.8f, 82f, 26.8f)
+            disc(Paint.INK, 82f, 17f, 3f); disc(Paint.BRASS, 82f, 17f, 1.8f)
             line(Paint.SNOW, 2.2f, 58f, 23f, 54f, 18f, 58f, 13f, 54f, 7f)
         } else {
             // His mug, large in front: the tea never finished, with ice on it.
@@ -100,14 +100,14 @@ object FindArt {
         disc(Paint.CANVAS, 50f, 33f, 24f)
         disc(Paint.YELLOW, 50f, 33f, 19f)
         line(Paint.INK, 2f, 41f, 15f, 44f, 7f, 50f, 4.5f, 56f, 7f, 59f, 15f)
-        poly(Paint.INK, 35.6f, 21f, 50f, 10.6f, 64.4f, 21f, 64.4f, 24f, 35.6f, 24f); poly(Paint.BRASS, 38f, 20f, 50f, 12.4f, 62f, 20f, 63f, 23f, 37f, 23f)
+        poly(Paint.INK, 35.6f, 21f, 50f, 10.6f, 64.4f, 21f, 64.4f, 24f, 35.6f, 24f); poly(Paint.HOB, 38f, 20f, 50f, 12.4f, 62f, 20f, 63f, 23f, 37f, 23f)
         poly(Paint.INK, 38f, 23f, 62f, 23f, 62f, 46f, 38f, 46f)
         poly(Paint.YELLOW, 42f, 25f, 58f, 25f, 58f, 44f, 42f, 44f)
         smooth(argb(Paint.SNOW), 46f, 41f, 47f, 36f, 50f, 29f, 53f, 36f, 54f, 41f, 50f, 43f)
         smooth(argb(Paint.ROPE), 48f, 41f, 50f, 35f, 52f, 41f, 50f, 42f)
         line(Paint.INK, 1.2f, 50f, 25f, 50f, 29f)
-        poly(Paint.INK, 35f, 44f, 65f, 44f, 67f, 53f, 33f, 53f); poly(Paint.BRASS, 37f, 45.6f, 63f, 45.6f, 64.6f, 51.4f, 35.4f, 51.4f)
-        poly(Paint.BRASS, 40f, 23f, 42f, 23f, 42f, 45f, 40f, 45f); poly(Paint.BRASS, 58f, 23f, 60f, 23f, 60f, 45f, 58f, 45f)
+        poly(Paint.INK, 35f, 44f, 65f, 44f, 67f, 53f, 33f, 53f); poly(Paint.HOB, 37f, 45.6f, 63f, 45.6f, 64.6f, 51.4f, 35.4f, 51.4f)
+        poly(Paint.HOB, 40f, 23f, 42f, 23f, 42f, 45f, 40f, 45f); poly(Paint.HOB, 58f, 23f, 60f, 23f, 60f, 45f, 58f, 45f)
     }
 
     /** The front half of his ski, held level as it is at the top: curled turquoise tip, the binding, and the snapped end. */
@@ -117,7 +117,7 @@ object FindArt {
         val curl = floatArrayOf(70f, 33f, 80f, 31.5f, 86f, 26f, 87f, 18f)
         line(Paint.INK, 12f, *curl)
         poly(Paint.INK, 10f, 27f, 22f, 29f, 17f, 31.5f, 74f, 27f, 74f, 39f, 13f, 39f, 20f, 35f, 9f, 33f)
-        poly(Paint.WOOD, 15f, 29.6f, 23.5f, 30.4f, 21f, 31.2f, 66f, 29.4f, 66f, 36.6f, 19f, 36.6f, 23f, 34.4f, 15f, 32.8f)
+        poly(Paint.HOB, 15f, 29.6f, 23.5f, 30.4f, 21f, 31.2f, 66f, 29.4f, 66f, 36.6f, 19f, 36.6f, 23f, 34.4f, 15f, 32.8f)
         line(Paint.HOB, 8f, 65f, 33f, *curl)
         line(Paint.SNOW, 1.4f, 26f, 31.6f, 62f, 31.6f)
         // The binding: a plate, its toe piece and the strap.

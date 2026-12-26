@@ -37,6 +37,14 @@ class CrossingTest {
         return Triple(f, flags, Ways.pick(f, flags.all, coil, now.foot, null, eye, P3(0f, -0.2f, -1f), seated, Camps.Asks(Levels.of(2))))
     }
 
+    /** The low cabinet is nearer, the sideboard at hand height further: the mountain goes to the sideboard, and to the cabinet only when nothing else is there. */
+    @Test fun pick_topAtHandHeight_beforeANearerLowOne() {
+        fun room(far: Boolean): FloatArray { val s = Soup(); fun p(x: Float, z: Float): Vector3 { return Vector3(x, 0f, z) }; s.quad(p(-4f, -4f), p(4f, -4f), p(4f, 4f), p(-4f, 4f)); s.box(0f, 0f, 1.9f, 0.5f, 0.45f, 0.35f); if (far) s.box(-0.3f, 0f, -3f, 0.5f, 0.85f, 0.35f); return s.result() }
+        val eye = P3(0f, 1.62f, 0f); val foot = P3(0f, 0.95f, 0.7f)
+        fun go(far: Boolean, seated: Boolean): Way { val f = Furniture(room(far), emptyList(), eye); val g = Flags(); g.take(f); return Ways.pick(f, g.all, foot + P3(0f, 0.45f, 0f), foot, null, eye, P3(0f, -0.2f, 1f), seated, Camps.Asks(Levels.of(2)))!! }
+        for (seated in listOf(false, true)) { val w = go(true, seated); assertEquals("%.2f m over the floor".format(w.flag.piece.over), Base.Top, w.stand.on); assertEquals(0.85f, w.flag.piece.over, 0.05f); val low = go(false, seated); assertEquals(Base.Rock, low.stand.on); assertEquals(0.45f, low.flag.piece.over, 0.05f) }
+    }
+
     /** Where the mountain of [first] stands now. */
     private var present = P3.ZERO
     private enum class Who { Hand, Look, Seated, Nobody }

@@ -38,6 +38,18 @@ internal class Signs {
         pen.paint(Paint.INK); pen.band(0f, 0f, 0f, r * fade, (r + 0.003f) * fade, 22); pen.shade = true
     }
 
+    /** Something small answers the player's first look at night: a star of light at ([x], [y], [z]), [since] seconds old; it opens, twinkles once and is gone after [SPARK]. */
+    fun spark(pen: Pen, eye: Vector3, x: Float, y: Float, z: Float, since: Float, fade: Float) {
+        val u = since / SPARK; if (u <= 0f || u >= 1f) return
+        val k = smooth(u / 0.18f) * smooth((1f - u) / 0.35f) * (1f - 0.35f * sin(PI.toFloat() * ((u - 0.4f) / 0.25f).coerceIn(0f, 1f))) * fade; val was = pen.shade
+        pen.face(eye, x, y + 0.016f, z); pen.shift(0f, 0f, 0.03f); pen.shade = false
+        for (q in 0..1) { pen.paint(if (q == 0) Paint.INK else Paint.YELLOW); val e = if (q == 0) 0.0018f * k else 0f; val d = 0.0006f * q
+            for (i in 0..7) { val a = PI.toFloat() * i / 4f + 0.5f * u; val c = cos(a); val s = sin(a); val r = (if (i % 2 == 0) 0.022f else 0.012f) * k + e; val w = 0.0040f * k + e
+                pen.quad(0f, 0f, d, c * w - s * w, s * w + c * w, d, c * r, s * r, d, c * w + s * w, s * w - c * w, d, 0f, 0f, 1f) } }
+        pen.paint(Paint.SNOW); pen.disc(0f, 0f, 0.0012f, 0.0038f * k, 0.0038f * k, 8)
+        pen.shade = was; pen.reset()
+    }
+
     /** Draws [c], or forgets the last one when there is none. What a hand has to do is shown by the [Guide]. */
     fun cue(pen: Pen, eye: Vector3, c: Cue?, dt: Float, fade: Float) {
         if (c == null) { clock = 0f; return }
@@ -66,6 +78,7 @@ internal class Signs {
     }
 
     companion object {
+        /** As long as the rules' answer lasts ([com.jamesashley.expedition.sim.Tuning.nightAnswer]), seconds. */ private const val SPARK = 1.2f
         /** The guide hand may show: not in the first moments in which they greet the player, show something or doze on the hand; [due]: seconds for which the rules have wanted it since. */
         fun free(aboard: com.jamesashley.expedition.figure.Aboard, due: Float) = aboard < com.jamesashley.expedition.figure.Aboard.Greet || due >= HELP
         const val HELP = 2.5f
@@ -74,7 +87,7 @@ internal class Signs {
             val to = c?.to
             return when {
                 c == null -> null
-                c.kind == CueKind.Rope -> Act.Hold
+                c.kind == CueKind.Rope -> if (to != null) Act.Pull else Act.Hold
                 // Anchor with an end: who hangs is pinched and lifted straight up, no rope; who is cut off is fetched with the palm.
                 to == null || c.kind != CueKind.GhostHand && c.kind != CueKind.Anchor -> null
                 c.flat -> if (riding) Act.Bring else if (ledge) Act.Carry else Act.Fetch

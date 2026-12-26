@@ -159,6 +159,12 @@ What happened last (`dealLine`), shown with the mountain's name under it. Four f
 1. We all had tea and nobody complained.
 1. Fitz woke up at the summit and took the credit.
 
+## The rope home (`play/Homecoming.kt`, after the last summit of expedition 8, in a room with a home)
+
+| Where | Words |
+|---|---|
+| Under the rope's end at the summit | Carry the rope home. |
+
 ## Hint cards
 
 No words (`ui/HintArt.kt`).

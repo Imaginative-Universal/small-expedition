@@ -92,7 +92,7 @@ internal class Draw(private val eye: P3, look: P3, private val w: Int = 1200, pr
             for (i in 0 until n) { val j = (i + 1) % n; val a = P3(r[i * 2], -0.025f, r[i * 2 + 1]); val b = P3(r[j * 2], -0.025f, r[j * 2 + 1]); val e = P3(0f, low.y + 0.025f, 0f); val l = if (i % 2 == 0) 1f else 0.8f
                 for ((p, q) in listOf(a to b, b to a)) { d.tri(p, q, q + e, 0.62f * l, 0.58f * l, 0.52f * l); d.tri(p, q + e, p + e, 0.62f * l, 0.58f * l, 0.52f * l) } }
             fun up(q: RockMesh) = RockMesh(FloatArray(q.pos.size) { q.pos[it] + if (it % 3 == 1) drop else 0f }, q.normal, q.paint, q.band, q.shade, q.rock)
-            d.mesh(up(m.mesh), m.level.sky); Plinth.under(m, drop, t)?.let { d.mesh(up(it), m.level.sky, 0.6f) }; d.save(name)
+            d.mesh(up(m.standing(Plinth.rim(m, drop, t)).mesh), m.level.sky); Plinth.under(m, drop, t)?.let { d.mesh(up(it), m.level.sky, 0.6f) }; d.save(name)
         }
         fun front(m: Massif, name: String, cloud: Boolean = false, ropes: Boolean = false, extras: Boolean = true) = view(m, name, P3(0f, 0.45f, 0.80f), P3(0f, 0.29f, 0f), cloud, ropes, fov = 82f, extras = extras)
         fun left(m: Massif, name: String) = view(m, name, P3(-0.85f, 0.62f, 0.80f), P3(0f, 0.27f, 0f))

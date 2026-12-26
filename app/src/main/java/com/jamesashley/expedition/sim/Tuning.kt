@@ -235,6 +235,9 @@ data class Tuning(
     val flyFar: Float = 0.16f,
     val flyUp: Float = 0.05f,
     val flyBack: Float = 0.5f,
+    /** Nobody caught him: how fast he drops from the end of the arc, metres a second squared, and seconds he sits where he came down before he trots back. Safe: 0.6-3, 0.8-2. */
+    val flyDrop: Float = 1f,
+    val sits: Float = 1.2f,
     /** A palm: how near a ledge's middle it counts as beside it, and for how long; seconds between two who step on, and off. Safe: 0.10-0.14, 0.2-0.6, 0.3-0.7. */
     val palmTouch: Float = 0.12f,
     val palmDwell: Float = 0.35f,

@@ -83,7 +83,7 @@ internal class HomewardCrew(rigs: List<Rig>) {
  * The rope home as it is seen: the long rope, its flag, the dots of light to it, the hand of light that shows the carry and then the open palm under the pole, the seven, and
  * the carved hand. Made while they cheer at the summit of the last expedition, and only when the rope is wanted. [left]: the seven are drawn here from now on. Main thread; [draw] once a frame.
  */
-internal class HomewardView(private val ctx: SceneContext, private val party: () -> List<Figure>?, private val left: () -> Unit) {
+internal class HomewardView(private val ctx: SceneContext, private val party: () -> List<Figure>?, private val load: () -> Int = { 0 }, private val left: () -> Unit) {
     private val root = Entity().place(PARKED); private val meshes = Meshes(); private var rope: CrossingView? = null; private var dots: Slim? = null; private var men: OneMesh? = null; private var crew: HomewardCrew? = null; private var palm: Guide? = null; private var wood: Prop? = null
     private var making = false; private var closed = false; private var turn = 0; private var here = false; private var strewn = 0; private var cord = 1f; private var tall = 0f; private val tint = FloatArray(3) { 1f }
     /** Bytes given to the renderer in the last frame. */ var sent = 0; private set
@@ -96,7 +96,7 @@ internal class HomewardView(private val ctx: SceneContext, private val party: ()
             val rigs = withContext(Dispatchers.Default) { Models.rigs(ctx.context.assets) }; val shed = Shed(ctx.context); shed.load("hand_wood", "tent_open"); if (closed) return false
             ctx.root.addChild(root); val e = ctx.eye; val mid = Vector3(e.x, e.y - 0.5f, e.z); val half = Vector3(6f, 3f, 6f)
             rope = CrossingView(ctx, root).also { it.build() }; delay(60); if (closed) return false
-            dots = Slim(Trail.MOST * 3, mid, half, "trail home").also { root.addChild(ModelEntity(meshes.keep(it.mesh), meshes.keep(glow(Color4(1f, 1f, 1f, 1f), Guide.EDGE)))) }; delay(30); if (closed) return false
+            dots = Slim(Trail.MOST * 6, mid, half, "trail home").also { root.addChild(ModelEntity(meshes.keep(it.mesh), meshes.keep(glow(Color4(1f, 1f, 1f, 1f), Guide.EDGE)))) }; delay(30); if (closed) return false
             palm = Guide(root, meshes, palmOnly = true); wood = Prop(meshes.keep(bake("hand home") { it.model(shed["hand_wood"]) }), meshes.keep(flat()), root); delay(30); if (closed) return false
             tent = Prop(meshes.keep(bake("tent home") { it.model(shed["tent_open"]) }), meshes.keep(flat()), root); delay(30); if (closed) return false
             men = OneMesh(root, QUADS, mid, half); crew = HomewardCrew(rigs); return true
@@ -105,31 +105,37 @@ internal class HomewardView(private val ctx: SceneContext, private val party: ()
     /** The seven leave the mountain they are on. [camp]: where the tent comes up when that mountain goes; null, nowhere. */
     fun begin(camp: P3?) { this.camp = camp; pitched = 0f; tent?.hide(); val all = party() ?: return; crew?.begin(all); val f = all.firstOrNull { it.visible } ?: all[0]; tint[0] = f.tintR; tint[1] = f.tintG; tint[2] = f.tintB; turn = 0; here = false; cord = 1f; tall = 0f; strewn = 0 }
 
-    /** [sunk]: the mountain goes, and the rope with it; the flag stays, for this is home. */
-    fun draw(dt: Float, h: Homeward, trail: Trail, sunk: Boolean) {
+    /** [sunk]: the mountain goes, and the rope with it; the flag stays, for this is home. [fade]: 1, and to 0 when the next climb comes and all of it shrinks away. */
+    fun draw(dt: Float, h: Homeward, trail: Trail, sunk: Boolean, fade: Float = 1f) {
         val v = rope ?: return; val m = men ?: return; val c = crew ?: return; val w = h.way; val n = h.line.size; sent = 0; val eye = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z)
         if (sunk) cord = (cord - dt / SINKS).coerceAtLeast(0f); val carry = h.phase == Homeward.Phase.Carry
-        v.draw(dt, h.line, P3(h.line[n - 3], h.line[n - 2], h.line[n - 1]), carry && h.rope.phase == Crossing.Phase.Waits, carry && h.rope.hot, h.help, w.land, w.end.y - w.land.y, false, w.peg, 1f, h.phase >= Homeward.Phase.Rides, cord); sent += v.sent
+        v.draw(dt, h.line, P3(h.line[n - 3], h.line[n - 2], h.line[n - 1]), carry && h.rope.phase == Crossing.Phase.Waits, carry && h.rope.hot, h.help, w.land, w.end.y - w.land.y, false, w.peg, smooth(fade), h.phase >= Homeward.Phase.Rides, cord); sent += v.sent
         strew(trail); val p = h.cup; val at = p ?: w.end; palm?.draw(if (p != null && h.time - tiedAt(h) > SHOWS) Act.Offer else null, at, at, ctx.eye, dt)
-        val x = h.wood; tall = if (x == null) 0f else (tall + dt / 0.35f).coerceAtMost(1f); val k = smooth(tall); if (x != null && k > 0.02f) wood?.put(x.x, x.y, x.z, k, yawQuat(atan2(eye.x - x.x, eye.z - x.z))) else wood?.hide()
-        val g = camp; if (g != null && sunk) { pitched = (pitched + dt / PITCH).coerceAtMost(1f); val u = smooth(pitched); val over = 0.18f * kotlin.math.sin(Math.PI.toFloat() * pitched) * (1f - pitched); tent?.grow(g.x, g.y, g.z, Homing.RIDES * u, Homing.RIDES * (u + over), yawQuat(atan2(eye.x - g.x, eye.z - g.z))) }
-        c.step(dt, eye, h)
-        if (Hold.open()) { m.begin(ctx.eye); for (f in c.figures) if (f.visible && f.fade > 0.02f) { f.tintR = tint[0]; f.tintG = tint[1]; f.tintB = tint[2]; m.add(f) }; val ok = m.end(); sent += m.bytes; if (m.callNs > 0L) Hold.after(m.callNs, ok)
+        val x = h.wood; tall = if (x == null) 0f else (tall + dt / 0.35f).coerceAtMost(1f); val k = smooth(tall) * smooth(fade); if (x != null && k > 0.02f) wood?.put(x.x, x.y, x.z, k, yawQuat(atan2(eye.x - x.x, eye.z - x.z))) else wood?.hide()
+        val g = camp; if (g != null && sunk) { pitched = (pitched + dt / PITCH).coerceAtMost(1f); val u = smooth(pitched) * smooth(fade); val over = 0.18f * kotlin.math.sin(Math.PI.toFloat() * pitched) * (1f - pitched) * fade; tent?.grow(g.x, g.y, g.z, Homing.RIDES * u, Homing.RIDES * (u + over), yawQuat(atan2(eye.x - g.x, eye.z - g.z))) }
+        c.step(dt, eye, h, smooth(fade))
+        // While all of them stand, they let the mountain's large frames pass.
+        before = last; last = load(); if ((h.phase == Homeward.Phase.Rides || free()) && Hold.open()) { m.begin(ctx.eye); for (f in c.figures) if (f.visible && f.fade > 0.02f) { f.tintR = tint[0]; f.tintG = tint[1]; f.tintB = tint[2]; m.add(f) }; val ok = m.end(); sent += m.bytes; if (m.callNs > 0L) Hold.after(m.callNs, ok)
             // Seen only when every copy of the meshes is of this crossing; until then the seven stay the mountain's.
             if (ok && turn < SENDS && ++turn == SENDS) { root.move(Vector3(0f, 0f, 0f)); here = true; left() } }
     }
     private var tied = -1f; private var tent: Prop? = null; private var camp: P3? = null; private var pitched = 0f
+    /** What the mountain sent in the last frame and in the one before it, and how many frames the seven have been held back for it: as in [PassageView]. */
+    private var last = 0; private var before = 0; private var kept = 0
+    private fun free(): Boolean { if (before > HEAVY && kept < KEEPS) { kept++; return false }; kept = 0; return true }
     private fun tiedAt(h: Homeward): Float { if (h.phase == Homeward.Phase.Carry) tied = -1f else if (tied < 0f) tied = h.time; return if (tied < 0f) h.time else tied }
     private fun strew(t: Trail) { val m = dots ?: return; if (t.n == 0 && strewn == 0) return; val p = m.pen; m.begin(); p.reset(); val was = p.shade; p.shade = false
-        for (i in 0 until t.n) { val o = i * 3; val r = t.size[i]; if (r < 1e-4f) continue; p.face(ctx.eye, t.at[o], t.at[o + 1], t.at[o + 2]); val l = t.lit[i]; p.color(DEEP[0] + (PALE[0] - DEEP[0]) * l, DEEP[1] + (PALE[1] - DEEP[1]) * l, DEEP[2] + (PALE[2] - DEEP[2]) * l); val a = r * 0.924f; val b = r * 0.383f
-            p.quad(-b, -a, 0f, b, -a, 0f, a, -b, 0f, -a, -b, 0f, 0f, 0f, 1f); p.quad(-a, -b, 0f, a, -b, 0f, a, b, 0f, -a, b, 0f, 0f, 0f, 1f); p.quad(-a, b, 0f, a, b, 0f, b, a, 0f, -b, a, 0f, 0f, 0f, 1f) }
+        for (i in 0 until t.n) { val o = i * 3; val r = t.size[i]; if (r < 1e-4f) continue; p.face(ctx.eye, t.at[o], t.at[o + 1], t.at[o + 2]); p.color(INK[0], INK[1], INK[2]); eight(p, r, 0f); val l = t.lit[i]; p.color(DEEP[0] + (PALE[0] - DEEP[0]) * l, DEEP[1] + (PALE[1] - DEEP[1]) * l, DEEP[2] + (PALE[2] - DEEP[2]) * l); eight(p, r * 0.78f, r * 0.1f) }
         p.reset(); p.shade = was; if (m.send()) strewn = if (t.n > 0) 4 else strewn - 1; sent += m.sent }
+    /** An eight-sided disc of [r], lifted by [z]. */
+    private fun eight(p: com.jamesashley.expedition.kit.scene.Pen, r: Float, z: Float) { val a = r * 0.924f; val b = r * 0.383f
+        p.quad(-b, -a, z, b, -a, z, a, -b, z, -a, -b, z, 0f, 0f, 1f); p.quad(-a, -b, z, a, -b, z, a, b, z, -a, b, z, 0f, 0f, 1f); p.quad(-a, b, z, a, b, z, b, a, z, -b, a, z, 0f, 0f, 1f) }
     fun hide() { root.move(PARKED); here = false }
     fun close() { closed = true; rope?.close(); rope = null; men?.close(); men = null; crew = null; palm = null; wood = null; tent = null; dots = null; meshes.close(root) }
 
     private companion object {
         private fun ink(hex: Int) = FloatArray(3) { Math.pow(((hex shr (16 - 8 * it)) and 255) / 255.0, 2.2).toFloat() }
-        val DEEP = ink(0x7A5CF5); val PALE = ink(0xF1EBFF); const val SINKS = 0.45f; const val PITCH = 0.8f; const val SENDS = 5; const val QUADS = 3400
+        /** The edge of a dot, for a light wall; and the guide hand's own two. */ val INK = ink(0x152F4A); val DEEP = ink(0x7A5CF5); val PALE = ink(0xF1EBFF); const val SINKS = 0.45f; const val PITCH = 0.8f; const val SENDS = 5; const val HEAVY = 60 * 1024; const val KEEPS = 3; const val QUADS = 3400
         /** The palm of light comes so long after the rope is tied, seconds. */ const val SHOWS = 0.3f
     }
 }

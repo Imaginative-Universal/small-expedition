@@ -125,7 +125,7 @@ class CardRopesTest {
             val e = end(job()); if (!e.done) stuck += "${e.level.id}/${e.level.seed}"
             val goals = e.level.legs.mapTo(HashSet()) { it.goal }; val under = (e.page.level.ledges.filter { it.key in goals }.maxOf { it.at.y } + 0.03f).coerceIn(0.45f, 0.72f)
             for (on in Base.entries) {
-                val pos = e.rock.mesh(on).pos
+                val pos = e.rock.mesh(on).pos.let { if (on == Base.Rock) it + com.jamesashley.expedition.terrain.Plinth.under(e.rock, 0.45f, com.jamesashley.expedition.terrain.Plinth.top(1.2f, 0.8f))!!.pos else it }
                 for (turned in turns) for (below in if (on == Base.Top) floatArrayOf(0.30f, 0.45f, 0.65f, 0.88f) else floatArrayOf(under)) for (d in floatArrayOf(0.63f, 0.90f)) for (aside in floatArrayOf(-0.15f, 0f, 0.15f)) for (side in floatArrayOf(1f, -1f)) {
                     val z = if (d < 0.65f) sqrt(d * d - aside * aside) else d
                     val yaw = atan2(aside, z) + Math.toRadians(turned.toDouble()).toFloat()

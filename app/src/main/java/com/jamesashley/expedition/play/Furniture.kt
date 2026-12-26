@@ -81,7 +81,7 @@ class Piece(val label: Label, val x: Float, val y: Float, val z: Float, val over
     /** Where its flag stands, and later the camp: on the real top; where that ends, in the middle of the mountain's foot. */
     val flag: P3 = Camps.mark(Furniture.ASKS, stand).let { m -> var on = false; for (i in 0 until spots.size / 2) if (hypot(spots[i * 2] - m.x, spots[i * 2 + 1] - m.z) < 0.10f) { on = true; break }; if (on) P3(m.x, y, m.z) else P3(stand.foot.x, y, stand.foot.z) }
     /** For the log of the headset: size, height, label, distance from [eye]. */
-    fun said(eye: P3) = "$label %.2f x %.2f m, %.2f over the floor, %.2f m away%s%s".format(wide, deep, over, hypot(x - eye.x, z - eye.z), if (here) ", in reach by turning" else "", if (above) ", mountain on a cloud over it" else "")
+    fun said(eye: P3) = "$label %.2f x %.2f m, %.2f over the floor, %.2f m away%s%s".format(wide, deep, over, hypot(x - eye.x, z - eye.z), if (here) ", in reach by turning" else "", if (stand.on == Base.Rock) ", mountain on %.2f m of rock over it".format(stand.drop) else if (above) ", mountain on a cloud over it" else "")
 }
 
 /**
@@ -136,9 +136,32 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
     fun stands(y: Float) = if (y - floor < Across.SITS) floor + Across.STANDS else y
     /** A mountain on a cloud over bare floor at [x], [z] for an eye at [e], facing it, or null: something stands in its room. */
     private fun air(x: Float, z: Float, e: P3, asks: Camps.Asks): Fit? {
-        val y = max(e.y - asks.under, floor + 0.05f); val yaw = atan2(e.x - x, e.z - z); val c = cos(yaw); val n = sin(yaw); var all = 0; var hit = 0
-        for (k in 0..5) for (j in -2..2) for (i in -4..4) { val a = i * 0.10f; val b = j * 0.12f; all++; val q = vox(x + c * a + n * b, y + 0.06f + k * 0.10f, z - n * a + c * b); if (q >= 0 && solid[q]) hit++ }
-        return if (hit > all * Across.TAKEN) null else Fit(Stand(P3(x, y, z), yaw, Base.Cloud), true)
+        val s = Stand(P3(x, max(e.y - asks.under, floor + 0.05f), z), atan2(e.x - x, e.z - z), Base.Cloud); return if (open(s)) Fit(s, true) else null
+    }
+    /** Nothing real stands in the room of a mountain at [s]. */
+    fun open(s: Stand): Boolean = filled(s, 4, 0.10f, 2, 0.12f, s.foot.y + 0.06f, s.foot.y + 0.57f) <= Across.TAKEN
+    /** The share of a box over the foot of [s] that is solid: [i] steps of [u] to each side, [j] of [v] to the front and the back, from [low] to [high]. */
+    private fun filled(s: Stand, i: Int, u: Float, j: Int, v: Float, low: Float, high: Float): Float {
+        val c = cos(s.yaw); val n = sin(s.yaw); var all = 0; var hit = 0; var y = low
+        while (y < high) { for (b in -j..j) for (a in -i..i) { val p = a * u; val r = b * v; all++; val q = vox(s.foot.x + c * p + n * r, y, s.foot.z - n * p + c * r); if (q >= 0 && solid[q]) hit++ }; y += 0.10f }
+        return if (all == 0) 0f else hit.toFloat() / all
+    }
+
+    /**
+     * The mountain of [s] with its foot at height [y] over the top that lies at about [top]: on a base of rock that stands on it, well inside its edges; on a cloud
+     * where the top is too small for one or something stands there. Milliseconds; any thread.
+     */
+    fun raised(s: Stand, y: Float, top: Float): Stand {
+        val cloud = Stand(P3(s.foot.x, y, s.foot.z), s.yaw, Base.Cloud); val c = cos(s.yaw); val n = sin(s.yaw)
+        fun high(x: Float, z: Float, of: Float, tol: Float): Float { val q = cellAt(x, z); if (q < 0) return Float.NaN; val k = node(q, of, tol); return if (k < 0) Float.NaN else heights[k] }
+        // The furniture is not flat: the height it has right here.
+        val here = ArrayList<Float>(); for (i in -3..3) for (j in -3..3) high(s.foot.x + i * 0.05f, s.foot.z + j * 0.05f, top, BUMPS + STEP).let { if (!it.isNaN()) here += it }
+        if (here.isEmpty()) return cloud; here.sort(); val at = here[here.size / 2]; val drop = y - at; if (drop < com.jamesashley.expedition.terrain.Plinth.LEAST) return cloud
+        // Half a square of the grid is given away at each edge, so that the rock never stands out over the real one.
+        fun on(x: Float, z: Float) = !high(x, z, at, RUG).isNaN()
+        val e = CELL / 2; val rim = com.jamesashley.expedition.terrain.Tabletop.trace { u, v -> val x = s.foot.x + c * u + n * v; val z = s.foot.z - n * u + c * v; on(x - e, z - e) && on(x + e, z - e) && on(x - e, z + e) && on(x + e, z + e) }
+        if (rim == null || !Lift.carries(rim) || filled(cloud, 2, 0.09f, 2, 0.07f, at + OVER_TOP, y - 0.02f) > Across.TAKEN) return cloud
+        return Stand(cloud.foot, s.yaw, Base.Rock, drop, rim.rim)
     }
 
     // ---- The room as two grids: level surfaces, and what is solid.
@@ -330,7 +353,7 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
     private fun cellAt(x: Float, z: Float): Int { val i = col(x - eye.x); val j = col(z - eye.z); return if (i !in 0 until side || j !in 0 until side) -1 else j * side + i }
     private fun nearest(spots: FloatArray, x: Float, z: Float): Float { var m = 99f; for (i in 0 until spots.size / 2) m = min(m, hypot(spots[i * 2] - x, spots[i * 2 + 1] - z)); return m }
 
-    /** A mountain on a top; [above]: on a cloud over it. */
+    /** A mountain on a top; [above]: lifted over it, on rock or on a cloud. */
     class Fit(val stand: Stand, val above: Boolean)
 
     /** The room round a top as [Camps] asks for it, made once for each top and height of the eye: it takes longer than all that is asked of it. A long top is looked at from where the eye is. */
@@ -349,8 +372,8 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
         return hit > 63 * ROOFED }
 
     /**
-     * A mountain that asks for [asks] on [p]'s top, for the eye at [e], or null. When the top is lower under the eye than an arm goes, [above] is tried: a cloud
-     * over it. Off the main thread; one thread at a time.
+     * A mountain that asks for [asks] on [p]'s top, for the eye at [e], or null. When the top is lower under the eye than an arm goes, [above] is tried: a base of
+     * rock lifts it, or a cloud. Off the main thread; one thread at a time.
      */
     fun fit(p: Piece, e: P3, asks: Any? = null): Fit? { val a = asks as? Camps.Asks ?: ASKS; return fit(p.spots, p.y, e, a) ?: if (e.y - p.y > Camps.LOW_HAND) fit(p.spots, p.y, e, a, true) else null }
 
@@ -385,7 +408,7 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
             val on = if (above) s.on == Base.Cloud && c.cost < DEAR && s.foot.y > y + 0.05f else s.on == Base.Top && abs(s.foot.y - y) < BUMPS
             if (on && nearest(spots, s.foot.x, s.foot.z) < BESIDE && !roofed(s) && (best == null || c.cost < best!!.cost)) best = c
         }
-        return best?.let { Fit(it.stand, above) }
+        return best?.let { Fit(if (above) raised(it.stand, it.stand.foot.y, y) else it.stand, above) }
     }
 
     internal companion object {
@@ -396,6 +419,8 @@ class Furniture(private val tris: FloatArray, private val sheets: List<Sheet>, v
         /** From one cell to the next, and over the whole of a top: a sofa is not flat. */
         private const val STEP = 0.03f; private const val BUMPS = 0.07f
         private const val TURNS = 12
+        /** So uneven may a top be under a base of rock; and so far over it a thing begins that is in the way of one. */
+        private const val RUG = 0.045f; private const val OVER_TOP = 0.14f
         /** Places to stand that are tried for a top, spots on it for each, and how far the foot may be from them. */
         private const val WAYS = 12; private const val TRIES = 3; private const val BESIDE = 0.12f
         /** How high a mountain's room is, and how much of it may lie under another board. */

@@ -443,8 +443,8 @@ internal object Camps {
         return if (far > ARMS + STRETCH || wide > (if (d < NEAR - 0.02f) SLIM else WIDEST)) cost + NOT else cost
     }
     private const val NOT = 100f
-    /** [stand] for another expedition's mountain: a cloud and a wall take the height that one wants, a real top stays. */
-    fun fit(stand: Stand, eye: P3, level: Level?): Stand = if (stand.on == Base.Top) stand else Stand(P3(stand.foot.x, eye.y - under(level), stand.foot.z), stand.yaw, stand.on)
+    /** [stand] for another expedition's mountain: a cloud, a wall and a base of rock take the height that one wants, a real top stays. */
+    fun fit(stand: Stand, eye: P3, level: Level?): Stand = if (stand.on == Base.Top) stand else if (stand.on == Base.Rock) Lift.to(stand, eye.y - under(level)) else Stand(P3(stand.foot.x, eye.y - under(level), stand.foot.z), stand.yaw, stand.on)
     const val SEEN = 0.08f; const val DEEPEST = 0.72f
 
     /** The foot under the eye: best, lowest a suggestion goes, lowest where the hand itself has been, highest. */

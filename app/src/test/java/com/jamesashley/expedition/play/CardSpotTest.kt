@@ -5,6 +5,7 @@ import com.jamesashley.expedition.sim.Base
 import com.jamesashley.expedition.sim.Level
 import com.jamesashley.expedition.sim.P3
 import com.jamesashley.expedition.terrain.Massif
+import com.jamesashley.expedition.terrain.Plinth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,17 +41,17 @@ abstract class CardSpotCases(private val part: Int) {
             t.faults.groupingBy { f -> f.substringAfter(" on ").substringBefore(" m away").replace(" under the eye", "") + ": " + f.substringAfterLast(": ").replace(Regex("[0-9.-]+"), "#") }.eachCount().toSortedMap().forEach { (k, c) -> println("   $k: $c") }
             t.faults.shuffled(java.util.Random(1)).take(4).forEach { println("   $it") }
         }
-        // Six ways of standing (four tables, a wall, a cloud), five turns, five distances, three steps aside, both hands.
+        // Seven ways of standing (four tables, a wall, a cloud, lifted on rock), five turns, five distances, three steps aside, both hands.
         val cases = result.ms.size + menu.ms.size + hint.ms.size
         println("CardSpot part $part: ${jobs.size} mountains, $cases cards judged")
-        assertEquals("cards judged", jobs.size * 6 * 5 * 5 * 3 * 2 * 3, cases)
+        assertEquals("cards judged", jobs.size * 7 * 5 * 5 * 3 * 2 * 3, cases)
         assertEquals("[]", (result.faults + menu.faults + hint.faults).take(5).toString())
     }
 
     private fun all(v: Level, result: Tally, menu: Tally, hint: Tally) {
         val rock = Massif(v); val local = v.ledge(v.legs.last().goal).at
         for (on in Base.entries) {
-            val pos = rock.mesh(on).pos; val under = Camps.under(v)
+            val pos = rock.mesh(on).pos.let { if (on == Base.Rock) it + Plinth.under(rock, 0.45f, Plinth.top(1.2f, 0.8f))!!.pos else it }; val under = Camps.under(v)
             for (turned in intArrayOf(-35, -20, 0, 20, 35)) for (below in if (on == Base.Top) floatArrayOf(0.30f, 0.45f, 0.65f, 0.88f) else floatArrayOf(under)) for (d in floatArrayOf(0.63f, 0.68f, 0.72f, 0.90f, 1.10f)) for (aside in floatArrayOf(-0.15f, 0f, 0.15f)) {
                 // The mountain's foot at 0, the eye before it, a step aside; the mountain turned [turned] degrees from facing that eye.
                 // At 0.63 that is the whole level distance, step and all: the nearest a camp chosen by the hand can be.

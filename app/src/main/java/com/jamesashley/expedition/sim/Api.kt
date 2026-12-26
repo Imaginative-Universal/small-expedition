@@ -133,6 +133,8 @@ interface Climber {
     val grip: Float
     /** Dangle and Held: 1 just slipped .. 0 falls. */
     val left: Float
+    /** Fall and Fly: seconds since they came down on something, where they now sit still at [at]; 0 as long as they are in the air. */
+    val landed: Float get() = 0f
     /** Seconds of cheering left (also set while walking). */
     val cheer: Float
     /** Seconds of waving left. */

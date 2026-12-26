@@ -60,7 +60,7 @@ class WalkGame {
             SceneContext::class.java.getDeclaredField("targets").let { unsafe.putObject(c, unsafe.objectFieldOffset(it), object : PickTargets(root) { override fun put(k: Any, x: Float, y: Float, z: Float, r: Float) { spots[k] = P3(x, y, z) } }) } }
         val game: TheGame; val between: Between
         init {
-            PeakView.all.clear(); PeakView.made = 0; Kit.menu = ""; Trip.left = null; set(Mountain::class.java, null, "made", 0)
+            PeakView.all.clear(); com.jamesashley.expedition.view.BaseView.all.clear(); PeakView.made = 0; Kit.menu = ""; Trip.left = null; set(Mountain::class.java, null, "made", 0)
             game = TheGame(); game.ctx = ctx; between = Between(ctx)
             set(TheGame::class.java, game, "trip", Trip(ctx.context).also { it.choose(id) }); set(TheGame::class.java, game, "surfaces", RoomSurfaces(ctx)); set(TheGame::class.java, game, "album", Album(ctx.context))
             set(TheGame::class.java, game, "places", Places(ctx) { null }.also { it.flags.take(Furniture(tris, emptyList(), eye)) }); set(TheGame::class.java, game, "sounds", Sounds(ctx)); set(TheGame::class.java, game, "between", between); game.toured = true
@@ -78,6 +78,8 @@ class WalkGame {
         fun run(seconds: Float) { val t = clock + seconds; while (clock < t) { frame(); Thread.sleep(0, 200_000) } }
         val climb get() = game.current as? Climb
         val run get() = get(Climb::class.java, climb!!, "run") as Trek
+        /** Where the rules have the mountain stand: there whoever falls comes down. */
+        val rules: Stand get() { val b = get(Trek::class.java, run, "below"); return get(b!!::class.java, b, "stand") as Stand }
         val walk get() = get(Climb::class.java, climb!!, "walk") as Walk
         val said get() = (get(TheGame::class.java, game, "said") as androidx.compose.runtime.State<*>).value as Spoken?
         /** Where the line stands, as degrees beside the mountain. */
@@ -93,7 +95,7 @@ class WalkGame {
 
     @Test fun line_mountainOutOfReach_standsOnItsSide() { val p = far(); assertEquals(Say.WALK, p.said?.line); assertEquals(Say.BRING, p.said?.button); assertNotNull(p.said?.start); assertTrue("${p.aside} degrees beside it", p.aside < 5f); p.run(12f); assertEquals("it stays", Say.WALK, p.said?.line) }
     @Test fun line_mountainInReach_isNotSaid() { val p = Play(Rooms.virtual(), chair); p.begin(here, null); p.run(2f); assertNull(p.said) }
-    @Test fun line_playerWalksOver_goesAndStaysAway() { val p = far(); p.until(6f, "the line goes", { p.eye = P3(0f, 1.6f, p.eye.z - 0.9f * DT) }) { p.said == null }; val far = p.eye.z - table.foot.z; assertTrue("$far m from the mountain", far in 0.9f..1.2f); p.eye = chair; p.run(3f); assertNull(p.said) }
+    @Test fun line_playerWalksOver_goesAndStaysAway() { val p = far(); p.until(6f, "the line goes", { p.eye = P3(0f, 1.6f, p.eye.z - 0.9f * DT) }) { p.said == null }; val far = p.eye.z - table.foot.z; assertTrue("$far m from the mountain", far in 0.9f..1.2f); p.run(0.8f); assertFalse("they are there", p.walk.on); p.eye = chair; p.run(3f); assertNull(p.said) }
     @Test fun line_ropeTakenByLookAndPinch_goes() { val p = far(); p.until(20f, "something to pinch") { p.run.cue != null }; val at = p.run.cue!!.at; p.looks(at); p.frame(); val key = p.spots.entries.minByOrNull { it.value.to(at) }!!.key
         p.until(3f, "the line goes", { if (!p.ctx.pinch.down) p.ctx.pinch.press(key, "pointer") }) { p.said == null }; assertFalse(p.walk.on) }
 
@@ -108,6 +110,38 @@ class WalkGame {
         // And a second press, which works, brings it.
         java.io.File(p.folder, "break").delete(); p.said!!.start!!(); p.until(20f, "it comes after all") { p.climb !== old && p.climb != null && PeakView.all.any { it.risen && it.at?.foot?.x == here.foot.x } } }
     @Test fun button_thenARopeIsTaken_theClimbStaysWhereItIs() { val p = far(); val old = p.climb; p.said!!.start!!(); p.walk.step(DT, chair, true); p.run(6f); assertTrue(p.climb === old); assertEquals(table, p.game.trip.stand); assertNull(p.said) }
+
+    // ---- The height is set to the eye of whoever arrives.
+
+    /** A cabinet 0.52 m high, 2.4 m off, and a mountain on rock over it, made for somebody who stands. */
+    private fun cabinet(eye: P3): Pair<Play, Stand> { val s = com.jamesashley.expedition.kit.platform.Soup(); fun p(x: Float, z: Float): Vector3 { return Vector3(x, 0f, z) }; s.quad(p(-3f, -3f), p(3f, -3f), p(3f, 3f), p(-3f, 3f)); s.box(0f, 0f, -2.4f, 0.6f, 0.52f, 0.4f)
+        val p = Play(s.result(), eye); val f = p.game.places.room!!; val at = f.fit(f.pieces.single(), P3(0f, 1.6f, -1.68f), com.jamesashley.expedition.play.Camps.Asks(Levels.of(2)))!!.stand; assertEquals(Base.Rock, at.on); p.begin(at, here); return p to at }
+    private fun Play.walksTo(e: P3) = until(9f, "they walk over", { val d = P3(e.x - eye.x, 0f, e.z - eye.z); val l = d.len(); eye = if (l < 0.013f) e else P3(eye.x + d.x / l * 0.0125f, e.y, eye.z + d.z / l * 0.0125f) }) { eye == e }
+
+    @Test fun settle_everyEye_setOnceAndTheClimbBegins() {
+        for (h in listOf(0.9f, 1.1f, 1.3f, 1.5f, 1.7f, 1.85f)) { val (p, at) = cabinet(P3(0f, h, 0f)); val old = p.climb; val want = Lift.settled(p.game.places.room, at, P3(0f, h, -1.68f), p.game.trip.level); p.walksTo(P3(0f, h, -1.68f))
+            if (want == null) { p.run(8f); assertTrue("eye $h: it stays", p.climb === old) } else { p.until(20f, "eye $h: it is set") { p.climb !== old && PeakView.all.any { it.risen && it.at !== at } }; p.run(8f); assertEquals("once", listOf(at), p.between.gone) }
+            val s = p.game.trip.stand!!; println("eye %.2f: %s, %.2f under it, %.2f m of rock, ${if (want == null) "stays" else "set"}".format(h, s.on, h - s.foot.y, s.drop)); assertEquals(want?.foot?.y ?: at.foot.y, s.foot.y, 1e-3f); assertEquals(at.foot.x, s.foot.x, 1e-4f); assertEquals(at.foot.z, s.foot.z, 1e-4f)
+            assertEquals("the rules know what it stands on", s, p.rules); assertTrue("in reach", Ways.reaches(s, p.eye)); assertNull("eye $h", p.said); assertFalse(p.walk.on); val v = com.jamesashley.expedition.view.BaseView.all; if (s.on == Base.Rock) { assertEquals("one base", listOf(s), v.map { it.stand }); assertEquals(1f, v[0].high, 1e-3f) } else assertTrue("no base is left", v.isEmpty()) ; p.game.dispose() }
+    }
+    @Test fun settle_somethingIsTakenMeanwhile_itStaysWhereItIs() { val (p, at) = cabinet(P3(0f, 1.2f, 0f)); val old = p.climb; val e = P3(0f, 1.2f, -1.68f); p.walksTo(e); p.until(2f, "it is wanted") { p.walk.on && !p.walk.asks && get(Mountains::class.java, p.game.mountains, "making") != null && p.game.mountains.settled(Lift.settled(p.game.places.room, at, e, p.game.trip.level)!!) }
+        p.walk.step(DT, e, true); p.run(8f); assertTrue(p.climb === old); assertEquals(at, p.game.trip.stand); assertTrue(p.between.gone.isEmpty()); assertFalse(p.walk.on) }
+    @Test fun settle_thenRestart_keepsTheHeight() { val (p, at) = cabinet(P3(0f, 1.4f, 0f)); p.walksTo(P3(0f, 1.4f, -1.68f)); val old = p.climb; p.until(20f, "it is set") { p.climb !== old && p.climb != null && PeakView.all.any { it.risen && it.at !== at } }; p.run(1f); val s = p.game.trip.stand!!; val now = p.climb; val made = PeakView.made
+        TheGame::class.java.declaredMethods.first { it.name == "change" }.let { it.isAccessible = true; it.invoke(p.game, p.game.trip.level.sky, 2) }; p.until(20f, "it rises again") { p.climb !== now && p.climb != null && PeakView.all.any { it.risen && it.at === s } }; p.run(4f); assertEquals("the same one", made, PeakView.made); assertEquals(s, p.game.trip.stand); assertEquals("after Restart too", s, p.rules); assertEquals(1f, com.jamesashley.expedition.view.BaseView.all.single { it.stand === s }.high, 1e-3f) }
+    @Test fun base_growsWithTheMountain_andGoesWithIt() { val (p, at) = cabinet(P3(0f, 1.6f, -1.68f)); val b = com.jamesashley.expedition.view.BaseView.all.single(); assertEquals(1f, b.high, 1e-3f); p.settings("moveMountain"); var last = 1f; p.until(8f, "the tent waits", { assertTrue("only down", b.high <= last + 1e-4f); last = b.high }) { p.game.current is Place }; p.run(1f); assertEquals(0f, b.high, 0.01f); assertTrue(at.drop > 0.3f) }
+
+    /** From one summit over to the low cabinet: the rock stands before the first of the six lands on it, carries the mountain without a gap, and is set to the player when they come. */
+    @Test fun crossing_toALowCabinet_rockFirst_thenTheMountain_thenTheHeight() {
+        val s = com.jamesashley.expedition.kit.platform.Soup(); fun p(x: Float, z: Float): Vector3 { return Vector3(x, 0f, z) }; s.quad(p(-3f, -3f), p(3f, -3f), p(3f, 3f), p(-3f, 3f)); s.box(0f, 0f, -2.4f, 0.6f, 0.52f, 0.4f)
+        val p = Play(s.result(), P3(0f, 1.15f, 0f)); p.begin(here, null); val old = p.climb; val views = com.jamesashley.expedition.view.BaseView.all; assertTrue(views.isEmpty())
+        p.game.passage.summit(here.foot + P3(0f, 0.45f, 0f)); TheGame::class.java.getDeclaredMethod("onward").let { it.isAccessible = true; it.invoke(p.game) }
+        p.until(20f, "the rope waits") { p.game.passage.on }; assertEquals(Base.Rock, p.game.passage.crossing!!.way.stand.on); var landed = false; var low = 1f; var least = 9f; var full = false; var most = 0
+        p.until(60f, "the next mountain rises", { val c = p.game.passage.crossing; val stand = c?.way?.stand ?: p.game.trip.stand!!; val b = views.firstOrNull { it.stand === stand }; most = maxOf(most, views.size)
+            if (c != null && (0 until 6).any { c.t(it) >= 1f } && !landed) { landed = true; low = b?.high ?: 0f }; if (b != null && b.high > 0.999f) full = true; if (landed && full) least = minOf(least, b?.high ?: 0f) }) { p.climb !== old && p.climb != null && PeakView.all.any { it.risen && it.at?.on == Base.Rock } }
+        assertTrue(landed); assertEquals("the first lands on rock that stands", 1f, low, 1e-3f); assertEquals("and it never sinks under them", 1f, least, 1e-3f); println("crossing: rock whole at the first landing, at most $most bases"); p.run(1f); assertEquals(Say.WALK, p.said?.line)
+        val at = p.game.trip.stand!!; val now = p.climb; p.walksTo(P3(0f, 1.25f, -1.68f)); p.until(20f, "it is set") { p.climb !== now && p.climb != null && PeakView.all.any { it.risen && it.at !== at } }; p.run(6f); val to = p.game.trip.stand!!
+        assertEquals(Camps.under(p.game.trip.level), 1.25f - to.foot.y, Lift.GOOD); assertEquals(at.ground.y, to.ground.y, 0.02f); assertNull(p.said); assertTrue(views.size <= 1); assertEquals(to, p.rules); assertEquals("expedition 3 all the time", 3, p.game.trip.id); assertEquals("each went once", 2, p.between.gone.size)
+    }
 
     @Test fun leaving_restart_leavesNoLine() { val p = far(); assertNotNull(p.said); p.game.dispose(); assertNull(p.said) }
     @Test fun leaving_moveTheMountain_leavesNoLine() { val p = far(); p.settings("moveMountain"); p.until(8f, "the tent waits") { p.game.current is Place }; p.run(2f); assertNull(p.said) }

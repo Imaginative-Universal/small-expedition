@@ -77,7 +77,16 @@ The look is then the face's, which points 5 to 10 degrees beside what the eyes a
 1. A rope whose one end lies lower than the other by `zipFall` of its run is a zip line down to that end, however steep. Upward it is an ordinary rope: walked if it can be climbed, otherwise no way up.
 2. They let go one after another, `zipGap` apart. Speed gains `zipPull` x sin(slope) a second and loses `zipDrag` x speed, between `zipLeast` and `zipMost`. Wind does not touch riders.
 3. Evan goes last. The last rider of a ledge does not brake, unless the rope ends at a peg: past the end he flies `flyTime` in a slow arc, `flyFar` out and toward the player, clear of the rock.
-4. A pinch (near, or by gaze within `gazeWide`) catches him: he goes with the hand and stands on the end's ledge when it opens. An open palm within 0.10 m catches him too, where the palm is in play. Else he lands in snow and is back on that ledge after `flyBack`.
+4. A pinch (near, or by gaze within `gazeWide`) catches him: he goes with the hand and stands on the end's ledge when it opens. An open palm within 0.10 m catches him too, where the palm is in play. Else he comes down (Falling, below), can still be picked up while he sits there, and is back on that ledge `flyBack` after he has gotten up.
+
+### Falling (since 2026-12-25)
+1. Whoever falls off a rope or a ledge, or flies past the end of a zip line uncaught, comes down on the first real thing under them: the rock, the thing or the table the mountain stands on, past the table's edge the room's floor, on `Base.Cloud` the top of the bank. Where the rock is too steep to sit on (over 37 degrees) they slide on down. Nobody ends a fall on a ledge of ice: it can go.
+2. A flight keeps its arc for `flyTime`, or until the arc meets something; from there they drop with `flyDrop`. They sit for `sits`, then they are gone and come out again.
+3. A fall into the depth takes 1.4 s, a short one less; they sit until 2.6 s after it began, 1.2 s at least. When they are back does not depend on it: `respawn` after it began.
+4. `Climber.landed` counts the seconds since they came down, in `Fall` and in `Fly`; 0 in the air.
+5. Where nothing is known of the room below, the surface the mountain stands on counts as going on for ever.
+6. There must be room to sit: 11 mm of air round the middle of the body, 28 mm to whoever else sits there or is on the way there, and nothing standing in it: no flagpole, no peg, no rope lower than 35 mm. Else they come down on the nearest such place of the same surface, at most 60 mm aside; without one, out of the rock as far as that surface goes, and beside people and things where they would have come down anyway. This is settled when the fall begins, and the whole way down bends toward it. The times do not change.
+7. A rope may graze the rock: who falls from inside a face comes out of it first.
 
 ### Wind (levels with `Idea.Wind`)
 Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` after the climb begins, on a rope that can teach. Whoever falls comes out at the last flag. A gust is certain `gustAhead` before it warns, and says so with its side (`Run.gustIn`, `Run.gustSide`), so that it can be heard before it is seen. On a last stretch without a flag, the way home, the wind is over once somebody is there: what blows or was coming dies away, and nothing comes after it. With a flag it blows on for those still on the rope. All gusts of a mountain come from one side. On expedition 4, which teaches the wind, the first gust is certain as soon as somebody is on a rope that can teach, and meets that one climber: the others wait on their ledges until it is over.
@@ -120,6 +129,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 1. Where the haul's `bottom` is not the camp, Hob (6) sits in the basket from the leg with `basket` on. From when the first of them reaches him all stands still (`Run.still`); it begins (`Event.HobFound`) when all six are there, or after `hobWait`, and lasts `hobStill`. Nobody leaves that ledge meanwhile, and nobody ever shoots past it off a zip line. While it lasts: no wind, no ice, no daylight lost, nobody hanging loses time, no haul and no ghost hand. Those still on their way come up. When it is up he climbs out at `top` and goes with the others; he is then the last on every zip line.
 2. On a last leg with `flag = false` in a level with the palm, the run is `Done` when all of them stand on a palm at the goal: the player's, or the carved hand. For whoever plays by gaze, or while no hand is tracked, that comes by itself `woodComes` after the first of them is home. For whoever took the last thing with the fingers it stays away, and the ghost palm shows what is wanted; only if no open hand is held out for `woodLate` does it come, so that nobody is stuck. They stay on the palm, wherever the player takes it; if it is lost after the end, the carved one is there in its place.
 3. A stretch without a flag names its goal from its first moment (`Run.home`): that ledge is marked at once, with a mark of its own and not with the "hand here" pulse, which asks for a pinch; and after `homeIdle` the ghost hand shows the level's own way there, on level 8 the one slide from the summit to the camp.
+4. With the rope home in the room (`Trek.homeward`, set before the last flag is won) that last stretch is not begun: the run is `Done` once all of them stand at the last flag, all seven counted, and play/Homeward.kt takes over. Off, which it is unless somebody sets it, the run is the same as without it, frame for frame. It does nothing on a level whose last leg has a flag.
 
 ## Edge Cases
 - **Several ropes must go before any way opens**: all are marked together and go together.
@@ -138,6 +148,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 | `zipPull`, `zipDrag` | 1.7, 1.4 | 0.8-2, 1-2.5 | how a zip line gathers speed |
 | `zipLeast`, `zipMost`, `zipGap` | 0.20, 0.55, 0.12 | 0.1-0.25, 0.4-0.8, 0.10-0.25 | slowest and fastest ride, distance between riders |
 | `flyTime`, `flyFar`, `flyUp`, `flyBack` | 3.8, 0.16, 0.05, 0.5 | 3.5-6, 0.10-0.25, 0.03-0.08, 0.3-3 | time and room to catch the last rider; what missing him costs |
+| `flyDrop`, `sits` | 1, 1.2 | 0.6-3, 0.8-2 | how fast an uncaught flier drops after the arc; how long he sits where he came down |
 | `palmTouch`, `palmDwell` | 0.12, 0.35 | 0.10-0.14, 0.2-0.6 | when a hand counts as beside a ledge |
 | `palmOn`, `palmOff`, `palmPause` | 0.45, 0.30, 2.5 | 0.3-0.7, 0.2-0.5, 1.5-4 | rhythm of stepping on and off |
 | `palmCalm`, `palmFast` | 0.32, 0.60 | 0.25-0.4, 0.45-0.8 | speed at which they stand, and all sit |
@@ -177,7 +188,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 | `ghostMin` | 0.50 | 0.50-0.70 | what the ghost rope leaves to the hand |
 
 ## Acceptance Criteria
-`TrekTest.kt`, `EndsTest.kt`, `IdeasTest.kt`, `HardTest.kt`, `StrangerTest.kt`, `FirstTimerTest.kt`, `CampTest.kt`, `FaceTest.kt`, `PauseTest.kt`, `TryTest.kt`, `HintTest.kt` and `WildPagesTest.kt` in `app/src/test/java/com/jamesashley/expedition/sim/`, one test per rule; every expedition played on its real rock in made-up rooms: `production/qa/levels-report.md`, by `app/src/pc/java/com/jamesashley/expedition/bots/BotsTest.kt`. Among them: one steep rope of 0.79 of 1.21 m, 0.42 left, pulses at once and is off within 10 s with the coil whole; in 600 wild runs no moment without a way on lasts over 10 s.
+`TrekTest.kt`, `EndsTest.kt`, `IdeasTest.kt`, `HardTest.kt`, `StrangerTest.kt`, `FirstTimerTest.kt`, `CampTest.kt`, `FaceTest.kt`, `PauseTest.kt`, `TryTest.kt`, `HintTest.kt`, `FallTest.kt`, `LastFlagTest.kt` and `WildPagesTest.kt` in `app/src/test/java/com/jamesashley/expedition/sim/`, one test per rule; every expedition played on its real rock in made-up rooms: `production/qa/levels-report.md`, by `app/src/pc/java/com/jamesashley/expedition/bots/BotsTest.kt`. Among them: one steep rope of 0.79 of 1.21 m, 0.42 left, pulses at once and is off within 10 s with the coil whole; in 600 wild runs no moment without a way on lasts over 10 s.
 
 ## The guide hand (2026-12-25, after the owner's play)
 

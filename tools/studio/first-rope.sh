@@ -41,7 +41,7 @@ D=${BUILD:-$D}
 [ -n "${BUILD:-}" ] || touch $D; B="$D/app;$D/kit"
 L="$(ls $W/lib/*.jar | tr '\n' ';')$CO;$(cygpath -m ~/AppData/Local/Android/Sdk/platforms/android-35/android.jar);$K/kotlin-stdlib.jar;$K/kotlinx-coroutines-core-jvm.jar;$JU;$HA"
 S=app/src/main/java/com/jamesashley/expedition; P=app/src/pc/java; KP=kit/src/main/java/com/jamesashley/expedition/kit
-SRC=($KP/platform/{Hands,HandRig,SystemPinch,TipLesson}.kt $KP/PickTargets.kt ${SIM:-$S/sim} $S/play/Grabber.kt $S/play/CampPlacer.kt $S/play/Palms.kt $P/stubs $P/com/jamesashley/expedition/play/{FirstRope,FirstRopeTest,PalmStart,PalmThird,LookStart,Outcrop}.kt)
+SRC=($KP/platform/{Hands,HandRig,SystemPinch,TipLesson}.kt $KP/PickTargets.kt ${SIM:-$S/sim} $S/play/Grabber.kt $S/play/{CampPlacer,Lift,Furniture}.kt $S/play/Palms.kt $P/stubs $P/com/jamesashley/expedition/play/{FirstRope,FirstRopeTest,PalmStart,PalmThird,LookStart,Outcrop}.kt)
 # Compiled once, and not again while neither these files nor the build has changed (one after the other: palm-start.sh, the same commit once more).
 key() { { echo "$D"; stat -c %Y $D/app/com/jamesashley/expedition/App.class; find "${SRC[@]}" -name '*.kt' | sort | xargs cat; } | sha1sum | cut -c1-16; }
 X=$W/classes-$(key)

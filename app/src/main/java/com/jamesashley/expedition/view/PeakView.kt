@@ -77,6 +77,8 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     private val plain = meshes.keep(flat())
     /** The same for all that stands still, the rock and its sky: it steps back while the light is on the find ([honour]). */
     private val land = meshes.keep(flat()); private var landAt = 1f
+    /** How bright the land is drawn now: the rock under a lifted mountain ([BaseView]) steps back with it. */
+    internal val lit get() = landAt
     /** For things that stand together: gives them the sky's one tint, and at night the lantern's as far as its pool reaches them. */
     private inner class Shade {
         val mat = meshes.keep(flat()); private var r = -1f; private var g = 0f; private var b = 0f
@@ -179,7 +181,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         })
         works.wait(works.away(this, "the place") { settle(stand) })
         if (meshes.gone) throw kotlinx.coroutines.CancellationException("the view has gone")
-        val solid = rock.placed(stand, NoSurfaces); val knobs = Tuning()
+        val solid = rock.placed(stand, NoSurfaces); val knobs = Tuning(); cast.ground = { solid.depth(it) }
         live = PeakLive(CAP, stand, level, rims, top, cast, tips) { a, b -> deepest(solid, level.rope(a, b), knobs) <= knobs.rockDip }
         live.rock = (source ?: rock.mesh(stand.on)).pos; live.litter = litter; live.tintAt = PeakLive.Tinting(::tintAt); works.breathe("the live part")
         works.make((if (ahead == null) tent() else emptyList()) + coats(0) + shadow(0)) { if (calm) APART else 0L }
@@ -223,7 +225,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         val t0 = System.nanoTime(); source = standing?.mesh ?: rock.mesh(on); rocks.clear(); rimsOwn.clear(); bands.clear(); hem = FloatArray(0)
         // Snow over the edge of a table: whatever fails there, the mountain is drawn as built.
         var over: ((Int) -> ByteArray)? = null; var first: ByteArray? = null
-        val sawn = standing?.takeIf { on == Base.Top }?.let { o -> try { val s = Layers.saw(o.mesh, rock.level, o.snow); val own = { i: Int -> s.of(o.bands(skies[i])) }; first = own(0); over = own; s } catch (e: Exception) { Log.w(Kit.TAG, "peak: the snow over the table's edge failed, drawn as built", e); null } } ?: Layers.saw(rock.mesh(on), rock.level)
+        val sawn = standing?.takeIf { on == Base.Top || on == Base.Rock }?.let { o -> try { val s = Layers.saw(o.mesh, rock.level, o.snow); val own = { i: Int -> s.of(o.bands(skies[i])) }; first = own(0); over = own; s } catch (e: Exception) { Log.w(Kit.TAG, "peak: the snow over the table's edge failed, drawn as built", e); null } } ?: Layers.saw(rock.mesh(on), rock.level)
         mesh = sawn.mesh; val pieces = sawn.pieces; high = pieces[0].top; val m = mesh; val t1 = System.nanoTime()
         /* The depth is the rock's own, whatever its foot stands on, or every piece would change with the table. */ val far = if (on != Base.Wall) Depth.far(rock.mesh) else Depth.far(m); val own = over ?: { i: Int -> sawn.of(rock.bands(skies[i], on)) }
         bandsOf = { i -> Depth.bands(m, if (i == 0) first ?: own(0) else own(i), skies[i], pieces, rock.level, far) }
@@ -237,11 +239,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         if (on == Base.Top) { hem = Hem.lip(m, pieces); footOutline = Hem.outline(m, pieces, ROUND, FOOT_Z) }
         // The snow the rock comes up through: it lies where the finished mountain has none, and goes as the foot fills it.
         drifting = on == Base.Top
-        if (drifting) {
-            // As far as the foot reaches, with its bays filled; where the foot goes on over the table's edge, up to that.
-            val r = FloatArray(ROUND) { i -> if (footOutline[i] > 0f) footOutline[i] else { val c = cos(TAU * i / ROUND); val s = sin(TAU * i / ROUND); var q = 0.75f; while (q > 0.05f && (table?.beyond(c * q, FOOT_Z + s * q) ?: 0f) >= 0f) q -= 0.01f; q } }
-            drift = FloatArray(ROUND) { i -> var s = 0f; for (d in -2..2) s += r[(i + d + ROUND) % ROUND]; min(s / 5, r[i] * 1.05f) }
-        }
+        if (drifting) drift = Hem.drift(m, pieces, footOutline, FOOT_Z, table)
         umbras = if (on == Base.Top) skies.filter { Umbra.sunny(it) }.map { Umbra(m, it, FOOT_Z) } else emptyList()
         poolOf = { Pool(if (on == Base.Wall) rock.rooted else rock.body, m, this.stand, it, Looks.key(level)) }
         sunRight = sunPlace(1f); sunLeft = sunPlace(-1f); if (Sky.Storm in skies) cloudsAt = cloudPlaces()
@@ -318,8 +316,8 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
      */
     fun reset(run: Run) {
         if (meshes.gone) return
-        level = run.level ?: level; crossed = false; quick = true; came = false; rise = 0f; clock = 0f; dawdle = 0f; dark0 = 0f; for (p in shadows) p?.hide(); for (p in thins) p?.hide(); shadowOn = 0; dawned = 0f; shed1 = 0f; cast1 = -1f
-        cast = Cast(cast.figures.map { it.rig }); cast.worn = worn; live.reset(cast)
+        level = run.level ?: level; crossed = false; homeward = false; quick = true; came = false; rise = 0f; clock = 0f; dawdle = 0f; dark0 = 0f; for (p in shadows) p?.hide(); for (p in thins) p?.hide(); shadowOn = 0; dawned = 0f; shed1 = 0f; cast1 = -1f
+        cast = Cast(cast.figures.map { it.rig }).also { it.ground = cast.ground }; cast.worn = worn; live.reset(cast)
         // Until the empty mesh has reached the screen, four sends long, the old ropes are out of sight.
         stillBody?.move(PARKED); going = false; away = 1f; patchBody?.move(Vector3(0f, 0f, 0f))
         val home = skies.indexOf(level.sky).coerceAtLeast(0)
@@ -447,7 +445,9 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     }
 
     /** A thing at height [y] goes with the mountain, and is gone as its ledge comes to the ground: how big it still is. */
-    private fun over(y: Float) = if (stand.on == Base.Wall) { if (going && !stay) ((line - Rise.EDGE * 0.3f - (y - stand.foot.y)) / 0.03f).coerceIn(0f, 1f) else 1f } else if (drop >= 0f || stay) 1f else ((y + drop - stand.foot.y) / 0.02f).coerceIn(0f, 1f)
+    private fun over(y: Float) = if (stand.on == Base.Wall) { if (going && !stay) ((line - Rise.EDGE * 0.3f - (y - stand.foot.y)) / 0.03f).coerceIn(0f, 1f) else 1f } else if (drop >= 0f || stay) 1f else
+        // What hangs higher than the summit, as 8's pulley, would still stand over the ground when the rock has gone.
+        ((y + drop - stand.foot.y) / 0.02f).coerceIn(0f, 1f) * if (going) (away / 0.12f).coerceIn(0f, 1f) else 1f
 
     /** Once a frame. [events] are this frame's, oldest first; [fade] 0..1 is the chapter coming in or going. */
     fun draw(run: Run, events: List<Event>, dt: Float, fade: Float) {
@@ -465,7 +465,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         probe?.invoke(0); sky(run, dt); probe?.invoke(1); rock(run, dt, before); probe?.invoke(2); camp(run, dt); if (furnished) { anchors(run, dt); coil(run, dt); things(run, dt); probe?.invoke(3); weather(run, dt) }; longShadow(run, dt); probe?.invoke(4)
         val night = night(run, dt); shades(night); probe?.invoke(5); live.lap = probe
         moving.begin(); live.storm = skyNow == Sky.Storm; live.night = night
-        if (skyNow != toned) { toned = skyNow; Gale.tones(skyNow, Looks.key(level), live.snow) }; live.leaving = going; live.drop = drop
+        if (skyNow != toned) { toned = skyNow; Gale.tones(skyNow, Looks.key(level), live.snow) }; live.leaving = going; live.drop = drop; live.wane = if (going) smooth((away / 0.4f).coerceIn(0f, 1f)) else 1f; live.left = if (homeward) Int.MAX_VALUE else if (crossed) Figure.HOB else 0
         meet(); eye = if (drop == 0f) ctx.eye else Vector3(ctx.eye.x, ctx.eye.y - drop, ctx.eye.z)
         if (guide == null && furnished && risen) { guide = Guide(root, meshes); live.guide = guide; live.teaches = { teaches(it) } }
         live.draw(moving.pen, run, events, dt, eye, this.fade, rise); probe?.invoke(6)
@@ -620,7 +620,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
             val up = if (skyNow == Sky.Dawn) smooth(1f - dawdle / FIRST) else if (shown[0] < 1f && !sunny(skyNow)) shown[0] else 1f
             val climb = if (by == Sky.Dawn) 0.72f + 0.28f * morning() else 1f; val rest = top * 0.72f + (if (l.x >= 0f) upRight else upLeft) + 0.26f * (0.35f + 0.65f * low)
             live.sun(stand, x, rest * (0.55f + 0.45f * up) * climb, back + 0.02f, shown[0] > 0f)
-            put(suns[which], x, rest * (0.55f + 0.45f * up) * climb, back + 0.02f, Rise.pop(shown[0]))
+            put(suns[which], x, rest * (0.55f + 0.45f * up) * climb, back + 0.02f, Rise.pop(shown[0]) * (1f - live.praise))
         }
         moon?.let { put(it, 0f, 0f, 0f, if (shown[1] >= 1f && !going) 1f else 0f) }
         card?.let { put(it, 0f, 0f, back, Rise.pop(shown[1], 0.03f)) }; slate?.let { put(it, 0f, 0f, back - 0.006f, Rise.pop(shown[2], 0.03f)) }
@@ -676,7 +676,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         coilSize = (coilSize + (if (moved) -dt else if (rise > 2.4f) dt else 0f) / 0.3f).coerceIn(0f, 1f)
         if (coilOn == null || moved && coilSize <= 0f) { coilOn = run.coilOn; coilSize = 0f }
         val a = coilOn ?: return
-        val n = if (moved) coilShown else loops(run.meter, run.coil)
+        val n = if (moved) coilShown else loops(run.meter - run.reel, run.coil)
         if (n != coilShown) { if (coilShown in coils.indices) coils[coilShown].hide(); coilShown = n; coilHop = 1f }
         coilHop = max(0f, coilHop - dt / 0.22f); if (n !in coils.indices) return
         val camp = a.kind == AnchorKind.Camp
@@ -686,7 +686,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     /** Two seconds of light on what they found, while they hold it up at the top; on 8 that is Hob himself. */
     private fun honour() {
         val s = cast.scene; val h = cast.held; val calls = cast.hailT; val hob = s == 8 || calls >= 0f; val k = if (going) 0f else if (calls >= 0f) Praise.at(calls + Praise.FROM) else if (s == 0 || !h.on && !hob) 0f else Praise.at(cast.sceneT); live.praise = k
-        if (k > 0f) { if (hob) { val f = cast.figures[Figure.HOB]; live.praised(f.x, f.y + 0.020f, f.z, 1.3f, true) } else { val m = cast.shown; if (m != null) live.praised(m.x, m.y + 0.008f, m.z, h.size, false) else live.praised(h.x, h.y + 0.012f, h.z, h.size, false) } }
+        if (k > 0f) { if (hob) { val f = cast.figures[Figure.HOB]; live.praised(f.x, f.y + 0.020f, f.z, 1.3f, true) } else { val m = cast.shown; if (m != null) live.praised(m.x, m.y + 0.008f, m.z, if (h.size < 0.1f) LARGE else h.size, false) else live.praised(h.x, h.y + 0.012f, h.z, h.size, false) } }
         val d = 1f - Praise.BACK * k; if (abs(d - landAt) > 0.004f || d == 1f && landAt != 1f) { landAt = d; land.setBaseColor(Color4(d, d, d, 1f)) }
     }
 
@@ -782,9 +782,11 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     private var unseen = 0
     /** The six have left on the long rope (play/Passage.kt) and are drawn there; Hob stays. */
     var crossed = false
+    /** All seven are on the rope home ([com.jamesashley.expedition.play.HomewardView] draws them), or have come home. */
+    var homeward = false
     /** Bytes given to the renderer in the last frame. */
     var gave = 0; private set
-    private fun here(g: com.jamesashley.expedition.figure.Figure) = g.visible && !(crossed && g.id < Figure.HOB)
+    private fun here(g: com.jamesashley.expedition.figure.Figure) = g.visible && !homeward && !(crossed && g.id < Figure.HOB)
     private fun send(night: Boolean) {
         var bytes = 0; frames++
         if (live.cords.changes != drawn) { drawn = live.cords.changes; still.begin(); live.cords.settled(still.pen, STILL); toSend = SENDS }
@@ -793,7 +795,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         // The climbers have one frame and all else the next. When a body goes further than the eye forgives they go in every frame, but beside ropes that have just come to rest only the fastest.
         val party = figures; val mine = !even || stir.seen(cast.figures, eye) > (if (Thrift.on) Stir.FEWER else Stir.STEP) * (if (toSend > 0) 3f else 1f)
         if (mine && party != null && unseen <= SENDS + 1 && Hold.open()) {
-            party.begin(eye); for (i in cast.figures.indices) { val g = cast.figures[i]; if (crossed && !here(g)) continue; if (drop >= 0f && !going || stand.on == Base.Wall && g.y < moving.ceil || drop < 0f && g.y + drop > stand.foot.y - 0.004f) party.add(g) }
+            party.begin(eye); for (i in cast.figures.indices) { val g = cast.figures[i]; if ((crossed || homeward) && !here(g)) continue; if (drop >= 0f && !going || stand.on == Base.Wall && g.y < moving.ceil || drop < 0f && g.y + drop > stand.foot.y - 0.004f) party.add(g) }
             val ok = party.end(); uploadNs += party.callNs
             if (ok) { stir.keep(cast.figures); if (!any) unseen++ }; bytes += note(0, party.bytes)
         }
@@ -841,6 +843,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
             return if (n > 2) n + 1 else (n - 1) * 2 + if (n < full) 1 else 0
         }
         private const val LOOPS = 6
+        /** The light's size where what they lift is not the find as it lay (figure/Plays.kt, COIL, SKI). */ private const val LARGE = 1.6f
         private val TAGS = booleanArrayOf(false, true); private val NO_TAG = booleanArrayOf(false)
         /** The model of each thing a level can hide. */
         internal val FINDS = mapOf("mitten" to "mitten", "campfire" to "campfire_cold", "rope end" to "rope_cut", "lantern" to "lantern_lit", "ski" to "ski_broken")

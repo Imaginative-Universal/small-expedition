@@ -204,9 +204,13 @@ internal class Marks(private val level: Level, guise: Guise, private val shelves
             c.through(P3(1f, -((mid[i + 1] + half[i + 1]) - (mid[i] + half[i])) / d, sight), P3(mid[i] + half[i], ys[i], z)); c.through(P3(-1f, ((mid[i + 1] - half[i + 1]) - (mid[i] - half[i])) / d, -sight), P3(mid[i] - half[i], ys[i], z))
             c.plane(0f, -1f, 0f, -ys[i] + 0.002f); if (i < ys.size - 2) c.plane(0f, 1f, 0f, ys[i + 1] + 0.002f); voids += c.block()
         }
-        // On expedition 2 the high field on the right was one green face: a gully runs down it, dark; the snow beside it is [Trim]'s.
+        // On expedition 2 the high field on the right was one green face: a gully runs down it, dark, and beside it snow lies in a couloir.
         if (level.id == 2) {
             val g = Cut(); g.through(P3(1f, -0.12f, -0.24f), P3(0.214f, 0.400f, 0f)); g.through(P3(-1f, 0.04f, 0.24f), P3(0.178f, 0.400f, 0f)); g.through(P3(0.2f, -1f, 0.5f), P3(0.195f, 0.300f, 0f)); g.plane(0f, 0f, -1f, 0.075f); voids += g.block()
+            // A shallow couloir in the cliff, narrow above, on a shelf of rock; the snow lies in it, on the shelf, and thins upward.
+            val c = Cut(); c.through(P3(-1f, 0.40f, 0f), P3(0.048f, 0.345f, 0f)); c.through(P3(1f, 0.11f, 0f), P3(0.141f, 0.345f, 0f)); c.through(P3(0.08f, -1f, -0.30f), P3(0.095f, 0.345f, 0.012f)); c.through(P3(0.10f, 0f, -1f), P3(0.095f, 0.400f, -0.029f)); voids += c.block()
+            val w = Cut(); w.through(P3(0.30f, 0.42f, 1f), P3(0.114f, 0.385f, -0.010f), 0f); w.through(P3(-0.60f, 0.36f, 1f), P3(0.114f, 0.385f, -0.010f), 0f); w.through(P3(-1f, 0.38f, 0f), P3(0.086f, 0.345f, 0f), 0f); w.through(P3(1f, 0.28f, 0f), P3(0.146f, 0.345f, 0f), 0f); w.plane(0f, -1f, 0f, -0.338f); w.plane(0f, 0f, -1f, 0.045f); wedged += w.block(0.12f, Shape.SNOW)
+            val h = Cut(); h.through(P3(-0.28f, 0.85f, 0.50f), P3(0.100f, 0.369f, -0.004f), 0f); h.through(P3(-0.1f, 0.25f, 1f), P3(0.095f, 0.352f, 0.006f), 0f); h.through(P3(-1f, 0.2f, 0f), P3(0.046f, 0.345f, 0f), 0f); h.through(P3(1f, 0.3f, 0f), P3(0.140f, 0.345f, 0f), 0f); h.plane(0f, -1f, 0f, -0.338f); h.plane(0f, 0f, -1f, 0.045f); wedged += h.block(0.12f, Shape.SNOW)
         }
         // A block that fell in and stuck.
         val at = P3(-0.166f, 0.452f, -0.045f); val c = Cut(); val turn = 0.42f

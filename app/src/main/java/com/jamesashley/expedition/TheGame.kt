@@ -106,6 +106,20 @@ class TheGame : Game() {
         override fun crossed() { if (learned.did(com.jamesashley.expedition.play.Skill.Cross)) Log.i(Kit.TAG, "learned: Cross") }
         override fun hear(dt: Float, way: com.jamesashley.expedition.audio.Wayfare, fresh: Boolean) = sounds.across(dt, way, fresh)
     }, com.jamesashley.expedition.play.PassageView(ctx, { crossed?.cast?.figures }, { crossed?.crossed = true }, { stands?.gave ?: 0 }, { crossed?.crossed = false })) }
+    /** Where the tent first stood in this frame of the room: there is home. */
+    internal var tent: P3? = null
+    /** The rope home after the last summit, wherever a room has a home (design/ending-across-the-room.md). Flag file `nohome`: none, the ending is on the mountain. */
+    internal val home by lazy { com.jamesashley.expedition.play.Homecoming(object : com.jamesashley.expedition.play.Homely {
+        override val ctx get() = this@TheGame.ctx; override val planner get() = kotlinx.coroutines.Dispatchers.Default
+        override val room get() = places.room; override val flags get() = places.flags.all; override val version get() = places.version
+        /** Whoever plays by itself stands: a flag that is out of reach it ties to by look and pinch. */
+        override val seated get() = places.chair.never && !ctx.autoplay
+        override val tent get() = this@TheGame.tent
+        override val teaches get() = !learned.knows(com.jamesashley.expedition.play.Skill.Cross)
+        override fun crossed() { if (learned.did(com.jamesashley.expedition.play.Skill.Cross)) Log.i(Kit.TAG, "learned: Cross") }
+        override fun say(line: String?, at: P3?) = this@TheGame.say(line, at)
+        override fun hear(dt: Float, way: com.jamesashley.expedition.audio.Wayfare, fresh: Boolean) = sounds.across(dt, way, fresh)
+    }, com.jamesashley.expedition.play.HomewardView(ctx, { crossed?.cast?.figures }, { stands?.gave ?: 0 }) { crossed?.homeward = true }, catches = true) }
     /** The mountain whose summit was reached last: the six leave it on the rope. */
     internal var crossed: com.jamesashley.expedition.view.PeakView? = null
     /** The mountain drawn last: the crossing sends its own meshes in the frames in which that one sends little. */
@@ -132,7 +146,7 @@ class TheGame : Game() {
         between = Between(ctx).also { it.build() }
     }
 
-    override fun always(dt: Float) { surfaces.poll(dt); places.poll(dt, rests = index == CLIMB && climbing.value && !passage.on && !passage.near); between.draw(dt); passage.draw(dt); if (::sounds.isInitialized) sounds.whirl(dt) }
+    override fun always(dt: Float) { surfaces.poll(dt); places.poll(dt, rests = index == CLIMB && climbing.value && !passage.on && !passage.near); between.draw(dt); passage.draw(dt); mountains.draw(dt); home.draw(dt); if (::sounds.isInitialized) sounds.whirl(dt) }
 
     /** Beside the mountain, where one stands: ahead of the face it would open inside the rock. */
     override fun menuSpot() = Boards.menuSpot(ctx)
@@ -151,8 +165,12 @@ class TheGame : Game() {
         val lost = if (!r.dusk) null else if (level?.sky == Sky.Storm) Lost.Storm else Lost.Dusk
         left = false
         result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost, trip.free).let { it.copy(line = tally.line(it)) }
+        val size = Boards.resultSize(ctx.mPerDp)
+        // They have come home across the room: the card stands beside them, and there is no mountain left for it to be behind.
+        val beside = home.card(size.first, size.second)
+        if (beside != null) { Boards.resultAt(beside); ctx.show(RESULT, Boards.result(ctx), Boards.resultScale); sounds.card(); return }
         Boards.settle(ctx, run)
-        val at = Boards.result(ctx); ctx.show(RESULT, at, Boards.resultScale); sounds.card(); val size = Boards.resultSize(ctx.mPerDp)
+        val at = Boards.result(ctx); ctx.show(RESULT, at, Boards.resultScale); sounds.card()
         clear.stands(com.jamesashley.expedition.play.Clear.Card(RESULT, size.first, size.second, Boards.resultScale, P3(at.x, at.y, at.z), { !left && result.value != null }, { Boards.resultAt(it) }) { Boards.resultAnew(ctx, run) })
     }
     /** One press on the card is enough: a second within the fade would skip an expedition. */
@@ -179,7 +197,14 @@ class TheGame : Game() {
     internal fun bringHere(still: () -> Boolean, failed: () -> Unit) {
         val e = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val old = trip.stand
         val to = com.jamesashley.expedition.play.Walk.back(stood, e, trip.level) ?: com.jamesashley.expedition.play.CampPlacer(ctx, surfaces, trip.level).suggest()
-        Log.i(Kit.TAG, "walk: brought here, ${Place.said(to)}")
+        Log.i(Kit.TAG, "walk: brought here, ${Place.said(to)}"); anew(to, old, still, failed)
+    }
+    /** The player has arrived, and their hands want the same mountain on the same place at another height ([com.jamesashley.expedition.play.Lift.settled]). As [bringHere]. */
+    internal fun settle(to: com.jamesashley.expedition.sim.Stand, still: () -> Boolean, failed: () -> Unit) {
+        val old = trip.stand; mountains.settles(to)
+        Log.i(Kit.TAG, "walk: set to the player's eye at %.2f, %.2f m %s, ${Place.said(to)}".format(ctx.eye.y, kotlin.math.abs(to.foot.y - (old?.foot?.y ?: to.foot.y)), if (to.foot.y > (old?.foot?.y ?: 0f)) "up" else "down")); anew(to, old, still, failed)
+    }
+    private fun anew(to: com.jamesashley.expedition.sim.Stand, old: com.jamesashley.expedition.sim.Stand?, still: () -> Boolean, failed: () -> Unit) {
         ctx.scope.launch {
             val ready = runCatching { mountains.prepare(trip.id, to).await() }
             ready.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; Log.e(Kit.TAG, "walk: not brought", it); failed(); return@launch }
@@ -198,7 +223,7 @@ class TheGame : Game() {
     private fun lookAgain() {
         if (!toured || Kit.menu != "settings") return
         climbing.value = false; if (result.value?.let { it.lost == null } == true) trip.onward()
-        passage.end(); trip.stand = null; toured = false; places.again(); say(null); ctx.resume(); go(PLACE)
+        passage.end(); trip.stand = null; tent = null; toured = false; places.again(); say(null); ctx.resume(); go(PLACE)
     }
     /** A mountain that could not be made: the tent again; in Free Climb for the mountain after it. */
     override fun failed(i: Int) { if (i == CLIMB) { trip.passOver(); go(PLACE) } else super.failed(i) }
@@ -286,7 +311,7 @@ class TheGame : Game() {
         // Closed, not started again from the menu: should the process live on, the next launch begins with the title.
         if (Kit.generation == born) { begun = false; Trip.left = null }
         if (::between.isInitialized) between.dispose()
-        passage.close(); clear.close()
+        passage.close(); home.close(); clear.close()
         mountains.clear(); surfaces.stop(); sounds.release() }
 
     companion object {

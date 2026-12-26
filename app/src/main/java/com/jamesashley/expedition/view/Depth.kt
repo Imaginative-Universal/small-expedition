@@ -16,6 +16,8 @@ internal object Depth {
     private const val STONE = 0.33f
     /** Expedition 7 is one sheer wall, nearly all of it far: there the light has to draw it, so it keeps three of its tones. */
     private const val WALL = 7
+    /** The gully of expedition 2 lies in the far third and is what its climb turns on: it stays dark. */
+    private const val GULLY = 2
     private fun sheer(b: Int) = if (b == Tones.DEEP) Tones.SHADE else b
     /** How far under a ledge's top its dark line reaches, and which ledges are near, metres. */
     private const val LINE = 0.016f; private const val NEAR = 0.13f
@@ -24,11 +26,13 @@ internal object Depth {
     fun bands(m: RockMesh, band: ByteArray, sky: Sky, pieces: List<Piece>, level: Level, far: Float = far(m)): ByteArray {
         val to = band.copyOf(); val warm = sky == Sky.Dawn || sky == Sky.Dusk; val wall = level.id == WALL
         for (p in pieces) when (p.part) {
-            Part.Left, Part.Right, Part.Main -> for (f in p.facets) if (m.paint[f].toInt() == Paint.STONE.ordinal && z(m, f) < far) to[f] = (if (wall) sheer(band[f].toInt()) else back(band[f].toInt(), warm)).toByte()
+            Part.Left, Part.Right, Part.Main -> for (f in p.facets) if (m.paint[f].toInt() == Paint.STONE.ordinal && z(m, f) < far) to[f] = (if (wall) sheer(band[f].toInt()) else back(band[f].toInt(), warm, level.id)).toByte()
             Part.Ledge -> {
                 val at = level.ledge(p.key).at
-                if (at.z >= NEAR) { for (f in p.facets) if (m.paint[f].toInt() == Paint.STONE.ordinal && at.y - top(m, f) < LINE) to[f] = Tones.DEEP.toByte() }
-                else if (at.z < far + 0.04f) for (f in p.facets) if (m.paint[f].toInt() == Paint.STONE.ordinal) to[f] = back(band[f].toInt(), warm).toByte()
+                if (at.z >= NEAR) { for (f in p.facets) if (m.paint[f].toInt() == Paint.STONE.ordinal && at.y - top(m, f) in Cutter.RIM..LINE) to[f] = Tones.DEEP.toByte() }
+                else if (at.z < far + 0.04f) for (f in p.facets) if (m.paint[f].toInt() == Paint.STONE.ordinal) to[f] = back(band[f].toInt(), warm, level.id).toByte()
+                // Its bare rim is light, as the bare tops below; no shadow under the snow.
+                for (f in p.facets) if (m.paint[f].toInt() == Paint.STONE.ordinal && abs(m.normal[f * 3 + 1]) > 0.7f && band[f].toInt() != Tones.DEEP && at.y - top(m, f) in -0.002f..Cutter.RIM) to[f] = Tones.LIGHT.toByte()
             }
             else -> {}
         }
@@ -56,7 +60,7 @@ internal object Depth {
     private val LINE2 = floatArrayOf(0.30f, -0.45f); private val LINE4 = floatArrayOf(0.32f, -0.55f)
 
     /** Warm: the light tone is the warm one, so nothing far keeps it. Cool: only the two lighter tones are left. */
-    private fun back(b: Int, warm: Boolean) = if (warm) (if (b == Tones.DEEP) Tones.SHADE else Tones.MID) else if (b == Tones.DEEP || b == Tones.SHADE) Tones.MID else Tones.LIGHT
+    private fun back(b: Int, warm: Boolean, id: Int) = if (b == Tones.DEEP && id == GULLY) b else if (warm) (if (b == Tones.DEEP) Tones.SHADE else Tones.MID) else if (b == Tones.DEEP || b == Tones.SHADE) Tones.MID else Tones.LIGHT
 
     private fun z(m: RockMesh, f: Int) = (m.pos[f * 9 + 2] + m.pos[f * 9 + 5] + m.pos[f * 9 + 8]) / 3
     private fun top(m: RockMesh, f: Int) = max(m.pos[f * 9 + 1], max(m.pos[f * 9 + 4], m.pos[f * 9 + 7]))
