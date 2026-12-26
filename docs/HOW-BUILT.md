@@ -165,3 +165,9 @@ Lessons so far:
   lane widened a ledge, and one of the 32 no longer passed. The full test run before the next build found it.
 - **The game was tested without eye tracking.** No bot could finish the fifth expedition that way, because the ray of the
   face points above the ray of the eyes.
+- **Twelve new gestures passed their tests and showed the wrong poses.** Gestures and states shared one number, and the new ones ran
+  past its end. Only the drawn sheets showed Cora sitting down where she should have thrown. There is a test for it now.
+- **The end of a story was in the smallest print on the card.** A design review of the cards found it under a joke about pancakes.
+  Every line had fitted its box, which was all the test asked.
+- **The recorded music came from Gemini Lyria, with prompts written by the agent and tracks made by the owner.** A script found where each track
+  repeats itself and cut the loops there. The first version faded one track out before the next came in. The owner asked for a cross-fade.

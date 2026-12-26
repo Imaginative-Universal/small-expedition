@@ -145,19 +145,22 @@ class CardsRenderTest {
         // A lost run has no photograph: the wood-cut.
         if (stand != null) cuts(stand, Art.W, Art.H, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
         else if (card.lost == null) photo(card.level, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
-        else cuts(Art.picture(card.level), Art.W, Art.H, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
+        else cuts(if (card.lost == Lost.Dusk) Art.dusk(card.level) else Art.picture(card.level), Art.W, Art.H, Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
         g.color = ink; g.stroke = BasicStroke(2f); g.drawRect(Face.PHOTO_X, Face.PHOTO_Y, Face.PHOTO_W, Face.PHOTO_H)
         if (stand == null && card.lost == null && card.level in 1..8 && File(dir, "photo-${card.level}.png").exists())
             find(card.level, Face.STAMP_X, Face.STAMP_Y, Face.STAMP_W, Face.STAMP_H, Face.STAMP_TURN)
+        if (card.stamp > 0) find(card.stamp, Face.STAMP_X, Face.STAMP_Y, Face.STAMP_W, Face.STAMP_H, Face.STAMP_TURN)
         val signed = card.lost == null
         val free = card.free?.takeIf { card.level == 0 && card.lost == null }
-        text(words.story, Face.WORDS_X, Face.WORDS_Y, Face.WORDS_W, Face.WORDS_H, Type.DIARY, Type.DIARY_LINE, 2)
-        if (signed) text("Ada", Face.WORDS_X + Face.WORDS_W - 60, Face.SIGN_Y, 60, Face.SIGN_H, Type.SIGN)
+        text(words.story, Face.WORDS_X, if (signed) Face.WORDS_Y else Face.LOST_Y, Face.WORDS_W, Face.WORDS_H, Type.DIARY, Type.DIARY_LINE, 2)
+        if (signed) text("Ada", Face.WORDS_X, Face.SIGN_Y, Face.WORDS_W, Face.SIGN_H, Type.SIGN)
         val who = below(card.there)
         val hob = card.lost == null && card.level == LAST
-        if (free != null) {
-            text(heightLine(free), 24, Face.FIGURES_Y, w - 48, Face.FIGURES_H, Type.FIGURES, bold = true)
-            text(who ?: words.figures, 24, Face.BELOW_Y, w - 48, Face.BELOW_H, Type.FIGURES)
+        val under = who ?: words.figures
+        if (!signed) { if (who != null) text(who, 24, Face.LOST_BELOW_Y, w - 48, Face.BELOW_H, Type.BELOW, bold = true) }
+        else if (free != null) {
+            text(heightLine(free), 24, if (under.isEmpty()) Face.ALONE_Y else Face.FIGURES_Y, w - 48, if (under.isEmpty()) Face.ALONE_H else Face.FIGURES_H, Type.FIGURES, bold = true)
+            if (under.isNotEmpty()) text(under, 24, Face.BELOW_Y, w - 48, Face.BELOW_H, Type.FIGURES)
         } else if (who == null && !hob) text(words.figures, 24, Face.ALONE_Y, w - 48, Face.ALONE_H, Type.FIGURES_ALONE)
         else {
             text(words.figures, 24, Face.FIGURES_Y, w - 48, Face.FIGURES_H, Type.FIGURES)
@@ -225,6 +228,7 @@ class CardsRenderTest {
         result("result-some", won(4, up = 4))
         result("result-few", won(3, up = 2))
         result("result-free", won(0).copy(free = FreeClimb(3, 61, 58, 2)))
+        for (way in 1..2) result("result-story-$way", won(0).copy(free = FreeClimb(2, 47, 41, 1), line = "Nobody fell in two gusts on mountain 2.", story = storyLine(2, way), stamp = storyStamp(2, way)))
         result("result-free-lower", won(0, up = 2).copy(free = FreeClimb(128, 100, 100, 5)))
         for (i in FREE_LINES.indices) result("free-line-$i", won(0).copy(free = FreeClimb(i + 1, 47, 68, i)))
         result("result-dusk", ResultCard(3, List(6) { it < 2 }, 0.02f, 300f, lost = Lost.Dusk))
@@ -234,7 +238,7 @@ class CardsRenderTest {
     }
 
     private val hobs = listOf("I hung it there. The thumb points up.", "I was practicing. It was not good.",
-        "The pancake was for whoever came last.", "Half for me, half for Evan. He likes a second rope.", "I left it on for Dot.",
+        "The pancake was for whoever came last.", "Half for Evan. He likes a second rope.", "I left it on for Dot.",
         "That one I did drop.", "I had a feeling there was something.", "Seven cups. I counted them twice.")
 
     /** The chosen diary text with Hob's line under Ada's, as Panels lays it. */
@@ -246,7 +250,7 @@ class CardsRenderTest {
             box(x, y, p.w, p.h, raised, ink, if (i == id) 5f else 2f)
             cuts(Art.picture(i), Art.W, Art.H, x + 7, y + 4, 138, 84)
             text(names[i - 1], x + 10, y + 90, p.w - 20, p.h - 90, Type.STAMP, 22, 2, title = true)
-            find(i, x + 7 + 138 + 4 - Face.SMALL_W / 2, y + 4 + 84 + 10 - Face.SMALL_H / 2, Face.SMALL_W, Face.SMALL_H, if (i % 2 == 0) -5f else 6f)
+            find(i, x + 7 + 138 + 4 - Face.SMALL_W / 2, y + 4 + 84 + Face.SMALL_DOWN - Face.SMALL_H / 2, Face.SMALL_W, Face.SMALL_H, if (i % 2 == 0) -5f else 6f)
         }
         val used = text(diaries[id - 1], 32, 402, 440, 2 * Type.ADA_TIGHT, Type.CHOSEN, Type.ADA_TIGHT, 2, left = true)
         val f = font(Type.LABEL, false).deriveFont(Font.ITALIC)
@@ -267,7 +271,7 @@ class CardsRenderTest {
         save()
     }
 
-    private fun drawn(p: Person) = if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches)
+    private fun drawn(p: Person) = if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches, p.hand)
 
     private fun spread(name: String, people: List<Person>) = Sheet(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).run {
         title("ADA'S DIARY", Type.HEADING, 3)
@@ -289,6 +293,7 @@ class CardsRenderTest {
         g.color = raised; g.fillRect(x, PageFace.PORTRAIT_Y, PageFace.PORTRAIT_W, PageFace.PORTRAIT_H)
         cuts(drawn(p), Portraits.W, Portraits.H, x + 2, PageFace.PORTRAIT_Y + 2, PageFace.PORTRAIT_W - 4, PageFace.PORTRAIT_H - 4)
         g.color = ink; g.stroke = BasicStroke(2f); g.drawRect(x, PageFace.PORTRAIT_Y, PageFace.PORTRAIT_W, PageFace.PORTRAIT_H)
+        if (p.name == null) text(NOT_MET, 24, PageFace.UNMET_Y, w - 48, PageFace.UNMET_H, Type.NOTE)
         if (p.name != null) {
             val wx = PageFace.WORDS_X; val ww = PageFace.WORDS_W
             text(p.name, wx, PageFace.NAME_Y, ww, PageFace.NAME_H, Type.HEADING, title = true, left = true)
@@ -310,6 +315,8 @@ class CardsRenderTest {
         spread("people-three", List(7) { person(it, it == 0 || it == 1 || it == 4) })
         spread("people-all-marks", List(7) { person(it, true, belt = it % 2 == 0 || it == 1, patches = listOf(2, 1, 1, 2, 0, 1, 2)[it]) })
         page("page-unmet", person(3, false))
+        page("page-knitted", Person(4, NAMES[4], ADA_SAYS[4], dealLine(Deal.Fell, 4, 1), names[1], true, 1, com.jamesashley.expedition.figure.Hand.Knitted))
+        page("page-left", Person(4, NAMES[4], storyLine(2, 2), dealLine(Deal.Fell, 4, 1), names[1], true, 1, com.jamesashley.expedition.figure.Hand.Left))
         page("page-new", Person(2, NAMES[2], ADA_SAYS[2], "", "", false, 0))
         for (id in 0..6) page("page-$id", person(id, true, belt = true, patches = 1 + id % 2))
         // Every line there is, on the page's own measures.
@@ -337,8 +344,8 @@ class CardsRenderTest {
                 g.color = Color.WHITE; g.fillRect(x + 10, y + 6, 132, 80); photo(i, x + 13, y + 9, 126, 74)
             } else cuts(if (climbed) Art.picture(i) else Art.unclimbed(i), Art.W, Art.H, x + 7, y + 4, 138, 84)
             text(names[i - 1], x + 10, y + 90, p.w - 20, p.h - 90, Type.STAMP, 22, 2, title = true)
-            // On the corner of the picture, as Panels lays it: bottom end of the 138 x 84, 4 right and 10 down.
-            if (climbed) find(i, x + 7 + 138 + 4 - Face.SMALL_W / 2, y + 4 + 84 + 10 - Face.SMALL_H / 2, Face.SMALL_W, Face.SMALL_H, if (i % 2 == 0) -5f else 6f)
+            // On the corner of the picture, as Panels lays it: bottom end of the 138 x 84, 4 right and SMALL_DOWN down.
+            if (climbed) find(i, x + 7 + 138 + 4 - Face.SMALL_W / 2, y + 4 + 84 + Face.SMALL_DOWN - Face.SMALL_H / 2, Face.SMALL_W, Face.SMALL_H, if (i % 2 == 0) -5f else 6f)
             if (i == next) {
                 val px = x + p.w - 30; val py = y - 14
                 val cloth = Path2D.Float().apply { moveTo(px + 9f, py + 4f); lineTo(px + 43f, py + 15f); lineTo(px + 9f, py + 27f); closePath() }

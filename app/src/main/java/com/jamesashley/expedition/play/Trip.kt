@@ -65,10 +65,14 @@ class Trip(context: Context) {
     private val frees = LinkedHashMap<Long, Level>()
     private fun free(seed: Int, stage: Int): Level {
         val k = seed * 1000L + stage; synchronized(frees) { frees[k]?.let { return it } }
-        val l = Levels.free(seed, stage + 1)
-        synchronized(frees) { while (frees.size > 3) frees.remove(frees.keys.first()); frees[k] = l }
+        // Decided once a mountain, so that a Restart climbs the same one; never two in a row: the next is made while the choice of this one is still open.
+        val fork = synchronized(frees) { forks.getOrPut(k) { untold() && !(stage > 0 && forked[k - 1] == true) } }
+        val l = Levels.free(seed, stage + 1, fork); val has = l.legs.any { it.fork != null }
+        synchronized(frees) { if (forked.put(k, has) == null) Log.i(Kit.TAG, "free climb: row $seed mountain ${stage + 1}, a choice of two ways ${if (!fork) "not asked for" else if (has) "found" else "not found"}"); while (frees.size > 3) frees.remove(frees.keys.first()); frees[k] = l }
         return l
     }
+    /** Whether a small story waits for a mountain with a choice of two ways (design/small-stories.md, A). */
+    var untold: () -> Boolean = { false }
     /** Thinks up expedition [e]'s mountain off the main thread; [levelOf] then has it at once. */
     suspend fun think(e: Int = id) { withContext(Dispatchers.Default) { levelOf(e) } }
     /** One mountain's name: no two that differ share it. */
@@ -160,5 +164,7 @@ class Trip(context: Context) {
         const val LAST = 8
         /** What is being climbed: expedition, row, mountain in the row. Lasts as long as the process. */
         var left: Triple<Int, Int, Int>? = null
+        /** Free Climb's mountains by row and number: whether one with a choice was asked for, and whether it has one. As long as the process, like [left]. */
+        private val forks = HashMap<Long, Boolean>(); private val forked = HashMap<Long, Boolean>()
     }
 }

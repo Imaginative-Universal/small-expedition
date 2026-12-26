@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 
 /** True inside a won result card's picture: there the wood-cut that stands in for the photograph is what Hob left ([FindArt]). */
 internal val LocalWonCard = compositionLocalOf { false }
+/** On the card of a climb that the dark ended: the picture is the same mountain at night. */
+internal val LocalDuskCard = compositionLocalOf { false }
 
 /**
  * Expedition [id]'s wood-cut picture (1..8; 0 Free Climb), filling [modifier] and cut at its edges; it is made for 100 x 60.
@@ -24,7 +26,8 @@ internal val LocalWonCard = compositionLocalOf { false }
 @Composable
 fun Woodcut(id: Int, modifier: Modifier, climbed: Boolean = true) {
     val find = LocalWonCard.current && id in 1..8
-    val cuts = remember(id, climbed, find) { if (find) FindArt.picture(id) else if (climbed) Art.picture(id) else Art.unclimbed(id) }
+    val dusk = LocalDuskCard.current
+    val cuts = remember(id, climbed, find, dusk) { if (find) FindArt.picture(id) else if (dusk) Art.dusk(id) else if (climbed) Art.picture(id) else Art.unclimbed(id) }
     Cuts(cuts, Art.W, Art.H, modifier)
 }
 

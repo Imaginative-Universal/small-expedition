@@ -12,8 +12,16 @@ internal class Mood {
     /** By [Part]'s order, each 0..1. */
     val gains = FloatArray(Part.values().size)
     var scene = Scene.Title; private set
+    /** The recording for it, and how loud, 0..1; the [gains] are what the band plays where there is none. */
+    var record = Record.None; private set
+    var recordGain = 0f; private set
+    /** Which mountain of Free Climb this is: they take [Record.DAYS] in turn. */
+    private var turn = -1; private var seed = 0
 
-    fun title() { scene = Scene.Title; clear(); put(Part.TUNE, 1f); put(Part.WALTZ, 0.85f); put(Part.REEDS, 0.45f) }
+    /** A climb begins on the mountain of Free Climb grown from [seed]: another one has the next recording, the same one again keeps its own. */
+    fun mountain(seed: Int) { if (turn < 0 || seed != this.seed) turn++; this.seed = seed }
+
+    fun title() { scene = Scene.Title; clear(); play(Record.None, 0f); put(Part.TUNE, 1f); put(Part.WALTZ, 0.85f); put(Part.REEDS, 0.45f) }
 
     /** Any moment of a climb. [passes]: how often the theme has gone round since the summit; [found]: the summit's scene that was, 0 none. */
     fun climb(run: Run, passes: Int, found: Int = 0) {
@@ -27,12 +35,23 @@ internal class Mood {
             run.level?.legs?.getOrNull(run.leg)?.flag == false -> Scene.Home
             up == 0 -> Scene.Camp
             else -> Scene.Climb
-        }, up, passes, run.climbers.size > SIX)
+        }, up, passes, run.climbers.size > SIX, run.level?.id == 0)
     }
 
     /** [s] with [up] of them on the mountain; [hob]: he has been found. */
-    fun show(s: Scene, up: Int, passes: Int = 0, hob: Boolean = false) {
+    fun show(s: Scene, up: Int, passes: Int = 0, hob: Boolean = false, free: Boolean = false) {
         scene = s; clear()
+        val day = if (hob) Record.Home else if (free) Record.DAYS[turn.coerceAtLeast(0) % Record.DAYS.size] else Record.Day
+        when (s) {
+            Scene.Camp -> play(day, 0.7f)
+            Scene.Climb -> play(day, 0.8f + 0.2f * share(up, SIX)) // a little more with each of them, as the band's voices join
+            Scene.Night -> play(Record.Night, 1f)
+            // Hob is found: the band has the tune over the pulse, till the dawn.
+            Scene.Storm -> play(if (hob) Record.None else Record.Storm, 1f)
+            Scene.Home -> play(Record.Home, 0.9f)
+            Scene.Seven -> play(if (passes < 1) Record.None else Record.Home, 0.9f)
+            else -> play(Record.None, 0f)
+        }
         when (s) {
             Scene.Title -> title()
             Scene.Camp -> put(Part.ZITHER, 0.9f)
@@ -72,6 +91,7 @@ internal class Mood {
 
     private fun share(up: Int, full: Int) = (up.toFloat() / full).coerceAtMost(1f)
     private fun clear() = gains.fill(0f)
+    private fun play(r: Record, g: Float) { record = r; recordGain = if (r == Record.None) 0f else g }
     private fun put(p: Part, g: Float) { gains[p.ordinal] = g }
 
     companion object {

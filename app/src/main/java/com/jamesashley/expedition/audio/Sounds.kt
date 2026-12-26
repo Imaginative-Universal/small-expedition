@@ -12,7 +12,7 @@ import com.jamesashley.expedition.sim.Run
 import com.jamesashley.expedition.view.Guide
 
 /**
- * Every sound of the game and its music, synthesised in code (design/sound-sheet.md; [Snd] and [FOLK] say how each sound is made,
+ * Every sound of the game, synthesized in code, and its music, played live by a small band and, while they climb, from recordings ([Record]) (design/sound-sheet.md; [Snd] and [FOLK] say how each sound is made,
  * [Theme] what the [Band] plays, [Director] what is heard when). Reads sim/Api.kt and what the figures do ([Show]). Call it from the main thread. The sounds
  * and the band belong to the process, not to this: a Restart finds them ready. How loud the player wants it: [Mix].
  */
@@ -29,7 +29,7 @@ class Sounds(private val ctx: SceneContext) {
     private val director = Director(out, ear, if (wired) WiredPlayer(music) { Log.i(Kit.TAG, it) } else music) { Log.i(Kit.TAG, it) }
 
     /** Gets the sounds and starts the music, at the title; off the main thread. */
-    fun load() { Guide.heard = director::light; music.start(); Box.load(ctx.context.cacheDir) }
+    fun load() { Guide.heard = director::light; if (music.shelf == null) music.shelf = Vinyl(ctx.context.applicationContext.assets); music.start(); Box.load(ctx.context.cacheDir) }
 
     private val watch = Watch()
 

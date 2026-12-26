@@ -61,7 +61,7 @@ object Gallery {
             if (it >= met) Person(it, null, "", "", "", false, 0)
             else Person(it, NAMES[it], ADA_SAYS[it], dealLine(Deal.Fell, it, 1), this@Gallery.names[it], it == 0, if (it == 0) 2 else 0)
         }
-        val entries = entries(8).map { it.copy(hob = "Half for me, half for Evan. He likes a second rope.") }
+        val entries = entries(8).map { it.copy(hob = "Half for Evan. He likes a second rope.") }
         JournalPanel(entries, 0, {}, {}, people = people)
     }
 
@@ -103,6 +103,8 @@ object Gallery {
         result("result-last", won(8, there = 7, of = 7)),
         result("result-free", won(0).copy(free = FreeClimb(3, 61, 58, 2))),
         result("result-free-lower", won(0, there = 5).copy(free = FreeClimb(12, 47, 68, 5))),
+        result("result-story-1", won(0).copy(free = FreeClimb(2, 61, 58, 1), story = storyLine(2, 1), stamp = storyStamp(2, 1))),
+        result("result-story-2", won(0).copy(free = FreeClimb(2, 61, 58, 1), story = storyLine(2, 2), stamp = storyStamp(2, 2))),
         result("result-dusk", ResultCard(3, List(6) { it < 2 }, 0.02f, 300f, lost = Lost.Dusk)),
         result("result-storm", ResultCard(8, List(7) { it < 3 }, 0.30f, 210f, lost = Lost.Storm)),
         settings("settings", 4, 3, false), settings("settings-off-left", 0, 5, true),

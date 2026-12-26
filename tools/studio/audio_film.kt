@@ -53,7 +53,8 @@ private fun exact(lines: List<Said>, desk: Desk, deck: Deck): (Float) -> Unit {
         "+" -> { val s = by[w[3]]; if (s == null) { lost.merge(w[3], 1, Int::plus); println("no longer there: ${w[3]}") } else ids[w[2]] = desk.play(s, w[4].toFloat(), w[5].toFloat(), w[6].toFloat(), 0, w[7] == "1", w[8].toInt()) }
         "=" -> ids[w[2]]?.let { desk.volume(it, w[3].toFloat(), w[4].toFloat()); desk.rate(it, w[5].toFloat()) }
         "-" -> ids.remove(w[2])?.let { desk.stop(it) }
-        "cue" -> deck.cue(w[2].toFloat(), w[3].toFloat())
+        "record" -> deck.record(Record.valueOf(w[2]), w[3].toFloat())
+        "cue" -> deck.cue(w[2].toFloat(), w[3].toFloat(), w.getOrNull(4)?.let { Handover.valueOf(it) } ?: Handover.Wait)
         "strike" -> deck.strike(Piece.values().firstOrNull { it.name == w[2] }, w[3].toFloat())
         "feed" -> deck.feed(FloatArray(Part.values().size) { w.getOrNull(it + 3)?.toFloat() ?: 0f }, w[2].toFloat())
     } } }

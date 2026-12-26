@@ -64,12 +64,16 @@ class Figure(val rig: Rig) {
     internal var guest: Guest? = null
     /** What it wears for good because of what happened to it: [Cast.worn] sets it. */
     var worn = Worn.NONE
+    /** On the right hand for now, whatever it wears for good; [handBig] times as big; turned by [handRoll] about the arm, radians: a story of its own ([TwoLeft]). */
+    internal var hand: Hand? = null; internal var handBig = 1f; internal var handRoll = 0f; private val handAt = FloatArray(12)
     /** The cups at the camp, drawn with this one, wherever it is. */
     internal var cups: Cups? = null
     /** The bandage round the right boot, 0..1 of its size. */
     internal var bandage = 0f; private val wrap = FloatArray(12)
     /** The rope she holds up to the player, drawn with her. */
     internal var offer: Offer? = null
+    /** The wool and the mitten that were thrown, and their yarn, drawn with whoever it is. */
+    internal var two: TwoLeft? = null
     /** The snow behind it on the long rope, drawn with it. */
     internal var wake: Wake? = null
     /** What her mittens throw on the tent, drawn with her. */
@@ -215,13 +219,16 @@ class Figure(val rig: Rig) {
         val own = ((NIGHT - tintR) / 0.2f).coerceIn(0f, 1f); val hr = tintR + (LAMP_R - tintR) * own; val hg = tintG + (LAMP_G - tintG) * own; val hb = tintB + (LAMP_B - tintB) * own; val k = 1f + 0.7f * own; val br = max(tintR * k, LEAST_R * own); val bg = max(tintG * k, LEAST_G * own); val bb = max(tintB * k, LEAST_B * own)
         // A grey sky takes the life out of a face before anything else.
         val sr = hr + (1f - hr) * PALE; val sg = hg + (0.97f - hg) * PALE; val sb = hb + (0.90f - hb) * PALE
-        for (i in all.indices) { val f = all[i]; if (lent == null || f.name != lent) if (f.skin) b.add(f, m, f.bone * 12, sr, sg, sb) else if (f.bone == Bone.Head.ordinal || f.bone == Bone.Tip.ordinal) b.add(f, m, f.bone * 12, hr, hg, hb) else b.add(f, m, f.bone * 12, br, bg, bb) }
+        val right = rig.marks.of(hand ?: worn.hand)
+        for (i in all.indices) { val f = all[i]; if (right != null && f.bone == Bone.ForeR.ordinal) b.add(rig.marks.sleeve, m, f.bone * 12, br, bg, bb) else if (lent == null || f.name != lent) if (f.skin) b.add(f, m, f.bone * 12, sr, sg, sb) else if (f.bone == Bone.Head.ordinal || f.bone == Bone.Tip.ordinal) b.add(f, m, f.bone * 12, hr, hg, hb) else b.add(f, m, f.bone * 12, br, bg, bb) }
+        if (right != null) { val o = Bone.ForeR.ordinal; m.copyInto(handAt, 0, o * 12, o * 12 + 12); mat.shift(handAt, 0, rig.palm[3] - rig.pivot[o * 3], rig.palm[4] - rig.pivot[o * 3 + 1], rig.palm[5] - rig.pivot[o * 3 + 2])
+            if (handRoll != 0f) mat.turnY(handAt, 0, handRoll); if (handBig != 1f) mat.scale(handAt, 0, handBig, handBig, handBig); b.add(right, handAt, 0, br, bg, bb) }
         val w = worn; if (w.belt) b.add(rig.marks.belt, m, Bone.Torso.ordinal * 12, br, bg, bb)
         if (w.patches > 0) { b.add(rig.marks.patch, m, Bone.Head.ordinal * 12, hr, hg, hb); if (w.patches > 1) b.add(rig.marks.cross, m, Bone.Head.ordinal * 12, hr, hg, hb) }
         if (toys > 0 || box.signs > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)
         if (bandage > 0f) { val o = Bone.BootR.ordinal * 12; m.copyInto(wrap, 0, o, o + 12); val s = 1.3f * bandage * rig.size; mat.scale(wrap, 0, s, s, s); b.add(rig.toys.bandage, wrap, 0, tintR, tintG, tintB) }
-        guest?.write(b, tintR, tintG, tintB); cups?.write(b, tintR, tintG, tintB); offer?.write(b, tintR, tintG, tintB); shadow?.write(b, tintR, tintG, tintB); wake?.write(b, tintR, tintG, tintB)
+        guest?.write(b, tintR, tintG, tintB); cups?.write(b, tintR, tintG, tintB); offer?.write(b, tintR, tintG, tintB); two?.write(b, tintR, tintG, tintB); shadow?.write(b, tintR, tintG, tintB); wake?.write(b, tintR, tintG, tintB)
         b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, sr, sg, sb)
         if (own > 0.02f) { m.copyInto(beam, 0, Bone.Head.ordinal * 12, Bone.Head.ordinal * 12 + 12); mat.shift(beam, 0, 0f, rig.crown + 0.8f, 2.4f * rig.size); val r = LAMP_BIG * own; mat.scale(beam, 0, r, r, r); b.add(rig.toys.lamp, beam, 0, 1f, 1f, 1f) }
     }
@@ -847,9 +854,9 @@ class Figure(val rig: Rig) {
         /** How many times the size of their models they are on ledges and ropes ([Cast]): what two bodies keep between them grows with it, a place on a ledge does not. */
         const val MAN = 1.35f
         /** How far over the rope's own line they fly in a gust, radians. */ private const val FLIES = 0.72f; /** Level; and from which way up on they fly level under the rope, not over it. */ private const val LEVEL = 1.6f; private const val STEEP = 0.5f; private const val HIPS = 6.2f; private const val HANG = -21f
-        /** The act of all who have come down, from a fall or a flight. */ private val SITS = ClimberState.Fall.ordinal * 128 + 1
+        /** The act of all who have come down, from a fall or a flight. */ private val SITS = ClimberState.Fall.ordinal * ACTS + 1
         /** Acts a state may have; how much longer than usual an arm gets in a cheer; how far from the player's eye a face turns to a friend, radians; pulls a haul. */
-        private const val ACTS = 128; private const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
+        internal const val ACTS = 256; internal const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
         /** How far a mitten that points is from the shoulder, mm. */
         private const val ARM = 15f; private const val POINT = 21f
         /** The same for an arm that is to be seen across the room. */

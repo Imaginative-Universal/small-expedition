@@ -11,9 +11,12 @@ import kotlin.math.sqrt
  * no scarf hangs. The patches sit on the front of the hood, over the right eye, and not on its back: whoever waits turns the face to the player ([Cast]), so a patch behind would hardly ever be
  * seen. Example: `if (worn.belt) batch.add(rig.marks.belt, bones, Bone.Torso.ordinal * 12, 1f, 1f, 1f)`.
  */
-class Marks internal constructor(flesh: List<Flesh>, headMid: Float, size: Float, toys: Toys) {
+class Marks internal constructor(flesh: List<Flesh>, headMid: Float, size: Float, toys: Toys, id: Int, /** The right mitten alone, round its own middle. */ mitten: Flesh, /** The right forearm without it. */ internal val sleeve: Flesh) {
     /** Hangs on [Bone.Torso]; and both on [Bone.Head]: the first patch, and the one that crosses it. */
     val belt: Flesh; val patch: Flesh; val cross: Flesh
+    /** By [Hand]: what is on the right wrist instead of the model's mitten, round the mitten's middle; null: the model's own. */
+    private val hands = arrayOf(null, toys.hand(mitten, toys.skin, 0.80f, 1f, 1.6f), toys.hand(mitten, toys.wool, 1.22f, 1f, 4.2f), toys.hand(mitten, toys.own(id), 1.16f, -1f, 4.2f))
+    internal fun of(h: Hand): Flesh? = hands[h.ordinal]
 
     init {
         // The coat just over its hem: how wide and how deep.

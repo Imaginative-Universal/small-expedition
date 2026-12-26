@@ -36,11 +36,13 @@ internal class Larks(private val t: Tales) {
     private var lamp = -1f; private var dim = 0f; private val near = IntArray(2) { -1 }
     private var helper = -1; private var helped = -1; private var clasp = -1f
 
+    /** Two are at the rim, or about to be. */
+    val busy get() = rim >= 0f || rimmed
     /** [calm]: nothing they are needed for; also while the last of them are still on the way out of the tent. [helper] and [helped]: whose mittens meet over a rim just now, -1 nobody's. */
     fun step(run: Run, dt: Float, all: List<Climber>, calm: Boolean, helper: Int, helped: Int, figures: List<Figure>) {
-        if (run.level !== of) { of = run.level; kind = of?.let { of(it) }; if (kind == Lark.Keep) t.dress(Figure.BRAM) }
+        if (run.level !== of) { of = run.level; kind = if (t.two?.tells == true) null else of?.let { of(it) }; if (kind == Lark.Keep) t.dress(Figure.BRAM) }
         if (!calm) { if (rim >= 0f) { rim = -1f; t.find(all, helped0())?.let { t.put(it, it.at.x, it.at.y, it.at.z) } }; rimmed = false; drop(); lamp = -1f; clasp = -1f; this.helper = -1; return }
-        thanks(run, dt, all, helper, helped)
+        if (t.two?.plays != true) thanks(run, dt, all, helper, helped)
         for (i in 0 until count) if (clock >= 0f && cast[i] == helper) drop() // a hand for a friend comes first
         if (clock >= 0f || helper < 0) together(run, dt, all, figures)
         if (clock < 0f) light(run, dt, all) else lamp = -1f
@@ -106,7 +108,7 @@ internal class Larks(private val t: Tales) {
     private fun together(run: Run, dt: Float, all: List<Climber>, figures: List<Figure>) {
         val k = kind; val lark = k == Lark.Keep || k == Lark.Tower || k == Lark.Argue
         if (clock < 0f) {
-            if (told || tries > 3 || of?.id == null) return
+            if (told || tries > 3 || of?.id == null || t.two?.tells == true) return // a mountain with a story tells that one
             // Where most of them stand with nothing to do.
             var at = -1; var n = 0; val l = run.anchors; for (i in l.indices) { var m = 0; for (j in all.indices) { val c = all[j]; if (c.id < Tales.N && !t.on[c.id] && !t.arrives(c.id) && t.free(c) && t.near(l[i], c)) m++ }; if (m > n) { n = m; at = i } }
             val whole = if (k == Lark.Keep) 4 else 3

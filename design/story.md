@@ -21,7 +21,7 @@ The player learns this backwards. The finds first look like bad news. Once Hob i
 | 1 | mitten | Cora, who knitted it | "Hob left before breakfast. He dropped a mitten. We follow." (as today) | I hung it there. The thumb points up. |
 | 2 | cold fire, one mug | Fitz, whose job tea is | "His campfire is cold. He never even finished his tea." (as today) | I was practicing. It was not good. |
 | 3 | other mitten | Bram | **new:** "His other mitten, with half a pancake in it. We hurried." | The pancake was for whoever came last. |
-| 4 | cut rope end | Evan | "His rope, cut. Something is wrong. Nobody said it out loud." (as today) | Half for me, half for Evan. He likes a second rope. |
+| 4 | cut rope end | Evan | "His rope, cut. Something is wrong. Nobody said it out loud." (as today) | Half for Evan. He likes a second rope. |
 | 5 | lantern, lit | Dot, who dislikes the dark | "His lantern, still lit. He is out there in the dark." (as today) | I left it on for Dot. |
 | 6 | half a ski | Ada | "Half of Hob's ski. We did not say much." (as today) | That one I did drop. |
 | 7 | warm fire and the kettle | all of them | **new:** "Warm fire. He forgot the kettle again. We are bringing it." | I had a feeling there was something. |

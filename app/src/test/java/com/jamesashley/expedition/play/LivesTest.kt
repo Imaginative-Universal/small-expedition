@@ -1,5 +1,6 @@
 package com.jamesashley.expedition.play
 
+import com.jamesashley.expedition.figure.Hand
 import com.jamesashley.expedition.figure.Worn
 import com.jamesashley.expedition.sim.Event
 import com.jamesashley.expedition.sim.P3
@@ -23,6 +24,14 @@ class LivesTest {
     }
     @Test fun test_a_rescue_without_the_players_hand_is_nobodys_catch() { val l = lives(); l.begin(); l.saw(Event.Rescued(a, 3)); l.end(4); assertEquals(0, l[3].caught); assertNull(l[3].deal) }
     @Test fun test_falls_give_two_patches_at_most() { val l = lives(); l.begin(); repeat(5) { l.saw(Event.Fell(a, 4)) }; l.end(5); assertEquals(2, l.worn(4).patches); assertEquals(5, l[4].falls) }
+    /** Two Left (design/small-stories.md, B 3): the first way that was won with counts, for good; the hand, the diary and that one card tell it. */
+    @Test fun test_the_way_that_was_taken_stays_and_is_told_once() {
+        for (way in 1..2) { kept.clear(); val l = lives(); assertEquals(Hand.Own, l.worn(4).hand); assertFalse(l.chose(2, 0)); assertEquals("", l.told); assertTrue(l.chose(2, way)); assertTrue(l.told.isNotEmpty())
+            val hand = if (way == 1) Hand.Knitted else Hand.Left; assertEquals(hand, l.worn(4).hand); assertEquals(Hand.Own, l.worn(2).hand); assertFalse(l.chose(2, 3 - way))
+            val line = l.told; l.begin(); assertEquals("", l.told); val again = lives(); assertEquals(way, again.way(2)); assertEquals(hand, again.worn(4).hand)
+            for (i in 0..6) again.named(i, false); val p = people(again) { "" }; assertEquals(hand, p[4].hand); assertEquals(line, p[if (way == 1) 2 else 4].says); assertEquals(1, p.count { it.says == line }) }
+    }
+    @Test fun test_ways_that_cannot_be_read_are_stories_not_told_yet() { for (s in listOf("", "x", "009", "00")) { kept["ways"] = s; assertEquals(0, lives().way(2)); assertTrue(lives().chose(2, 1)) } }
     @Test fun test_a_climb_that_is_broken_off_leaves_nothing() { val l = lives(); l.begin(); l.saw(Event.Fell(a, 2)); l.begin(); l.end(1); assertEquals(0, l[2].falls) }
     @Test fun test_a_fall_is_told_before_a_flag_and_a_ride_only_if_there_is_nothing_else() {
         val l = lives(); l.begin(); l.saw(Event.FlagPlanted(a, 1, 0)); l.saw(Event.Fell(a, 0)); l.saw(Event.SteppedOnPalm(a, 0)); l.end(3); assertEquals(Deal.Fell, l[0].deal)

@@ -60,7 +60,14 @@ internal enum class Tale(vararg val beats: Beat) {
     Hooray(Beat(0.10f, word = Word.JOY)),
     Base(Beat(0.95f, Snd.HEAVE, one = true)),
     Top(Beat(0.70f, word = Word.WHOOP, gain = 0.6f)),
-    Heap(Beat(0.02f, Snd.PUFF, 0.85f, 0.9f, one = true), Beat(0.75f, Snd.GIGGLE, one = true));
+    Heap(Beat(0.02f, Snd.PUFF, 0.85f, 0.9f, one = true), Beat(0.75f, Snd.GIGGLE, one = true)),
+    /** Two Left (figure/TwoLeft.kt): thrown over to a ledge; that one, please; not that one; the mitten goes on; what a hand; and the thumb up. */
+    Lob(Beat(0.32f, Snd.FLIT, 1.25f, 0.9f)),
+    Hop(Beat(0.10f, word = Word.JOY)),
+    Sink(Beat(0.25f, Snd.PHEW, 0.9f, 0.6f)),
+    Don(Beat(0.28f, Snd.HEAVE, 1.25f, 0.4f), Beat(0.90f, Snd.HEAVE, 1.32f, 0.4f), Beat(1.52f, Snd.HEAVE, 1.4f, 0.5f)),
+    Look(Beat(0.35f, Snd.OH, 1.15f, 0.6f)),
+    Thumb(Beat(0.22f, word = Word.JOY));
 
     class Beat(val at: Float, val snd: Snd? = null, val rate: Float = 1f, val gain: Float = 1f, val word: Word? = null, val one: Boolean = false, val only: Int = -1)
 }

@@ -208,6 +208,25 @@ The light decides between climbing, night and storm, and a stretch can change it
 | summit 8 | everything, and all seven sing the tune for one pass; Hob comes in at the fifth bar, a little late | the loudest |
 | dusk result | zither alone, softly | -8 dB |
 
+### Recordings
+
+While they climb, recorded music plays in the live band's place (`audio/Record.kt`; made with Gemini Lyria from `design/music-prompts.md`).
+The band keeps the title, the summits, Hob's four notes and the dawn. If a recording cannot be played, the band plays there as in the table above.
+
+| Where | Recording | Loudness at its full gain |
+|---|---|---|
+| camp and climbing, expeditions 1 to 8 | climb-day | -30 LUFS; 0.7 of it at the camp, all of it with six on the mountain |
+| camp and climbing in Free Climb by day | climb-day, alps, himalaya in turn, one a mountain, until each range has its own | the same |
+| night | night | -35 |
+| storm, until Hob is found | storm | -34 |
+| way home, and the climb with Hob in the party | way-home | -30, played at 0.9 |
+
+- **Cross-fades.** One recording comes in while the last one goes, over 2.4 s, as loud together as each alone. The title's tune goes under the
+  climb's recording in the same way. Only the moment when all stands still (Hob is heard in the storm) cuts the music off.
+- **Rounds.** Each file goes round from a note to the same note of a later repeat. `tools/music/cut_loops.py` finds the place, cross-fades the join
+  and prints how sudden it is beside the track's own notes. The night has no bars; its join is a fade of 2.4 s.
+- The files are 44.1 kHz Ogg at -20 LUFS, 7 MB together, decoded 8 s ahead.
+
 ### The summit
 
 All up: the horn call and the cheers. When the figures stand in their places, 1.35 s later, the scene's own bars begin (without a scene:

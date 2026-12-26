@@ -82,7 +82,7 @@ val HOB_SAYS = listOf(
     "I hung it there. The thumb points up.",
     "I was practicing. It was not good.",
     "The pancake was for whoever came last.",
-    "Half for me, half for Evan. He likes a second rope.",
+    "Half for Evan. He likes a second rope.",
     "I left it on for Dot.",
     "That one I did drop.",
     "I had a feeling there was something.",

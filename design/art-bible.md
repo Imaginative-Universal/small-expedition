@@ -271,8 +271,8 @@ button per card. RED rule 4 dp high, 360 wide, or 60 % of the card if that is le
 | Card | dp | From top to bottom |
 |---|---|---|
 | Title | 560 x 432 | SMALL EXPEDITION, rule, "Six climbers. Your room. One coil of rope.", picture 496 x 176, BEGIN 360 x 72 |
-| Journal | 720 x 544 | heading, rule, 4 x 2 stamps of 152 x 148 (picture 152 x 92, name at 18 sp), Free Climb 440 x 72. Not yet climbed: picture in INK and CANVAS only |
-| Result | 620 x 560 | heading, rule, the photograph 300 x 180 beside the diary line in three rows, one line of figures, roll-call dots 40, next / Restart / Quit |
+| Journal | 720 x 592 | heading, rule, 4 x 2 stamps of 152 x 140 (picture 138 x 84, name at 18 sp, what Hob left on the picture's corner and clear of the name), Ada's line, Free Climb 440 x 72. The corner button stands inside the frame. Not yet climbed: picture in INK and CANVAS only |
+| Result | 620 x 540 | heading, rule, the photograph 260 x 156 with a stamp on its corner, Ada's line in two rows, her name under it, one or two lines, Climb again / next. At least 12 dp above and below the words. A small story takes Ada's line, has its own stamp, and leaves only the height under it. Lost: the picture (at night when it got dark), one line, who is where |
 | Settings | 560 x 480 | heading, rule, three rows of 72: Sound, Music, Hand (left, right); wide stepped bars, not thin sliders; Done |
 | Menu bar | as the kit's | CANVAS pills, 72 high, INK letters; Quit in TEXT_RED |
 

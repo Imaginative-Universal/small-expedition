@@ -137,7 +137,7 @@ class TheGame : Game() {
 
     override suspend fun shared() {
         ctx.skeleton = true
-        trip = Trip(ctx.context).also { it.mix(); if (ctx.flag("lefty")) com.jamesashley.expedition.kit.Kit.leftHanded = true }
+        trip = Trip(ctx.context).also { it.mix(); it.untold = { lives.way(com.jamesashley.expedition.figure.Figure.CORA) == 0 }; if (ctx.flag("lefty")) com.jamesashley.expedition.kit.Kit.leftHanded = true }
         album = com.jamesashley.expedition.play.Album(ctx.context); ctx.scope.launch { album.load() }
         surfaces = RoomSurfaces(ctx).also { it.start() }
         places = com.jamesashley.expedition.play.Places(ctx) { surfaces.data }
@@ -164,7 +164,7 @@ class TheGame : Game() {
         val level = run.level
         val lost = if (!r.dusk) null else if (level?.sky == Sky.Storm) Lost.Storm else Lost.Dusk
         left = false
-        result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost, trip.free).let { it.copy(line = tally.line(it)) }
+        result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost, trip.free).let { it.copy(line = tally.line(it), story = lives.told, stamp = lives.stamp) }
         val size = Boards.resultSize(ctx.mPerDp)
         // They have come home across the room: the card stands beside them, and there is no mountain left for it to be behind.
         val beside = home.card(size.first, size.second)

@@ -29,12 +29,14 @@ internal interface Ear { val x: Float; val y: Float; val z: Float; val yaw: Floa
 internal interface Player {
     /** Times the theme has gone round since the last [cue]. */
     val pass: Int
-    /** Silence, within a few times [hush] seconds, and in [wait] seconds the theme from its first bar. */
-    fun cue(wait: Float, hush: Float = Band.HUSH)
+    /** Silence, within a few times [hush] seconds, and in [wait] seconds the theme from its first bar. [over]: how a recording gives way to the next. */
+    fun cue(wait: Float, hush: Float = Band.HUSH, over: Handover = Handover.Wait)
     /** [p] once over the silent theme, its second 0 in [wait] seconds; null: whatever piece plays ends. */
     fun strike(p: Piece?, wait: Float)
     /** Once a frame: how loud each part should be, and all of it. */
     fun feed(gains: FloatArray, level: Float)
+    /** The recording that should play instead of the parts, [gain] 0..1 loud. */
+    fun record(r: Record, gain: Float) {}
 }
 
 /**
@@ -138,7 +140,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         if (duckFor > 0f) { duckFor -= dt; k = min(k, duckTo) }
         // They hold their breath with Bram: the music too, and behind the mitten there is nothing at all.
         val n = taleside.nose; if (n >= 0f) { k = min(k, if (n < NOSED) 1f - 0.6f * n / NOSED else if (n < RELIEVED) 0.06f else 0.4f); if (n > NOSED + 0.05f && n < RELIEVED - 0.05f) alone = maxOf(alone, clock + dt) }
-        music.feed(mood.gains, Mix.music * k)
+        music.record(mood.record, mood.recordGain); music.feed(mood.gains, Mix.music * k)
     }
 
     /** The card is laid down. The scene's last bars are heard out under it; called up early, by a pinch, it cuts them short and brings the theme. */
@@ -153,7 +155,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     /** The mountain goes down, and until the next climb begins snow whirls where it stood ([whirl]). */
     fun sink() {
         whirling = true; emit(Snd.SINK, Snd.SINK.level, 0f, 1f); for (l in later) l.due = -1f
-        music.strike(null, 0f); music.cue(NEVER, 0.3f); log("sound: the mountain sinks")
+        music.strike(null, 0f); music.cue(NEVER, over = Handover.Fade); log("sound: the mountain sinks") // still to be heard when the next climb's recording comes in
     }
 
     /** Once a frame, always: heard only between [sink] and the next climb. */
@@ -209,8 +211,8 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         age += dt; lit += dt; air(dt, 1f, true)
         ridge.feed(dt, 0f, glide = 0.5f)
         mood.title(); scene = Scene.Title
-        if (!titled) { titled = true; music.strike(null, 0f); music.cue(0f) }
-        music.feed(mood.gains, Mix.music * (1f - HOLDS * tentside.hush))
+        if (!titled) { titled = true; music.strike(null, 0f); music.cue(0f, over = Handover.Over) }
+        music.record(mood.record, mood.recordGain); music.feed(mood.gains, Mix.music * (1f - HOLDS * tentside.hush))
     }
 
     /** The climb ends or the scene goes: loops stop. The music goes on into whatever comes next, and stops by itself if nothing does. */
@@ -223,13 +225,14 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
     }
 
     private fun begin(run: Run) {
+        run.level?.let { if (it.id == 0) mood.mountain(it.seed) }
         pleading.reset(); seen = run; clock = 0f; cry = 0f; snapAt = -9f; strode = 0; offers = false; offerAt = 0f; offered = 0; baseYaw = 0f; whirling = false; whirled = 0f; stillTill = 0f; barsTill = 0f; upAt = 0f; whistleIn = WHISTLE_FIRST; strained = null; met = true; hailT = -1f; alone = 0f; notches = 0; greets = false; palmside.reset(); taleside.reset()
         rising = emit(Snd.RISE, Snd.RISE.level, 0f, 1f); risen = false
         pulling = false; wasTaut = false; speed = 0f; creakIn = 0f; stepIn = 0f
         trodden.fill(0f); roped.fill(false); callAt.fill(0f); was.fill(null); from.fill(null); greeted.fill(false)
         party = run.climbers.size; worryAt = 0f; zipSpeed = 0f; loadIn = 2f; tickIn = 0f; hauled = 0f; haulSpeed = 0f
         wooden = false; wasAt = null; gliding = false; unsteadyAt = 0f; aground = false
-        titled = false; duckFor = 0f; found = 0; idles.fill(null); idleT.fill(0f); idleStream = 0; idleAt = 0f; music.strike(null, 0f); music.cue(RISEN) // every climb starts at the theme's first bar, when the mountain stands
+        titled = false; duckFor = 0f; found = 0; idles.fill(null); idleT.fill(0f); idleStream = 0; idleAt = 0f; music.strike(null, 0f); music.cue(RISEN, over = Handover.Over) // the title's tune goes while the climb's recording comes in; the band alone starts at its first bar, when the mountain stands
         for (l in later) l.due = -1f
     }
 
@@ -394,7 +397,7 @@ internal class Director(private val out: Speaker, private val ear: Ear, private 
         party = run.climbers.size; if (party <= HOB) return
         if (run.still <= 0f) { after(0.8f, Word.HELLO.by(HOB), 1f, 1.1f, null, HOB, true); return }
         met = false; talksAt = clock + NEVER; hobAt = clock + 0.35f; for (l in later) l.due = -1f
-        near.stop(); body.stop(); duckFor = 0f; music.strike(null, 0f); music.cue(NEVER, 0.12f); log("music: all stands still")
+        near.stop(); body.stop(); duckFor = 0f; music.strike(null, 0f); music.cue(NEVER, 0.12f, Handover.Cut); log("music: all stands still")
     }
 
     /**

@@ -50,6 +50,12 @@ object Art {
         }
     }.cuts
 
+    /** The same picture after dark, for a climb the night ended: every color turned down toward blue. The Night Climb is dark already. */
+    fun dusk(id: Int): List<Cut> = if (id == 5) picture(id) else picture(id).map { c ->
+        fun low(shift: Int, k: Float) = ((c.argb shr shift and 255) * k).toInt()
+        Cut(c.pts, mix(0xFF000000.toInt() or (low(16, .50f) shl 16) or (low(8, .54f) shl 8) or low(0, .72f), ink(), .22f), c.line)
+    }
+
     /** The same picture not yet climbed: one plate, INK and tints of it on CANVAS. */
     fun unclimbed(id: Int): List<Cut> = picture(id).map { c ->
         val light = (0.30f * (c.argb shr 16 and 255) + 0.59f * (c.argb shr 8 and 255) + 0.11f * (c.argb and 255)) / 255f

@@ -10,7 +10,7 @@ import kotlin.math.sin
  * a field 100 x 60, flat shapes, no Compose.
  */
 object FindArt {
-    /** The find of expedition [id], 1..8, in the order of the diary. */
+    /** The find of expedition [id], 1..8, in the order of the diary; 9 and 10 the two ends of the story Two Left ([storyStamp]). */
     fun picture(id: Int): List<Cut> = Art.Sheet().also {
         when (id) {
             1 -> it.mitten(1f, Paint.CANVAS)
@@ -20,6 +20,8 @@ object FindArt {
             5 -> it.lantern()
             6 -> it.skiTip()
             7 -> it.campfire(warm = true)
+            9 -> it.mitten(1f, Paint.PINE, Paint.YELLOW)
+            10 -> { it.ground(Paint.ICE); it.mitten(1f, null, Paint.PINE, 27f, 0.8f); it.mitten(1f, null, Paint.PINE, 71f, 0.8f) }
             else -> it.hob()
         }
     }.cuts
@@ -34,18 +36,19 @@ object FindArt {
         smooth(argb(Paint.SNOW), -8f, 49f, 24f, 46.5f, 52f, 49f, 80f, 45.5f, 108f, 48f, 108f, 66f, -8f, 66f)
     }
 
-    /** Hob's turquoise mitten, lying in the snow; [way] -1 the other hand. */
-    private fun Art.Sheet.mitten(way: Float, sky: Paint) {
-        ground(sky)
-        fun x(v: Float) = 50f + way * (v - 50f)
-        fun shape(argb: Int, vararg p: Float) = smooth(argb, *FloatArray(p.size) { if (it % 2 == 0) x(p[it]) else p[it] })
+    /** A mitten lying in the snow, Hob's turquoise one unless told; [way] -1 the other hand. [sky] null: the ground is there already. [at]: its middle, [k] its size. */
+    private fun Art.Sheet.mitten(way: Float, sky: Paint?, wool: Paint = Paint.HOB, at: Float = 50f, k: Float = 1f) {
+        if (sky != null) ground(sky)
+        fun x(v: Float) = at + way * k * (v - 50f)
+        fun y(v: Float) = 56f + k * (v - 56f)
+        fun shape(argb: Int, vararg p: Float) = smooth(argb, *FloatArray(p.size) { if (it % 2 == 0) x(p[it]) else y(p[it]) })
         shape(argb(Paint.INK), 36f, 40f, 35f, 22f, 40f, 9f, 52f, 6.5f, 63f, 10f, 66.5f, 22f, 67f, 30f, 73f, 24f, 80f, 23f, 82f, 29f, 76f, 38f, 67f, 46f, 65f, 54f, 36f, 54f)
-        shape(argb(Paint.HOB), 38.5f, 39f, 37.5f, 23f, 42f, 11.5f, 52f, 9f, 61f, 12f, 64f, 22.5f, 64.5f, 35f, 74f, 26.5f, 78.5f, 25.5f, 79.5f, 29f, 74.5f, 36.5f, 64.5f, 45f, 62.5f, 52f, 38.5f, 52f)
+        shape(argb(wool), 38.5f, 39f, 37.5f, 23f, 42f, 11.5f, 52f, 9f, 61f, 12f, 64f, 22.5f, 64.5f, 35f, 74f, 26.5f, 78.5f, 25.5f, 79.5f, 29f, 74.5f, 36.5f, 64.5f, 45f, 62.5f, 52f, 38.5f, 52f)
         // The knitted cuff.
-        poly(Paint.INK, x(34f), 42.5f, x(67f), 42.5f, x(67f), 56f, x(34f), 56f)
-        poly(Paint.SNOW, x(36f), 44.5f, x(65f), 44.5f, x(65f), 54f, x(36f), 54f)
-        for (i in 0..5) line(Paint.HOB, 1.4f, x(39.5f + i * 4.4f), 45.5f, x(39.5f + i * 4.4f), 53f)
-        for (i in 0..2) line(Paint.SNOW, 1.1f, x(43f + i * 6f), 22f, x(46f + i * 6f), 26f, x(49f + i * 6f), 22f)
+        poly(Paint.INK, x(34f), y(42.5f), x(67f), y(42.5f), x(67f), y(56f), x(34f), y(56f))
+        poly(Paint.SNOW, x(36f), y(44.5f), x(65f), y(44.5f), x(65f), y(54f), x(36f), y(54f))
+        for (i in 0..5) line(wool, 1.4f * k, x(39.5f + i * 4.4f), y(45.5f), x(39.5f + i * 4.4f), y(53f))
+        for (i in 0..2) line(Paint.SNOW, 1.1f * k, x(43f + i * 6f), y(22f), x(46f + i * 6f), y(26f), x(49f + i * 6f), y(22f))
     }
 
     /** The ring of stones; [warm] with embers, a flame and the kettle's steam, else ash and a mug gone cold. */

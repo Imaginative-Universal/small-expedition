@@ -100,7 +100,12 @@ enum class Deed(val who: Int, val long: Float) {
     /** A rope that is no good ([Balk]): tried, slid back from, and a shaken head; or not long enough by so much. */
     Balk(-1, 3600f),
     /** The summit of 3 ([Finale]): one of the two towers' ground, until half a pancake falls out of the mitten; caught, looked at, bitten into, held up. [n]: 1 it comes from his left, 0 from his right. */
-    Half(-1, 4.6f);
+    Half(-1, 4.6f),
+    /**
+     * Two Left ([TwoLeft]): the right hand behind the back; a throw, as [Fling]; a look round somebody, to see what is there; the yarn in both mittens, small tugs, a look over there and one to the player; that one, please; not that one;
+     * wool against a bare hand ([n] 0 who holds it, 1 whose hand it is); knits in yellow; a mitten pulled on; a look at the hand; the thumb up for the player ([n] 1: it is turned over by the other); who turns it.
+     */
+    Hide(-1, 3600f), Lob(-1, 3600f), Peek(-1, 3600f), Tug(-1, 3600f), Hop(-1, 3600f), Sink(-1, 3600f), Fit(-1, 3600f), Stitch(-1, 3600f), Don(-1, 3600f), Look(-1, 3600f), Thumb(-1, 3600f), Turn(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

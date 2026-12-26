@@ -6,6 +6,7 @@
 #   bash tools/studio/simtest.sh            all tests
 #   bash tools/studio/simtest.sh RopeTest [terrain.MassifTest ...]   only these classes (package sim unless given)
 #   ONLY="sim levels" bash tools/studio/simtest.sh   leaves out a folder that does not compile just now
+#   SKIP="MarksTest" ONLY="sim figure" ...   leaves out one test file that needs what only Gradle can compile
 set -u
 export MSYS2_ARG_CONV_EXCL='*'  # Git Bash rewrote the class path: JUnit was not found and no test ran
 cd "$(dirname "$0")/../.."
@@ -17,6 +18,7 @@ OUT=build/simtest${SIM_OUT:+-$SIM_OUT};  # SIM_OUT=<name>: your own folder, when
  mkdir -p $OUT/classes
 DIRS=${ONLY:-sim levels terrain}
 SRC=$(for d in $DIRS; do for k in main test pc; do find app/src/$k/java/com/jamesashley/expedition/$d -name '*.kt' -not -path '*/sdk/*' 2>/dev/null; done; done)
+for x in ${SKIP:-}; do SRC=$(echo "$SRC" | grep -v "/$x\.kt$"); done
 find $OUT/classes -name '*.class' -delete
 "$J" -Xmx768m -cp "$K/kotlin-compiler.jar;$K/kotlin-stdlib.jar;$K/kotlin-script-runtime.jar;$K/kotlin-reflect.jar;$K/kotlinx-coroutines-core-jvm.jar;$K/trove4j.jar;$K/annotations-13.0.jar;$K/kotlin-daemon-client.jar" \
   org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 11 -cp "$K/kotlin-stdlib.jar;$JU;$HA" -d $OUT/classes $SRC || { echo "SIM: DOES NOT COMPILE"; exit 1; }

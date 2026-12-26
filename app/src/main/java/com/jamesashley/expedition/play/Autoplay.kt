@@ -1,6 +1,8 @@
 package com.jamesashley.expedition.play
 
 import android.util.Log
+import com.jamesashley.expedition.audio.Vinyl
+import com.jamesashley.expedition.figure.TwoLeft
 import com.jamesashley.expedition.TheGame
 import com.jamesashley.expedition.kit.BAR_WAKES
 import com.jamesashley.expedition.kit.Kit
@@ -27,7 +29,7 @@ import com.jamesashley.expedition.ui.Place as Button
  * step came true and "autoplay: STUCK at step N (what, state)" when it did not come in time, and one line for each leg.
  *
  * More flag files: `gaze`: no hand comes near anything, only looks and pinches; `worn`: everybody has marks, the player knows all that the guide hand teaches, and three are looked at for their names; `only1`..`only8`: that expedition alone, `only0`: [ROW] mountains of Free Climb;
- * `leg1`..`leg3`: begin at that leg; `suggest`: the camp goes where the game itself suggests; `soak`, `leave`: tools/studio/extra.sh.
+ * `fork2`: at a choice of two ways it takes the second one; `leg1`..`leg3`: begin at that leg; `linger`: stands at the camp for [LINGERS] seconds, for the music to go round, and has every recording played through at speed; `suggest`: the camp goes where the game itself suggests; `soak`, `leave`: tools/studio/extra.sh.
  */
 class Autoplay(game: TheGame) : Actor(game) {
     private val gaze get() = ctx.flag("gaze")
@@ -64,6 +66,7 @@ class Autoplay(game: TheGame) : Actor(game) {
         settle(5)
         note("expedition ${game.trip.id} from leg ${run.leg}, ${if (gaze) "by looks and pinches alone" else "by hand"}")
         if (ctx.flag("worn")) names()
+        if (ctx.flag("linger")) { Vinyl.check(ctx.context.assets); note("stands and listens"); pause(LINGERS) }
         if (ctx.flag("soak")) { soak(); return }
         if (ctx.flag("leave")) { leaveSteps(); return }
         if (ctx.flag("checks")) { checks(); return }
@@ -267,7 +270,18 @@ class Autoplay(game: TheGame) : Actor(game) {
 
     // The way so far, as keys: the camp and every leg's ways up to this one (after the film studio's player, app/src/pc).
 
-    private val path get() = run.level!!.let { l -> listOf(l.camp.key) + l.legs.take(run.leg + 1).flatMap { it.way } }
+    private val path get() = run.level!!.let { l -> listOf(l.camp.key) + l.legs.take(run.leg + 1).withIndex().flatMap { (i, g) -> if (g.fork != null && second(i)) g.ways[1] else g.way } }
+    /** Whether the way of leg [i] goes, or went, over the second ledge of its choice. */
+    private fun second(i: Int) = if (i < run.leg) run.chose == 2 else run.fork?.taken.let { if (it == null || it == 0) ctx.flag("fork2") else it == 2 }
+    /** What was looked at of a story: 1 Cora's try at the camp, 2 the throw, 3 what comes of it on the ledge, 4 the thumb at the flag. */
+    private var watched = 0; private var watchedOf: Any? = null
+    /** It waits like somebody who looks: at the camp and on the ledge until the scene is over, at the choice until the things are thrown. */
+    private suspend fun story() {
+        if (watchedOf !== run) { watchedOf = run; watched = 0 }; val two = game.stands?.cast?.two ?: return; if (!two.tells) return; val f = run.fork
+        val now = if (two.part == TwoLeft.Part.Camp) 1 else if (f != null && f.taken == 0) 2 else if (f != null) 3 else if (run.chose > 0) 4 else 0; if (now <= watched) return; watched = now
+        look = { (if (now == 1) run.anchors.first() else if (now == 2) f!!.from else if (now == 3) (if (f!!.taken == 1) f.one else f.two) else run.anchors.minBy { it.at.to(run.climbers[4].at) }).at }
+        await(14f) { two.plays || warned() || dangling() }; val t0 = clock; await(if (now == 2) 5f else 9f) { (now != 2 && !two.plays) || warned() || dangling() }; note("story: looked at part $now for %.1f s".format(clock - t0))
+    }
     private val start get() = path.size - 1 - run.level!!.legs[run.leg].way.size
     private fun ledge(key: String) = run.anchors.firstOrNull { it.key == key }
     /** How far along [path] the last of them is. */
@@ -284,6 +298,7 @@ class Autoplay(game: TheGame) : Actor(game) {
 
     /** Strings the first rope missing on the leg's way, or carries them over; true when it is done. */
     private suspend fun nextRope(): Boolean {
+        story()
         val (a, b) = hop() ?: return false
         val long = Hang.length(a.at, b.at, tun); val short = run.coil < long
         if (Idea.Palm in run.level!!.ideas && (short || !Hang.climbable(a.at, b.at, tun) && !zips(a, b))) {
@@ -432,6 +447,7 @@ class Autoplay(game: TheGame) : Actor(game) {
 
     private companion object {
         const val SOAK = 40
+        const val LINGERS = 150f
         const val ROW = 8
         /** Metres a second at which the palm carries them. */
         const val CARRY = 0.22f

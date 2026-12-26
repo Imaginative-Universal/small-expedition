@@ -77,13 +77,27 @@ internal class Desk : Speaker {
 
 internal class Head : Ear { var at = P3(0f, 0f, 0f); override val x get() = at.x; override val y get() = at.y; override val z get() = at.z; override val yaw = 0f }
 
+/** The recordings on the PC, as plain samples: tools/studio/audio.sh decodes the app's own files to build/music/pcm. */
+internal object Crate : Shelf {
+    val taken = ArrayList<Record>()
+    override fun open(r: Record): Groove? { val f = File("build/music/pcm/${r.file}.s16"); if (!f.exists()) { println("no recording: $f"); return null }; taken += r; return Pressed(r, java.io.RandomAccessFile(f, "r")) }
+}
+private class Pressed(val r: Record, val f: java.io.RandomAccessFile) : Groove {
+    private var at = 0; private var b = ByteArray(0); override val broken get() = false; override fun close() = f.close()
+    override fun read(to: FloatArray, frames: Int): Int {
+        if (at >= r.frames) at = r.back; val n = min(frames, r.frames - at); if (b.size < n * 4) b = ByteArray(n * 4)
+        f.seek(at * 4L); f.readFully(b, 0, n * 4); val s = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer(); for (i in 0 until n * 2) to[i] = s.get(i) / 32768f; at += n; return n
+    }
+}
+
 /** The app's MusicOut without a speaker. */
 internal class Deck : Player {
-    val band = Band().apply { tune() }; private val fader = Fader(); private var level = 0f
+    override fun record(r: Record, gain: Float) = band.record(r, gain)
+    val band = Band(Crate).apply { tune() }; private val fader = Fader(); private var level = 0f
     override val pass get() = band.pass
     /** What was struck, and when the band began it. */
     val struck = ArrayList<Piece>()
-    override fun cue(wait: Float, hush: Float) = band.cue((wait - LATE).coerceAtLeast(0f), hush)
+    override fun cue(wait: Float, hush: Float, over: Handover) = band.cue((wait - LATE).coerceAtLeast(0f), hush, over)
     override fun strike(p: Piece?, wait: Float) { if (p != null) struck += p; band.strike(p, wait - LATE) }
     /** What is made ahead, as in the app. */
     private val ahead = ArrayDeque<FloatArray>()

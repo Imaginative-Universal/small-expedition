@@ -132,6 +132,20 @@ class Toys(private val paints: Paints) {
     val half = Shape("half").slab(hob, 3.2f, -15f, 3.2f, 15f, 0f, 0f, 0.8f).slab(hob, 3.2f, 15f, 3.2f, 20f, 0f, 2.6f, 0.8f).slab(hob, 3.2f, 20f, 3.0f, 23.5f, 2.6f, 7.4f, 0.8f).slab(hob, 3.0f, 23.5f, 2.2f, 24.6f, 7.4f, 12.4f, 0.8f).slab(hob, 2.2f, 24.6f, 1.3f, 24.0f, 12.4f, 14.6f, 0.8f).slab(SNOW, 3.5f, 9.5f, 3.5f, 12.0f, 0f, 0f, 1.1f)
         .slab(WOOD, 1.1f, -15f, 0.1f, -21.0f, 0f, 0.4f, 0.7f, -2.4f).slab(WOOD, 0.9f, -15f, 0.1f, -17.6f, 0f, 0f, 0.7f, -0.2f).slab(WOOD, 1.1f, -15f, 0.1f, -23.0f, 0f, 0.9f, 0.7f, 2.2f)
         .box(BRASS, -2.6f, -5.0f, 0.6f, 2.6f, 3.0f, 1.3f).box(INK, -4.0f, -0.6f, 0.4f, -3.0f, 1.8f, 3.4f).box(INK, 3.0f, -0.6f, 0.4f, 4.0f, 1.8f, 3.4f).box(INK, -4.0f, -0.6f, 2.6f, 4.0f, 1.8f, 3.6f).done(least = 0.8f)
+    /** [f]'s faces, [k] times as big round the origin, all in [paint]; and a thumb to the front, [thumb] 1, or to the back, -1, [long] mm. For a hand that differs from what the model has ([Marks]). */
+    fun hand(f: Flesh, paint: Int, k: Float, thumb: Float, long: Float): Flesh {
+        val b = Shape("hand"); var z = 0f; for (i in 2 until f.pts.size step 3) z = maxOf(z, kotlin.math.abs(f.pts[i]) * k)
+        for (q in 0 until f.faces) { val v = FloatArray(12); for (c in 0..3) for (a in 0..2) v[c * 3 + a] = f.pts[f.idx[q * 4 + c] * 3 + a] * k; b.quad(paint, v) }
+        val w = 1.25f; val in0 = z - 0.8f; val out = z + long; if (thumb > 0f) b.box(paint, -w, -1.2f, in0, w, 1.5f, out) else b.box(paint, -w, -1.2f, -out, w, 1.5f, -in0)
+        return b.done()
+    }
+    /** A paint of the poster, for [hand]: a face's, wool, and climber [id]'s own. */
+    val skin = paints.skin; val wool = YELLOW; fun own(id: Int) = paints.parkas[id]
+    /** Two Left ([TwoLeft]): a ball of yellow wool, one millimetre in radius; its yarn, a millimetre long, up; and Evan's spare left mitten, upright round its middle, some thirteen high, on a gray string. */
+    val woolBall = Shape("wool").ball(YELLOW).ring(BRASS, INK, 0.90f, 1.10f, 0.16f).done()
+    val yarn = Shape("yarn").box(YELLOW, -1f, 0f, -1f, 1f, 1f, 1f).done(); val string = Shape("string").box(SNOW, -1f, 0f, -1f, 1f, 1f, 1f).done()
+    val spare = paints.parkas[Figure.EVAN].let { p -> Shape("spare").drum(SNOW, -6.6f, 3.4f, -3.6f, 3.8f).drum(p, -3.6f, 3.0f, 0.4f, 4.3f).drum(p, 0.4f, 4.3f, 4.4f, 3.8f).drum(p, 4.4f, 3.8f, 6.4f, 1.8f).thin(0.62f).box(p, 3.0f, -2.6f, -1.5f, 7.0f, -0.4f, 1.5f).box(p, 4.6f, -0.4f, -1.5f, 7.0f, 2.8f, 1.5f).done() }
+
     /** An open mitten, palm to +z, its fingers down, the thumb out to the side; the origin is in its cuff, which has the climber's own colour and goes round the wrist. By climber, right and left. */
     val palmR = Array(6) { open(-1f, it) }; val palmL = Array(6) { open(1f, it) }
     private fun open(s: Float, id: Int): Flesh { fun f(vararg v: Float): FloatArray { if (s > 0f) return v; val n = v.size / 2; return FloatArray(v.size) { val k = n - 1 - it / 2; if (it % 2 == 0) -v[k * 2] else v[k * 2 + 1] } }
@@ -172,6 +186,8 @@ class Toys(private val paints: Paints) {
     val needle = Shape("needle").box(WOOD, -0.6f, 0f, -0.6f, 0.6f, 11f, 0.6f).box(RED, -1.1f, 11f, -1.1f, 1.1f, 13.2f, 1.1f).done()
     /** Eight millimetres of a scarf hanging down, striped. */
     val scarf = Shape("scarf").let { for (i in 0..3) it.box(if (i % 2 == 0) RED else SNOW, -3.4f, -2f * i - 2f, -0.6f, 3.4f, -2f * i, 0.6f); it }.done()
+    /** Twelve millimetres of a yellow mitten on the needles ([Deed.Stitch]). */
+    val knit = Shape("knit").box(YELLOW, -3.6f, -4f, -1.1f, 3.6f, 0f, 1.1f).box(BRASS, -3.6f, -5f, -1.0f, 3.6f, -4f, 1.0f).box(YELLOW, -3.6f, -9f, -1.1f, 3.6f, -5f, 1.1f).box(YELLOW, -2.6f, -11.5f, -1.0f, 2.6f, -9f, 1.0f).done()
     /** Upright, a route on both sides with a red cross at its end, up on the right. */
     val map = Shape("map").box(CANVAS, -9.5f, -6f, -0.6f, 9.5f, 6f, 0.6f).box(PINE, -7.8f, -4.6f, -0.9f, -3.4f, -3.0f, 0.9f).box(BLUE, -3.8f, -3.4f, -0.9f, -2.2f, 1.0f, 0.9f).box(BLUE, -2.4f, -0.6f, -0.9f, 3.4f, 1.0f, 0.9f)
         .box(RED, 3.6f, 1.8f, -1f, 8.2f, 3.3f, 1f).box(RED, 5.2f, 0.2f, -1.1f, 6.7f, 4.9f, 1.1f).done()

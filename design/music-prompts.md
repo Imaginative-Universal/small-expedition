@@ -1,7 +1,8 @@
 # Prompts for recorded music (Gemini Lyria)
 
 Offered by the owner on 2026-12-25. Today one theme is played live by the game (`design/sound-sheet.md`, "Music": G major, 3/4, 0.42 s a beat = 143 quarter notes a minute). It keeps Hob's four notes (D G B A) and the summits.
-Recorded tracks go under the climbing, and give each range its own sound. Files: `art/music/lyria/<name>-<version>`, WAV if offered, else MP3.
+All six were made and are in the game since the same evening (`design/sound-sheet.md`, "Recordings"). The MP3 files stay on the owner's PC; the game's loops are in `app/src/main/assets/music/`.
+Recorded tracks play while they climb, and give each range its own sound. Files: `art/music/lyria/<name>-<version>`, WAV if offered, else MP3.
 Before use: listen on the headset, cut a loop on a bar line, match loudness (-29 LUFS), check that calls for help stay clear above it.
 
 **1 climb-day**

@@ -1,5 +1,6 @@
 package com.jamesashley.expedition.ui
 
+import com.jamesashley.expedition.figure.Hand
 import com.jamesashley.expedition.view.Paint
 
 /*
@@ -16,8 +17,8 @@ object Portraits {
     /** The paper the diary's boxes are printed on (kit Ink.Raised), for the inside of an outline. */
     private const val PAPER = 0xFFF8F1DC.toInt()
 
-    /** Climber [id] (0..6), with the belt of rope round the middle and [patches] (0..2) on the hood or cap. */
-    fun of(id: Int, belt: Boolean = false, patches: Int = 0): List<Cut> {
+    /** Climber [id] (0..6), with the belt of rope round the middle [patches] (0..2) on the hood or cap, and on the right [hand] what a story put there. */
+    fun of(id: Int, belt: Boolean = false, patches: Int = 0, hand: Hand = Hand.Own): List<Cut> {
         val s = Art.Sheet()
         when (id) { 0 -> s.ada(); 1 -> s.bram(); 2 -> s.cora(); 3 -> s.dot(); 4 -> s.evan(); 5 -> s.fitz(); else -> s.hob() }
         // Dot is smaller than the others, and Bram wider: the middle of the body and where the hood is differ with them.
@@ -28,6 +29,12 @@ object Portraits {
             s.line(Paint.SNOW, 4.2f, 30f - half, y, 30f, y + 2.2f, 30f + half, y); s.line(Paint.STONE, 1.6f, 30f - half, y, 30f, y + 2.2f, 30f + half, y) // the colors of figure/Marks.kt: orange is for the player's ropes, and the knot
             s.disc(Paint.INK, 33f, y + 2f, 3.4f); s.disc(Paint.ROPE, 33f, y + 2f, 2.4f)
             s.line(Paint.ROPE, 2f, 33f, y + 3f, 36f, y + 9f)
+        }
+        if (hand != Hand.Own) {
+            // Over the mitten that holds the strap; as on the climber the thumb is up, or down where it should not be.
+            val x = 22f; val y = 58f; val paint = when (hand) { Hand.Knitted -> hex(Paint.YELLOW); Hand.Left -> hex(Paint.parkas[id.coerceAtMost(5)]); else -> SKIN }; val t = if (hand == Hand.Left) 1f else -1f
+            val thumb = floatArrayOf(x - 2f, y + t * 2f, x - 6.2f, y + t * 7.2f)
+            s.line(hex(Paint.INK), 5.6f, *thumb); s.disc(Paint.INK, x, y, 6.6f); s.line(paint, 3.4f, *thumb); s.disc(paint, x, y, 5.5f)
         }
         val top = if (dot) 21f else if (id == 0) 13.5f else 17f
         for (i in 0 until patches.coerceIn(0, 2)) s.patch(if (i == 0) 21.5f else 37.5f, top + if (i == 0) 1.5f else 0f, if (i == 0) -0.25f else 0.3f)

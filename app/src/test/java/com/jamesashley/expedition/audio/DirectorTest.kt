@@ -26,11 +26,11 @@ class DirectorTest {
         val names get() = all.drop(from).map { it.sound.label }.toSet()
     }
     private object Head : Ear { override val x = 0f; override val y = 0f; override val z = 0f; override val yaw = 0f }
-    private object Still : Player { override val pass = 0; override fun cue(wait: Float, hush: Float) {}; override fun strike(p: Piece?, wait: Float) {}; override fun feed(gains: FloatArray, level: Float) {} }
+    private object Still : Player { override val pass = 0; override fun cue(wait: Float, hush: Float, over: Handover) {}; override fun strike(p: Piece?, wait: Float) {}; override fun feed(gains: FloatArray, level: Float) {} }
     /** Writes down what the music is told. */
     private class Desk : Player {
         val struck = ArrayList<Pair<Piece?, Float>>(); var cued = -1f; var loud = FloatArray(0); var level = 0f; override var pass = 0
-        override fun cue(wait: Float, hush: Float) { cued = wait }; override fun strike(p: Piece?, wait: Float) { struck += p to wait }
+        override fun cue(wait: Float, hush: Float, over: Handover) { cued = wait }; override fun strike(p: Piece?, wait: Float) { struck += p to wait }
         override fun feed(gains: FloatArray, level: Float) { loud = gains; this.level = level }
     }
     private class Play : Show { override var scene = 0; override var sceneT = 0f; val deeds = HashMap<Int, Idle>(); val at = HashMap<Int, Float>(); override fun idle(who: Int) = deeds[who]; override fun idleT(who: Int) = at[who] ?: 0f }
@@ -309,7 +309,7 @@ class DirectorTest {
         repeat(60) { ms += 16; w.volume(id, 0.1f + 0.01f * it, 0f); w.rate(id, 1f) }; assertTrue("${said.size}", said.size in 5..11); assertTrue(said.all { it.startsWith("mix: = $id ") })
         said.clear(); w.volume(id, 0f, 0f); w.stop(id); w.stop(id); assertEquals(listOf("mix: = $id 0.0000 0.000 1.000", "mix: - $id"), said)
         val m = Desk(); said.clear(); val p = WiredPlayer(m) { said += it }; val g = FloatArray(Part.values().size) { 0.5f }; repeat(9) { p.feed(g, 0.4f) }; p.strike(null, 0f); p.strike(Piece.UP, 1.35f); p.cue(2f, 0.5f)
-        assertEquals(listOf("mix: feed 0.400" + " 0.500".repeat(g.size), "mix: strike none 0.000", "mix: strike UP 1.350", "mix: cue 2.000 0.500"), said)
+        assertEquals(listOf("mix: feed 0.400" + " 0.500".repeat(g.size), "mix: strike none 0.000", "mix: strike UP 1.350", "mix: cue 2.000 0.500 Wait"), said)
     }
 
     @Test fun hob_whistles_nearer_with_each_expedition_until_he_is_found() {

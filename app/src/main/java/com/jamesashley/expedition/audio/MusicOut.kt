@@ -14,7 +14,9 @@ import com.jamesashley.expedition.kit.Kit
  * on from the same note; [hold] is told, so that the sounds do the same. A track that fails is replaced ([Reel]). [stop] ends it.
  */
 internal class MusicOut(private val hold: (Boolean) -> Unit) : Player {
-    private val band = Band()
+    /** Where the recordings are; before [start]. Without it the band plays everything. */
+    @Volatile var shelf: Shelf? = null
+    private val band = Band { shelf?.open(it) }
     private var tuned = false
     private var running = false
     /** Which thread may go on: one that was stopped never comes back to life when the next begins. */
@@ -25,8 +27,9 @@ internal class MusicOut(private val hold: (Boolean) -> Unit) : Player {
 
     override val pass get() = band.pass
     /** Earlier by what is still in the buffer. */
-    override fun cue(wait: Float, hush: Float) = band.cue((wait - Fader.AHEAD_S).coerceAtLeast(0f), hush)
+    override fun cue(wait: Float, hush: Float, over: Handover) = band.cue((wait - Fader.AHEAD_S).coerceAtLeast(0f), hush, over)
     override fun strike(p: Piece?, wait: Float) = band.strike(p, wait - Fader.AHEAD_S)
+    override fun record(r: Record, gain: Float) = band.record(r, gain)
     override fun feed(gains: FloatArray, level: Float) { band.want(gains); this.level = level; fed = System.nanoTime() }
 
     /** At any time, again and again. */

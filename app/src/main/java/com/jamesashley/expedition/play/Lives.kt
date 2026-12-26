@@ -1,12 +1,16 @@
 package com.jamesashley.expedition.play
 
+import com.jamesashley.expedition.figure.Figure
+import com.jamesashley.expedition.figure.Hand
 import com.jamesashley.expedition.figure.Worn
 import com.jamesashley.expedition.sim.Event
 import com.jamesashley.expedition.sim.Target
-import com.jamesashley.expedition.ui.ADA_SAYS
 import com.jamesashley.expedition.ui.NAMES
 import com.jamesashley.expedition.ui.Person
 import com.jamesashley.expedition.ui.dealLine
+import com.jamesashley.expedition.ui.saysOf
+import com.jamesashley.expedition.ui.storyLine
+import com.jamesashley.expedition.ui.storyStamp
 
 /** The newest thing worth writing about a climber; the names are saved, so they stay as they are. */
 enum class Deal { Fell, Caught, Flag, Rode }
@@ -29,7 +33,21 @@ class Lives(private val read: (String) -> String, private val write: (String, St
     operator fun get(id: Int): Life = lives.getOrElse(id) { Life() }
     private fun put(id: Int, l: Life) { if (id in 0 until N && lives[id] != l) { lives[id] = l; write(KEY + id, l.text()) } }
 
-    fun worn(id: Int): Worn = this[id].let { Worn(it.caught >= BELT, it.falls.coerceAtMost(2)) }
+    fun worn(id: Int): Worn = this[id].let { Worn(it.caught >= BELT, it.falls.coerceAtMost(2), if (id != Figure.EVAN) Hand.Own else when (way(Figure.CORA)) { 1 -> Hand.Knitted; 2 -> Hand.Left; else -> Hand.Own }) }
+
+    // ---- the small stories (design/small-stories.md)
+
+    /** One digit a story, by its climber: 0 not told yet, 1 the way that leads, 2 the other. What cannot be read is not told yet. */
+    private val ways = read(WAYS).let { s -> IntArray(N) { i -> s.getOrNull(i)?.digitToIntOrNull()?.takeIf { it <= 2 } ?: 0 } }
+    /** How climber [id]'s story went. */
+    fun way(id: Int): Int = ways.getOrElse(id) { 0 }
+    /** What the climb just ended has told, for its card; empty when nothing. */
+    var told = ""; private set
+    /** Its stamp on that card, 0: none. */
+    var stamp = 0; private set
+    /** The climb was won with [way] taken in climber [id]'s story, 0: there was none. Only the first time counts. True when that is new. */
+    fun chose(id: Int, way: Int): Boolean { if (way !in 1..2 || id !in 0 until N || ways[id] != 0) return false; ways[id] = way; write(WAYS, ways.joinToString("")); told = storyLine(id, way); stamp = storyStamp(id, way); return true }
+
     /** The player has learned who this is; [looked]: by a look, not by a hand. */
     fun named(id: Int, looked: Boolean) = put(id, this[id].let { it.copy(named = true, looks = it.looks + if (looked) 1 else 0) })
 
@@ -37,7 +55,7 @@ class Lives(private val read: (String) -> String, private val write: (String, St
 
     private class Now { var caught = 0; var fell = 0; var flags = 0; var rode = false }
     private var now = Array(N) { Now() }; private var lifts = false
-    fun begin() { now = Array(N) { Now() }; lifts = false }
+    fun begin() { now = Array(N) { Now() }; lifts = false; told = ""; stamp = 0 }
     fun saw(e: Event) {
         fun of(id: Int) = now.getOrNull(id)
         when (e) {
@@ -64,13 +82,13 @@ class Lives(private val read: (String) -> String, private val write: (String, St
         begin(); return out
     }
 
-    companion object { const val N = 7; private const val KEY = "life."; /** So many catches by the player's hand, and a climber wears the belt. */ const val BELT = 2 }
+    companion object { const val N = 7; private const val KEY = "life."; private const val WAYS = "ways"; /** So many catches by the player's hand, and a climber wears the belt. */ const val BELT = 2 }
 }
 
 /** The seven as Ada's diary has them; [title]: what an expedition is called. Whoever's name the player has not seen yet is an outline there. */
 fun people(lives: Lives, title: (Int) -> String): List<Person> = List(Lives.N) { i ->
     val l = lives[i]; val w = lives.worn(i); val d = l.deal
-    Person(i, if (l.named) NAMES[i] else null, if (l.named) ADA_SAYS[i] else "", if (l.named && d != null) dealLine(d, i, l.times) else "", if (l.named && d != null) title(l.where) else "", w.belt, w.patches)
+    Person(i, if (l.named) NAMES[i] else null, if (l.named) saysOf(i, lives::way) else "", if (l.named && d != null) dealLine(d, i, l.times) else "", if (l.named && d != null) title(l.where) else "", w.belt, w.patches, w.hand)
 }
 
 /**

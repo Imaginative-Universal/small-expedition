@@ -166,6 +166,8 @@ All behavior shows on any Free Climb mountain while they wait.
 
 ## E. What to build first
 
+**Built on 2026-12-25:** all four steps. Code: `figure/TwoLeft.kt`, `play/Lives.kt` (`ways`), `ui/CardData.kt` (`storyLine`, `storyStamp`). Pictures of both ways: `production/qa/evidence/two-left/`. Whether a player notices the choice is still to be asked on the headset.
+
 About one day of agent work, as the brief sets it:
 
 1. **On the PC:** a fork leg behind a switch, the checks for the second way, and a count of forks over 500 seeds per stage. **Under half: stop,** and place forks by hand on a few proven mountains.

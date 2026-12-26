@@ -84,7 +84,7 @@ Names used in cards: Ada, Bram, Cora, Dot, Evan, Fitz, Hob.
 | 1 | I hung it there. The thumb points up. |
 | 2 | I was practicing. It was not good. |
 | 3 | The pancake was for whoever came last. |
-| 4 | Half for me, half for Evan. He likes a second rope. |
+| 4 | Half for Evan. He likes a second rope. |
 | 5 | I left it on for Dot. |
 | 6 | That one I did drop. |
 | 7 | I had a feeling there was something. |

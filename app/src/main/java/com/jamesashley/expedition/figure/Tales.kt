@@ -48,7 +48,7 @@ internal class Tales {
 
     /** The stories that need no certain expedition, and Free Climb's own. */
     val larks = Larks(this); /** 7: Fitz and his foot. */ val patient = Patient(this); /** Waves at the player on the way. */ val hail = BooleanArray(N); /** Pushed along by the wind: leans as they do anyway. */ val pushed = BooleanArray(N); private val squall = Squall(this)
-    /** The rope held up to the player, before the first is tied. */ var offer: Offer? = null; private var arrivals: (Int) -> Boolean = { false }
+    /** The rope held up to the player, before the first is tied. */ var offer: Offer? = null; /** Cora, Evan and the mitten, where a mountain has a choice of two ways. */ var two: TwoLeft? = null; private var arrivals: (Int) -> Boolean = { false }
     internal val eyeX get() = ex; internal val eyeZ get() = ez
     internal fun arrives(id: Int) = arrivals(id)
     /** The cap is on [id]'s head from now on. */
@@ -72,6 +72,7 @@ internal class Tales {
         fear(run, dt, all)
         val quiet = !elsewhere && run.result == null && run.still <= 0f && run.phase != Phase.Done; val still = quiet && run.gust.stage == GustStage.None && run.gustIn > 1f; val calm = still && run.phase != Phase.Camp
         val begs = plea.step(run, dt, all, still, player); val tries = balk.step(run, dt, all, still && !begs); val plays = (shadows?.step(run, dt, all, still && !begs && !tries) == true) or landfall.step(run, dt, all, still && !begs && !tries)
+        two?.let { w -> val mine = w.plays; w.step(run, dt, all, still && !begs && !plays && !tries, figures.getOrNull(Figure.EVAN)?.worn?.hand == Hand.Own, !mine && (deed[Figure.CORA] != null || deed[Figure.EVAN] != null || larks.busy)) }
         val toil = run.basket.let { it != null && away(run, all, it) }; larks.step(run, dt, all, still && !toil && !sneeze.on && !begs && !plays && !tries, helper, helped, figures); val lark = larks.kind
         if (calm && (level == 2 || lark == Lark.Brink) && (run.leg == 0 || clock[Figure.EVAN] >= 0f)) brink(run, dt, all, arriving)
         val b = run.basket; if (level == 7 && b != null && run.result == null) patient.step(run, dt, all, b, still, run.gust.stage != GustStage.None)

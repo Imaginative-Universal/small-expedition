@@ -13,14 +13,19 @@ import kotlin.random.Random
 /**
  * The little band: plays every [Part] of the theme live from its notes, on one clock, into stereo blocks. Plain Kotlin; [MusicOut]
  * carries it to the speaker, a script to a file. The game's thread sets [want] and [cue]; one other thread calls [render]. How loud
- * all of it is: [Fader].
+ * all of it is: [Fader]. Where [record] names a recording that the [shelf] has, that plays and the parts are silent.
  *
  * Example: `val band = Band().apply { tune() }; band.want(gains); band.render(out, 512)`
  */
-internal class Band {
+internal class Band(shelf: Shelf = Shelf { null }) {
     private val parts = Part.values()
     private val wanted = FloatArray(parts.size)
     private val gain = FloatArray(parts.size)
+    /** Where each part's loudness goes in this block: [wanted], or nothing while a recording plays. */
+    private val aim = FloatArray(parts.size)
+    private val table = Turntable(shelf)
+    @Volatile private var disc = Record.None
+    @Volatile private var discGain = 0f
     /** Written after [wanted], read before it: the other thread sees whole sets. */
     @Volatile private var stamp = 0
     private var read = 0
@@ -65,8 +70,17 @@ internal class Band {
     /** How loud each part should be, by [Part]'s order. */
     fun want(to: FloatArray) { for (i in wanted.indices) wanted[i] = to[i]; stamp++ }
 
-    /** Falls silent now, in a few times [hush] seconds, and starts again from the first bar in [wait] seconds, or when it is silent. */
-    fun cue(wait: Float, hush: Float = HUSH) { pass = 0; this.hush = hush; again = wait }
+    /** The recording that should play, [gain] 0..1 loud; [Record.None]: the parts. */
+    fun record(r: Record, gain: Float) { discGain = gain; disc = r }
+
+    /** Falls silent now, in a few times [hush] seconds, and starts again from the first bar in [wait] seconds, or when it is silent. [over]: what the recordings do. */
+    fun cue(wait: Float, hush: Float = HUSH, over: Handover = Handover.Wait) { pass = 0; this.hush = hush; this.over = over; again = wait }
+    @Volatile private var over = Handover.Wait
+    /** A recording waits for bar one; all of it falls silent with the band. */
+    private var held = false; private var cut = false
+    /** Seconds since the band began to go while it plays on, below 0: it does not; and how loud it was. */
+    private var ebb = -1f; private var from = 0f
+    private val ebbs get() = ebb in 0f..Turntable.CROSS
     @Volatile private var hush = HUSH
 
     // ---- a piece
@@ -94,28 +108,31 @@ internal class Band {
     fun render(out: FloatArray, frames: Int) {
         if (dry.size < frames * 2) { dry = FloatArray(frames * 2); send = FloatArray(frames * 2) }
         dry.fill(0f, 0, frames * 2); send.fill(0f, 0, frames * 2)
-        if (again >= 0f) { waiting = again; again = -1f }
-        read = stamp
+        if (again >= 0f) { waiting = again; again = -1f; held = over != Handover.Over; cut = over == Handover.Cut; table.next()
+            if (over == Handover.Fade || over == Handover.Over && waiting > 0f) { if (ebb < 0f) { ebb = 0f; from = fade } } else ebb = -1f }
+        read = stamp; val r = disc; val live = !table.plays(r); for (i in aim.indices) aim[i] = if (ebbs) gain[i] else if (live) wanted[i] else 0f
         val block = frames / RATE.toFloat()
         if (waiting >= 0f) {
             waiting = maxOf(0f, waiting - block)
             if (waiting == 0f && fade == 0f) { // this block is bar one
-                waiting = -1f; place = 0; pass = 0; next.fill(0); fade = 1f
+                waiting = -1f; place = 0; pass = 0; next.fill(0); fade = 1f; held = false; cut = false; ebb = -1f
                 for (v in voices) if (v.part != PIECE) v.part = -1
-                for (i in gain.indices) gain[i] = wanted[i]
+                for (i in gain.indices) gain[i] = aim[i]
             }
         }
-        for (i in parts.indices) gain[i] += (wanted[i] - gain[i]) * (1f - exp(-block / if (wanted[i] > gain[i]) RISE else FALL))
+        for (i in parts.indices) gain[i] += (aim[i] - gain[i]) * (1f - exp(-block / if (aim[i] > gain[i]) RISE else FALL))
         val to = if (waiting >= 0f) 0f else 1f
-        fade += (to - fade) * (1f - exp(-block / (if (to == 0f) hush else HUSH))); if (to == 0f && fade < 0.003f) fade = 0f
-        if (waiting < 0f) start(frames)
+        if (ebb >= 0f) { ebb += block; fade = if (ebbs) from * cos(ebb / Turntable.CROSS * 1.5707964f) else 0f }
+        else fade += (to - fade) * (1f - exp(-block / (if (to == 0f) hush else HUSH))); if (to == 0f && fade < 0.003f) fade = 0f
+        if (waiting < 0f || ebbs) start(frames)
         piece(frames)
         busy = 0
         for (v in voices) if (v.part >= 0) { busy++; play(v, frames) }
         hall.add(send, dry, frames)
-        for (i in 0 until frames) {
-            out[i * 2] = soft(dry[i * 2] * MASTER); out[i * 2 + 1] = soft(dry[i * 2 + 1] * MASTER)
-        }
+        for (i in 0 until frames * 2) dry[i] *= MASTER
+        if (cut && fade == 0f) table.clear()
+        table.mix(if (held) Record.None else r, discGain, if (cut) fade else 1f, dry, frames)
+        for (i in 0 until frames * 2) out[i] = soft(dry[i])
     }
 
     /** The notes that begin in this block. */
@@ -128,7 +145,7 @@ internal class Band {
                 val at = starts[p][turn]; val notes = parts[p].passes[turn]
                 while (next[p] < at.size && at[next[p]] < from + n) {
                     val k = next[p]++
-                    if (gain[p] > 0.02f || wanted[p] > 0.02f) { val o = parts[p]; sound(p, o.tool, o.gain, o.pan, o.room, notes[k], done + (at[k] - from).toInt().coerceAtLeast(0), (notes[k].len * Theme.BEAT * RATE).toInt()) }
+                    if (gain[p] > 0.02f || aim[p] > 0.02f) { val o = parts[p]; sound(p, o.tool, o.gain, o.pan, o.room, notes[k], done + (at[k] - from).toInt().coerceAtLeast(0), (notes[k].len * Theme.BEAT * RATE).toInt()) }
                 }
             }
             from += n; left -= n; done += n
@@ -162,7 +179,7 @@ internal class Band {
         val to = v.amp * (if (mine) 1f else gain[v.part] * fade); val was = if (v.now < 0f) to else v.now; v.now = to
         val from = v.wait; v.wait = 0; val pl = v.l; val pr = v.r; val wet = v.wet; var g = was; val turn = (to - was) / frames
         val pcm = v.pcm; val table = v.table
-        if (!mine && gain[v.part] < 0.001f && wanted[v.part] == 0f) { v.part = -1; return }
+        if (!mine && gain[v.part] < 0.001f && aim[v.part] == 0f) { v.part = -1; return }
         if (pcm != null) {
             for (i in from until frames) {
                 val j = v.at.toInt()

@@ -160,7 +160,11 @@ class Rig(val id: Int, model: Sxm, paints: Paints) {
         var d = 0f; for (v in s3.pos.indices step 3) d = maxOf(d, sq(s3.pos, v)); var n = 0
         for (v in s3.pos.indices step 3) if (sq(s3.pos, v) > d * 0.7f) { for (q in 0..2) scarfEnd[q] += s3.pos[v + q]; n++ }
         for (q in 0..2) scarfEnd[q] /= n.toFloat()
-        marks = Marks(flesh, headMid - neck, size, toys)
+        val fr = model["forearm_r"] ?: fl; val sr = if (fr === fl) -1f else 1f; val bare = BooleanArray(fr.faces) { fr.paint[it] != sleeve && fr.paint[it] != paints.snow }
+        val whole = flesh(Bone.ForeR, fr, sr, bare, parka, paints); val o = Bone.ForeR.ordinal * 3
+        val round = FloatArray(whole.pts.size) { whole.pts[it] - (palm[3 + it % 3] - pivot[o + it % 3]) }
+        val mitten = Flesh(whole.bone, "mitten", round, whole.idx, whole.plane, whole.rgb, whole.shines) // its planes are made anew in [Toys.hand]
+        marks = Marks(flesh, headMid - neck, size, toys, id, mitten, flesh(Bone.ForeR, fr, sr, BooleanArray(bare.size) { !bare[it] }, parka, paints))
     }
 
     private fun sq(a: FloatArray, o: Int) = a[o] * a[o] + a[o + 1] * a[o + 1] + a[o + 2] * a[o + 2]

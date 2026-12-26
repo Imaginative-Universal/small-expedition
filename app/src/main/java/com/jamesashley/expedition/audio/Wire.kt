@@ -39,9 +39,10 @@ internal class Wire(private val to: Speaker, private val ms: () -> Long, private
 
 /** The same for the music: `mix: cue 1.350 0.500`, `mix: strike MITTEN 1.350` (`none` ends a piece), and, when it changes, `mix: feed` with the level and then each part's. */
 internal class WiredPlayer(private val to: Player, private val log: (String) -> Unit) : Player {
-    private val was = FloatArray(Part.values().size); private var loud = -1f
+    private val was = FloatArray(Part.values().size); private var loud = -1f; private var disc = Record.None; private var turned = 0f
+    override fun record(r: Record, gain: Float) { to.record(r, gain); if (r != disc || gain != turned) { disc = r; turned = gain; log(String.format(Locale.ROOT, "mix: record %s %.3f", r.name, gain)) } }
     override val pass get() = to.pass
-    override fun cue(wait: Float, hush: Float) { to.cue(wait, hush); log(String.format(Locale.ROOT, "mix: cue %.3f %.3f", wait, hush)) }
+    override fun cue(wait: Float, hush: Float, over: Handover) { to.cue(wait, hush, over); log(String.format(Locale.ROOT, "mix: cue %.3f %.3f %s", wait, hush, over.name)) }
     override fun strike(p: Piece?, wait: Float) { to.strike(p, wait); log(String.format(Locale.ROOT, "mix: strike %s %.3f", p?.name ?: "none", wait)) }
     override fun feed(gains: FloatArray, level: Float) {
         to.feed(gains, level); var same = level == loud; for (i in was.indices) if (was[i] != gains[i]) same = false

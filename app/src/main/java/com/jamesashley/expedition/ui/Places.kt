@@ -52,24 +52,30 @@ internal object PageFace {
     const val RULE_Y = 284
     const val DEAL_Y = 296; const val DEAL_H = 102
     const val WHERE_Y = 404; const val WHERE_H = 30
+    /** Under the outline of one not met yet. */
+    const val UNMET_Y = 408; const val UNMET_H = 40
 }
 
 /** Where the result card's things stand, dp from its top left. The buttons start at 444. */
 internal object Face {
-    const val PHOTO_X = 160; const val PHOTO_Y = 88; const val PHOTO_W = 300; const val PHOTO_H = 180
-    /** Ada's diary line, the card's width, two lines of it; and her name under its end. */
-    const val WORDS_X = 24; const val WORDS_Y = 270; const val WORDS_W = 572; const val WORDS_H = 76
-    const val SIGN_Y = 344; const val SIGN_H = 34
+    const val PHOTO_X = 180; const val PHOTO_Y = 88; const val PHOTO_W = 260; const val PHOTO_H = 156
+    /** Ada's diary line, the card's width, two lines of it; and her name under it. */
+    const val WORDS_X = 24; const val WORDS_Y = 256; const val WORDS_W = 572; const val WORDS_H = 76
+    const val SIGN_Y = 332; const val SIGN_H = 34
     /** The figures alone, when there is nothing more to say; else the figures and, under them, who is where. */
-    const val ALONE_Y = 376; const val ALONE_H = 68
-    const val FIGURES_Y = 378; const val FIGURES_H = 32; const val BELOW_Y = 410; const val BELOW_H = 32
+    const val ALONE_Y = 376; const val ALONE_H = 54
+    const val FIGURES_Y = 366; const val FIGURES_H = 32; const val BELOW_Y = 398; const val BELOW_H = 32
+    /** A lost card has less to say: its line and who is where stand together in the middle of the room there is. */
+    const val LOST_Y = 272; const val LOST_BELOW_Y = 356
     /**
      * The find's stamp over the photograph's lower right corner, about a third of its height: its middle, its size with the white
      * rim, and its turn. It hangs out to the side of the photograph, where the card is empty, and ends above the words under it.
      */
-    const val STAMP_X = 502; const val STAMP_Y = 232; const val STAMP_W = 98; const val STAMP_H = 62; const val STAMP_TURN = 6f
+    const val STAMP_X = 482; const val STAMP_Y = 208; const val STAMP_W = 98; const val STAMP_H = 62; const val STAMP_TURN = 6f
     /** In the diary, on a photograph of 138 x 84. */
     const val SMALL_W = 52; const val SMALL_H = 32
+    /** How far it hangs below the photograph: no farther, or it covers a name of two lines. */
+    const val SMALL_DOWN = 1
 }
 
 /** Every button of every card. The cards are laid out from these, so autoplay and layout cannot drift apart. No Compose here. */
@@ -90,15 +96,15 @@ object Places {
 
     private fun book(name: String, left: Int, top: Int, w: Int, h: Int) = at(PanelSize.JOURNAL_W, PanelSize.JOURNAL_H, name, left, top, w, h)
     /** Expeditions 1..8, four to a row. */
-    val stamps = List(8) { book("journal/${it + 1}", 32 + it % 4 * 168, 92 + it / 4 * 164, 152, 148) }
+    val stamps = List(8) { book("journal/${it + 1}", 32 + it % 4 * 168, 96 + it / 4 * 156, 152, 140) }
     val free = book("journal/0", 32, 500, 440, 72)
     val close = book("journal/close", 488, 500, 200, 72)
     /** In the title's left corner, when there are people: to the seven, and back from one of them to all seven. */
-    val climbers = book("journal/climbers", 20, 10, 140, 72)
+    val climbers = book("journal/climbers", 20, 16, 140, 72)
     /** The same corner on the spread of the seven: back to the mountains. */
-    val mountains = book("journal/mountains", 20, 10, 160, 72)
+    val mountains = book("journal/mountains", 20, 16, 160, 72)
     /** The seven, four and then three. */
-    val people = List(7) { book("journal/person/$it", if (it < 4) 32 + it * 168 else 116 + (it - 4) * 168, if (it < 4) 92 else 282, 152, 180) }
+    val people = List(7) { book("journal/person/$it", if (it < 4) 32 + it * 168 else 116 + (it - 4) * 168, if (it < 4) 96 else 286, 152, 180) }
     /** Beside the chosen diary line: climb that one once more. */
     val climbAgain = book("journal/again", 488, 416, 200, 72)
 

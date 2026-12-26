@@ -248,18 +248,21 @@ private fun Portrait(place: Place, p: Person, press: () -> Unit) {
 
 @Composable
 private fun Drawn(p: Person, modifier: Modifier) {
-    val cuts = remember(p.id, p.name == null, p.belt, p.patches) { if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches) }
+    val cuts = remember(p.id, p.name == null, p.belt, p.patches, p.hand) { if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches, p.hand) }
     Cuts(cuts, Portraits.W, Portraits.H, modifier)
 }
 
-/** One climber's page: the large portrait, and beside it the name, Ada's line, what happened and where. Not met: the outline alone. */
+/** One climber's page: the large portrait, and beside it the name, Ada's line, what happened and where. Not met: the outline, and that. */
 @Composable
 private fun PersonPage(p: Person) {
     val x = if (p.name == null) (PanelSize.JOURNAL_W - PageFace.PORTRAIT_W) / 2 else PageFace.PORTRAIT_X
     Box(Modifier.offset(x.dp, PageFace.PORTRAIT_Y.dp).size(PageFace.PORTRAIT_W.dp, PageFace.PORTRAIT_H.dp).background(Ink.Raised).border(2.dp, Ink.Text)) {
         Drawn(p, Modifier.fillMaxSize().padding(2.dp))
     }
-    if (p.name == null) return
+    if (p.name == null) {
+        Band(PageFace.UNMET_Y, PageFace.UNMET_H) { Text(NOT_MET, fontSize = Type.NOTE.sp, lineHeight = line(Type.NOTE), color = Ink.Text, maxLines = 1) }
+        return
+    }
     @Composable
     fun words(text: String, y: Int, h: Int, size: Int, lines: Int, style: FontStyle = FontStyle.Normal) {
         if (text.isNotEmpty()) Box(Modifier.offset(PageFace.WORDS_X.dp, y.dp).size(PageFace.WORDS_W.dp, h.dp), contentAlignment = Alignment.CenterStart) {
@@ -295,7 +298,7 @@ private fun Stamp(place: Place, e: JournalEntry, next: Boolean, chosen: Boolean,
                 if (e.done && photo != null) Pasted(photo, e.id)
                 else Woodcut(e.id, Modifier.width(138.dp).height(84.dp), climbed = e.done)
                 // A won expedition's find, stamped on its corner: the eight read as one trail to Hob.
-                if (e.done) FindStamp(e.id, Modifier.align(Alignment.BottomEnd).offset(4.dp, 10.dp).size(Face.SMALL_W.dp, Face.SMALL_H.dp)
+                if (e.done) FindStamp(e.id, Modifier.align(Alignment.BottomEnd).offset(4.dp, Face.SMALL_DOWN.dp).size(Face.SMALL_W.dp, Face.SMALL_H.dp)
                     .rotate(if (e.id % 2 == 0) -5f else 6f))
             }
             // Two lines: the longest names do not fit one at the smallest size allowed.
@@ -346,7 +349,7 @@ private fun Pennant(place: Place) {
 /**
  * The end of an expedition; [card] null: nothing to show yet. Won: [again] as Climb again and [next] (the last expedition's is
  * Free Climb). Lost: [again] as Try again. [move] and [quit] are no longer on the card (the menu and the bar have them), so
- * that it is small enough to stand beside the mountain. [photo] fills the 300 x 180 place for the photograph.
+ * that it is small enough to stand beside the mountain. [photo] fills the 260 x 156 place for the photograph.
  */
 @Composable
 fun ResultPanel(
@@ -361,7 +364,7 @@ fun ResultPanel(
     key(card) {
         ResultFace(words.heading, card.there, words.figures, words.story, photo, signed = card.lost == null,
             hob = card.lost == null && card.level == LAST, height = card.free?.takeIf { card.level == 0 && card.lost == null }?.let(::heightLine),
-            stamp = card.level.takeIf { developed && card.lost == null && it in 1..8 }, stamped = stamped) {
+            stamp = card.stamp.takeIf { it > 0 && card.lost == null } ?: card.level.takeIf { developed && card.lost == null && it in 1..8 }, stamped = stamped, dusk = card.lost == Lost.Dusk) {
             if (card.lost == null) {
                 Push(Places.restart, w, h, "Climb again", onClick = again)
                 Push(Places.next, w, h, words.main, main = true, size = Type.NEXT, onClick = next)
@@ -374,7 +377,7 @@ fun ResultPanel(
 private fun ResultFace(
     heading: String, there: List<Boolean>, figures: String, story: String,
     photo: @Composable (Modifier) -> Unit, signed: Boolean = false, hob: Boolean = false, height: String? = null,
-    stamp: Int? = null, stamped: () -> Unit = {},
+    stamp: Int? = null, stamped: () -> Unit = {}, dusk: Boolean = false,
     buttons: @Composable () -> Unit,
 ) {
     Card {
@@ -382,24 +385,31 @@ private fun ResultFace(
         val long = heading.length > 18
         Title(heading, if (long) Type.HEADING_LONG else Type.HEADING, if (long) 2 else 3)
         Box(Modifier.offset(Face.PHOTO_X.dp, Face.PHOTO_Y.dp).size(Face.PHOTO_W.dp, Face.PHOTO_H.dp)) {
-            CompositionLocalProvider(LocalWonCard provides signed) { photo(Modifier.fillMaxSize()) }
+            CompositionLocalProvider(LocalWonCard provides signed, LocalDuskCard provides dusk) { photo(Modifier.fillMaxSize()) }
             Box(Modifier.fillMaxSize().border(2.dp, Ink.Text))
         }
         if (stamp != null) Landing(stamp, stamped)
         val who = below(there)
-        val more = who != null || hob || height != null
+        if (!signed) {
+            Band(Face.LOST_Y, Face.WORDS_H) { Diary(story) }
+            if (who != null) Band(Face.LOST_BELOW_Y, Face.BELOW_H) { Words(who) }
+            buttons()
+            return@Card
+        }
+        val under = who ?: figures
         // Ada's line, the whole width under the picture.
         Band(Face.WORDS_Y, Face.WORDS_H) { Diary(story) }
         // Who is writing: without it "we" is nobody.
-        if (signed) Box(Modifier.offset(Face.WORDS_X.dp, Face.SIGN_Y.dp).size(Face.WORDS_W.dp, Face.SIGN_H.dp), contentAlignment = Alignment.CenterEnd) {
+        Band(Face.SIGN_Y, Face.SIGN_H) {
             Text("Ada", fontSize = Type.SIGN.sp, lineHeight = line(Type.SIGN), fontStyle = FontStyle.Italic, color = Ink.Text)
         }
         if (height != null) {
-            Band(Face.FIGURES_Y, Face.FIGURES_H) {
+            // On a mountain with a story the height stands alone, so that the story is what is read.
+            Band(if (under.isEmpty()) Face.ALONE_Y else Face.FIGURES_Y, if (under.isEmpty()) Face.ALONE_H else Face.FIGURES_H) {
                 Text(height, fontSize = Type.FIGURES.sp, lineHeight = line(Type.FIGURES), fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
             }
-            Band(Face.BELOW_Y, Face.BELOW_H) { Figures(who ?: figures, Type.FIGURES) }
-        } else if (!more) {
+            if (under.isNotEmpty()) Band(Face.BELOW_Y, Face.BELOW_H) { Figures(under, Type.FIGURES) }
+        } else if (who == null && !hob) {
             Band(Face.ALONE_Y, Face.ALONE_H) { Figures(figures, Type.FIGURES_ALONE) }
         } else {
             Band(Face.FIGURES_Y, Face.FIGURES_H) { Figures(figures, Type.FIGURES) }

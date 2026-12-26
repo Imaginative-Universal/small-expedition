@@ -26,7 +26,7 @@ class CardsTest {
     }
 
     @Test fun journalButtons_fit() =
-        fits(PanelSize.JOURNAL_W, PanelSize.JOURNAL_H, *(Places.stamps + Places.free + Places.close + Places.climbAgain).toTypedArray())
+        fits(PanelSize.JOURNAL_W, PanelSize.JOURNAL_H, *(Places.stamps + Places.free + Places.close + Places.climbAgain + Places.climbers).toTypedArray())
 
     @Test fun resultButtons_fit() {
         fits(PanelSize.RESULT_W, PanelSize.RESULT_H, Places.restart, Places.next)
@@ -69,6 +69,17 @@ class CardsTest {
         assertEquals("47 meters up. Your first.", heightLine(FreeClimb(1, 47, 0, 0)))
     }
 
+    @Test fun aStoryIsAdasLine_withItsStampAndNothingUnderTheHeight() {
+        for (way in 1..2) {
+            val c = card(0, 6).copy(free = FreeClimb(2, 47, 41, 1), story = storyLine(2, way), stamp = storyStamp(2, way))
+            assertEquals(storyLine(2, way), cardWords(c).story)
+            assertEquals("", cardWords(c).figures)
+            assertTrue("a stamp of its own", c.stamp > 8 && FindArt.picture(c.stamp).isNotEmpty())
+        }
+        assertEquals("no story, no stamp", 0, storyStamp(0, 1))
+        assertEquals(0, storyStamp(2, 0))
+    }
+
     @Test fun freeLines_doNotComeBackWithinTenMountains() {
         assertTrue(FREE_LINES.size >= 24)
         assertEquals(FREE_LINES.size, FREE_LINES.toSet().size)
@@ -86,8 +97,10 @@ class CardsTest {
 
     @Test fun resultCard_nothingCoversTheButtons() {
         val buttons = (PanelSize.RESULT_H / 2 - Places.next.up - Places.next.h / 2).toInt()
-        assertTrue(Face.ALONE_Y + Face.ALONE_H <= buttons)
-        assertTrue(Face.BELOW_Y + Face.BELOW_H <= buttons)
+        // Words need air: 8 dp to the buttons and to the picture at the least.
+        assertTrue(Face.ALONE_Y + Face.ALONE_H <= buttons - 8)
+        assertTrue(Face.BELOW_Y + Face.BELOW_H <= buttons - 8 && Face.LOST_BELOW_Y + Face.BELOW_H <= buttons - 8)
+        assertTrue(Face.WORDS_Y - Face.PHOTO_Y - Face.PHOTO_H >= 8 && Face.LOST_Y + Face.WORDS_H <= Face.LOST_BELOW_Y)
         assertTrue(Face.PHOTO_Y + Face.PHOTO_H <= Face.WORDS_Y && Face.STAMP_Y + Face.STAMP_H / 2 + 6 <= Face.WORDS_Y)
         assertTrue(Face.WORDS_Y + Face.WORDS_H <= Face.FIGURES_Y && Face.SIGN_Y + Face.SIGN_H <= Face.FIGURES_Y)
         assertTrue(Face.WORDS_H >= 2 * Type.DIARY_LINE && Face.SIGN_H >= Type.line(Type.SIGN))

@@ -19,6 +19,7 @@ JU=$(cygpath -m "$(find ~/.gradle/caches/modules-2/files-2.1/junit/junit -name '
 HA=$(cygpath -m "$(find ~/.gradle/caches/modules-2/files-2.1/org.hamcrest/hamcrest-core -name 'hamcrest-core-1.3.jar' | head -1)")
 MODE=${1:-}
 if [ "$MODE" = check ] || [ "$MODE" = listen ] || [ "$MODE" = game ] || [ "$MODE" = free ] || [ "$MODE" = film ] || [ "$MODE" = ear ] || [ "$MODE" = score ]; then
+  mkdir -p build/music/pcm; for F in app/src/main/assets/music/*.ogg; do N=build/music/pcm/$(basename "$F" .ogg).s16; [ "$N" -nt "$F" ] || ffmpeg -v error -y -i "$F" -f s16le -c:a pcm_s16le "$N" & done; wait # for audio_listen.kt's Crate
   P=com/jamesashley/expedition; OUT=build/audiolisten; mkdir -p $OUT/classes; find $OUT/classes -name '*.class' -delete
   bash tools/studio/film.sh compile || exit 1
   GAME=$(ls -dt build/film/game-* | head -1); FILM=$(ls -dt build/film/film-* | head -1)
