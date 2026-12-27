@@ -75,6 +75,7 @@ class Autoplay(game: TheGame) : Actor(game) {
             val id = game.trip.id; val was = run
             val won = expedition(id)
             climbed++
+            if (won && ctx.flag("diary")) { diaryAtSummit(); break }
             // A full run ends with one mountain of Free Climb.
             if (!won || if (only == null) id == 0 else climbed >= (if (only == 0) ROW else 1)) break
             look = { Boards.on(ctx, Boards.result(ctx), 0f, 0f) }; pause(3f)
@@ -159,15 +160,52 @@ class Autoplay(game: TheGame) : Actor(game) {
         if (!Kit.paused) pass(33, "$what: %.2f s after the build".format(t)) else stuck(33, what)
     }
 
+    /** The climbers on the title, for a call. */ internal var greeting: Greeting? = null
+    /** 40 to 43, flag file `diary`: Evan is called on the title, the pages are turned, and the first one plays Two Left again. */
+    private suspend fun diaryFromTitle() {
+        val evan = com.jamesashley.expedition.figure.Figure.EVAN; val cora = com.jamesashley.expedition.figure.Figure.CORA
+        look = { greeting?.at(evan) ?: P3(0f, ctx.eyeHeight - 0.4f, -0.64f) }; pause(3f)
+        if (greeting?.who == evan) pass(40, "Evan is looked at and waves") else stuck(40, "Evan is looked at, but ${greeting?.who}")
+        greeting?.play(evan)
+        if (await(2f) { game.reading && game.page.intValue == evan }) pass(41, "a pinch on Evan opens his page") else stuck(41, "a pinch on Evan opens his page")
+        pause(2.5f); pages(cora) { Boards.journal(ctx) }
+        retold(43, "on the first page", 1f) { Boards.journal(ctx) }
+    }
+    private suspend fun turn(b: Button, scale: Float, at: () -> com.pico.spatial.core.math.Vector3) { look = { Boards.on(ctx, at(), b.dx * scale * ctx.mPerDp, b.up * scale * ctx.mPerDp) }; tap(b, scale, at) }
+    /** All seven, climber [id]'s page, and back to the first. */
+    private suspend fun pages(id: Int, scale: Float = 1f, at: () -> com.pico.spatial.core.math.Vector3) {
+        turn(Places.climbers, scale, at); val a = await(2f) { game.page.intValue == com.jamesashley.expedition.ui.SEVEN }; pause(2f)
+        turn(Places.people[id], scale, at); val b = await(2f) { game.page.intValue == id }; pause(2.5f)
+        turn(Places.mountains, scale, at); val c = await(2f) { game.page.intValue == com.jamesashley.expedition.ui.MOUNTAINS }; pause(2.5f)
+        if (a && b && c) pass(42, "the seven, climber $id and back to the mountains") else stuck(42, "pages: the seven $a, climber $id $b, back $c")
+    }
+    /** 44 to 46: the diary from the summit card, closed and opened again, and a climb chosen in it. */
+    private suspend fun diaryAtSummit() {
+        val at = { Boards.diary ?: Boards.result(ctx) }; val s = Boards.diaryScale
+        turn(Places.diary, Boards.resultScale) { Boards.result(ctx) }
+        if (await(4f) { Boards.diary != null }) pass(44, "the diary opens from the summit card") else { stuck(44, "the diary opens from the summit card"); return }
+        pause(3f); pages(com.jamesashley.expedition.figure.Figure.CORA, s, at)
+        turn(Places.close, s, at); if (await(3f) { !game.reading }) pass(45, "closed, the summit card is back") else stuck(45, "closed")
+        pause(2.5f); turn(Places.diary, Boards.resultScale) { Boards.result(ctx) }; await(4f) { Boards.diary != null }; pause(1f)
+        retold(46, "at the summit", s, at)
+    }
+    /** Presses Play Two Left again: another mountain must come, and one with the choice in it. */
+    private suspend fun retold(step: Int, where: String, scale: Float, at: () -> com.pico.spatial.core.math.Vector3) {
+        val was = game.trip.seed; placer = null; turn(Places.retell, scale, at); val tent = await(8f) { placer != null }
+        val two = game.trip.id == 0 && game.trip.levelOf(0).legs.any { it.fork != null }
+        if (tent && two && game.trip.seed != was) pass(step, "Play Two Left again, pressed $where: the tent, row ${game.trip.seed}, with two ways") else stuck(step, "Play Two Left again, $where: tent $tent, row $was then ${game.trip.seed}, two ways $two")
+    }
+
     /** 0: the title's Begin. */
     private suspend fun begin() {
         yaw0 = 0f // panels stand by the launch frame
         if (titles == 0) return
         earlyPressStep()
         only?.let { game.trip.choose(it) }
+        if (ctx.flag("diary")) { diaryFromTitle(); return }
         for (go in 0..1) {
             look = { Boards.on(ctx, Boards.title(ctx), 0f, 0f) }; pause(1.5f)
-            tap(if (game.trip.begun) Places.beginBesideJournal else Places.begin) { Boards.title(ctx) }
+            tap(if (game.reads) Places.beginBesideJournal else Places.begin) { Boards.title(ctx) }
             if (await(6f) { placer != null }) { pass(0, "begin pressed"); return }
             stuck(0, "begin pressed")
         }

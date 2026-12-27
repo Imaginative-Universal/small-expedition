@@ -57,6 +57,12 @@ class TitleView(private val ctx: SceneContext, private val root: Entity, private
         }
     }
 
+    /** The middle of each climber by id, in the root's frame; empty until all of them stand there. */
+    val middles: List<com.jamesashley.expedition.sim.P3> get() = if (party == null || size < 1f) emptyList() else (0..HOB).map { i ->
+        if (i == HOB) com.jamesashley.expedition.sim.P3((TitleHill.TOP_X - 11f) * 0.001f, y + TitleHill.TOP_Y * 0.001f + WAIST, -AHEAD)
+        else (TitleHill.STEPS - 2 - i).let { com.jamesashley.expedition.sim.P3(TitleHill.stepX(it) * 0.001f, y + TitleHill.stepY(it) * 0.001f + WAIST, -AHEAD) } }
+    /** Who is looked at, and waves; -1: nobody. */ var greets = -1
+
     /** Takes everything off the scene and frees it. */
     fun dispose() { val first = !meshes.gone; meshes.close(root); if (first) draw?.close(); draw = null; party = null }
 
@@ -90,7 +96,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity, private
             // Six on the rope, Ada leads. Hob is not with them: somebody small and dark is up by the flag already.
             val hob = i == HOB; val step = TitleHill.STEPS - 2 - i
             f.state = ClimberState.Wait
-            f.wave = if (turn % 6 == ORDER[i] && into in 0.4f..2.2f) 1f else 0f
+            f.wave = if (i == greets && !hob || turn % 6 == ORDER[i] && into in 0.4f..2.2f) 1f else 0f
             f.clock = since; f.fade = k; val c = if (hob) DARK else light; f.tintR = c[0]; f.tintG = c[1]; f.tintB = c[2]
             // Side on to the way up, the head a little to the player.
             f.faceX = if (hob) -0.55f else 0.72f; f.faceZ = if (hob) 0.83f else 0.70f
@@ -107,7 +113,7 @@ class TitleView(private val ctx: SceneContext, private val root: Entity, private
         /** What white becomes: ink, a shade lighter, so that hood, pack and arm still part from each other. */
         val DARK = floatArrayOf(0.026f, 0.041f, 0.085f)
         /** Who waves when, by climber: Cora first, she always does; never Hob. */
-        val ORDER = intArrayOf(1, 4, 0, 2, 5, 3, 9); const val HOB = 6
+        val ORDER = intArrayOf(1, 4, 0, 2, 5, 3, 9); const val HOB = 6; /** Half a climber's height, metres. */ const val WAIST = 0.018f
     }
 }
 

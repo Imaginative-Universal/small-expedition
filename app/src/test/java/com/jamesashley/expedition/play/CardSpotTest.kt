@@ -30,25 +30,25 @@ abstract class CardSpotCases(private val part: Int) {
     private class Tally { val worst = Collections.synchronizedList(ArrayList<Float>()); val over = Collections.synchronizedList(ArrayList<Float>()); val faults = Collections.synchronizedList(ArrayList<String>()); val ms = Collections.synchronizedList(ArrayList<Float>()); val low = AtomicInteger(); val sides = AtomicInteger() }
 
     @Test fun test_cards_are_clear_of_rock_party_and_the_rim_of_the_view() {
-        val n = System.getenv("FREE")?.toInt() ?: 24; val result = Tally(); val menu = Tally(); val hint = Tally()
+        val n = System.getenv("FREE")?.toInt() ?: 24; val result = Tally(); val menu = Tally(); val hint = Tally(); val diary = Tally()
         val pool = Executors.newFixedThreadPool(4); val broken = Collections.synchronizedList(ArrayList<Throwable>())
         val jobs = (Levels.all.map { { it } } + (0 until n).map { i -> { Levels.free(i, 1 + i % 10) } }).filterIndexed { i, _ -> i % PARTS == part }
-        for (job in jobs) pool.execute { try { val v = job(); all(v, result, menu, hint) } catch (t: Throwable) { broken += t } }
+        for (job in jobs) pool.execute { try { val v = job(); all(v, result, menu, hint, diary) } catch (t: Throwable) { broken += t } }
         pool.shutdown(); assertTrue(pool.awaitTermination(30, TimeUnit.MINUTES)); broken.firstOrNull()?.let { throw it }
-        for ((name, t) in listOf("result" to result, "menu" to menu, "hint" to hint)) {
+        for ((name, t) in listOf("result" to result, "menu" to menu, "hint" to hint, "diary" to diary)) {
             t.worst.sort(); t.ms.sort(); fun at(k: Float) = Math.toDegrees(t.worst[((t.worst.size - 1) * k).toInt()].toDouble()).toInt()
             println("$name: ${t.worst.size} places, ${t.faults.size} with a fault; far corner from what is looked at: half ${at(.5f)}, nine of ten ${at(.9f)}, 99 of 100 ${at(.99f)}, worst ${at(1f)} degrees; rock behind %.0f%% of the card in the mean; below ${t.low.get()}, on the hand's side ${t.sides.get()}; %.1f ms, worst %.1f".format(t.over.average() * 100, t.ms.average(), t.ms.last()))
             t.faults.groupingBy { f -> f.substringAfter(" on ").substringBefore(" m away").replace(" under the eye", "") + ": " + f.substringAfterLast(": ").replace(Regex("[0-9.-]+"), "#") }.eachCount().toSortedMap().forEach { (k, c) -> println("   $k: $c") }
             t.faults.shuffled(java.util.Random(1)).take(4).forEach { println("   $it") }
         }
         // Seven ways of standing (four tables, a wall, a cloud, lifted on rock), five turns, five distances, three steps aside, both hands.
-        val cases = result.ms.size + menu.ms.size + hint.ms.size
+        val cases = result.ms.size + menu.ms.size + hint.ms.size + diary.ms.size
         println("CardSpot part $part: ${jobs.size} mountains, $cases cards judged")
-        assertEquals("cards judged", jobs.size * 7 * 5 * 5 * 3 * 2 * 3, cases)
-        assertEquals("[]", (result.faults + menu.faults + hint.faults).take(5).toString())
+        assertEquals("cards judged", jobs.size * 7 * 5 * 5 * 3 * 2 * 4, cases)
+        assertEquals("[]", (result.faults + menu.faults + hint.faults + diary.faults).take(5).toString())
     }
 
-    private fun all(v: Level, result: Tally, menu: Tally, hint: Tally) {
+    private fun all(v: Level, result: Tally, menu: Tally, hint: Tally, diary: Tally) {
         val rock = Massif(v); val local = v.ledge(v.legs.last().goal).at
         for (on in Base.entries) {
             val pos = rock.mesh(on).pos.let { if (on == Base.Rock) it + Plinth.under(rock, 0.45f, Plinth.top(1.2f, 0.8f))!!.pos else it }; val under = Camps.under(v)
@@ -68,6 +68,7 @@ abstract class CardSpotCases(private val part: Int) {
                     look(result, name, there, eye, sight, s.first, s.second, by, Boards.guard(listOf(top), top), side, made, if (below < 0.4f) 66f else 48f) { CardSpot.card(sight, s.first, s.second, by, Boards.guard(listOf(top), top), side, 0f) }
                     look(menu, name, there, eye, sight, Boards.MENU_W, Boards.MENU_H, P3(0f, below - 0.2f, 0f), emptyList(), side, made, 80f) // the climb is held behind it: clear of the rock counts, the turn is only watched
                     look(hint, name, there, eye, sight, 0.16f * Boards.HINT, 0.12f * Boards.HINT, P3(0f, below - 0.2f, 0f), way, -side, made, 56f)
+                    val b = Boards.diarySize(MM); look(diary, name, there, eye, sight, b.first, b.second, P3(0f, below - 0.2f, 0f), emptyList(), side, made, 100f) { Boards.diaryIn(sight, b.first, b.second, P3.ZERO, by, side) } // read alone: clear of the rock counts
                 }
             }
         }

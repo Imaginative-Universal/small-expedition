@@ -18,6 +18,7 @@ card headings and BEGIN.
 | Heading | SMALL EXPEDITION |
 | Line | Hob went up early. He has not come back. |
 | Buttons | BEGIN; Ada's diary (after the first expedition) |
+| Over a climber who is looked at (after the first expedition) | the name, once it is known |
 
 ## The bar, always in view (`kit/Host.kt`)
 
@@ -54,7 +55,7 @@ SETTINGS; Sound; Music; Hand; Off; Left; Right; Done; Move the mountain (while a
 | The eighth | Thank you for the ropes. / Hob is coming home. | |
 | Whose way, on a mountain with a small story | You took Cora's way. / You took Evan's way. | You took Evan's way. |
 | Free Climb height | 61 meters up. Your first. / Your highest yet. / That ties your highest. / Your highest is 68. | 100 meters up. That ties your highest. |
-| Buttons | Next expedition; Next mountain; Free Climb; Climb again; Try again | Next expedition |
+| Buttons | Next expedition; Next mountain; Free Climb; Climb again; Try again; Ada's diary (after the first expedition) | Next expedition |
 
 ## Ada's diary (`ui/Panels.kt`, names and lines from `levels/Pages.kt`)
 
@@ -62,7 +63,7 @@ SETTINGS; Sound; Music; Hand; Off; Left; Right; Done; Move the mountain (while a
 |---|---|
 | Heading | ADA'S DIARY |
 | Before the first | Nothing in the diary yet. |
-| Buttons | Climb again; Close; Free Climb |
+| Buttons | Climb again; The climbers; Play Two Left again (once it has been told); Free Climb; Close |
 | Under Free Climb | Highest 61 m. / Highest 61 m. 5 in a row. / Free Climb · Best 5 (a record kept from before heights) |
 
 | # | Name | Diary line (journal and result card) |
@@ -93,7 +94,7 @@ Names used in cards: Ada, Bram, Cora, Dot, Evan, Fitz, Hob.
 
 ## The climbers (`ui/CardData.kt`, `ui/Panels.kt`, `ui/NameTag.kt`)
 
-Buttons: The climbers; The mountains; Close. The name tag beside a figure shows the name alone. A climber not yet met
+Buttons: The climbers; Play Two Left again (Cora and Evan, once it has been told); The mountains; Close. The name tag beside a figure shows the name alone. A climber not yet met
 has an outline and no words.
 
 | Name | Ada's line (`ADA_SAYS`) |

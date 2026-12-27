@@ -9,7 +9,7 @@ data class Place(val name: String, val dx: Float, val up: Float, val w: Int, val
 /** Card sizes in dp (art bible, section 6). */
 object PanelSize {
     const val TITLE_W = 560; const val TITLE_H = 390
-    const val JOURNAL_W = 720; const val JOURNAL_H = 592
+    const val JOURNAL_W = 720; const val JOURNAL_H = 676
     /**
      * The name beside a figure, 66 x 29 mm at [TAG_SCALE] and 0.8 mm a dp: the name (32 sp) is then 14 mm, a degree at 0.8 m
      * and more nearer, beside a figure 35 mm tall.
@@ -98,19 +98,18 @@ object Places {
     private fun book(name: String, left: Int, top: Int, w: Int, h: Int) = at(PanelSize.JOURNAL_W, PanelSize.JOURNAL_H, name, left, top, w, h)
     /** Expeditions 1..8, four to a row. */
     val stamps = List(8) { book("journal/${it + 1}", 32 + it % 4 * 168, 96 + it / 4 * 156, 152, 140) }
-    val free = book("journal/0", 32, 500, 440, 72)
-    val close = book("journal/close", 488, 500, 200, 72)
-    /** In the title's left corner, when there are people: to the seven, and back from one of them to all seven. */
-    val climbers = book("journal/climbers", 20, 16, 140, 72)
-    /** The same corner on the spread of the seven: back to the mountains. */
-    val mountains = book("journal/mountains", 20, 16, 160, 72)
+    val free = book("journal/0", 32, 584, 440, 72)
+    val close = book("journal/close", 488, 584, 200, 72)
+    /** To the seven, from the first page and from a climber's own; beside it [retell], once a small story has been told, else the whole row. */
+    val climbers = book("journal/climbers", 32, 500, 320, 72)
+    val climbersAlone = book("journal/climbers", 32, 500, 656, 72)
+    val retell = book("journal/retell", 368, 500, 320, 72)
+    /** On the seven's pages, where Free Climb is on the first: back to the mountains. */
+    val mountains = book("journal/mountains", 32, 584, 440, 72)
     /** The seven, four and then three. */
     val people = List(7) { book("journal/person/$it", if (it < 4) 32 + it * 168 else 116 + (it - 4) * 168, if (it < 4) 96 else 286, 152, 180) }
     /** Beside the chosen diary line: climb that one once more. */
     val climbAgain = book("journal/again", 488, 416, 200, 72)
-
-    /** At the foot of a climber's page, once a story about them has been told. */
-    val retell = book("journal/retell", 32, 500, 440, 72)
 
     private fun end(name: String, left: Int, top: Int, w: Int) = at(PanelSize.RESULT_W, PanelSize.RESULT_H, name, left, top, w, 72)
     /** Next expedition, on a won card, and Climb again at its left: one row, so that no two targets are above one another. */
@@ -118,6 +117,8 @@ object Places {
     /** Try again, on a lost card. */
     val tryAgain = end("again", 32, 444, 556)
     val restart = end("again", 32, 444, 180)
+    /** Ada's diary, beside the photograph: far from the two under it. */
+    val diary = at(PanelSize.RESULT_W, PanelSize.RESULT_H, "result/diary", 28, 130, 140, 72)
 
     private fun set(name: String, left: Int, top: Int, w: Int) = at(PanelSize.SETTINGS_W, PanelSize.SETTINGS_H, name, left, top, w, 72)
     val sound = List(6) { set("settings/sound/$it", 108 + it * 72, 100, 72) }

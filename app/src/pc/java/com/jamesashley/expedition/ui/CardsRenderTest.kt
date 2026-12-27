@@ -181,6 +181,7 @@ class CardsRenderTest {
             button(Places.restart, "Climb again")
             button(Places.next, words.main, Type.NEXT, main = true)
         } else button(Places.tryAgain, words.main, Type.NEXT, main = true)
+        button(Places.diary, "Ada's diary", Type.QUIT)
         save()
     }
 
@@ -245,7 +246,7 @@ class CardsRenderTest {
     /** The chosen diary text with Hob's line under Ada's, as Panels lays it. */
     private fun journalHob(id: Int) = Sheet("journal-hob-$id", PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).run {
         title("ADA'S DIARY", Type.HEADING, 3)
-        button(Places.climbers, "The climbers", Type.QUIT)
+        button(Places.climbers, "The climbers", Type.MOVE); button(Places.retell, RETELL, Type.MOVE)
         for (i in 1..8) {
             val p = Places.stamps[i - 1]; val x = left(p); val y = top(p)
             box(x, y, p.w, p.h, raised, ink, if (i == id) 5f else 2f)
@@ -276,7 +277,7 @@ class CardsRenderTest {
 
     private fun spread(name: String, people: List<Person>) = Sheet(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).run {
         title("ADA'S DIARY", Type.HEADING, 3)
-        button(Places.mountains, "The mountains", Type.QUIT)
+        button(Places.mountains, "The mountains", Type.MOVE)
         for (p in people) {
             val at = Places.people[p.id]; val x = left(at); val y = top(at)
             box(x, y, at.w, at.h, raised, if (p.name == null) Color(0x8A96A3) else ink)
@@ -289,7 +290,8 @@ class CardsRenderTest {
 
     private fun page(name: String, p: Person) = Sheet(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).run {
         title("ADA'S DIARY", Type.HEADING, 3)
-        button(Places.climbers, "The climbers", Type.QUIT)
+        button(if (p.tale) Places.climbers else Places.climbersAlone, "The climbers", Type.MOVE)
+        button(Places.mountains, "The mountains", Type.MOVE)
         val x = if (p.name == null) (w - PageFace.PORTRAIT_W) / 2 else PageFace.PORTRAIT_X
         g.color = raised; g.fillRect(x, PageFace.PORTRAIT_Y, PageFace.PORTRAIT_W, PageFace.PORTRAIT_H)
         cuts(drawn(p), Portraits.W, Portraits.H, x + 2, PageFace.PORTRAIT_Y + 2, PageFace.PORTRAIT_W - 4, PageFace.PORTRAIT_H - 4)
@@ -303,7 +305,7 @@ class CardsRenderTest {
                 text(p.deal, wx, PageFace.DEAL_Y, ww, PageFace.DEAL_H, Type.SIGN, maxLines = 3, left = true) }
             if (p.where.isNotEmpty()) text(p.where, wx, PageFace.WHERE_Y, ww, PageFace.WHERE_H, Type.LABEL, left = true)
         }
-        if (p.tale) button(Places.retell, RETELL)
+        if (p.tale) button(Places.retell, RETELL, Type.MOVE)
         button(Places.close, "Close")
         save()
     }
@@ -368,6 +370,7 @@ class CardsRenderTest {
             text("Free Climb", left(f) + 126, top(f) + 5, f.w - 132, Type.line(Type.BUTTON), Type.BUTTON, title = true, left = true)
             text(freeRecord(100, best), left(f) + 126, top(f) + 5 + Type.line(Type.BUTTON), f.w - 132, Type.line(Type.LABEL), Type.LABEL, title = true, left = true)
         } else text("Free Climb", left(f) + 126, top(f), f.w - 132, f.h, Type.BUTTON, title = true, left = true)
+        button(Places.climbersAlone, "The climbers", Type.MOVE)
         button(Places.close, "Close")
         save()
     }

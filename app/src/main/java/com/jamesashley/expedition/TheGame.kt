@@ -52,13 +52,13 @@ class TheGame : Game() {
     override val title = "Small Expedition"
     override val palette = posterPalette()
     override val panels = listOf(
-        Panel(TITLE, PanelSize.TITLE_W, PanelSize.TITLE_H) { TitlePanel({ go(PLACE) }, if (trip.begun) ({ openJournal() }) else null, free = trip.id == 0) },
+        Panel(TITLE, PanelSize.TITLE_W, PanelSize.TITLE_H) { TitlePanel({ go(PLACE) }, if (reads) ({ openJournal() }) else null, free = trip.id == 0) },
         Panel(JOURNAL, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) {
-            JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() }, freeMetres = trip.bestMetres, people = people.value,
-                retell = { lives.forget(com.jamesashley.expedition.figure.Figure.CORA); trip.choose(0); ctx.show(JOURNAL, null); Log.i(Kit.TAG, "story: Two Left is played again"); go(PLACE) })
+            JournalPanel(pages.value, trip.best, choose = { climb(it) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() }, freeMetres = trip.bestMetres, people = people.value,
+                retell = { climb(0, again = true) }, page = page.intValue, turn = { page.intValue = it })
         },
         Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
-            ResultPanel(result.value, next = { leave { onward() } }, again = { leave { ctx.show(RESULT, null); passage.end(); change() } }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) }, developed = photo.value != null, stamped = { sounds.stamped() })
+            ResultPanel(result.value, next = { leave { onward() } }, again = { leave { ctx.show(RESULT, null); passage.end(); change() } }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) }, developed = photo.value != null, stamped = { sounds.stamped() }, diary = if (reads) ({ if (!left) openJournal() }) else null)
         },
         Panel(HINT, PanelSize.HINT_W, PanelSize.HINT_H) { hint.value?.let { HintCard(it, !ctx.handsLive) } },
         // Two sizes of one card: a line alone, and a line with Start under it.
@@ -169,13 +169,18 @@ class TheGame : Game() {
         val lost = if (!r.dusk) null else if (level?.sky == Sky.Storm) Lost.Storm else Lost.Dusk
         left = false
         result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost, trip.free).let { it.copy(line = tally.line(it), story = lives.told, stamp = lives.stamp, took = lives.took) }
+        ended = run; placeResult(run); sounds.card()
+    }
+    /** The run the summit card is about; null while there is none. */
+    private var ended: Run? = null
+    private fun placeResult(run: Run) {
         val size = Boards.resultSize(ctx.mPerDp)
         // They have come home across the room: the card stands beside them, and there is no mountain left for it to be behind.
         val beside = home.card(size.first, size.second)
-        if (beside != null) { Boards.resultAt(beside); ctx.show(RESULT, Boards.result(ctx), Boards.resultScale); sounds.card(); return }
+        if (beside != null) { Boards.resultAt(beside); ctx.show(RESULT, Boards.result(ctx), Boards.resultScale); return }
         Boards.settle(ctx, run)
-        val at = Boards.result(ctx); ctx.show(RESULT, at, Boards.resultScale); sounds.card()
-        clear.stands(com.jamesashley.expedition.play.Clear.Card(RESULT, size.first, size.second, Boards.resultScale, P3(at.x, at.y, at.z), { !left && result.value != null }, { Boards.resultAt(it) }) { Boards.resultAnew(ctx, run) })
+        val at = Boards.result(ctx); ctx.show(RESULT, at, Boards.resultScale)
+        clear.stands(com.jamesashley.expedition.play.Clear.Card(RESULT, size.first, size.second, Boards.resultScale, P3(at.x, at.y, at.z), { !left && !reading && result.value != null }, { Boards.resultAt(it) }) { Boards.resultAnew(ctx, run) })
     }
     /** One press on the card is enough: a second within the fade would skip an expedition. */
     private var left = false
@@ -234,7 +239,7 @@ class TheGame : Game() {
     }
     /** A mountain that could not be made: the tent again; in Free Climb for the mountain after it. */
     override fun failed(i: Int) { if (i == CLIMB) { trip.passOver(); go(PLACE) } else super.failed(i) }
-    fun hideResult() { ctx.show(RESULT, null); result.value = null }
+    fun hideResult() { shutDiary(); ended = null; ctx.show(RESULT, null); result.value = null }
 
     /** Keeps the cards beside a mountain where the whole of them can be seen. */
     internal val clear by lazy { com.jamesashley.expedition.play.Clear(ctx) }
@@ -246,6 +251,8 @@ class TheGame : Game() {
     internal val lives by lazy { val auto = ctx.autoplay; val kept = ctx.context.getSharedPreferences("trip", android.content.Context.MODE_PRIVATE); val own = HashMap<String, String>()
         // Flag file `worn`, only for one that plays by itself: everybody has a past, for pictures of the marks.
         if (auto && ctx.flag("worn")) for (i in 0 until com.jamesashley.expedition.play.Lives.N) own["life.$i"] = com.jamesashley.expedition.play.Lives.Life(caught = 2 * (i % 2), falls = i % 3).text()
+        // Flag file `diary`: they are known, and Two Left has been told.
+        if (auto && ctx.flag("diary")) { for (i in 0 until com.jamesashley.expedition.play.Lives.N) own["life.$i"] = com.jamesashley.expedition.play.Lives.Life(named = i != 3, falls = i % 3).text(); own["ways"] = "0020000" }
         com.jamesashley.expedition.play.Lives({ (if (auto) own[it] else kept.getString(it, "")) ?: "" }, { k, v -> if (auto) own[k] = v else kept.edit().putString(k, v).apply() }) }
 
     /** Whose name stands beside them, -1 nobody's. */
@@ -309,8 +316,43 @@ class TheGame : Game() {
     }
 
     private val people = mutableStateOf<List<com.jamesashley.expedition.ui.Person>>(emptyList())
-    private fun openJournal() { pages.value = trip.entries(); people.value = com.jamesashley.expedition.play.people(lives) { trip.titleOf(it) }; ctx.show(TITLE, null); ctx.show(JOURNAL, Boards.title(ctx)) }
-    private fun closeJournal() { ctx.show(JOURNAL, null); ctx.show(TITLE, Boards.title(ctx)) }
+    /** There is something in the diary. Flag file `diary`: also for one that plays by itself. */
+    internal val reads get() = trip.begun || ctx.autoplay && ctx.flag("diary")
+    /** What is open in the diary: a page of ui/Panels.kt or a climber's id. */
+    internal val page = mutableIntStateOf(com.jamesashley.expedition.ui.MOUNTAINS)
+    /** The diary is open. */
+    internal var reading = false; private set
+    /** The diary in place of the title card or of the summit card, open at [at]. */
+    internal fun openJournal(at: Int = com.jamesashley.expedition.ui.MOUNTAINS) {
+        page.intValue = at; if (reading) return
+        pages.value = trip.entries(); people.value = com.jamesashley.expedition.play.people(lives) { trip.titleOf(it) }; reading = true
+        Log.i(Kit.TAG, "diary: opened at $at, from the ${if (index == CLIMB) "summit" else "title"}")
+        val run = ended
+        if (index != CLIMB || run == null) { ctx.show(TITLE, null); ctx.show(JOURNAL, Boards.journal(ctx)); return }
+        ctx.show(RESULT, null)
+        fun stand(p: P3) { val v = com.pico.spatial.core.math.Vector3(p.x, p.y, p.z); Boards.diary = v; ctx.show(JOURNAL, v, Boards.diaryScale) }
+        val size = Boards.diarySize(ctx.mPerDp); home.card(size.first, size.second)?.let { stand(P3(it.x, it.y, it.z)); return }
+        val card = Boards.result(ctx); val eye = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z); val sight = Boards.sight(eye, com.jamesashley.expedition.play.CardSpot.strung(run, eye)); val anew = Boards.diaryAnew(ctx)
+        ctx.scope.launch {
+            val t0 = System.nanoTime()
+            val p = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { sight?.let { anew(it()) } } }.getOrNull() ?: P3(card.x, card.y, card.z)
+            if (!reading || ended !== run) return@launch
+            Log.i(Kit.TAG, "diary: at %.2f %.2f %.2f, %.2f m from the eye, found in %.0f ms".format(p.x, p.y, p.z, p.to(eye), (System.nanoTime() - t0) / 1e6)); stand(p)
+            clear.stands(com.jamesashley.expedition.play.Clear.Card(JOURNAL, size.first, size.second, Boards.diaryScale, p, { reading && ended === run }, { Boards.diary = com.pico.spatial.core.math.Vector3(it.x, it.y, it.z) }) { Boards.diaryAnew(ctx) })
+        }
+    }
+    private fun shutDiary() { reading = false; Boards.diary = null; ctx.show(JOURNAL, null) }
+    private fun closeJournal() {
+        shutDiary(); val run = ended
+        if (index == CLIMB) { if (run != null && !left) placeResult(run) } else ctx.show(TITLE, Boards.title(ctx))
+    }
+    /** From the diary: expedition [e], 0 for Free Climb, from the tent on. [again]: with the small story in it, as if it had never been told. */
+    private fun climb(e: Int, again: Boolean = false) = leave {
+        if (again) { lives.forget(com.jamesashley.expedition.figure.Figure.CORA); Log.i(Kit.TAG, "story: Two Left is played again") }
+        climbing.value = false; passage.end(); shutDiary(); if (again) trip.retell() else trip.choose(e); go(PLACE)
+    }
+    /** The name of climber [who] on the title, at [at]; null: nobody's. */
+    internal fun nameOnTitle(who: Int, at: com.pico.spatial.core.math.Vector3?) { if (at != null) tagged.intValue = who; ctx.show(TAG, at, PanelSize.TAG_SCALE) }
 
     private val born = Kit.generation
     override fun dispose() {
@@ -335,12 +377,17 @@ class Title(private val the: TheGame) : Chapter() {
     override suspend fun build() {
         // Under the game's root: the party stands on until the camp is there, so that nobody looks at nothing after Begin.
         view = TitleView(ctx, com.pico.spatial.core.ecs.Entity().also { ctx.root.addChild(it) }, the.lives::worn).also { it.outlives = true; it.build() }
-        ctx.show(TheGame.TITLE, ctx.ahead(0.75f, ctx.eyeHeight - 0.12f))
+        ctx.show(TheGame.TITLE, Boards.title(ctx))
         Log.i(Kit.TAG, "title: ready")
     }
-    override fun update(dt: Float) { view.draw(dt, game.fade); the.sounds.title(dt) }
-    override fun autoplay(t: Float, dt: Float) = the.auto.title(age, dt)
-    override fun dispose() { if (::view.isInitialized) the.between.take(view); ctx.show(TheGame.TITLE, null); ctx.show(TheGame.JOURNAL, null); ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
+    /** The climbers on the mountain, once the diary has something to say of them. */
+    internal val greeting by lazy { com.jamesashley.expedition.play.Greeting(ctx, the::nameOnTitle) { the.openJournal(it) } }
+    override fun update(dt: Float) {
+        view.draw(dt, game.fade); the.sounds.title(dt)
+        if (the.reading) { greeting.hide(); view.greets = -1 } else if (the.reads && game.fade >= 1f) { greeting.step(dt, view.middles) { the.lives[it].named }; view.greets = greeting.who }
+    }
+    override fun autoplay(t: Float, dt: Float) { the.auto.greeting = greeting; the.auto.title(age, dt) }
+    override fun dispose() { ctx.show(TheGame.TAG, null); if (::view.isInitialized) the.between.take(view); ctx.show(TheGame.TITLE, null); ctx.show(TheGame.JOURNAL, null); ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null }
 }
 
 /** Debug only, with the flag file `cards`: every card in every state, [EACH] seconds each, for pictures. Logs "cards: N name". */

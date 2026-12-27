@@ -67,6 +67,8 @@ internal object Free {
     /** Throws that keep to the ideas the seed drew first: or those easy to place would crowd out the others. */
     private const val SAME = 15
     /** Throws for a mountain with a fork: it is rarer. A mountain with a story starts with one idea less, for the story is its idea; after [FORK_EASIER] throws it has another less and one flag less, and never fewer. */
+    /** Rows whose first mountain has a fork at the first throw, and at three or more of the next twenty: a story that is played again must not go without its choice. */
+    val STORY = intArrayOf(66680, 26757, 82676, 70083, 26650, 78462)
     const val FORK_THROWS = 300; private const val FORK_EASIER = 60
     /** After so many throws one idea is left out, after twice as many another and a flag: before a stand-in is taken. */
     private const val EASIER = 30

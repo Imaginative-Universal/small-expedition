@@ -28,7 +28,7 @@ Somebody can play a whole story without noticing that it is one. So a story now 
 - At the fork each ledge has a name over it, rimmed in that climber's color, until a rope is tied: "Cora's way", "Evan's way".
 - One question under the ledge before the fork: "Knit one, or take the spare?" It goes when a rope is taken in the hand, or after 12 s.
 - The summit card says whose way it was: "You took Evan's way."
-- Once it has been told, Cora's and Evan's pages in the diary have the button "Play Two Left again". It begins a new Free Climb, and the new ending replaces the old one.
+- Once it has been told, the diary has the button "Play Two Left again": on its first page, and on Cora's and Evan's. It begins a new Free Climb on one of six mountains that are sure to have the two ways (`Free.STORY`), and the new ending replaces the old one.
 
 Code: `play/Telling.kt`. No line or name stands behind the mountain (`play/Clear.kt`).
 

@@ -165,30 +165,32 @@ fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?, free: Boolean = false)
 fun JournalPanel(
     entries: List<JournalEntry>, freeBest: Int, choose: (Int) -> Unit, close: () -> Unit,
     photos: Map<Int, ImageBitmap> = emptyMap(), freeMetres: Int = 0, people: List<Person> = emptyList(),
-    /** Plays the small story again, from a page of somebody it is about. */ retell: (() -> Unit)? = null,
+    /** Plays the small story again: on the first page, and on that of somebody it is about. */ retell: (() -> Unit)? = null,
+    /** What is open: [MOUNTAINS], [SEVEN] or a climber's id; and [turn] to another. */ page: Int = MOUNTAINS, turn: (Int) -> Unit = {},
 ) {
     val w = PanelSize.JOURNAL_W; val h = PanelSize.JOURNAL_H
     Card {
         Title("ADA'S DIARY")
-        var seven by remember { mutableStateOf(false) }
-        var shown by remember { mutableStateOf<Int?>(null) }
-        if (seven && people.isNotEmpty()) {
-            val one = people.firstOrNull { it.id == shown }
+        val tale = retell != null && people.any { it.tale }
+        if (page != MOUNTAINS && people.isNotEmpty()) {
+            val one = people.firstOrNull { it.id == page }
             if (one == null) {
                 for (p in people) {
                     val place = Places.people.getOrNull(p.id) ?: continue
-                    key(p.id) { Portrait(place, p) { shown = p.id } }
+                    key(p.id) { Portrait(place, p) { turn(p.id) } }
                 }
-                Push(Places.mountains, w, h, "The mountains", size = Type.QUIT) { seven = false }
             } else {
                 PersonPage(one)
-                if (one.tale && retell != null) Push(Places.retell, w, h, RETELL, onClick = retell)
-                Push(Places.climbers, w, h, "The climbers", size = Type.QUIT) { shown = null }
+                val told = one.tale && retell != null
+                if (told) Push(Places.retell, w, h, RETELL, size = Type.MOVE, onClick = retell!!)
+                Push(if (told) Places.climbers else Places.climbersAlone, w, h, "The climbers", size = Type.MOVE) { turn(SEVEN) }
             }
+            Push(Places.mountains, w, h, "The mountains", size = Type.MOVE) { turn(MOUNTAINS) }
             Push(Places.close, w, h, "Close", onClick = close)
             return@Card
         }
-        if (people.isNotEmpty()) Push(Places.climbers, w, h, "The climbers", size = Type.QUIT) { shown = null; seven = true }
+        if (people.isNotEmpty()) Push(if (tale) Places.climbers else Places.climbersAlone, w, h, "The climbers", size = Type.MOVE) { turn(SEVEN) }
+        if (tale) Push(Places.retell, w, h, RETELL, size = Type.MOVE, onClick = retell!!)
         var picked by remember { mutableStateOf<Int?>(null) }
         val chosen = entries.firstOrNull { it.done && it.id == picked } ?: entries.lastOrNull { it.done }
         val next = nextToClimb(entries)
@@ -236,7 +238,9 @@ fun JournalPanel(
     }
 }
 
-/** On a climber's page. */
+/** The diary's pages that are no climber's: the first, with the expeditions, and the one with all seven. */
+const val MOUNTAINS = -1; const val SEVEN = -2
+
 internal const val RETELL = "Play Two Left again"
 
 /** One of the seven on the spread: the portrait, and the name once it is known. */
@@ -362,6 +366,7 @@ fun ResultPanel(
     photo: @Composable (Modifier) -> Unit = { m -> Woodcut(card?.level ?: 0, m) },
     /** Whether [photo] shows the photograph by now: then what was found is stamped over its corner. */ developed: Boolean = false,
     /** The stamp has landed: for its thump. */ stamped: () -> Unit = {},
+    /** Opens Ada's diary; null: no button. */ diary: (() -> Unit)? = null,
 ) {
     if (card == null) return
     val words = remember(card) { cardWords(card) }
@@ -374,6 +379,7 @@ fun ResultPanel(
                 Push(Places.restart, w, h, "Climb again", onClick = again)
                 Push(Places.next, w, h, words.main, main = true, size = Type.NEXT, onClick = next)
             } else Push(Places.tryAgain, w, h, words.main, main = true, size = Type.NEXT, onClick = again)
+            if (diary != null) Push(Places.diary, w, h, "Ada's diary", size = Type.QUIT, onClick = diary)
         }
     }
 }

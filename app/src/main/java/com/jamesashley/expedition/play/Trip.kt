@@ -92,6 +92,11 @@ class Trip(context: Context) {
         if (id == 0) { seed = kept.getInt("row", 1); kept.edit().putInt("row", seed + 1).apply(); Log.i(Kit.TAG, "free climb: row $seed") }
         note()
     }
+    /** A new row of Free Climb whose first mountain is sure to have a choice of two ways, for a story told once more. Never the same one twice running. */
+    fun retell() {
+        val n = kept.getInt("retold", 0); kept.edit().putInt("retold", n + 1).apply(); val of = com.jamesashley.expedition.levels.Free.STORY
+        id = 0; stage = 0; up = false; seed = of[Math.floorMod(n, of.size)]; Log.i(Kit.TAG, "free climb: row $seed, for a story once more"); note()
+    }
 
     /** A run has ended: true when it was won. */
     fun over(r: Result): Boolean {

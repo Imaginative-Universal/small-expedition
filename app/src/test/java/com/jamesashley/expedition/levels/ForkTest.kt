@@ -17,6 +17,9 @@ class ForkTest {
         assertEquals(4, some.size)
         for (f in some) { val v = f.page.level; assertEquals("[]", Check().faults(f.page).toString()); assertTrue(f.leg > 0); assertEquals(1, v.legs.count { it.fork != null }); assertFalse(Idea.Palm in v.ideas || Idea.Ice in v.ideas || Idea.Night in v.ideas) }
     }
+    @Test fun aStoryPlayedAgain_alwaysHasItsFork() {
+        for (row in Free.STORY) { val t = Free.think(row, 1, 1, fork = true) { true }; assertFalse("row $row", t.proven); assertEquals("row $row", 1, t.page.level.legs.count { it.fork != null }); assertEquals("[]", Check().faults(t.page).toString()) }
+    }
     @Test fun whileNothingIsTied_noHintTakesASide() {
         for (f in some) { val p = start(f); val (s, a, b) = keys(f); p.each = { assertNotEquals(CueKind.GhostHand, it.run.cue?.kind); assertNull(it.run.mark); assertEquals(0, it.run.fork!!.taken) }
             p.wait(30f); assertEquals(s, p.run.fork!!.from.key); assertEquals(a, p.run.fork!!.one.key); assertEquals(b, p.run.fork!!.two.key) }

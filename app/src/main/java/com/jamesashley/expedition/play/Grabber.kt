@@ -235,7 +235,8 @@ class Grabber(private val ctx: SceneContext) {
      */
     private fun onPanel(to: Hands, pinch: Vector3): Boolean =
         Boards.hit(ctx, Boards.bar(ctx), Boards.BAR_W * ctx.mPerDp, Boards.BAR_H * ctx.mPerDp, pinch) ||
-            ((to as? Run)?.result != null && Boards.hit(ctx, Boards.result(ctx), PanelSize.RESULT_W * Boards.resultScale * ctx.mPerDp,
+            Boards.diary?.let { d -> Boards.diarySize(ctx.mPerDp).let { (w, h) -> Boards.hit(ctx, d, w, h, pinch) } } == true ||
+            ((to as? Run)?.result != null && Boards.diary == null && Boards.hit(ctx, Boards.result(ctx), PanelSize.RESULT_W * Boards.resultScale * ctx.mPerDp,
                 PanelSize.RESULT_H * Boards.resultScale * ctx.mPerDp, pinch))
 
     /** The values the grab radii and angles are tuned from in a headset session. */
@@ -364,10 +365,22 @@ internal object Boards {
     fun bar(ctx: SceneContext) = ctx.barSpot()
     /** Metres from the bar's middle, to the right, of its [button]: "quit", "restart" or "menu". The inner one is always Menu. */
     fun barKey(ctx: SceneContext, button: String) = side * ctx.mPerDp * when (button) { "quit" -> -212f; "menu" -> 212f; else -> 0f }
-    /** The title card at the height of the eyes, so that the six on their mountain are seen below it. */
-    fun title(ctx: SceneContext) = ctx.ahead(0.75f, ctx.eyeHeight)
-    /** The journal is more than twice as high: its middle a little under the eyes, its top not far over them. */
-    fun journal(ctx: SceneContext) = ctx.ahead(0.75f, ctx.eyeHeight - 0.14f)
+    /** The title card a little under the eyes, and over the six on their mountain. */
+    fun title(ctx: SceneContext) = ctx.ahead(0.75f, ctx.eyeHeight - 0.12f)
+    /** The diary is nearly twice as high: its lower edge too ends above the mountain. */
+    fun journal(ctx: SceneContext) = ctx.ahead(0.75f, ctx.eyeHeight + 0.02f)
+
+    /** The diary's scale beside a mountain, a little nearer than the summit card; its width and height there in metres; and where it stands now, null: it is closed. */
+    const val diaryScale = 0.60f
+    internal fun diarySize(mPerDp: Float) = (PanelSize.JOURNAL_W * mPerDp * diaryScale) to (PanelSize.JOURNAL_H * mPerDp * diaryScale)
+    @Volatile var diary: Vector3? = null
+    /** Finds the diary a place with no rock before it. Who reads looks at nothing else, so it may cover the party. */
+    internal fun diaryAnew(ctx: SceneContext): (Sight) -> P3? {
+        val m = mountain ?: return { null }; val (w, h) = diarySize(ctx.mPerDp); val s = side; val summit = top ?: m
+        return { sight -> diaryIn(sight, w, h, m, summit, s)?.at }
+    }
+    internal fun diaryIn(sight: Sight, w: Float, h: Float, m: P3, summit: P3, s: Float): CardSpot.Spot? =
+        CardSpot.find(sight, w, h, P3(m.x, sight.eye.y - 0.2f, m.z), emptyList(), s) ?: CardSpot.card(sight, w, h, summit, emptyList(), s, m.y)
     /** The result card's width and height in metres. */
     internal fun resultSize(mPerDp: Float) = (PanelSize.RESULT_W * mPerDp * resultScale) to (PanelSize.RESULT_H * mPerDp * resultScale)
     /** [CardSpot.guard]. */

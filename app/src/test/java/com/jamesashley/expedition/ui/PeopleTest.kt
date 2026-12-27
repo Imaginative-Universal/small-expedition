@@ -36,9 +36,9 @@ class PeopleTest {
     }
 
     @Test fun thePeopleAreButtonsNoSmallerThanTheSmallestToday_andDoNotOverlap() {
-        val buttons = Places.people + Places.climbers + Places.mountains
+        val buttons = Places.people + Places.climbers + Places.climbersAlone + Places.retell + Places.mountains
         for (b in buttons) assertTrue(b.name, b.w >= Places.doneCorner.w && b.h >= Places.doneCorner.h)
-        val spread = Places.people + Places.mountains + Places.close
+        val spread = Places.people + Places.mountains + Places.close + Places.climbers + Places.retell
         for (a in spread) for (b in spread) if (a !== b) assertTrue("${a.name} on ${b.name}",
             kotlin.math.abs(a.dx - b.dx) * 2 >= a.w + b.w || kotlin.math.abs(a.up - b.up) * 2 >= a.h + b.h)
     }

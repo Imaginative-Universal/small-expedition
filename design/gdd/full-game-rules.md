@@ -220,5 +220,7 @@ No card may stand behind the mountain. Every card and line in the climb is looke
 3. **What happened to them** is written down when a climb ends. A climb that is broken off leaves nothing. The newest thing counts, the rarest first within one climb: a fall, a catch by the player's hand, a flag; a ride on the palm only for somebody who has no story yet.
 4. **Marks stay.** Two catches by the player's hand: a belt of rope. A fall: a patch on the hood. A second fall: a second patch, and no more than that. They show on the mountain, on the title, in the photograph and in the diary.
 5. **The diary** has a second spread with the seven. Whoever's name has not been seen is an outline. After expedition 8 Hob writes a line of his own under each of Ada's.
+6. **Ways to the diary,** from the first expedition on: the button on the title card, the button on the summit card (won or lost), and the climbers on the title. Whoever is looked at there waves, with their name over them once it is known; a pinch, by hand or by look, opens their page. "The climbers", "Play Two Left again", "Free Climb" or "The mountains", and "Close" stand in the two bottom rows of the diary.
+7. **The diary at the summit** takes the place of the summit card and stands where no rock is before it; it may cover the party while it is read. Close brings the summit card back. An expedition, Free Climb or Two Left chosen there ends the climb and starts at the tent.
 
-Values: `play/Lives.kt` (BELT, SHOWN, KNOWN), `play/Tag.kt`, `figure/Notice.kt` (RESTS). Tests: LivesTest, PeopleTest.
+Values: `play/Lives.kt` (BELT, SHOWN, KNOWN), `play/Tag.kt`, `figure/Notice.kt` (RESTS), `play/Greeting.kt` (LOOK, TOUCH, BALL). Tests: LivesTest, PeopleTest, GreetingTest, CardSpotTest (the diary's place).

@@ -26,11 +26,12 @@ class CardsTest {
     }
 
     @Test fun journalButtons_fit() =
-        fits(PanelSize.JOURNAL_W, PanelSize.JOURNAL_H, *(Places.stamps + Places.free + Places.close + Places.climbAgain + Places.climbers).toTypedArray())
+        fits(PanelSize.JOURNAL_W, PanelSize.JOURNAL_H, *(Places.stamps + Places.free + Places.close + Places.climbAgain + Places.climbers + Places.retell).toTypedArray())
 
     @Test fun resultButtons_fit() {
-        fits(PanelSize.RESULT_W, PanelSize.RESULT_H, Places.restart, Places.next)
-        fits(PanelSize.RESULT_W, PanelSize.RESULT_H, Places.tryAgain)
+        fits(PanelSize.RESULT_W, PanelSize.RESULT_H, Places.restart, Places.next, Places.diary)
+        fits(PanelSize.RESULT_W, PanelSize.RESULT_H, Places.tryAgain, Places.diary)
+        assertTrue("beside the photograph", PanelSize.RESULT_W / 2 + Places.diary.dx + Places.diary.w / 2 <= Face.PHOTO_X - 8)
         fits(PanelSize.SETTINGS_W, PanelSize.SETTINGS_H, Places.moveMountain, Places.doneBesideMove)
         fits(PanelSize.SETTINGS_W, PanelSize.SETTINGS_H, Places.moveBesideLook, Places.lookBesideMove, Places.doneCorner)
         fits(PanelSize.SETTINGS_W, PanelSize.SETTINGS_H, Places.lookAlone, Places.doneCorner)

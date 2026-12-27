@@ -62,11 +62,12 @@ object Gallery {
             else Person(it, NAMES[it], ADA_SAYS[it], dealLine(Deal.Fell, it, 1), this@Gallery.names[it], it == 0, if (it == 0) 2 else 0)
         }
         val entries = entries(8).map { it.copy(hob = "Half for Evan. He likes a second rope.") }
-        JournalPanel(entries, 0, {}, {}, people = people)
+        val page = remember { androidx.compose.runtime.mutableIntStateOf(MOUNTAINS) }
+        JournalPanel(entries, 0, {}, {}, people = people, page = page.intValue, turn = { page.intValue = it })
     }
 
     private fun result(name: String, card: ResultCard) =
-        GalleryCard(name, PanelSize.RESULT_W, PanelSize.RESULT_H) { ResultPanel(card, {}, {}) }
+        GalleryCard(name, PanelSize.RESULT_W, PanelSize.RESULT_H) { ResultPanel(card, {}, {}, diary = {}) }
 
     private fun won(level: Int, there: Int = 6, of: Int = 6) = ResultCard(
         level, List(of) { it < there }, 0.16f, 114f, if (level == 0) "A new mountain. Higher than the last one." else diaries[level - 1],
