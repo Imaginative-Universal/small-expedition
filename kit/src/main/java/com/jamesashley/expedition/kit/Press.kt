@@ -18,8 +18,8 @@ import androidx.compose.ui.platform.LocalView
 
 /**
  * Presses panel buttons the way the system does: touch events into the panel's own view, so autoplay goes through the
- * same button a player pinches. (Autoplay once called the button's action instead, and a title nobody could get past on
- * the headset passed every check.)
+ * same button a player pinches. (Autoplay once called the button's action instead, and a title nobody could get past
+ * passed every check.)
  */
 object Press {
     private class Spot(val view: View, var at: Rect)

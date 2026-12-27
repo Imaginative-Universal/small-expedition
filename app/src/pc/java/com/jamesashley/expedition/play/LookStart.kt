@@ -21,7 +21,7 @@ import kotlin.math.*
 class LookStart {
     /** Palm, Stiff, Pinch: want the six. Look: pinches in the lap with the eyes on them; only "Start" hears that during the look round, so nobody may be taken. Lap: the hands lie as loose fists or half open. Talk: gestures, points at the furniture, turns a palm up beside
      *  the body, scratches the face, puts the fingers together. Curious: waves at the six and pokes at them with a finger, palm down. */
-    enum class Who(val wants: Boolean) { Palm(true), Stiff(true), Pinch(true), /** The owner's hands as the headset saw them: a palm with fingers bent 0.23 to 0.36, a pinch out of half closed fingers. */ Owner(true), OwnerPinch(true), /** No hand is tracked: the system's own look-and-pinch on the six. */ NoHands(true), Look(false), Lap(false), Talk(false), Curious(false) }
+    enum class Who(val wants: Boolean) { Palm(true), Stiff(true), Pinch(true), /** Curled hands: a palm with fingers a little bent, a pinch out of half closed fingers. */ Curled(true), CurledPinch(true), /** No hand is tracked: the system's own look-and-pinch on the six. */ NoHands(true), Look(false), Lap(false), Talk(false), Curious(false) }
     private class Went(val after: Float, val how: String, val doing: String)
 
     private val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").let { it.isAccessible = true; it.get(null) as sun.misc.Unsafe }
@@ -43,7 +43,7 @@ class LookStart {
         fun rest(k: Int) = set(k, "rest", f(0.3f, 0.9f), f(0.3f, 0.9f), f(-0.3f, 0.5f), f(-0.6f, 0.2f), f(0f, 0.8f), lap(k), f(0.5f, 1f))
         for (k in 0..1) rest(k)
         val pi = PI.toFloat(); var t = 0f; var gaze = P3(0f, -0.2f, -1f).unit(); var goalLook = gaze; var lookIn = 0f; val comes = f(2f, 10f); var middle = P3.ZERO; var stage = 0; var wanted = -1f
-        val bent = if (who.name.startsWith("Owner")) f(0.23f, 0.36f) else 0f
+        val bent = if (who.name.startsWith("Curled")) f(0.23f, 0.36f) else 0f
         val offX = f(-0.03f, 0.03f); val offY = f(-0.03f, 0.03f); val stiff = f(0.30f, 0.58f); val open = f(0.08f, 0.28f); val near = P3(f(-0.07f, 0.07f), -f(0.02f, 0.10f), f(-0.03f, 0.06f)); val pinched = P3(f(-0.05f, 0.05f), f(-0.03f, 0.03f), f(-0.02f, 0.04f))
         while (t < 20f || wanted >= 0f && t < wanted + 5f) {
             val dt = (1f / 82f) * f(0.8f, 1.25f); t += dt; ctx.time += dt
@@ -55,10 +55,10 @@ class LookStart {
             lead.step(dt, eye, look, Lead.bearing(eye, P3(raft.middleX, raft.middleY, raft.middleZ)), flags, hand, false); lead.shown?.up = true
             raft.step(dt, eye, look, null, false, 1f, lead.to, lead.point); middle = P3(raft.middleX, raft.middleY + 0.014f, raft.middleZ)
             if (fetch) { val k = main
-                if (stage == 0) { stage = 1; if (who == Who.Palm || who == Who.Stiff || who == Who.Owner) { val s = who == Who.Stiff; set(k, "palm", if (s) stiff else if (who == Who.Owner) bent else open, 0.05f, pi + (if (s) f(0.6f, 0.75f) else f(-0.35f, 0.35f)), f(-0.2f, 0.3f), 0f, middle + near, f(0.7f, 1.3f)) }
-                    else if (who == Who.Pinch || who == Who.OwnerPinch) { tips[k] = true; set(k, "reach", 0.3f, 0.2f, 0f, 0.1f, 0f, middle + pinched, f(0.7f, 1.3f)) } else { tips[k] = true; aim[k].set(0.3f, 0.2f); aim[k].touchK = 0f; doing[k] = "open in the lap"; way[k] = 0f; quick[k] = 0.4f } }
-                to[k] = if (who == Who.Palm || who == Who.Stiff || who == Who.Owner) middle + near else if (who == Who.Pinch || who == Who.OwnerPinch) middle + pinched else to[k]
-                if (stage == 1 && way[k] >= 1f) { stage = 2; wanted = t; if (who == Who.NoHands) { ctx.pinch.press(key!!, "drag") }; if (tips[k]) { if (who == Who.OwnerPinch) { floatArrayOf(0.64f, 0.75f, 0.71f, 0.67f).forEachIndexed { i, c -> aim[k].curl[i] = c + bent - 0.3f }; aim[k].thumb = 0.4f; aim[k].touchK = 0.95f } else { aim[k].curl[0] = 0.42f; aim[k].touchK = 0.8f }; doing[k] = "pinch" } }
+                if (stage == 0) { stage = 1; if (who == Who.Palm || who == Who.Stiff || who == Who.Curled) { val s = who == Who.Stiff; set(k, "palm", if (s) stiff else if (who == Who.Curled) bent else open, 0.05f, pi + (if (s) f(0.6f, 0.75f) else f(-0.35f, 0.35f)), f(-0.2f, 0.3f), 0f, middle + near, f(0.7f, 1.3f)) }
+                    else if (who == Who.Pinch || who == Who.CurledPinch) { tips[k] = true; set(k, "reach", 0.3f, 0.2f, 0f, 0.1f, 0f, middle + pinched, f(0.7f, 1.3f)) } else { tips[k] = true; aim[k].set(0.3f, 0.2f); aim[k].touchK = 0f; doing[k] = "open in the lap"; way[k] = 0f; quick[k] = 0.4f } }
+                to[k] = if (who == Who.Palm || who == Who.Stiff || who == Who.Curled) middle + near else if (who == Who.Pinch || who == Who.CurledPinch) middle + pinched else to[k]
+                if (stage == 1 && way[k] >= 1f) { stage = 2; wanted = t; if (who == Who.NoHands) { ctx.pinch.press(key!!, "drag") }; if (tips[k]) { if (who == Who.CurledPinch) { floatArrayOf(0.64f, 0.75f, 0.71f, 0.67f).forEachIndexed { i, c -> aim[k].curl[i] = c + bent - 0.3f }; aim[k].thumb = 0.4f; aim[k].touchK = 0.95f } else { aim[k].curl[0] = 0.42f; aim[k].touchK = 0.8f }; doing[k] = "pinch" } }
             } else if (!who.wants && who != Who.Look) for (k in 0..1) { left[k] -= dt; if (left[k] > 0f) continue; left[k] = f(0.8f, 3f); tips[k] = false
                 if (who == Who.Lap) { left[k] = f(2f, 6f); rest(k) }
                 else if (who == Who.Curious && r.nextFloat() < 0.5f) { if (r.nextBoolean()) set(k, "wave", 0.15f, 0.1f, f(0.8f, 1.6f), 1.2f, 0f, middle + P3(f(-0.2f, 0.2f), f(-0.05f, 0.1f), f(0.05f, 0.2f)), 0.6f)

@@ -22,16 +22,16 @@ import kotlin.math.*
  * Only the tracker, the runtime's own pinch events and the eyes are made up. FirstRopeTest counts; tools/studio/first-rope.sh runs it.
  */
 
-/** Which way the pinch comes in: the fingertips alone, the system's look-and-pinch alone (no hand seen), or both at once, as on the headset.
+/** Which way the pinch comes in: the fingertips alone, the system's look-and-pinch alone (no hand seen), or both at once, as the runtime tells it.
  * Lap: by the fingers, but looking at the ledge and pinching in the lap, while the other hand lies open beside the mountain. */
 enum class Way { Fingers, System, Both, Lap }
 
 /**
- * One person, by [seed]. From the headset's logs: 82 frames a second, the eye 1.06 m up, and of the owner's 14 pinches that dragged
- * something 3 broke off within 0.17 s ([breaks]). From the lead's brief: noise, losses, tip distance, how far beside. The rest is guessed.
+ * One person, by [seed]. Set: the frame rate, a seated eye, and that some pinches that drag
+ * something break off at once ([breaks]). From the lead's brief: noise, losses, tip distance, how far beside. The rest is guessed.
  */
 class Person(seed: Int, /** The people the first figures were taken with (production/qa/first-rope.md): tips 8-25 mm, hands always open, no tent before the rope. */ val near: Boolean = false,
-    /** The owner's hands (headset, 24 December, play2-full19): one pinch in four starts only 33 to 40 mm apart, else wide open, and wide open when idle they close to 15 or less; the other one rests at 19 to 27 mm and reads as closed for long. */ val owner: Boolean = false) {
+    /** Curled hands: one pinch in four starts with the tips near each other, else wide open, and wide open when idle they close; the other one rests with its tips close and reads as closed for long. */ val curled: Boolean = false) {
     val r = Random(seed * 7919L + 17)
     fun f(a: Float, b: Float) = a + r.nextFloat() * (b - a)
     fun chance(p: Float) = r.nextFloat() < p
@@ -41,7 +41,7 @@ class Person(seed: Int, /** The people the first figures were taken with (produc
     /** The closest the tips come as the tracker sees them, and open, m. */
     /** Hands seen the last time they played left this lesson (mm), or 0. */
     val before = (System.getenv("LEARNED")?.toFloatOrNull() ?: 0f) / 1000
-    val shut = (System.getenv("SHUT") ?: if (owner) "8 17" else if (near) "8 25" else "10 45").split(' ').let { f(it[0].toFloat() / 1000, it[1].toFloat() / 1000) }; val open = if (owner) (if (chance(0.25f)) f(0.033f, 0.040f) else f(0.055f, 0.070f)) else if (near) f(0.045f, 0.075f) else max(f(0.045f, 0.075f), shut + f(0.020f, 0.050f))
+    val shut = (System.getenv("SHUT") ?: if (curled) "8 17" else if (near) "8 25" else "10 45").split(' ').let { f(it[0].toFloat() / 1000, it[1].toFloat() / 1000) }; val open = if (curled) (if (chance(0.25f)) f(0.033f, 0.040f) else f(0.055f, 0.070f)) else if (near) f(0.045f, 0.075f) else max(f(0.045f, 0.075f), shut + f(0.020f, 0.050f))
     /** Apart while the hand hangs relaxed: nearer than when it reaches, never as near as a touch. */
     val loose = if (near) open else shut + (open - shut) * f(0.4f, 0.9f)
     /** Seconds to close and to open the fingers, and to carry the rope over. */
@@ -128,8 +128,8 @@ private val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsaf
 @Suppress("UNCHECKED_CAST") private fun <T> blank(c: Class<T>): T = unsafe.allocateInstance(c) as T
 
 /** [seed]'s first rope on [home] with its [rock]; [limit] seconds of trying. [story]: tell it line by line. [raised]: everybody goes for the raised end of the rope, never for the ring or the coil. */
-fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f, story: Boolean = false, tu: Tuning = Tuning(), near: Boolean = false, raised: Boolean = false, owner: Boolean = false): Tried {
-    val p = Person(seed, near, owner); val told = ArrayList<String>(); val fps = 82f
+fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f, story: Boolean = false, tu: Tuning = Tuning(), near: Boolean = false, raised: Boolean = false, curled: Boolean = false): Tried {
+    val p = Person(seed, near, curled); val told = ArrayList<String>(); val fps = 82f
     val eye0 = P3(0f, 1.06f + p.f(-0.08f, 0.12f), 0f)
     // Where the placer puts it, and where a hand does: near and far, on a table lower or higher than it would like.
     val far = p.f(Camps.NEAR, 0.85f); val side = p.f(-0.4f, 0.4f); val top = p.chance(0.5f)
@@ -165,7 +165,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
     }
     // The other one lies in the lap as a loose fist, the thumb somewhere on it.
     val rest = FakePose().set(p.f(0.45f, 0.9f), p.f(0.4f, 0.9f)); rest.touch = 0; rest.touchK = p.f(0f, 0.8f); rest.pitch = p.f(-0.6f, 0.2f); rest.wrist = Vector3(-hx * p.f(0.08f, 0.25f), eye0.y - p.f(0.48f, 0.60f), -p.f(0.15f, 0.30f))
-    if (p.owner) { rest.set(0.84f, 0.6f); rest.curl[0] = 0.67f; rest.touchK = 0f; val s = Shape(p.right).of(rest); val apart = P3(s.tip.x, s.tip.y, s.tip.z).to(P3(s.thumb.x, s.thumb.y, s.thumb.z)); rest.touchK = (1f - p.f(0.019f, 0.027f) / apart).coerceIn(0f, 1f) }
+    if (p.curled) { rest.set(0.84f, 0.6f); rest.curl[0] = 0.67f; rest.touchK = 0f; val s = Shape(p.right).of(rest); val apart = P3(s.tip.x, s.tip.y, s.tip.z).to(P3(s.thumb.x, s.thumb.y, s.thumb.z)); rest.touchK = (1f - p.f(0.019f, 0.027f) / apart).coerceIn(0f, 1f) }
     val lap = P3(hx * 0.2f, eye0.y - 0.5f, -0.25f)
     if (way == Way.Lap) { rest.set(0.1f, 0f); rest.touchK = 0f; val c = run.anchors[0].at; rest.wrist = Vector3(c.x - hx * 0.30f, c.y - 0.05f, c.z + 0.12f) }
 
@@ -196,7 +196,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         if (last[0] != null || last[1] != null) { handsAt = ctx.time; ctx.handsLive = true } else if (ctx.time - handsAt > HANDS_LAPSE) ctx.handsLive = false
         ctx.pinches[0] = last[0]; ctx.pinches[1] = last[1]
         ctx.pinch.frame(dt); for (k in 0..1) grabber.pinch(k, last[k])
-        // The runtime's Poke, as the headset showed it: a fingertip in a ball is told of as a pinch that lasts until it is out again. POKE=take: as the game heard it before.
+        // The runtime's Poke: a fingertip in a ball is told of as a pinch that lasts until it is out again. POKE=take: as the game heard it before.
         if (seen && last[main] != null && !sys) { val t = trackers[main].tip; val b = balls.said.firstOrNull { it.at.to(t) <= it.r }
             if (poke == null && b != null) { poke = b.key; heard = ctx.pinch.pointer(b.key, System.getenv("POKE") != "take", true); if (heard) say("a fingertip in the ball of ${b.key} takes it") } else if (poke != null && b?.key != poke) { poke = null; if (heard) ctx.pinch.lift(); ctx.pinch.out() } }
         balls.said.clear()
@@ -301,7 +301,7 @@ fun firstRope(home: Level, rock: Massif, way: Way, seed: Int, limit: Float = 40f
         }
     }
     // Nobody wants a rope now: ten seconds with the hand relaxed in the lap and the eyes going over the ledges, ten with it hanging about at them.
-    val took0 = clock - t0; wants = false; busy = false; lift(); val easy = if (p.owner) 0.058f else p.shut + (p.open - p.shut) * 0.65f
+    val took0 = clock - t0; wants = false; busy = false; lift(); val easy = if (p.curled) 0.058f else p.shut + (p.open - p.shut) * 0.65f
     for (part in 1..2) { val end = clock + 10f
         while (clock < end) { val a = run.anchors[p.r.nextInt(run.anchors.size)].at; gaze = a; val from0 = hand; val g0 = gap; val to0 = if (part == 1) lap else p.beside(a, eye0, 1f); val s = clock; val stay = p.f(1f, 2.5f)
             while (clock < s + stay) { if (run.pull == null) idle0 = part; frame(); val q = soft((clock - s) / 0.8f); hand = from0 + (to0 - from0) * q; gap = g0 + (easy - g0) * q; put(hand, gap) } } }

@@ -187,7 +187,7 @@ class StrangerTest {
 
     // ---- where to begin ----
 
-    /** Two reviewers and the owner did not know where to begin on 1. */
+    /** Two reviewers did not know where to begin on 1. */
     @Test fun onExpedition1_theGhostHandShowsAtOnce_goesWithThePinch_andIsLateAgainOnceARopeIsTied() {
         for (id in listOf(1, 2)) for (gaze in listOf(false, true)) {
             val p = trek(level(ledges("camp -32 9 18", "porch 0 14 20", "well 30 22 20"), listOf(Leg("porch", .5f, listOf("porch")), Leg("well", .5f, listOf("well"))), id = id)); p.wait(.1f)

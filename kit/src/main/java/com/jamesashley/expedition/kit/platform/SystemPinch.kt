@@ -46,8 +46,8 @@ class SystemPinch {
         next = Told(k, way); return true
     }
     /**
-     * The pointer went down on [k], [finger]: only because a fingertip got into its ball, which the runtime calls Poke. With hands [seen] that is no pinch: on
-     * the headset (2026-12-24) it took a rope 14 times from fingers that were still open, let it go after 0.1 to 0.9 s, and the pinch the player then made was
+     * The pointer went down on [k], [finger]: only because a fingertip got into its ball, which the runtime calls Poke. With hands [seen] that is no pinch: it
+     * would take a rope from fingers that are still open, let it go soon after, and the pinch the player then makes would be
      * spent. The fingers tell of themselves. Its drag and its tap are not heard either. With no hand seen it is all there is, and counts.
      */
     fun pointer(k: Any, finger: Boolean, seen: Boolean): Boolean {

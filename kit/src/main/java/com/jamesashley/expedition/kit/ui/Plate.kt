@@ -57,7 +57,7 @@ fun Plate(
 ) {
     // The opening runs on the clock, not on Compose's frame clock: an Animatable started while its panel was still parked
     // out of sight stopped part way, and the permission card, the captions and the menu stayed two lines of light with
-    // nothing between (headset and emulator, 17 Dec). A plain coroutine wakes regardless and the state change redraws.
+    // nothing between. A plain coroutine wakes regardless and the state change redraws.
     val start = remember(key) { System.nanoTime() }
     var now by remember(key) { mutableLongStateOf(start) }
     LaunchedEffect(key) { while (now - start < OPEN_MS * 1_000_000L) { delay(16); now = System.nanoTime() } }

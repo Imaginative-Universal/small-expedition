@@ -42,8 +42,8 @@ class TourTest {
         f.forget(); assertTrue("looking round again finds them once more", f.all.none { it.up })
     }
     /**
-     * The first summit within 90 s of the launch, for whoever only stands there: the longest look round, the cheer, and what the owner took from the title to
-     * the first summit on the headset without it (2026-12-24, shots/headset/play2-full19.txt: 22:33:11.5 to 22:33:59.6).
+     * The first summit within 90 s of the launch, for whoever only stands there: the longest look round, the cheer, and a set time from the title to
+     * the first summit without it.
      */
     @Test fun test_the_longest_look_round_leaves_the_first_summit_within_ninety_seconds() { val without = 48.1f; val worst = Across.TOUR_LONGEST + Across.TOUR_CHEER + without; println("launch to first summit with the longest look round: %.0f s".format(worst)); assertTrue(worst < 90f) }
     /** The headset knows the room only after a while: the look round waits for it. */

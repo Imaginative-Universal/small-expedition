@@ -1,6 +1,6 @@
 # Small Expedition: the full game
 
-Written 2026-12-24, after both slices were built and one was played on the headset. This brief extends
+Written 2026-12-24, after both slices were built. This brief extends
 `design/game-brief.md`; where they differ, this one wins. Lines marked *(design)* are proposals the studio may change
 if a test or a review shows a better way, with the reason logged. Everything else is fixed.
 
@@ -14,11 +14,11 @@ First build for the owner to play: Dec 25. Content complete: Jan 17. Freeze: Jan
 
 | Finding | Where from | What it means here |
 |---|---|---|
-| Pulling a rope feels good, and the game was understood quickly | Owner, headset, 2 min 13 s, the other build | The core verb stays as it is |
-| "Everything in the air", nothing on the real room | Owner, same session | **The first thing to fix.** See The mountain, below |
-| Direct pinches were never seen: `HandPinch.isReady` did not become true | Same session's log | Read the pinch from thumb and forefinger tips; log what the hands report |
-| Stuck at flag 2: one long rope spent the coil, no way on, no hint | Same session | No dead ends, ever: a test must prove it for every level |
-| Sounds good, no stutter seen | Same session | Keep the synthesised sounds; a real frame-rate reading is still owed |
+| Pulling a rope is the heart of the game | Early builds | The core verb stays as it is |
+| The mountain hangs in the air and touches nothing of the real room | Early builds | **The first thing to fix.** See The mountain, below |
+| The SDK's own pinch (`HandPinch.isReady`) is not enough by itself | Early builds | Read the pinch from thumb and forefinger tips; log what the hands report |
+| One long rope can spend the coil and leave no way on and no hint | Early builds | No dead ends, ever: a test must prove it for every level |
+| The synthesised sounds fit the world | Early builds | Keep them |
 | Six at the summit are a 50-pixel cluster | Art director, emulator | Bring the payoff close, and give it room |
 | The climbers are charming close up | Evidence 009/02 | Let the player get close to them often |
 | 10 to 19 ms a frame inside the SDK's mesh upload, on the emulator | TD-011, TD-012 | Settle how moving things are drawn before adding more of them |

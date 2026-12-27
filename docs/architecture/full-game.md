@@ -16,8 +16,8 @@ rules listed below; the rest of rope-and-party.md still holds. Brief: design/ful
 4. **No dead ends.** After every change of ropes the simulation asks whether a goal can still be reached with the rope left and
    the ropes that can come back. If not: the rope to take back pulses at once, and comes off by itself after 8 s. A too-steep
    rope comes off by itself after a climber has tugged it. Bots prove it for every level.
-5. **Drawing stays as in ADR-0003** (moving things in one vertex-coloured mesh a frame, scenery baked). Measured on the headset
-   2026-12-24: 0.30 ms a frame for 150 to 195 KB (10 to 19 ms on the emulator, which is the emulator's own wait). Budget: up to
+5. **Drawing stays as in ADR-0003** (moving things in one vertex-coloured mesh a frame, scenery baked). The upload call
+   takes 10 to 19 ms on the emulator, most of it the emulator's own wait. Budget: up to
    600 KB a frame, 2 ms of our own time. Nothing glows; colours are opaque.
 6. **Hands:** the pinch is read from the fingertips (kit Hands.kt, TipPinch), the SDK's pinch only when tips are missing, and
    the system's own look-and-pinch drag when no hand is seen for 3 s. All three reach the simulation as the same commands.

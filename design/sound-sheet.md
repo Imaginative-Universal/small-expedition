@@ -2,7 +2,7 @@
 
 The palette: a small wooden and brass world, close to the ear. Soft attacks, little above 4 kHz, nothing that needs a bass
 speaker (the headset gives little below 180 Hz). Every sound is made in Kotlin, at the first launch; no audio files. The slice's sounds
-("sounds good", owner) stay as they were unless the table says otherwise.
+stay as they were unless the table says otherwise.
 
 **Level** is the volume at half a metre; everything placed also falls with distance (half at the far flag), pans as the head
 turns, and never sits in one ear only. **Varies**: how the same sound is kept from repeating. Pitch stray is on every one-shot.
@@ -223,7 +223,7 @@ of the seven and the dawn. If a recording cannot be played, the band plays there
 | storm, until Hob is found | storm | -28 |
 | after a summit's own bars, and the way home | way-home | -26, played at 0.9; summits 4 and 6 stay silent |
 
-- **Loudness.** In build 36 they were 5 to 8 dB lower, and on the headset (December 25) they were hardly noticed: the wind and the voices are
+- **Loudness.** At first they were 5 to 8 dB lower, which is too quiet beside the rest: the wind and the voices are
   at about -27, and the setting for music starts at 4 of 5, another 2 dB down. Calls for help still stand 10 dB over everything else, at worst 4.6
   (`production/listen/loudness.md`).
 - **Cross-fades.** One recording comes in while the last one goes, over 2.4 s, as loud together as each alone. The title's tune goes under the
@@ -297,9 +297,9 @@ Measured, not heard: `audio.sh ear`, the whole game by the bot, 582 s, before an
 | 2 to 5 kHz over 3 s, the worst stretch | -31.8 dBFS | -34.6 dBFS |
 
 Mended: a walk is heard and then a pause; a clip at most every 0.9 s; three voices and four things at once are enough (a cry for help always comes); Dot's voice is
-softened above 1.9 kHz; a flag with a find has no horn. Left: the clink, 15% of what there is between 2 and 5 kHz, and the grab: "sounds good".
+softened above 1.9 kHz; a flag with a find has no horn. Left: the clink, 15% of what there is between 2 and 5 kHz, and the grab.
 
-The owner has heard `hand` and `first` as they were before this: "sound good". They are the measure. The steps were thinned further at first (56) and given
+`hand` and `first` as they were before this are the measure. The steps were thinned further at first (56) and given
 back in part: in the climb of `first` 63 steps for 99, and 2.1 s without any sound for longer than 0.8 s, where it was 1.9.
 
 **The wait for the mountain**: the six leap on the snow, three times as one, and listen (figure/Plays.kt, `Stamps`). Each landing is a low **crunch** with a small bell

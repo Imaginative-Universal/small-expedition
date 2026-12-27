@@ -78,8 +78,8 @@ class TrekTest {
     // ---- decision 4 ----
 
     /**
-     * What the owner met on the headset in the other build: one long, too steep rope to flag 2 spent 0.79 of 1.21 m, and
-     * 0.42 m was too little for any way on.
+     * A dead end: one long, too steep rope to flag 2 spends 0.79 of 1.21 m, and
+     * 0.42 m is too little for any way on.
      */
     private fun stuck(tu: Tuning = this.tu): Player {
         var h = .3f; while (Hang.length(.60f, h, tu) < .79f) h += .0005f
@@ -88,12 +88,12 @@ class TrekTest {
             listOf(Leg("one", .5f, listOf("one")), Leg("two", 1.21f, listOf("stone", "two"))))
         val p = trek(l, leg = 1, tu = tu); assertTrue(p.run.climbers.all { it.state == ClimberState.Wait }); return p
     }
-    @Test fun ownersDeadEnd_theLongRopePulsesAtOnce_andComesOffByItself() {
+    @Test fun deadEnd_theLongRopePulsesAtOnce_andComesOffByItself() {
         val p = stuck(); val r = p.hand("one", "two")!!; assertFalse(r.climbable); assertEquals(.79f, r.length, .001f); assertEquals(.42f, p.run.meter, .001f)
-        assertEquals(r.id, p.all<Event.Wasted>().single().rope); assertEquals("the way on is lit, no hand grabs at the red rope", "stone", p.run.mark!!.key); assertNotEquals(CueKind.Rope, p.run.cue?.kind); val t = p.run.time; assertTrue(p.until(9.5f) { r !in p.run.ropes }); println("\nowner's rope: off after %.1f s".format(p.run.time - t))
+        assertEquals(r.id, p.all<Event.Wasted>().single().rope); assertEquals("the way on is lit, no hand grabs at the red rope", "stone", p.run.mark!!.key); assertNotEquals(CueKind.Rope, p.run.cue?.kind); val t = p.run.time; assertTrue(p.until(9.5f) { r !in p.run.ropes }); println("\nthe long rope: off after %.1f s".format(p.run.time - t))
         assertEquals(1.21f, p.run.meter, 0f); assertTrue(p.run.climbers.all { it.rope == -1 }); assertNotNull(p.hand("one", "stone")); assertNotNull(p.hand("stone", "two")); assertTrue(p.until(40f) { p.run.result != null })
     }
-    @Test fun ownersDeadEnd_withSomebodyStillTugging_isOffWithin10s() {
+    @Test fun deadEnd_withSomebodyStillTugging_isOffWithin10s() {
         val p = stuck(tu.copy(tryTime = 30f)); val r = p.hand("one", "two")!!; val t = p.run.time; p.wait(7.8f); assertTrue(r in p.run.ropes); assertTrue("${r.wasted}", r.wasted > .9f); assertTrue(p.until(3f) { r !in p.run.ropes })
         assertTrue(p.run.time - t < 10f); assertEquals(1.21f, p.run.meter, 0f); assertTrue(p.run.climbers.all { it.rope == -1 })
     }

@@ -1,6 +1,6 @@
 # The ending across the room
 
-A reviewer, cycle 4: "end the game across the room." Owner, 2026-12-24: "climb from furniture to furniture." Today expedition 8
+A reviewer, cycle 4: "end the game across the room." The game is a climb from furniture to furniture. Today expedition 8
 ends on its own mountain: a zip line down to the tent, then seven on the palm. This page chooses another ending. It is
 on wherever the room has a home, with no switch in Settings (lead, 2026-12-25). The present ending is the fallback. The flag
 file `nohome` turns it off, for films that compare the two.
@@ -13,7 +13,7 @@ file `nohome` turns it off, for films that compare the two.
 
 ## Choice: C
 
-- It carries the owner's sentence to the last minute: the game ends with a climb from one piece of furniture to another.
+- It carries the game's idea to the last minute: the game ends with a climb from one piece of furniture to another.
 - It puts the two pictures a reviewer remembered, the rope to the cabinet and the climbers on the palm, into one view.
 - The rope ends on a fixed pole, so nothing depends on holding a pinch or on hand tracking. A missed catch costs nothing.
 - The player knows both moves already: the carry from seven crossings, the flat hand from expedition 3.

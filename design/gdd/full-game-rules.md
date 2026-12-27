@@ -57,7 +57,7 @@ The look is then the face's, which points 5 to 10 degrees beside what the eyes a
 8. If the next rope can only be tied from a ledge they have left, they walk back there; before that a too steep rope beside them is tugged at and comes off.
 9. Last resort: with all of the stretch's rope back on the coil and still too little for any way, the coil grows by what is missing.
 
-### Hints that stay (after the owner's climb of expedition 3, 2026-12-24)
+### Hints that stay (2026-12-24)
 1. Once a try has failed in a leg, or where only the palm leads on, a hint that is there stays through every pinch and pull. A failed try is a pull that ties nothing, a pinch at nothing or at a ledge that gives no rope, a basket that slips back, and a call of the carved hand to where they stand on it already. None of them begins the wait anew; only a rope tied, a rope held that needs it, a rescue or a new leg does.
 2. `Cue.strength` 0..1 says how strongly to draw it: `hintFrom`, plus `hintTry` for each failed try, and by time alone 1 after `hintGrow` seconds in view. It never falls while the leg is unsolved. It is 0 for as long as the player does the right thing: an open palm within `palmNear` of the ghost palm's start, the right ring lit by a pull from the right ledge, the pulsing rope held, the eyes on whoever stands in the dark. If they give that up it is back as strong as it was.
 3. Where only the palm leads on (`palmHint` seconds, at once until somebody has stood on one), a ledge from which the coil reaches no other ledge does not light. It gives one rope, which springs back; after that a pinch there gives none, clicks, and makes the hint stronger.
@@ -191,7 +191,7 @@ Rule 11 of rope-and-party.md, from the first leg on: the first gust `gustFirst` 
 ## Acceptance Criteria
 `TrekTest.kt`, `EndsTest.kt`, `IdeasTest.kt`, `HardTest.kt`, `StrangerTest.kt`, `FirstTimerTest.kt`, `CampTest.kt`, `FaceTest.kt`, `PauseTest.kt`, `TryTest.kt`, `HintTest.kt`, `FallTest.kt`, `LastFlagTest.kt` and `WildPagesTest.kt` in `app/src/test/java/com/jamesashley/expedition/sim/`, one test per rule; every expedition played on its real rock in made-up rooms: `production/qa/levels-report.md`, by `app/src/pc/java/com/jamesashley/expedition/bots/BotsTest.kt`. Among them: one steep rope of 0.79 of 1.21 m, 0.42 left, pulses at once and is off within 10 s with the coil whole; in 600 wild runs no moment without a way on lasts over 10 s.
 
-## The guide hand (2026-12-25, after the owner's play)
+## The guide hand (2026-12-25)
 
 The hand of light teaches what the player has not done yet. Once they have done it, it stays away, also on later launches (`play/Learned.kt`, `LearnedTest`).
 
@@ -209,7 +209,7 @@ The hand of light teaches what the player has not done yet. Once they have done 
 - At the very end the six ask for the hand: that hand is always shown.
 - The rules' cues stay as they are: the climbers still look, point and ask.
 
-## Cards and the mountain (2026-12-25, after the owner's play)
+## Cards and the mountain (2026-12-25)
 
 No card may stand behind the mountain. Every card and line in the climb is looked at from the player's eye four times a second (`play/Clear.kt`); if rock, a rope or a climber is before it, it glides to a clear place. A card that can be seen whole never moves. `ClearTest`: all eight expeditions, 1,008 head positions a card, none left hidden.
 

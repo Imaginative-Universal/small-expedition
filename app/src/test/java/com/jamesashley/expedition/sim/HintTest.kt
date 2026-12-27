@@ -5,7 +5,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import kotlin.random.Random
 
-/** Hints that stay and grow (full-game-rules.md, "Hints"): what the owner met on expedition 3, and the same on every other leg. */
+/** Hints that stay and grow (full-game-rules.md, "Hints"): on expedition 3, where only the palm leads on, and on every other leg. */
 class HintTest {
     private val tu = Tuning()
     private fun real(level: Int, leg: Int, with: Tuning = tu): Player {

@@ -124,7 +124,7 @@ class OneMesh(private val root: Entity, cap: Int, centre: Vector3, half: Vector3
         val floats = used * 4 * Batch.STRIDE
         val ok = runCatching { mesh.updateRawMeshVertexBuffer(0) { bb -> bb.asFloatBuffer().put(out, 0, floats); true } }.getOrDefault(false)
         callNs = System.nanoTime() - t1
-        // A call that waited means the renderer has no free copy: every mesh lets it be for a moment, or each would wait its own half second (headset, 2026-12-25, 10:04:59: twelve in a row).
+        // A call that waited means the renderer has no free copy: every mesh lets it be for a moment, or each would wait its own half second.
         Uploads.after(callNs, ok)
         if (callNs > 100_000_000L) Log.w(Kit.TAG, "figures: upload blocked ${callNs / 1_000_000} ms (ok=$ok); all uploads hold")
         if (ok) { bytes = floats * 4; past[at] = count; at = (at + 1) and 3; if (whole > 0) whole--; sentOf = n }

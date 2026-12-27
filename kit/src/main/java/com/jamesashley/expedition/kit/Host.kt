@@ -444,7 +444,7 @@ private fun Host(make: () -> FuiScene) {
                 var hadFocus = false; var unfocused = 0f; var focusSaid = true
                 while (true) {
                     // Aim at the headset's 90 Hz: wait only for what the last update left of its 11 ms. (Bridge's fix: a flat
-                    // delay(16) plus the work gave 48 updates a second on the headset.)
+                    // delay(16) plus the work gives far fewer updates.)
                     delay((11L - (System.nanoTime() - last) / 1_000_000L).coerceAtLeast(1L))
                     val now = System.nanoTime()
                     val dt = ((now - last) / 1e9f).coerceAtMost(0.1f)

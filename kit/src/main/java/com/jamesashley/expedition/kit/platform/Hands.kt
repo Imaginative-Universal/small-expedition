@@ -20,8 +20,8 @@ import com.pico.spatial.tracking.hand.HandTrackingProvider
  * the pinch point in a frame's space and whether the pinch is closed. It is read from the fingertips ([TipPinch]); the
  * SDK's own pinch (closes above 0.85, opens below 0.5) stands in only once the tips have been missing for [HOLD]: before
  * that the hand reads as lost, for the two do not agree on fingers 22 to 35 mm apart, and one frame without tips read as
- * letting go. In both headset plays of 2026-12-24 a game that went by the SDK's pinch alone, and waited for its `isReady`,
- * saw no hand at all. A hand whose joints do not change at all for [FROZEN] s is an old one told again: lost as well.
+ * letting go. A game that goes by the SDK's pinch alone, and waits for its `isReady`,
+ * can miss the hands altogether. A hand whose joints do not change at all for [FROZEN] s is an old one told again: lost as well.
  *
  * The provider is made only once the hand-tracking permission is held (a provider made before stays refused for the
  * life of the process, found in Sister-pico), retried every 2 s. Headset only: the emulator has no hands.
@@ -247,7 +247,7 @@ class Still {
 
 /**
  * A pinch from the distance between thumb tip and forefinger tip: closes under 2.2 cm, opens over 3.5 cm (Eyrie's
- * numbers, tuned on real hands on this headset). A fist also brings the two together, so it does not close with the
+ * numbers). A fist also brings the two together, so it does not close with the
  * forefinger's tip within 6 cm of the palm. A pinch already closed that curls on into a fist stays closed until the tips
  * are 3.5 cm apart: whoever clenches a hand round the rope they hold means to keep it.
  */

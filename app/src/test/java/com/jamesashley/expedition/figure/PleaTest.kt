@@ -24,7 +24,7 @@ class PleaTest {
     }
 
     @Test fun step_onlyThePalmHelps_moreOfThemAskTheStrongerTheHint() { val p = Party(); p.run(2f); p.ask(0.2f); p.run(1.5f); val few = p.count(Deed.Please); p.ask(0.4f); p.run(1.5f); val more = p.count(Deed.Please); assertTrue("$few then $more", few in 1..2 && more > few); assertEquals(0, p.count(Deed.Offer)) }
-    /** The owner, on 3: they pointed at the next ledge, and he pulled 18 ropes. */
+    /** On 3 a finger pointed at the next ledge would call for one rope after another, where only the palm helps. */
     @Test fun step_onlyThePalmHelps_nobodyPointsAtTheLedge() { val p = Party(); p.men[0].pointing = P3(0.4f, 0.1f, 0f); p.run(2f); for (s in listOf(0.1f, 0.5f, 1f, 0f)) { p.ask(s); p.run(0.3f); p.run(6f) { for (f in p.c.figures) assertNull("${f.id} at strength $s", f.pointing) } } }
     @Test fun step_ropeSpringsBack_allShakeTheirHeads() { val p = Party(); p.run(2f); p.ask(0.4f); p.run(1f); p.fail(); assertEquals(6, p.count(Deed.Nope)); p.run(1.6f); assertEquals(0, p.count(Deed.Nope)); assertTrue(p.count(Deed.Please) >= 2) }
     @Test fun step_strongHint_oneTriesTheAirOneIsCarried() {

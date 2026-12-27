@@ -19,7 +19,7 @@ internal fun Run.shows(c: Cue): Shows {
 /**
  * Somebody who does not know what a leg is about and repeats what worked before: about once a second a short pull from the ledge where the
  * climbers stand towards the flag. They notice a hint only when it has been in view for [NOTICES] seconds without a break, and then copy the very
- * motion the guide hand makes, once, knowing nothing more. Made after the owner's climb of expedition 3 on the headset (2026-12-24): 18 such pulls in 30 s.
+ * motion the guide hand makes, once, knowing nothing more.
  */
 internal class Repeater(private val p: Player, private val how: Pinch, seed: Int) {
     private val rnd = Random(seed); private var was: Cue? = null; private var since = 0f; private val t0 = p.run.time; private val tr = p.trek

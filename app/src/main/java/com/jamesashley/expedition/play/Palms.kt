@@ -116,8 +116,8 @@ class PalmRead {
 
     companion object {
         /**
-         * Mean curl of the two most bent fingers: straight at or under the first, not open from the second on. Real hands (headset, 2026-12-24): the straightest
-         * read 0.10 to 0.26 a finger, never 0; a palm held out under the tent about 0.23, which was not open enough before; at rest 0.35 to 0.85, palm down.
+         * Mean curl of the two most bent fingers: straight at or under the first, not open from the second on. An open hand is
+         * never quite straight, and one that is held out is a little cupped: both must count as open, a hand at rest must not.
          */
         const val STRAIGHT = 0.25f; const val BENT = 0.45f
         /** Thumb to forefinger (HandPose.pinch) from which it is no open hand. */

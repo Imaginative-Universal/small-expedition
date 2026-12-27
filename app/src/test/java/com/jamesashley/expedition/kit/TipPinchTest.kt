@@ -10,7 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The pinch from the fingertips: the owner's first play (2026-12-24) saw no hand at all through the SDK's own. */
+/** The pinch from the fingertips: the SDK's own can miss the hands altogether. */
 class TipPinchTest {
     private fun at(mm: Float) = Vector3(mm / 1000f, 0f, 0f)
     private val thumb = at(0f)
@@ -34,7 +34,7 @@ class TipPinchTest {
     /** A short dropout is the reader's to bridge: a hand back half closed reads as it was. */
     @Test fun test_pinch_goes_on_from_what_it_was() { val p = TipPinch(); p.read(at(30f), thumb, palm, true); assertTrue(p.closed) }
 
-    // ---- one hand through time, at 82 frames a second as the headset gives it
+    // ---- one hand through time, at 82 frames a second
 
     private val dt = 1f / 82
     /** Tips [mm] apart for [secs]; what the last frame read. */

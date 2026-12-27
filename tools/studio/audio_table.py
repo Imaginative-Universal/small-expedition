@@ -39,7 +39,7 @@ for g, names in GROUPS:
         o.append(f"| {n.replace('_', ' ')} | {p:.1f} | {a:.1f} | {a - mid:+.1f} |")
         if abs(a - mid) > 6: far.append(f"{n} {a - mid:+.1f}")
 mixes = []
-# One question each (production/owner-session.md asks them): what more is rendered is only measured. The owner has heard hand and first.
+# One question each (production/owner-session.md asks them): what more is rendered is only measured.
 TAKES = [("hand", "The start of the game: the six climbers, your open hand, the wait for the mountain, and Ada holding up the rope.", "Do you want to keep playing?"),
     ("first", "The title and the whole first expedition, up to the summit and a little after.", "Does it still sound as good as the first time?"),
     ("finds", "The short tune you hear as each of the eight finds is held up, one after another.", "At which find do you know whose tune it is?"),
@@ -81,7 +81,7 @@ result = "No sound is more than 6 dB from the median of its group." if not far e
 open(f"{OUT}/loudness.md", "w", encoding="utf-8", newline="\n").write(f"""# Loudness
 
 Made by `bash tools/studio/audio.sh listen`. In these files a test bot plays the game on the PC. The volume is the same as in the game with
-both settings at full, so turn up the PC if a file is quiet. The owner has listened to earlier versions of `hand` and `first` (December 24): "sound good".
+both settings at full, so turn up the PC if a file is quiet.
 
 | What it is, and the question | File | Peak, dBFS | Average, LUFS |
 |---|---|---|---|

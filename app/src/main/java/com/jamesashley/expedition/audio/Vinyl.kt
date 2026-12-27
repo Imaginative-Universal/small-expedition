@@ -90,7 +90,7 @@ private class Decoding(private val assets: AssetManager, private val r: Record) 
     }
 
     private companion object {
-        /** Frames decoded ahead: 8 s. To come back to a round's beginning took 1 s on the emulator, and the headset is slower. */
+        /** Frames decoded ahead: 8 s. To come back to a round's beginning took 1 s on the emulator; the rest is reserve. */
         const val AHEAD = RATE * 8
         const val WAIT_US = 10_000L; const val NAP_MS = 200L; const val SIDE = 600
     }

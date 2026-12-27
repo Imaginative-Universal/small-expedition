@@ -35,7 +35,7 @@ hands and the look was not recorded. **(inferred)** = my reading or arithmetic, 
 | Hysteresis, **fake** hand | **none**: `closed = pinch[0] > 0.8`, `firm = > 0.9` | `Host.kt:329` | EMU |
 | Tracking loss | `p == null`, `HandPose.tracked = false`. No grace anywhere in the kit | `Hands.kt:100-102`, `HandRig.kt:236-238` | CODE |
 | Loss **resets** the pinch | `closed[k] = false` on loss, so a hand that comes back still pinched at 0.5-0.85 reads **open** | `Hands.kt:100, 102` | CODE |
-| Gaze | `ctx.look` (unit, root frame): eyes if tracked, else head | `K/platform/Head.kt:88-97` | HS (FIND: 6 degree target held 0.8 s) |
+| Gaze | `ctx.look` (unit, root frame): eyes if tracked, else head | `K/platform/Head.kt:88-97` | HS |
 | Gaze on the emulator | says "from the eyes" but is fixed straight ahead, so `ctx.lookFromEyes` is **true** there | `shots/starter/logcat.txt` 03:46:15.366; FIND, Wards | EMU |
 | Fake hand | `ctx.fake[k]: FakePose?`; null = tracker. On the emulator null reads as a lost hand, so it tests tracking loss | `Host.kt:147, 313-330` | EMU |
 | Pinch at a world point | `FakeHand.aim(p: FakePose, from: Vector3, target: Vector3, gap: Float = 0f, left: Boolean = false): FakePose` puts the **index tip** on `target`. With `touch = 0, touchK = 1` the thumb tip meets it, so `Pinch.point` = target | `HandRig.kt:104-121, 153-157`; use `TheGame.kt:117` | EMU |
@@ -49,7 +49,7 @@ Rules that follow:
 - Grabber takes the pinch from `hand()`, stores it, and acts in `update()`.
 - **Do not treat the first open reading after a loss as a release**: with the kit as it is, a half-second dropout would tie the rope wherever the hand is. Hold `closed` through the grace in `Hands.kt` (preferred), or have Grabber ignore `closed = false` until the hand has been back for a few frames.
 - The kit does not say when a pinch was meant for a panel. A pinch on the menu bar also arrives in `hand()`. Ignore a new grab when `ctx.look` or the pinch point falls on a visible panel. Whether the system aims panel presses by eye or by hand ray: not checked.
-- Measured on real hands (FIND): resting hands read pinch up to 0.6; a steady fist wandered 3-10 cm. The GDD's 6-10 cm hand grab radii are at the low end, so near-miss to gaze fallback matters.
+- A resting hand can read as half a pinch, and a steady fist wanders. The GDD's 6-10 cm hand grab radii are at the low end, so near-miss to gaze fallback matters.
 
 ## 2. Room
 
@@ -63,12 +63,12 @@ Rules that follow:
 | Far pull to a surface | no ray query in the kit. Proven stand-in: march along the look line calling `nearest` (step 0.17 m, r 0.19) | `AL/umbra/.../Skin.kt:56-68` | HS ran, EMU |
 | Made-up room | `room.source == "virtual room"`; the others are `"wall planes"` and `"scan mesh"` | `RoomModel.kt:84, 255`; use `Shimmer.kt:371` | EMU |
 | **`"wall planes"` is partly made up** | `Rooms.fromSpans` adds an invented floor and ceiling and has **no furniture** | `RoomModel.kt:60-78` | CODE |
-| First room | always `virtual room` or `wall planes`, built **on the main thread** in `start()`: about 135-145 ms | `RoomModel.kt:251-257`; logs of shimmer, `arcana-lab/shots/perf/umbra_log.txt` | HS, EMU |
-| Scan mesh arrives | after `start()`: headset 1.3-1.9 s, emulator 3-5 s, **with the permission already granted**. On a player's first launch, after they answer the permission card | logs `arcana-lab/shots/perf/{umbra,emberring,guardian,siphon}_log.txt`; `fui-lab/shots/{shimmer,fold}/logcat.txt` | HS, EMU |
+| First room | always `virtual room` or `wall planes`, built **on the main thread** in `start()`: a hitch of many frames | `RoomModel.kt:251-257` | HS, EMU |
+| Scan mesh arrives | some seconds after `start()` (emulator 3-5 s), **with the permission already granted**. On a player's first launch, after they answer the permission card | `fui-lab/shots/{shimmer,fold}/logcat.txt` | HS, EMU |
 | Later scans | adopted only if over 300 triangles and 1.3x the last one; at most 4 rebuilds | `RoomModel.kt:273-282` | HS |
-| Sizes seen | headset about 15,700 triangles; emulator 96,358 | same logs | HS, EMU |
+| Size seen | emulator 96,358 triangles | same logs | EMU |
 | Mesh lines up with the drawn room | emulator: lit graphs on the mesh sat on the walls and furniture | SHADER, monsters-pico section | EMU |
-| Tables | `ctx.walls.table(frame): Vector3?`, height above the floor, 0.5-1.15 m, within 1.6 m. Often missing on the headset | `K/platform/Walls.kt:130` | HS, unreliable |
+| Tables | `ctx.walls.table(frame): Vector3?`, height above the floor, 0.5-1.15 m, within 1.6 m. Often missing: never rely on it | `K/platform/Walls.kt:130` | HS |
 | SDK raycast or physics on the room | NOT SOURCEABLE in these repos (documented by PICO, never used here). Use `nearest` | capability sheet section 7 | - |
 
 **Consequence for ADR-0004:** start `RoomSource` in `Game.shared()`, at the title, and `poll` it in `Game.always()`, so the mesh is in before the camp is
@@ -90,8 +90,8 @@ Draw calls are one per entity with one mesh and one material (inferred; no profi
 ### Materials
 | Material | Shows over a lit room? | Where | Seen on |
 |---|---|---|---|
-| **`flat()`**: opaque, unlit, vertex-coloured, both sides, no tone mapping | **yes, solid** | `K/scene/Fx.kt:71`; same material as `BR/Look.kt:57`, on `DynLines` at `BR/Weave.kt:38` | **HS** (owner played Bridge, 89-91 fps), EMU picture `bridge-pico/shots/drive2/sheet.png` |
-| `light()`: additive | **nothing over a bare lit room** on the headset (kusama-pico); it does show on the emulator | `Fx.kt:34`, note `Fx.kt:24` | the starter uses it: `TheGame.kt:79` |
+| **`flat()`**: opaque, unlit, vertex-coloured, both sides, no tone mapping | **yes, solid** | `K/scene/Fx.kt:71`; same material as `BR/Look.kt:57`, on `DynLines` at `BR/Weave.kt:38` | **HS**, EMU picture `bridge-pico/shots/drive2/sheet.png` |
+| `light()`: additive | **nothing over a bare lit room**; it does show on the emulator | `Fx.kt:34`, note `Fx.kt:24` | the starter uses it: `TheGame.kt:79` |
 | `glow()`: transparent, unlit, no depth write | yes, see-through | `Mesh.kt:171` | HS |
 | `PhysicallyBasedMaterial.create(BlendingMode.OPAQUE)` + `Lighting.attach(root)` | yes, lit; one colour per material | `BR/Look.kt:52`, `BR/TheGame.kt:57`; `K/scene/Lighting.kt:28` | HS (Bridge) |
 | Raw mesh with a NORMAL attribute | possible, not in our kit | `an earlier project/kit/.../scene/Skin.kt:40` | not checked |
@@ -133,7 +133,7 @@ Total: 3 dynamic draws plus one per prop; about 110-190 KB a frame while playing
 | Redraw with the game | read `Kit.tick` in the composable | `TheGame.kt:150` | HS |
 | Order against 3D | panels hide 3D behind them; 3D just in front behaved inconsistently. Keep the result panel clear of the mountain | FIND, Anomaly; SHADER | HS, EMU |
 | A panel moved in from parked | draws one frame, then none for about 1 s; `Plate`'s opening can stick. an earlier project added `Plate(opens = false)`; **our `Plate` has no such option** | FIND, an earlier project; `NA/kit/.../ui/Plate.kt` | EMU |
-| Menu bar | Menu, Restart, Quit at (-0.55, eye - 0.62, -0.75); **one press acts at once** | `Host.kt:332, 245, 358-369` | HS: the first real player hit Restart, then Quit, by accident (FIND) |
+| Menu bar | Menu, Restart, Quit at (-0.55, eye - 0.62, -0.75); **one press acts at once** | `Host.kt:332, 245, 358-369` | HS. Easy to hit by accident |
 | Bar's Restart | `Save.reset(); Kit.generation++`: the whole Stage content, `SceneContext` and `Game` are rebuilt, the head re-read, then `first()`, the **title** in the starter | `Host.kt:245, 180`; `TheGame.kt:71` | HS |
 | Restart a chapter | `game.go(game.index)`: 0.45 s fade out, `dispose()`, a **new** chapter object under a new root, `build()`, 0.45 s fade in | `Chapters.kt:71, 81-123`; use `NA/app/.../CaseChapter.kt:108`, `wards-pico/.../Waves.kt:491` | CODE here |
 | Menu pauses the chapter | yes: no `hand`, `autoplay` or `update` while open, and no jump in `dt` after | `Host.kt:335` | CODE |
@@ -152,7 +152,7 @@ Total: 3 dynamic draws plus one per prop; about 110-190 KB a frame while playing
 | **Loading is not finished when `synth` returns** | `play` straight after it returns 0 and is silent. The kit has no loaded callback. Retry a loop once a second while its stream is 0 | `AL/emberring/.../EmberRing.kt:449-456` | HS ran |
 | Wind bed | that same code: one 6 s noise loop played twice, panned -0.5 and +0.5 at rates 0.82 and 1.07, volumes set each frame. Fits the gust warning | `EmberRing.kt:454-459`, `Hush.kt:73` | HS ran; not judged by ear |
 | Voices at once | SoundPool of 12 streams; the lowest priority is dropped. Give loops priority 5, footsteps 0 with `minGapMs` | `Sfx.kt:19` | EMU |
-| `Voices(count)` | live sines: `voice[i].freq / amp / pan / bright / glide`; `start()`, `release()`. **No noise, so it cannot make wind.** Suits the rope paying out and the creak | `K/audio/Voices.kt:19-48`; use `FL/fourth/.../Fourth.kt:256` | EMU; latency on the headset not measured |
+| `Voices(count)` | live sines: `voice[i].freq / amp / pan / bright / glide`; `start()`, `release()`. **No noise, so it cannot make wind.** Suits the rope paying out and the creak | `K/audio/Voices.kt:19-48`; use `FL/fourth/.../Fourth.kt:256` | EMU |
 | Menu pause for loops | `Sfx.pauseAll()`, `resumeAll()` exist; **no caller in any repo** | `Sfx.kt:53-54` | CODE, unproven |
 | Longest synth used | 11 s | `AL/vigil` | EMU |
 | Direction as a clue | no headset verdict. Pair every panned warning with something seen | capability sheet section 11 | - |
@@ -161,7 +161,7 @@ Total: 3 dynamic draws plus one per prop; about 110-190 KB a frame while playing
 
 - Metres. Root: x and z under the eye at launch, turned to the head's heading, -z ahead, +y up (`Host.kt:265-271`).
 - `ctx.eyeHeight` is the launch eye height if it lies in 0.8-2.2 m, else **1.6** (`Host.kt:267`). `ctx.ahead(dist, y, side)` gives a point ahead (`Host.kt:170`).
-- **y = 0 is the Stage floor, not always the real one.** Emulator: `floor: 0.40` with the eye at 1.65 (`shots/starter/logcat.txt`), so its visible floor is at y = 0.40. Unworn headset: eye 0.47, so eyeHeight falls back to 1.6 and the floor sits at 1.12 (arcana perf logs). Worn and seated: eye 1.08-1.11, floor 0.00.
+- **y = 0 is the Stage floor, not always the real one.** Emulator: `floor: 0.40` with the eye at 1.65 (`shots/starter/logcat.txt`), so its visible floor is at y = 0.40. An eye under 0.8 at launch falls back to 1.6, and the floor then sits too high.
 - `ctx.floor` is 0 until a floor plane is found, then set once (`Host.kt:306`). `room.floorY` is the scan's own (`RoomModel.kt:162`).
 - Place everything from `ctx.eyeHeight`; use `ctx.floor` only for things that stand on the floor.
 - `dt` comes to `update(dt)` in seconds, capped at 0.1. `Chapter.age` counts from the end of `build()` and stops while the menu is open.

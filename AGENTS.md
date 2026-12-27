@@ -22,7 +22,7 @@ string for them by hand. Package `com.jamesashley.expedition`. Store tag: Puzzle
   only. The kit's menu
   has no language choice and `Kit.chinese` stays false; write text in English only (`t(en, en)` or a plain string).
 - Everything playable by hand tracking AND by gaze and pinch; controllers should work.
-- **Eye tracking works in this kit** (confirmed on the headset 2026-12-19: a 6 degree target held for 0.8 s). The
+- **Eye tracking works in this kit.** The
   permission is requested with the other two; gaze falls back to head direction if it is refused; the emulator
   reports success but its gaze is fixed straight ahead. Use real gaze
   where it matters, and give autoplay a fake gaze.
@@ -61,13 +61,15 @@ string for them by hand. Package `com.jamesashley.expedition`. Store tag: Puzzle
 - **Emulator:** shared through the lock file `D:/Source/Repos/.emu-lock`. `bash tools/emu/check_app.sh <name> <secs>`
   takes the lock, restarts the emulator, installs with the `autoplay` flag, records `shots/<name>/`, and frees the
   lock. Never clear another project's tag, even an old one: another session may still be using the emulator.
-- **Headset:** PICO Space Pro at its adb address, lock folder `D:\Source\Repos\.headset-lock` with
+- **Headset:** at its adb address, lock folder `D:\Source\Repos\.headset-lock` with
   `owner.txt`. Ask the owner before taking headset screenshots.
 - **Never commit:** keystores, `local.properties`, `.env*`, or anything showing the owner's room.
 - **This repo is public.** Everything committed can be read by anyone, for good: files, every earlier version, messages.
   Commit by `bash tools/studio/commit.sh`: `jamesashley1` alone, no co-author line. Push finished work to `origin main`, at
   least on every day with commits. Never force, amend what was pushed, or change a date.
 - **Pictures from the headset** go in `shots-headset/` (ignored), never in `production/qa/evidence/`.
+- **Headset results** (what was seen, said, timed or measured on a headset) go in the ignored working notes, never in a public
+  file or a commit message.
 - Working notes (log, questions to the owner, reviews) are ignored by git and stay on this PC. No other file may quote them.
 - SpatialUI (`com.pico.spatial.ui.*`) inside the kit's theme only, no Material. Public SDK APIs only; grep for a
   real use (here, in fui-lab, or `an earlier project`) before using any SDK class.

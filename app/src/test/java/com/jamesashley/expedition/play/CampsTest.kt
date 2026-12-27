@@ -22,7 +22,7 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Where a mountain finds a place (Camps on Ground), in rooms made by hand: seated (eye 1.06 m, as the owner sat) and standing. */
+/** Where a mountain finds a place (Camps on Ground), in rooms made by hand: seated and standing. */
 class CampsTest {
     private val seated = P3(0f, 1.06f, 0f)
     private val standing = P3(0f, 1.65f, 0f)

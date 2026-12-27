@@ -1,17 +1,15 @@
 # Across the room
 
-Owner, 2026-12-24, after the first play on the headset: "I thought the game would include a guided scan of the room to
-find the floor and furniture and then have me climb from furniture to furniture." A reviewer of cycle 3 said the
-same: the room is only a stand. This page changes the brief (section "The mountain", points 1 and 3).
+The game begins with a guided scan of the room that finds the floor and the furniture, and the climb then goes from furniture to
+furniture. A reviewer of cycle 3 said why: the room was only a stand. This page changes the brief (section "The mountain", points 1 and 3).
 
 **Provisional choice (lead):** the eight mountains keep their layouts, which are proven winnable. Each one stands on
 another piece of furniture, and the player ties the long rope that takes the party there. One climb that spans several
-pieces of furniture at once is the larger version. It comes later, if this one works on the headset.
+pieces of furniture at once is the larger version. It comes later, if this one works.
 
 ## 1. The guided scan (at the start, 6 to 20 s)
 
-Owner, 2026-12-25: "for the opening, you can have a guide that leads the user to look around the room as a setup round -- or
-subtly by having a story element to guide the player to look around. the game an earlier project does this already." Both are in:
+The opening leads the player to look around the room. It is a setup round with a story in it, so it does not feel like setup:
 the six are the guide, and Hob's tracks are the story. From an earlier project comes the way of leading: the guide goes to one side
 and waits until the player has turned to it.
 
@@ -64,7 +62,7 @@ place found means the game plays as it does today, on one place, or on a cloud.
   A place that is lost by a new scan is replaced by the next one, last of all by the present one.
 - **Nothing is hidden.** The rope is drawn over the real room and passes at least 10 cm clear of real things on the way.
 - **Back in the chair.** When no rope has carried them to the next mountain and the player has gone from where the last one stood, the next one
-  rises within their reach. On the headset Free Climb once began 3 m from a player who had sat down again.
+  rises within their reach. Otherwise it could begin across the room from somebody who has sat down again.
 - **Restart, Journal, Free Climb** use the same places. "Move the mountain" stays in the settings.
 
 ## Data (one tuning object, no bare numbers in the logic)

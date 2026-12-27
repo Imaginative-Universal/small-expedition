@@ -16,7 +16,7 @@ import kotlin.math.*
 /**
  * Hands of many kinds on expedition 3, which cannot be begun without an open palm: joints -> HandPose, PalmRead, Palms -> Trek, as they ship. The hand is held under the
  * ledge the ghost palm shows until somebody stands on it, then carried to where it shows, until somebody steps off. WHAT=PalmThird bash tools/studio/first-rope.sh
- * The people are made up; only the curls of Usual come from a real hand (headset, 2026-12-24).
+ * The people are a model. Usual: an open hand as people hold it out, never quite straight.
  */
 class PalmThird {
     /** Sleeve: the wrist and with it the hand is lost every second or so. Fist, Relaxed: hands that hold out nothing, and lie palm up at the ledge. */

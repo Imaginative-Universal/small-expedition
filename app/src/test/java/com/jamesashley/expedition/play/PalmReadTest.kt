@@ -45,12 +45,12 @@ class PalmReadTest {
         assertFalse("on its side", Hand(false).show(up(roll = PI.toFloat() / 2)).on)
     }
 
-    /** As the headset read real hands on 2026-12-24: the straightest, and one held out under the tent, slightly cupped. */
+    /** Open hands as people hold them: nearly straight, and slightly cupped. */
     @Test fun test_palm_a_real_open_hand_counts() {
         for (c in floatArrayOf(0.10f, 0.19f, 0.23f, 0.27f)) assertTrue("$c", Hand(false).show(up(c)).on)
         // The simulation lets nobody stand on a hand that reads less than its palmFlat: a cupped one held a bit askew must do.
         val r = Hand(false).show(up(0.27f, PI.toFloat() * 0.85f)); assertTrue("cupped and 27 degrees askew: ${r.flat}", r.flat >= com.jamesashley.expedition.sim.Tuning().palmFlat)
-        assertFalse("the same, palm down, as every one of 347 readings at rest or at work", Hand(false).show(up(0.19f, 0f)).on)
+        assertFalse("the same, palm down", Hand(false).show(up(0.19f, 0f)).on)
     }
 
     @Test fun test_palm_that_does_not_open_flat_is_met_halfway_where_it_is_asked_for() {

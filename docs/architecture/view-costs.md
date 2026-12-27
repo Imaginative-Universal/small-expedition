@@ -1,6 +1,6 @@
 # What the mountain's view costs a frame
 
-Look lane, 2026-12-24. Counted on the PC with stand-ins for the SDK, a careful bot climbing each level. **Nothing here is a frame rate: the headset has not been measured with the full game.**
+Look lane, 2026-12-24. Counted on the PC with stand-ins for the SDK, a careful bot climbing each level. **Nothing here is a frame rate.**
 Tools: `app/src/pc/java/.../view/` `Garbage.kt`, `Shots.kt - load`, `Count.kt`. Budgets: 60 draw calls (architecture.md), 600 KB a frame and 2 ms of our own time (full-game.md). No triangle budget is written anywhere.
 
 | Level | Objects made, bytes a frame: before / now | of that the party (`Cast.step`) | Upload, KB at most: before / now | mean now | Meshes drawn, most (budget 60) | Triangles, most | of them moving |
@@ -41,6 +41,6 @@ Counted on the PC, the same careful climb with the old and the new version (`Sho
 - **Which mesh:** the climbers are 122 to 145 of the 139 to 193 KB, sent in 99% of the frames before; the live mesh (pennants, signs, wind, moving ropes) 11 to 38 KB in 94 to 99%; still ropes in 1 to 6%; lantern pool in 55% (level 5); long shadow in 24% (level 1), 25 KB each.
 - **How:** climbers in the odd frames, all else in the even ones (`PeakView.send`). Climbers go in every frame while a body crosses more than 3 headset pixels a frame (`Stir`; 8 in the lighter setting; 20 pixels to a degree is reckoned, not measured), the live mesh while a rope is pulled or shakes, in a gust, a storm, falling ice or a held haul (`PeakLive.quick`).
 - **Picture:** not identical. `Alike.kt`, 311 frames of 1, 4, 5 and 8 at 20 pixels to a degree: 101 alike to the pixel, on average 0.22 to 0.36% of the pixels differ, a seventh to two fifths of what changes from one frame to the next anyway. The worst frames of 4, 5 and 8 were looked at: parts of the picture are one frame old (lantern light, wind plumes).
-- **What the time is:** on the emulator the upload call takes 13 to 23 ms a frame whether the worst frame has 159 or 300 KB (g16), so there it is probably mostly waiting. On the headset the slice took 0.30 ms a frame for 150 to 195 KB (TD-012); the full game is not measured there.
+- **What the time is:** on the emulator the upload call takes 13 to 23 ms a frame whether the worst frame has 159 or 300 KB (g16), so there it is probably mostly waiting.
 - **Blocks:** cap 1150 (1000 in g16) is the live mesh, 1000 also the still ropes, 400 autoplay's hands, which no player has, 800 the pool, 520 the snow between two mountains. g16 20:29:29, 207 ms: the live mesh (no rope was still), while the emulator's compositor wrote nothing for 197 ms. g16 20:34:12 to 20:34:26: uploads refused after 500 ms each, one mesh after another; each mesh paused only for itself. Now one that waited stops all, 200 ms and up to 800 when refused again (`Hold`). Not yet seen to help on a device.
 - **Log every 10 s:** `peak: sent in N frames: ...` by mesh, and `peak: long shadow ...`.

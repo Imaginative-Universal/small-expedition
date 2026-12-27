@@ -35,8 +35,8 @@ import kotlin.random.Random
 
 /**
  * From one summit to the next mountain, as [Passage] ships: made-up rooms, a player by hand or by the system's look and pinch, the chapters changed as kit/Chapters.kt
- * does it. What is reckoned costs what it takes on this PC; what the renderer needs for a mountain cannot be measured here and is [MADE], from the headset's log of
- * 2026-12-24. `ALSO="...Passage.kt ...AcrossRooms.kt" bash tools/studio/across.sh AcrossRooms`; ROOMS=200.
+ * does it. What is reckoned costs what it takes on this PC; what the renderer needs for a mountain cannot be measured here and is [MADE],
+ * a set time. `ALSO="...Passage.kt ...AcrossRooms.kt" bash tools/studio/across.sh AcrossRooms`; ROOMS=200.
  */
 class AcrossRooms {
     private val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").let { it.isAccessible = true; it.get(null) as sun.misc.Unsafe }
@@ -207,7 +207,7 @@ class AcrossRooms {
 
     private companion object {
         const val DT = 1 / 72f; val ROOMS = (System.getenv("ROOMS") ?: "200").toInt()
-        /** Seconds the headset took for all of a mountain, its rock being there: 1.67, 1.66 and 1.50 on 2026-12-24, the wait for the rock in them. */ const val MADE = 1.7f
+        /** Seconds for all of a mountain, its rock being there, the wait for the rock in them. */ const val MADE = 1.7f
         val rocks = HashMap<Level, Massif>(); fun rock(l: Level) = rocks.getOrPut(l) { Massif(l) }; val frees = HashMap<Int, Level>()
     }
 }

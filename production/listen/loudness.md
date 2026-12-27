@@ -1,7 +1,7 @@
 # Loudness
 
 Made by `bash tools/studio/audio.sh listen`. In these files a test bot plays the game on the PC. The volume is the same as in the game with
-both settings at full, so turn up the PC if a file is quiet. The owner has listened to earlier versions of `hand` and `first` (December 24): "sound good".
+both settings at full, so turn up the PC if a file is quiet.
 
 | What it is, and the question | File | Peak, dBFS | Average, LUFS |
 |---|---|---|---|

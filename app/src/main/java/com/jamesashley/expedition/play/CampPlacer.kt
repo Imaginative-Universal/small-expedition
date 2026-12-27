@@ -200,7 +200,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
             if (easy && (!near || away > EASY_LOOK || !came)) { if (!near || away > EASY_LOOK) stale[k] = true; if (seen && !unheard[k]) { unheard[k] = true; Log.i(Kit.TAG, "camp: hand $k pinched while they look round, %.2f m away, eyes %.0f deg off, came together by %.0f mm: not heard".format(at(p.point).to(tent), away, (wide[k] - p.gap) * 1000)) }; continue }
             // A fist that closes beside the tent is no pinch, unless its tips touch before it opens: 5 of 100 idle people took it so.
             if (p.gap > TOUCHES && (fist[k] || ctx.poses[k].curl.all { it >= FIST })) { late[k] = true; if (near && !fist[k]) Log.i(Kit.TAG, "camp: hand $k closed to a fist %.2f m from the tent, tips %.0f mm: not heard unless they touch".format(at(p.point).to(tent), p.gap * 1000)); fist[k] = true; continue }
-            // A fist on its way shut or open looks like the owner's pinch for a moment, both are well curled then: a short wait shows which it is. Tips that touch need none.
+            // A fist on its way shut or open looks like a pinch with curled fingers for a moment, both are well curled then: a short wait shows which it is. Tips that touch need none.
             if (p.gap > TOUCHES && doubt[k] < DOUBT && (doubt[k] > 0f || ctx.poses[k].curl.all { it >= CURLED })) { doubt[k] += dt; late[k] = true; continue }
             // From afar only fingers that truly came together: a loose fist in the lap reads as closed now and then, and took the tent the eyes were on.
             if (!near && seen && !came) continue
@@ -354,7 +354,7 @@ class CampPlacer(private val ctx: SceneContext, private val room: RoomSurfaces, 
         /** How near the fingers must be, how far off the gaze may be (degrees), the ball the system's gaze must meet. */
         /** How fast [wide] forgets, metres a second. */
         const val NARROWS = 0.01f
-        /** All four fingers curled at least so far are a fist, with the tips further apart than this, metres. In the owner's 44 logged pinches (12-24) the least curled of the four read 0.62, at most 0.79. */
+        /** All four fingers curled at least so far are a fist, with the tips further apart than this, metres. Somebody may pinch with all four well curled, and that must stay under it. */
         const val FIST = 0.80f; const val TOUCHES = 0.012f
         /** From this curl of every finger on it may be a fist on its way: so long, s, it is watched. */
         const val CURLED = 0.60f; const val DOUBT = 0.15f

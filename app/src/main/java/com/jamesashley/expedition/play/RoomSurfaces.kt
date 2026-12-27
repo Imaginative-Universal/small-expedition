@@ -199,7 +199,7 @@ class RoomSurfaces(private val ctx: SceneContext) : Surfaces {
 
     private companion object {
         const val SCAN = "scan mesh"; const val WAIT = 5f
-        /** A seated player's eye over the floor, metres (the owner's, 2026-12). */
+        /** A seated player's eye over the floor, metres. */
         const val SEATED = 1.06f
         /** Metres between two feet that count as on different furniture. */
         const val APART = 0.8f

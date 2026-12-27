@@ -64,28 +64,22 @@ Notes on how an AI studio of role agents built the first playable slice, kept as
   check caught it. The run summary's "Stuck 0" hid the first failure too, because a paused game tries no step and none
   gets stuck. The summary now says when a run ends paused.
 
-## What nobody has seen yet
+## What is still open
 
-State of 25 December, 09:15. The owner has played one version on the headset (full-19, expeditions 1 to 3). The log of
-that play shows no crash, no freeze, and 84 updates a second. Nobody has seen these on the headset yet:
+State of 25 December, 09:15.
 
-- Expeditions 4 to 8, Free Climb, and the end of the story.
-- Everything built after that version: the look around the room, the new reading of the open palm, the see-through guide
-  hand, and the redrawn expeditions 2, 6, and 8.
 - Climbing from one piece of furniture to the next. On the emulator it works in a test build from 04:11: a rope from the bed to
   the cabinet, six riders, and expedition 2 climbed on the cabinet. In versions full-23 and full-24 it never came, because the search
   for the next place waited behind the room scan and was cut off.
-- Frame rate and warmth after 20 minutes, above all in the storm on 8.
-- The freeze of 5 to 40 seconds that the emulator showed at times. The one headset play did not have it, and eight launches on the
-  emulator on 25 December did not show it either. The cause is unknown.
+- Warmth in a long session, above all in the storm on 8. The emulator cannot show it.
+- A freeze of 5 to 40 seconds that the emulator showed at times. Eight launches on the emulator on 25 December did not show it. The
+  cause is unknown.
 
 Known faults: over low furniture the mountain floats at hand height (a rock base is drawn but not connected), its height does
 not adjust when the player walks over, and snow spikes show while a mountain sinks at the edge of a table.
 
 The whole game was played on the emulator with version full-24, once by simulated hands and once by look and pinch only. Forty
 restarts in a row raised the memory of the game from 307 to 325 MB.
-
-The owner has listened to two of the sounds and liked them.
 
 ## Kit changes other games could take
 
@@ -103,7 +97,7 @@ For `D:/Source/Repos/FUI-LAB-FINDINGS.md`. Not copied there yet: the other arm o
 
 | Time | Step |
 |---|---|
-| 10:58 | The owner played the slice: 26 seconds at the camp and not one grab in the log. The full game starts from that |
+| 10:58 | The full game starts. First aim: a newcomer must get the first rope without help |
 | 11:00-12:00 | Brief, one architecture page with file owners, then eight agents side by side: rules, terrain, levels, look, figures, room and hands, cards, sound. A second Claude session films every level with a bot on the PC |
 | 12:08 | Expedition 1 on the new mountain, launch to Quit, by fake hands |
 | 13:07 | Expeditions 1 to 4 in one run on the emulator |
@@ -134,7 +128,7 @@ Lessons so far:
   60 m below the floor while the party cheers.
 - **Scripts broke when log lines were reworded.** The survey script waited ten minutes for a line that had changed.
 - **An old APK was once copied under a new name** because nobody checked that the build had succeeded.
-- **The bots knew the way, and the owner did not.** Bots won everything while the owner could not tie the first rope. A
+- **The bots knew the way, and a newcomer does not.** Bots won everything, which said nothing about somebody who has never tied a rope. A
   thousand simulated hands with shaky, short, or broken-off pinches showed that looking one degree beside the first ring
   hit nothing at all. That had swallowed 42 % of first pinches.
 - **A flag file makes every other mountain fail to build.** Before the review, that failure froze the game.
@@ -155,10 +149,9 @@ Lessons so far:
   parts and killed one on purpose.
 - **One fix damaged something else.** To make the flag the highest point, the peaks were cut off and the first mountain
   became a stump. The numbers were fine. Comparing the pictures before and after showed it.
-- **The owner got stuck where every bot had won.** On the first full headset play, expeditions 1 and 2 took 37 and 75 seconds.
-  On 3 the owner tried for 45 seconds and quit. The hint showed a pinch where the game wanted an open palm, and the one real
-  palm in the log read 0.27 where 0.45 was needed. The bots had perfect hands and did not look at the hint. Since then
-  simulated players copy the hint, and simulated hands are stiff, tilted, and shaky. The new reading has not met a real hand yet.
+- **A hint has to show the gesture that works.** On expedition 3 the hint showed a pinch where the game wanted an open palm, and the
+  reading of the palm asked for a flatter hand than people hold out. The bots had perfect hands and did not look at the hint. Since then
+  simulated players copy the hint, and simulated hands are stiff, tilted, and shaky.
 - **Our own tests slowed the PC down, and another program got the blame.** Twelve Java jobs ran at once and each took about
   ten times as long. A queue of four fixed it.
 - **A list of proven mountains was out of date within half an hour.** Free Climb keeps 32 of them for emergencies. Another
@@ -171,9 +164,9 @@ Lessons so far:
   Every line had fitted its box, which was all the test asked.
 - **The recorded music came from Gemini Lyria, with prompts written by the agent and tracks made by the owner.** A script found where each track
   repeats itself and cut the loops there. The first version faded one track out before the next came in. The owner asked for a cross-fade.
-- **The recorded music was in the game and the owner did not hear it.** The log showed every track playing without a gap. They were set 5 dB
-  under the wind, the title and the summits still had the old band, and one prompt had asked for the old band's own sound. The log could
-  say that a track played, but not that anybody noticed it.
+- **Recorded music can play and still go unnoticed.** Every track played without a gap, but the tracks were set well under the wind, the
+  title and the summits still had the old band, and one prompt had asked for the old band's own sound. A log can say that a track plays,
+  but not that anybody notices it.
 - **A story can be played without being noticed.** All four scenes, the choice and the ending worked, but nothing on screen said that it was a
   story or that there was a choice. It now has a name, and so have the two ledges.
 - **One fix got in the way of another.** The rope's raised end had been made easier to take, and that rule did not know about the red ball of

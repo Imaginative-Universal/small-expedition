@@ -8,7 +8,7 @@ From source, sibling repos' notes and saved logs; nothing built or run. The fact
 - **ADR-0002, "`ctx.poses`/the kit pinch":** different numbers. Take the pinch from `Chapter.hand()`, act in `update()`.
 - **ADR-0004, normals:** sign follows triangle winding (`platform/RoomModel.kt:141-145`); flip toward the eye. `nearest` returns a random sample: project onto its plane, or snapped ends hop.
 - **ADR-0004, made-up room:** `"wall planes"` also has an invented floor and ceiling (`RoomModel.kt:60-78`).
-- **ADR-0004, timing:** the scan mesh arrives 1.3-1.9 s after `start()` on the headset, 3-5 s on the emulator, permission already granted. Start `RoomSource` in `Game.shared()`.
+- **ADR-0004, timing:** the scan mesh arrives some seconds after `start()` (3-5 s on the emulator), permission already granted. Start `RoomSource` in `Game.shared()`.
 - **architecture.md, 4 ms update budget:** not readable from the `frames:` line; the bare starter logs 8.9-12.4 ms, probably upload waiting. Time the sim and the mesh writing separately. (Corrects the technical-director's item 5.)
 - **GDD:** the bar's Restart goes to the title, so the result panel needs `game.go(game.index)`. On the emulator the visible floor is at y = 0.40.
 
@@ -17,7 +17,7 @@ From source, sibling repos' notes and saved logs; nothing built or run. The fact
 - Moving things: one new `Dyn` subclass, `Solids` (tube, box, ball, band), in three meshes: climbers + ring + puffs; live ropes; settled ropes, sent only on change.
 - Props: `BakeMesh.quadC`.
 - Cost (its arithmetic): 3 dynamic draws, 110-190 KB a frame. An entity per limb would be about 66 draws.
-- Evidence: Bridge played this material on the headset at 89-91 fps. How a 3 cm figure and a 4 mm rope read over real passthrough is unproven.
+- Evidence: Bridge already uses this material. How a 3 cm figure and a 4 mm rope read over real passthrough is unproven.
 
 ## Kit changes the slice needs
 1. `ctx.fakeLook`, after and outside the head block (`Host.kt:305`).
@@ -25,13 +25,13 @@ From source, sibling repos' notes and saved logs; nothing built or run. The fact
 3. Hold `closed` through a loss of up to 0.5 s.
 4. The `Solids` class.
 5. Pause `Sfx` with the menu; `pauseAll` has no caller in the repos searched, so it is unproven.
-6. an earlier project' menu bar, which asks before Restart and Quit: its first real player hit both by accident.
+6. an earlier project' menu bar, which asks before Restart and Quit: both are easy to hit by accident.
 7. an earlier project' `Press.kt`, so autoplay presses the real Restart button.
 
 ## Likely to waste a build or run
 - `sfx.play` straight after `synth` returns 0 and is silent; retry loops each second (`arcana-lab/apps/emberring/.../EmberRing.kt:449-456`).
 - `Voices` has no noise, so it cannot make wind. `setVolume` resets the pan unless it is passed.
-- The starter's `TheGame.lines` is additive: shows on the emulator, draws nothing over a lit room on the headset.
+- The starter's `TheGame.lines` is additive: shows on the emulator, draws nothing over a lit room.
 - sRGB vertex colours come out pale; apply `pow(2.2)`.
 - A `Dyn` mesh sent only once may never show; one whose culling box is too small vanishes.
 - Chapter exceptions log as `frame failed`, not `FATAL EXCEPTION`: search the log for both.

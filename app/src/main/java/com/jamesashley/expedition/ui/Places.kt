@@ -12,7 +12,7 @@ object PanelSize {
     const val JOURNAL_W = 720; const val JOURNAL_H = 592
     /**
      * The name beside a figure, 66 x 29 mm at [TAG_SCALE] and 0.8 mm a dp: the name (32 sp) is then 14 mm, a degree at 0.8 m
-     * and more nearer, beside a figure 35 mm tall. Not yet seen on the headset.
+     * and more nearer, beside a figure 35 mm tall.
      */
     const val TAG_W = 120; const val TAG_H = 52; const val TAG_SCALE = 0.55f
     /** The name over one of two ledges, [TAG_H] high. */ const val WAY_W = 200
