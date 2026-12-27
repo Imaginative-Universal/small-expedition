@@ -62,18 +62,18 @@ class CardsTest {
 
     @Test fun freeClimb_saysItsNumberHeightAndRecord() {
         val c = card(0, 6).copy(free = FreeClimb(3, metres(0.614f), 58, 2))
-        assertEquals("MOUNTAIN 3", cardWords(c).heading)
+        assertEquals("FREE CLIMB: MOUNTAIN 3", cardWords(c).heading)
         assertEquals(FREE_LINES[2], cardWords(c).story)
         assertEquals("61 meters up. Your highest yet.", heightLine(c.free!!))
         assertEquals("47 meters up. Your highest is 68.", heightLine(FreeClimb(1, 47, 68, 0)))
         assertEquals("47 meters up. Your first.", heightLine(FreeClimb(1, 47, 0, 0)))
     }
 
-    @Test fun aStoryIsAdasLine_withItsStampAndNothingUnderTheHeight() {
+    @Test fun aStoryIsAdasLine_withItsStampAndWhoseWayItWas() {
         for (way in 1..2) {
-            val c = card(0, 6).copy(free = FreeClimb(2, 47, 41, 1), story = storyLine(2, way), stamp = storyStamp(2, way))
+            val c = card(0, 6).copy(free = FreeClimb(2, 47, 41, 1), story = storyLine(2, way), stamp = storyStamp(2, way), took = storyWay(2, way))
             assertEquals(storyLine(2, way), cardWords(c).story)
-            assertEquals("", cardWords(c).figures)
+            assertEquals(if (way == 1) "You took Cora's way." else "You took Evan's way.", cardWords(c).figures)
             assertTrue("a stamp of its own", c.stamp > 8 && FindArt.picture(c.stamp).isNotEmpty())
         }
         assertEquals("no story, no stamp", 0, storyStamp(0, 1))

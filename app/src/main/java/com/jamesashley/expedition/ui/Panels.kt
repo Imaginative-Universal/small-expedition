@@ -137,9 +137,9 @@ private fun Push(
 @Composable
 fun TitlePanel(begin: () -> Unit) = TitlePanel(begin, journal = null)
 
-/** As above; [journal] non-null (once an expedition is done) adds the quiet Journal button beside Begin. */
+/** As above; [journal] non-null (once an expedition is done) adds the quiet Journal button beside Begin. [free]: all eight are done, and what begins is Free Climb. */
 @Composable
-fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?) {
+fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?, free: Boolean = false) {
     val w = PanelSize.TITLE_W; val h = PanelSize.TITLE_H
     Card {
         Title("SMALL EXPEDITION", Type.TITLE, 4)
@@ -149,7 +149,7 @@ fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?) {
         }
         Cuts(remember { FindArt.tea() }, 100f, 60f, Modifier.offset(x = 384.dp, y = 122.dp).size(120.dp, 72.dp))
         Band(246, 36) { Text("That was yesterday.", fontSize = Type.SUB.sp, lineHeight = line(Type.SUB), color = Ink.Text, maxLines = 1) }
-        Push(if (journal == null) Places.begin else Places.beginBesideJournal, w, h, "FIND HOB", main = true, spacing = 6, onClick = begin)
+        Push(if (journal == null) Places.begin else Places.beginBesideJournal, w, h, if (free) "FREE CLIMB" else "FIND HOB", main = true, spacing = if (free) 4 else 6, onClick = begin)
         if (journal != null) Push(Places.journal, w, h, "Ada's diary", size = Type.MOVE, onClick = journal)
     }
 }
@@ -165,6 +165,7 @@ fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?) {
 fun JournalPanel(
     entries: List<JournalEntry>, freeBest: Int, choose: (Int) -> Unit, close: () -> Unit,
     photos: Map<Int, ImageBitmap> = emptyMap(), freeMetres: Int = 0, people: List<Person> = emptyList(),
+    /** Plays the small story again, from a page of somebody it is about. */ retell: (() -> Unit)? = null,
 ) {
     val w = PanelSize.JOURNAL_W; val h = PanelSize.JOURNAL_H
     Card {
@@ -181,6 +182,7 @@ fun JournalPanel(
                 Push(Places.mountains, w, h, "The mountains", size = Type.QUIT) { seven = false }
             } else {
                 PersonPage(one)
+                if (one.tale && retell != null) Push(Places.retell, w, h, RETELL, onClick = retell)
                 Push(Places.climbers, w, h, "The climbers", size = Type.QUIT) { shown = null }
             }
             Push(Places.close, w, h, "Close", onClick = close)
@@ -233,6 +235,9 @@ fun JournalPanel(
         Push(Places.close, w, h, "Close", onClick = close)
     }
 }
+
+/** On a climber's page. */
+internal const val RETELL = "Play Two Left again"
 
 /** One of the seven on the spread: the portrait, and the name once it is known. */
 @Composable
@@ -404,7 +409,6 @@ private fun ResultFace(
             Text("Ada", fontSize = Type.SIGN.sp, lineHeight = line(Type.SIGN), fontStyle = FontStyle.Italic, color = Ink.Text)
         }
         if (height != null) {
-            // On a mountain with a story the height stands alone, so that the story is what is read.
             Band(if (under.isEmpty()) Face.ALONE_Y else Face.FIGURES_Y, if (under.isEmpty()) Face.ALONE_H else Face.FIGURES_H) {
                 Text(height, fontSize = Type.FIGURES.sp, lineHeight = line(Type.FIGURES), fontWeight = FontWeight.Bold, color = Ink.Text, maxLines = 1)
             }

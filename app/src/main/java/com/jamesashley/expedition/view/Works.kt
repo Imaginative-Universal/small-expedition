@@ -13,8 +13,8 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 
-/** A static mesh to be made: [draw] fills it, on any thread; [use] gets it, on the main thread. */
-internal class Job(val name: String, val draw: (BakeMesh) -> Unit, val use: (MeshResource) -> Unit)
+/** A static mesh to be made: [draw] fills it, on any thread; [use] gets it, on the main thread. [none]: called instead when nothing was drawn; without it that is a fault. */
+internal class Job(val name: String, val draw: (BakeMesh) -> Unit, val none: (() -> Unit)? = null, val use: (MeshResource) -> Unit)
 
 /**
  * Makes many meshes without holding a frame: their corners are written on another thread, and the main thread, which alone may call
@@ -54,7 +54,8 @@ internal class Works(private val meshes: Meshes) {
             if (next == null) { val t = stop(); next = full.receiveCatching().getOrNull(); since = System.nanoTime(); idle += since - t }
             val (j, b) = next ?: break
             val t0 = System.nanoTime(); val quads = b.verts / 4
-            val m = meshes.keep(checkNotNull(b.build(j.name)) { "nothing baked for ${j.name}" }); free.trySend(b); j.use(m); made++; val s = if (quads < 200) 0 else 3; sizes[s]++; sizes[s + 1] += quads.toLong(); sizes[s + 2] += System.nanoTime() - t0
+            val drawn = b.build(j.name); if (drawn == null) { checkNotNull(j.none) { "nothing baked for ${j.name}" }(); free.trySend(b); continue }
+            val m = meshes.keep(drawn); free.trySend(b); j.use(m); made++; val s = if (quads < 200) 0 else 3; sizes[s]++; sizes[s + 1] += quads.toLong(); sizes[s + 2] += System.nanoTime() - t0
             val apart = gently?.invoke() ?: 0L; if (apart == 0L) breathe(j.name) else { doing = j.name; val t = stop(); doing = ""; slices++; delay(apart); since = System.nanoTime(); frames += since - t }
         }
     }

@@ -85,7 +85,7 @@ class Climb(private val the: TheGame) : Chapter() {
         val t2 = System.nanoTime()
         the.sounds.climb(run, events, dt, view.cast)
         if (ctx.autoplay) the.auto.saw(run, events)
-        if (view.risen) { hint(dt); words(dt); the.tag.step(dt, run, view.cast, run.cue?.let { it.strength > 0.1f && shows(Learned.of(it, run.farewell)) } == true); up += dt; if (!early && up > EARLY) { early = true; the.trip.ahead(ctx.scope, the.trip.stand!!.on) } }
+        if (view.risen) { hint(dt); words(dt); telling.step(dt, run, view.cast.two, asked); the.tag.step(dt, run, view.cast, run.cue?.let { it.strength > 0.1f && shows(Learned.of(it, run.farewell)) } == true); up += dt; if (!early && up > EARLY) { early = true; the.trip.ahead(ctx.scope, the.trip.stand!!.on) } }
         run.result?.let {
             if (it !== shown) { shown = it; since = 0f; the.lives.end(mine).let { l -> if (l.isNotEmpty()) Log.i(Kit.TAG, "lives: something new to wear for $l") }; if (!it.dusk && the.lives.chose(com.jamesashley.expedition.figure.Figure.CORA, run.chose)) Log.i(Kit.TAG, "story: ${the.lives.told}"); if (!it.dusk) { the.crossed = view; if (run.homeward) { the.passage.end(); the.home.summit() } else run.level?.let { l -> run.anchors.firstOrNull { a -> a.key == l.legs.last().goal } }?.let { a -> the.passage.summit(a.at) } }; the.over(it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
             // The next mountain is made while they cheer.
@@ -118,6 +118,9 @@ class Climb(private val the: TheGame) : Chapter() {
         if (asks) the.sayBeside(at, dt)
     }
     private fun bring() { if (walk.bring()) the.bringHere({ walk.on }) { walk.failed() } }
+
+    /** The words of a small story, where this mountain tells one. */
+    private val telling by lazy { Telling(ctx, the.clear) { line, at -> the.say(line, at) } }
 
     // ---- Words, where the guide hand alone has not worked.
 
@@ -189,7 +192,7 @@ class Climb(private val the: TheGame) : Chapter() {
     }
 
     override fun dispose() {
-        the.home.leave(); the.climbing.value = false; the.tag.hide(); the.hideHint(); the.say(null); the.sounds.quiet(); mountain?.let { the.mountains.keep(it) }; the.hideResult()
+        the.home.leave(); the.climbing.value = false; the.tag.hide(); telling.end(); the.hideHint(); the.say(null); the.sounds.quiet(); mountain?.let { the.mountains.keep(it) }; the.hideResult()
         ctx.fake[0] = null; ctx.fake[1] = null; ctx.fakeLook = null
     }
 

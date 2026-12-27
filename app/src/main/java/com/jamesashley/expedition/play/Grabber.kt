@@ -105,7 +105,7 @@ class Grabber(private val ctx: SceneContext) {
                         if (apart[k]) Log.i(Kit.TAG, "grab: hand $k has come together now, %.0f to %.0f mm".format(wide[k] * 1000, p.gap * 1000)); apart[k] = false
                         down[k] = true; afar[k] = !near; began[k] = at
                         val coil = if (near) null else (to as? Run)?.takeIf { vague(it) }?.let { (it.coilOn.at - eye).unit() }?.takeIf { (it dot look) > TOWARDS }
-                        to.grab(k, (to as? Run)?.let { atEnd(it, at, eye) } ?: at, eye, coil ?: look)
+                        to.grab(k, (to as? Run)?.let { atEnd(it, at, eye, look) } ?: at, eye, coil ?: look)
                     }
                 }
                 to.move(k, at, eye, look)
@@ -160,11 +160,7 @@ class Grabber(private val ctx: SceneContext) {
     private fun vague(run: Run) = run.hover == null && (!ctx.lookFromEyes || run.ropes.none { !it.fixed })
 
     /** Fingers at the rope's end that is held up to the player, but beyond the reach of its ring: the end itself, which is in the ring's reach, so that the pinch takes the rope. */
-    private fun atEnd(run: Run, at: P3, eye: P3): P3? {
-        val end = raised(run, eye) ?: return null; val ring = run.coilOn.at
-        if (at.to(end) > REACH || at.to(ring) <= REACH || run.anchors.any { it.at.to(at) <= REACH } || run.climbers.any { it.state == ClimberState.Dangle && it.at.to(at) <= REACH }) return null
-        Log.i(Kit.TAG, "grab: at the raised end of the rope"); return end
-    }
+    private fun atEnd(run: Run, at: P3, eye: P3, look: P3): P3? = endFor(run, at, eye, look)?.also { Log.i(Kit.TAG, "grab: at the raised end of the rope") }
 
     /** A thing that can be taken, as the key of its pick target. */
     internal data class Mark(val what: Int, val id: Int, val part: Int = 0) {
@@ -262,6 +258,17 @@ class Grabber(private val ctx: SceneContext) {
          * Before the first rope is tied: where a climber holds the rope's end up to the player, over the coil and towards the eye at [eye]; the
          * figures draw it here. Null when there is no such end: a rope is tied, one is being pulled, or the climb is over.
          */
+        /** The raised end, when fingers at [at] mean it. */
+        internal fun endFor(run: Run, at: P3, eye: P3, look: P3): P3? {
+            val end = raised(run, eye) ?: return null; val ring = run.coilOn.at
+            if (at.to(end) > REACH || at.to(ring) <= REACH || run.anchors.any { it.at.to(at) <= REACH } || run.climbers.any { it.state == ClimberState.Dangle && it.at.to(at) <= REACH }) return null
+            return if (atBall(run, at, at.to(end), eye, look)) null else end
+        }
+        /** Fingers that are nearer to the haul's red ball, or to the rope over it, than to the raised end ([far]) mean the ball, where a pinch would take it. */
+        private fun atBall(run: Run, at: P3, far: Float, eye: P3, look: P3): Boolean {
+            val b = run.basket ?: return false; val y = at.y.coerceIn(minOf(b.handle.y, b.pulley.y), maxOf(b.handle.y, b.pulley.y))
+            return at.to(P3(b.handle.x, y, b.handle.z)) < far && (run as? com.jamesashley.expedition.sim.Trek)?.wants(at, eye, look) != null
+        }
         fun raised(run: Run, eye: P3): P3? {
             if (run.result != null || run.pull != null || run.ropes.any { !it.fixed }) return null
             val a = run.coilOn.at; val d = P3(eye.x - a.x, 0f, eye.z - a.z); return a + P3(0f, END_UP, 0f) + (if (d.len() < 1e-3f) P3.ZERO else d.unit() * END_NEAR)

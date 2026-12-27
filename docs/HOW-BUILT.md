@@ -174,3 +174,7 @@ Lessons so far:
 - **The recorded music was in the game and the owner did not hear it.** The log showed every track playing without a gap. They were set 5 dB
   under the wind, the title and the summits still had the old band, and one prompt had asked for the old band's own sound. The log could
   say that a track played, but not that anybody noticed it.
+- **A story can be played without being noticed.** All four scenes, the choice and the ending worked, but nothing on screen said that it was a
+  story or that there was a choice. It now has a name, and so have the two ledges.
+- **One fix got in the way of another.** The rope's raised end had been made easier to take, and that rule did not know about the red ball of
+  the haul close by. The bots never saw it, because they pinch at the exact spot. Now whichever is nearer to the fingers is taken.

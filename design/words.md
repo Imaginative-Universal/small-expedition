@@ -44,7 +44,7 @@ SETTINGS; Sound; Music; Hand; Off; Left; Right; Done; Move the mountain (while a
 |---|---|---|
 | Heading, won | ALL SIX ARE UP; ONE IS UP; NO ONE IS UP; TWO to FIVE ARE UP | ALL SIX ARE UP |
 | Heading, the eighth | SEVEN COME HOME | |
-| Heading, Free Climb | MOUNTAIN 3 | MOUNTAIN 999 |
+| Heading, Free Climb | FREE CLIMB: MOUNTAIN 3 | FREE CLIMB: MOUNTAIN 999 |
 | Heading, lost | IT GOT DARK; STOPPED BY THE STORM | STOPPED BY THE STORM |
 | Lost, under the heading | Everyone is safe at camp. | |
 | | Everyone is safe in the tent. | |
@@ -52,6 +52,7 @@ SETTINGS; Sound; Music; Hand; Off; Left; Right; Done; Move the mountain (while a
 | The climb's one line (`ui/Tally.kt`), only when all are up | You caught Dot {end}.; Two good catches {end}.; Evan fell {end}.; Two gusts, nobody slipped {end}.; Cora rode your hand {end}.; You hauled the basket all the way. (7th); You hauled the basket in a storm. (8th); Not one wasted rope {end}.; Not a centimeter to spare {end}.; Five ropes tied {end}.; Six at the flag {end}. {end}: at dawn, going down, at dusk, on the ridge, in the dark, on the ice, before nightfall, in the storm, on mountain 3 | Three gusts, nobody slipped going down. |
 | Not all up | Still below: ...; At the top: ...; Nobody reached the top. | At the top: Ada, Bram and Cora. |
 | The eighth | Thank you for the ropes. / Hob is coming home. | |
+| Whose way, on a mountain with a small story | You took Cora's way. / You took Evan's way. | You took Evan's way. |
 | Free Climb height | 61 meters up. Your first. / Your highest yet. / That ties your highest. / Your highest is 68. | 100 meters up. That ties your highest. |
 | Buttons | Next expedition; Next mountain; Free Climb; Climb again; Try again | Next expedition |
 

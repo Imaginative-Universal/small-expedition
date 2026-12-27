@@ -37,7 +37,7 @@ class PeakView(ctx: SceneContext, root: Entity) {
     companion object { val all = ArrayList<PeakView>(); var made = 0
         private val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").let { it.isAccessible = true; it.get(null) as sun.misc.Unsafe }
         /** Seven whom nobody looks at: no name stands beside them (play/Tag.kt). */
-        private fun blank(): Cast = (unsafe.allocateInstance(Cast::class.java) as Cast).also { c -> unsafe.putObject(c, unsafe.objectFieldOffset(Cast::class.java.getDeclaredField("notice")), com.jamesashley.expedition.figure.Notice()) } }
+        private fun blank(): Cast = (unsafe.allocateInstance(Cast::class.java) as Cast).also { c -> unsafe.putObject(c, unsafe.objectFieldOffset(Cast::class.java.getDeclaredField("notice")), com.jamesashley.expedition.figure.Notice()); /* tells nothing */ unsafe.putObject(c, unsafe.objectFieldOffset(Cast::class.java.getDeclaredField("two")), unsafe.allocateInstance(com.jamesashley.expedition.figure.TwoLeft::class.java)) } }
 }
 
 /** The rock under a lifted mountain: the real shape, and how high it stands out of the furniture. */

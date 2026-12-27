@@ -272,7 +272,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     private fun shadow(i: Int): List<Job> = if (stand.on != Base.Top) emptyList() else listOf(shadeAt(i, false))
     /** The same in two sheets ([Thrift]): never seen while all runs well, so it is made with what comes after the rise. */
     private fun thin(i: Int): List<Job> = if (stand.on != Base.Top) emptyList() else listOf(shadeAt(i, true))
-    private fun shadeAt(i: Int, few: Boolean) = Job(if (few) "contact shadow, two sheets" else "contact shadow", { b -> val p = Pen(b::quadC); Contact.draw(p, footOutline, FOOT_Z, SOFT, skies[i], few) { x, z -> table?.let { it.beyond(x, z) < 0f } ?: true } }) { if (few) thins[i] = Prop(it, dimFew, root) else shadows[i] = Prop(it, dim, root); made++ }
+    private fun shadeAt(i: Int, few: Boolean) = Job(if (few) "contact shadow, two sheets" else "contact shadow", { b -> val p = Pen(b::quadC); Contact.draw(p, footOutline, FOOT_Z, SOFT, skies[i], few) { x, z -> table?.let { it.beyond(x, z) < 0f } ?: true } }, /* No table under any of the foot: then it stands without one. */ none = { Log.i(Kit.TAG, "peak: no table under the foot, no shadow there"); made++ }) { if (few) thins[i] = Prop(it, dimFew, root) else shadows[i] = Prop(it, dim, root); made++ }
     private val dimFew = meshes.keep(Contact.material(true)); private val thins = arrayOfNulls<Prop>(Sky.values().size)
     private val dim = meshes.keep(Contact.material()); private val shadows = arrayOfNulls<Prop>(Sky.values().size); private var footOutline = FloatArray(0); private var table: Tabletop? = null; private var shadowOn = 0
 
@@ -392,7 +392,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         // As many loops as are left, bottom up, and the red tag when there are few. Wide and low, so that it never hides a climber.
         for (n in 1..LOOPS) for (tag in if (n <= 2) TAGS else NO_TAG)
             all += thing("rope_coil", null, { it.model(shed["rope_coil"], wide = 1.2f, high = 0.6f) { p -> if (p == "tag") tag else p.last().digitToInt() <= n } }) { coils.add(it) }
-        fun many(name: String, draw: (Pen) -> Unit, use: (MeshResource) -> Unit) { all += Job(name, { b -> val p = Pen(b::quadC); p.scale(0.001f); draw(p) }, use) }
+        fun many(name: String, draw: (Pen) -> Unit, use: (MeshResource) -> Unit) { all += Job(name, { b -> val p = Pen(b::quadC); p.scale(0.001f); draw(p) }, use = use) }
         many("pennant pole", { it.model(shed["pennant"]) { p -> p == "pole" }; PeakLive.bands(it, 78f, 1.6f) }) { m -> repeat(level.legs.size) { poles.add(prop(m)) } }
         many("peg ledge", { Scenery.peg(it); it.model(shed["tie_ring"]); it.push(); it.shift(0f, -10f, -20f); it.model(shed["peg"]); it.pop() }) { m -> pegMesh = m; repeat(3) { spare.add(prop(m)) }; promise = prop(m) }
         level.find?.let { f -> FINDS[f.what]?.let { all += model(it, byFind, lift = 0.5f, only = { p -> p != "mound" }) { p -> find = p }; if (shed[it].parts.any { p -> p.name == "mound" }) all += model(it, byFind, only = { p -> p == "mound" }) { p -> mound = p } } ?: Log.w(Kit.TAG, "peak: no model for the find '${f.what}'") }

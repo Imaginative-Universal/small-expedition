@@ -15,6 +15,7 @@ object PanelSize {
      * and more nearer, beside a figure 35 mm tall. Not yet seen on the headset.
      */
     const val TAG_W = 120; const val TAG_H = 52; const val TAG_SCALE = 0.55f
+    /** The name over one of two ledges, [TAG_H] high. */ const val WAY_W = 200
     const val RESULT_W = 620; const val RESULT_H = 540
     /**
      * The result card's size in the room, against a panel at 1: 273 x 238 mm at 0.8 mm a dp. The diary (30 sp) is then 13 mm
@@ -107,6 +108,9 @@ object Places {
     val people = List(7) { book("journal/person/$it", if (it < 4) 32 + it * 168 else 116 + (it - 4) * 168, if (it < 4) 96 else 286, 152, 180) }
     /** Beside the chosen diary line: climb that one once more. */
     val climbAgain = book("journal/again", 488, 416, 200, 72)
+
+    /** At the foot of a climber's page, once a story about them has been told. */
+    val retell = book("journal/retell", 32, 500, 440, 72)
 
     private fun end(name: String, left: Int, top: Int, w: Int) = at(PanelSize.RESULT_W, PanelSize.RESULT_H, name, left, top, w, 72)
     /** Next expedition, on a won card, and Climb again at its left: one row, so that no two targets are above one another. */

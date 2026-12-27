@@ -14,7 +14,7 @@ data class JournalEntry(val id: Int, val name: String, val done: Boolean, val op
  * [says]: what Ada thinks; [deal] and [where]: the newest thing that happened and the mountain's name; all three may be empty.
  * [belt], [patches] (0..2) and what Evan has on his right [hand] are drawn on the portrait.
  */
-data class Person(val id: Int, val name: String?, val says: String, val deal: String, val where: String, val belt: Boolean, val patches: Int, val hand: Hand = Hand.Own)
+data class Person(val id: Int, val name: String?, val says: String, val deal: String, val where: String, val belt: Boolean, val patches: Int, val hand: Hand = Hand.Own, /** A small story that has been told is about them, and can be played again. */ val tale: Boolean = false)
 
 /** Ada's line for each of the seven, by climber id. About herself she writes "I". */
 val ADA_SAYS = listOf(
@@ -30,6 +30,9 @@ val ADA_SAYS = listOf(
 /** What Ada writes when a small story has been told (design/small-stories.md, B), by the climber whose story it is; the first of two for the way that leads. */
 private val STORIES = mapOf(2 to listOf("Cora asked first, then knitted. It fits.", "Two left mittens. Evan says it is warmer."))
 fun storyLine(id: Int, way: Int): String = STORIES[id]?.getOrNull(way - 1) ?: ""
+/** Under it, whose way the player took: by the same two. */
+private val TAKEN = mapOf(2 to listOf("You took Cora's way.", "You took Evan's way."))
+fun storyWay(id: Int, way: Int): String = TAKEN[id]?.getOrNull(way - 1) ?: ""
 /** The picture in [FindArt] that is stamped on the card of that mountain; 1 to 8 are what Hob left. */
 fun storyStamp(id: Int, way: Int): Int = if (storyLine(id, way).isEmpty()) 0 else 8 + way
 /** Ada's line for climber [id] once some stories are told; [way]: how a climber's story went. Cora's is about her when she knitted, and else about Evan. */
@@ -85,6 +88,8 @@ data class ResultCard(
     val story: String = "",
     /** The stamp for that story on the picture ([storyStamp]), 0: none. */
     val stamp: Int = 0,
+    /** Whose way was taken in that story ([storyWay]). */
+    val took: String = "",
 )
 
 /**
@@ -181,7 +186,7 @@ fun cardWords(c: ResultCard): CardWords {
         null -> {}
     }
     val f = c.free
-    if (c.level == 0 && f != null) return CardWords("MOUNTAIN ${f.number}", if (c.story.isEmpty()) c.line else "", "Next mountain", c.story.ifEmpty { FREE_LINES[f.won.mod(FREE_LINES.size)] })
+    if (c.level == 0 && f != null) return CardWords("FREE CLIMB: MOUNTAIN ${f.number}", if (c.story.isEmpty()) c.line else c.took, "Next mountain", c.story.ifEmpty { FREE_LINES[f.won.mod(FREE_LINES.size)] })
     if (c.level == LAST) return CardWords("SEVEN COME HOME", "Thank you for the ropes.", "Free Climb", c.diary)
     val n = c.there.count { it }.coerceIn(0, COUNTS.lastIndex)
     val heading = if (n == c.there.size) "ALL ${COUNTS[n]} ARE UP" else if (n == 1) "ONE IS UP" else if (n == 0) "NO ONE IS UP" else "${COUNTS[n]} ARE UP"

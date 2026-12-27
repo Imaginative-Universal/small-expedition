@@ -11,6 +11,7 @@ import com.jamesashley.expedition.ui.dealLine
 import com.jamesashley.expedition.ui.saysOf
 import com.jamesashley.expedition.ui.storyLine
 import com.jamesashley.expedition.ui.storyStamp
+import com.jamesashley.expedition.ui.storyWay
 
 /** The newest thing worth writing about a climber; the names are saved, so they stay as they are. */
 enum class Deal { Fell, Caught, Flag, Rode }
@@ -45,8 +46,12 @@ class Lives(private val read: (String) -> String, private val write: (String, St
     var told = ""; private set
     /** Its stamp on that card, 0: none. */
     var stamp = 0; private set
+    /** Whose way was taken, for the same card. */
+    var took = ""; private set
     /** The climb was won with [way] taken in climber [id]'s story, 0: there was none. Only the first time counts. True when that is new. */
-    fun chose(id: Int, way: Int): Boolean { if (way !in 1..2 || id !in 0 until N || ways[id] != 0) return false; ways[id] = way; write(WAYS, ways.joinToString("")); told = storyLine(id, way); stamp = storyStamp(id, way); return true }
+    fun chose(id: Int, way: Int): Boolean { if (way !in 1..2 || id !in 0 until N || ways[id] != 0) return false; ways[id] = way; write(WAYS, ways.joinToString("")); told = storyLine(id, way); stamp = storyStamp(id, way); took = storyWay(id, way); return true }
+    /** The player wants climber [id]'s story once more: it is as if it had never been told, and may end the other way. */
+    fun forget(id: Int) { if (id in 0 until N && ways[id] != 0) { ways[id] = 0; write(WAYS, ways.joinToString("")) } }
 
     /** The player has learned who this is; [looked]: by a look, not by a hand. */
     fun named(id: Int, looked: Boolean) = put(id, this[id].let { it.copy(named = true, looks = it.looks + if (looked) 1 else 0) })
@@ -55,7 +60,7 @@ class Lives(private val read: (String) -> String, private val write: (String, St
 
     private class Now { var caught = 0; var fell = 0; var flags = 0; var rode = false }
     private var now = Array(N) { Now() }; private var lifts = false
-    fun begin() { now = Array(N) { Now() }; lifts = false; told = ""; stamp = 0 }
+    fun begin() { now = Array(N) { Now() }; lifts = false; told = ""; stamp = 0; took = "" }
     fun saw(e: Event) {
         fun of(id: Int) = now.getOrNull(id)
         when (e) {
@@ -88,7 +93,7 @@ class Lives(private val read: (String) -> String, private val write: (String, St
 /** The seven as Ada's diary has them; [title]: what an expedition is called. Whoever's name the player has not seen yet is an outline there. */
 fun people(lives: Lives, title: (Int) -> String): List<Person> = List(Lives.N) { i ->
     val l = lives[i]; val w = lives.worn(i); val d = l.deal
-    Person(i, if (l.named) NAMES[i] else null, if (l.named) saysOf(i, lives::way) else "", if (l.named && d != null) dealLine(d, i, l.times) else "", if (l.named && d != null) title(l.where) else "", w.belt, w.patches, w.hand)
+    Person(i, if (l.named) NAMES[i] else null, if (l.named) saysOf(i, lives::way) else "", if (l.named && d != null) dealLine(d, i, l.times) else "", if (l.named && d != null) title(l.where) else "", w.belt, w.patches, w.hand, tale = l.named && (i == Figure.CORA || i == Figure.EVAN) && lives.way(Figure.CORA) != 0)
 }
 
 /**

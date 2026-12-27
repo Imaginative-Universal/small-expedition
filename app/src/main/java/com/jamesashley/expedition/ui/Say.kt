@@ -13,6 +13,11 @@ object Say {
     const val BRING = "Bring it here"
     const val CARRY = "Carry the rope to the far flag."
     const val PALM = "Hold out your open hand."
+    /** The small story Two Left: its name as it begins, and what the two ledges are about (play/Telling.kt). */
+    const val TWO_LEFT = "Two Left: Evan lost a mitten."
+    const val TWO_WAYS = "Knit one, or take the spare?"
+    const val CORAS = "Cora's way"
+    const val EVANS = "Evan's way"
     fun places(n: Int): String = if (n == 1) "1 place to climb." else "$n places to climb."
 }
 

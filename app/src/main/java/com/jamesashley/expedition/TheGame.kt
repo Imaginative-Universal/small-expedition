@@ -52,9 +52,10 @@ class TheGame : Game() {
     override val title = "Small Expedition"
     override val palette = posterPalette()
     override val panels = listOf(
-        Panel(TITLE, PanelSize.TITLE_W, PanelSize.TITLE_H) { TitlePanel({ go(PLACE) }, if (trip.begun) ({ openJournal() }) else null) },
+        Panel(TITLE, PanelSize.TITLE_W, PanelSize.TITLE_H) { TitlePanel({ go(PLACE) }, if (trip.begun) ({ openJournal() }) else null, free = trip.id == 0) },
         Panel(JOURNAL, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) {
-            JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() }, freeMetres = trip.bestMetres, people = people.value)
+            JournalPanel(pages.value, trip.best, choose = { trip.choose(it); ctx.show(JOURNAL, null); go(PLACE) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() }, freeMetres = trip.bestMetres, people = people.value,
+                retell = { lives.forget(com.jamesashley.expedition.figure.Figure.CORA); trip.choose(0); ctx.show(JOURNAL, null); Log.i(Kit.TAG, "story: Two Left is played again"); go(PLACE) })
         },
         Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
             ResultPanel(result.value, next = { leave { onward() } }, again = { leave { ctx.show(RESULT, null); passage.end(); change() } }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) }, developed = photo.value != null, stamped = { sounds.stamped() })
@@ -64,6 +65,9 @@ class TheGame : Game() {
         Panel(SAY, PanelSize.SAY_W, PanelSize.SAY_H) { said.value?.let { if (it.start == null) SayCard(it.line) } },
         Panel(SAY_START, PanelSize.SAY_W, PanelSize.SAY_START_H) { said.value?.let { s -> s.start?.let { SayCard(s.line, it, s.button) } } },
         Panel(TAG, PanelSize.TAG_W, PanelSize.TAG_H) { val n = tagged.intValue; com.jamesashley.expedition.ui.NAMES.getOrNull(n)?.let { com.jamesashley.expedition.ui.NameTag(it, n) } },
+        // Over the two ledges of a choice, in the colors of the two climbers.
+        Panel(com.jamesashley.expedition.play.Telling.ONE, PanelSize.WAY_W, PanelSize.TAG_H) { com.jamesashley.expedition.ui.NameTag(com.jamesashley.expedition.ui.Say.CORAS, com.jamesashley.expedition.figure.Figure.CORA) },
+        Panel(com.jamesashley.expedition.play.Telling.TWO, PanelSize.WAY_W, PanelSize.TAG_H) { com.jamesashley.expedition.ui.NameTag(com.jamesashley.expedition.ui.Say.EVANS, com.jamesashley.expedition.figure.Figure.EVAN) },
         Panel(CARDS, Gallery.W, Gallery.H) { if (card.intValue >= 0) GalleryPanel(card.intValue) },
     )
     override val chapters: List<() -> Chapter> = listOf({ if (ctx.flag("cards")) Cards(this) else if (ctx.flag("bench")) com.jamesashley.expedition.figure.sdk.Bench() else Title(this) }, { Place(this) }, { Climb(this) })
@@ -164,7 +168,7 @@ class TheGame : Game() {
         val level = run.level
         val lost = if (!r.dusk) null else if (level?.sky == Sky.Storm) Lost.Storm else Lost.Dusk
         left = false
-        result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost, trip.free).let { it.copy(line = tally.line(it), story = lives.told, stamp = lives.stamp) }
+        result.value = ResultCard(trip.id, r.there.toList(), r.ropeLeft, r.seconds, level?.diary ?: "", lost, trip.free).let { it.copy(line = tally.line(it), story = lives.told, stamp = lives.stamp, took = lives.took) }
         val size = Boards.resultSize(ctx.mPerDp)
         // They have come home across the room: the card stands beside them, and there is no mountain left for it to be behind.
         val beside = home.card(size.first, size.second)

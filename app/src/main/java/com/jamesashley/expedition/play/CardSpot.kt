@@ -367,6 +367,27 @@ internal object CardSpot {
     }
     private val LINE_OUT = floatArrayOf(0.06f, 0.09f, 0.13f, 0.18f, 0.24f, 0.30f); private val LINE_UP = floatArrayOf(-0.07f, -0.10f, 0.10f, 0.14f, -0.14f, 0.19f)
 
+    /**
+     * Where the name [w] x [h] of the ledge at [at] stands: seen from the eye it is just over the ledge, else beside that, else under it, and as far toward the eye on that same
+     * line of sight as the rock makes it. It covers the ring of no ledge in [rings] (the ledge's own is one of them). Null: nowhere near it.
+     */
+    fun name(sight: Sight, at: P3, w: Float, h: Float, rings: List<P3>): P3? {
+        val e = sight.eye; val a = atan2(e.x - at.x, e.z - at.z); val rx = cos(a); val rz = -sin(a)
+        for ((side, up) in NAME_AT) { val q = P3(at.x + rx * side, at.y + up, at.z + rz * side); val d = q.to(e)
+            for (out in NAME_OUT) { val c = q + (e - q) * (out / d); if (rings.any { hides(e, c, w, h, it) }) break
+                if (over(sight, c, w, h, nearer = TIGHT_NEARER) >= 0f) return c } }
+        return null
+    }
+    /** Whether the card at [c] is before the point [p], or so near that a pinch at it would meet the card. */
+    private fun hides(e: P3, c: P3, w: Float, h: Float, p: P3): Boolean {
+        val a = atan2(e.x - c.x, e.z - c.z); val nx = sin(a); val nz = cos(a); val dx = p.x - e.x; val dz = p.z - e.z; val n = dx * nx + dz * nz; if (n > -0.05f) return false
+        val k = ((c.x - e.x) * nx + (c.z - e.z) * nz) / n; val x = e.x + dx * k - c.x; val y = e.y + (p.y - e.y) * k - c.y; val z = e.z + dz * k - c.z
+        return k < 1f && abs(x * nz - z * nx) < w / 2 + RING && abs(y) < h / 2 + RING
+    }
+    private const val RING = 0.012f
+    private val NAME_AT = listOf(0f to 0.065f, 0f to 0.080f, 0.05f to 0.065f, -0.05f to 0.065f, 0f to 0.100f, 0.08f to 0.05f, -0.08f to 0.05f, 0.09f to 0.02f, -0.09f to 0.02f, 0f to -0.05f, 0.05f to -0.05f, -0.05f to -0.05f, 0f to -0.07f)
+    private val NAME_OUT = floatArrayOf(0.02f, 0.04f, 0.06f, 0.09f, 0.12f, 0.16f, 0.20f)
+
     /** How big a line that was made for [LINE_FAR] metres is at [c], so that it always looks as big to the [eye]. */
     fun shrink(eye: P3, c: P3) = (hypot(c.x - eye.x, c.z - eye.z) / LINE_FAR).coerceIn(0.25f, 1f)
     private const val LINE_FAR = 1.5f

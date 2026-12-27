@@ -32,6 +32,11 @@ class LivesTest {
             for (i in 0..6) again.named(i, false); val p = people(again) { "" }; assertEquals(hand, p[4].hand); assertEquals(line, p[if (way == 1) 2 else 4].says); assertEquals(1, p.count { it.says == line }) }
     }
     @Test fun test_ways_that_cannot_be_read_are_stories_not_told_yet() { for (s in listOf("", "x", "009", "00")) { kept["ways"] = s; assertEquals(0, lives().way(2)); assertTrue(lives().chose(2, 1)) } }
+    @Test fun test_a_story_can_be_played_again_and_end_the_other_way() {
+        val l = lives(); l.named(2, true); assertFalse(people(l) { "" }[2].tale); l.begin(); assertTrue(l.chose(2, 2)); assertEquals("You took Evan's way.", l.took); val p = people(l) { "" }
+        assertTrue(p[2].tale); assertFalse("he is not met yet", p[4].tale); assertFalse(p[1].tale); assertEquals(com.jamesashley.expedition.figure.Hand.Left, l.worn(4).hand)
+        l.forget(2); assertEquals(0, lives().way(2)); assertEquals(com.jamesashley.expedition.figure.Hand.Own, l.worn(4).hand); assertTrue(l.chose(2, 1)); assertEquals(1, lives().way(2)); l.begin(); assertEquals("", l.took)
+    }
     @Test fun test_a_climb_that_is_broken_off_leaves_nothing() { val l = lives(); l.begin(); l.saw(Event.Fell(a, 2)); l.begin(); l.end(1); assertEquals(0, l[2].falls) }
     @Test fun test_a_fall_is_told_before_a_flag_and_a_ride_only_if_there_is_nothing_else() {
         val l = lives(); l.begin(); l.saw(Event.FlagPlanted(a, 1, 0)); l.saw(Event.Fell(a, 0)); l.saw(Event.SteppedOnPalm(a, 0)); l.end(3); assertEquals(Deal.Fell, l[0].deal)

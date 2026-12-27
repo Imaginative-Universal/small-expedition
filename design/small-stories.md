@@ -20,6 +20,18 @@ All six stand on a ledge with two ledges above it, one to each side. Two climber
 | loses the mountain | nothing counts; the story may come again |
 | waits | after about 20 s both throw once more; no ghost hand |
 
+### In words
+
+Somebody can play a whole story without noticing that it is one. So a story now says what it is:
+
+- Its name and what is wrong, under the camp, for 7 s as the first scene begins: "Two Left: Evan lost a mitten."
+- At the fork each ledge has a name over it, rimmed in that climber's color, until a rope is tied: "Cora's way", "Evan's way".
+- One question under the ledge before the fork: "Knit one, or take the spare?" It goes when a rope is taken in the hand, or after 12 s.
+- The summit card says whose way it was: "You took Evan's way."
+- Once it has been told, Cora's and Evan's pages in the diary have the button "Play Two Left again". It begins a new Free Climb, and the new ending replaces the old one.
+
+Code: `play/Telling.kt`. No line or name stands behind the mountain (`play/Clear.kt`).
+
 ### Today's code
 
 - **No mountain offers a choice on purpose.** `Free.kt` builds one chain, and each `Leg` has one `way`. Decoys are snow, which takes no rope, or rock from which the last flag is too steep.
