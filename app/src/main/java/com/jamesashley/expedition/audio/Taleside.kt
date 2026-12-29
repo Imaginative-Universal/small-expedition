@@ -67,7 +67,14 @@ internal enum class Tale(vararg val beats: Beat) {
     Sink(Beat(0.25f, Snd.PHEW, 0.9f, 0.6f)),
     Don(Beat(0.28f, Snd.HEAVE, 1.25f, 0.4f), Beat(0.90f, Snd.HEAVE, 1.32f, 0.4f), Beat(1.52f, Snd.HEAVE, 1.4f, 0.5f)),
     Look(Beat(0.35f, Snd.OH, 1.15f, 0.6f)),
-    Thumb(Beat(0.22f, word = Word.JOY));
+    Thumb(Beat(0.22f, word = Word.JOY)),
+    /** The Strap (figure/Strap.kt): the strap goes, and the bedroll lands; off the ground, and three shoves; the needle through, again and again; up with it, two boots that look for the ground, and it holds; for me?; and a load off his legs. */
+    Snap(Beat(0.10f, Snd.SCUFF, 1.3f, 0.8f), Beat(0.30f, Snd.OH, 0.8f, 0.7f), Beat(0.80f, Snd.PUFF, 0.9f, 0.8f)),
+    Stuff(Beat(0.45f, Snd.HEAVE, 0.95f, 0.7f), Beat(1.29f, Snd.PAT, 0.8f, 0.7f), Beat(1.67f, Snd.PAT, 0.85f, 0.7f), Beat(2.05f, Snd.PAT, 0.9f, 0.8f)),
+    Sew(Beat(0.20f, Snd.CREAK, 1.7f, 0.35f), Beat(1.15f, Snd.CREAK, 1.8f, 0.35f), Beat(2.10f, Snd.CREAK, 1.7f, 0.35f), Beat(3.05f, Snd.CREAK, 1.9f, 0.35f)),
+    Hoist(Beat(0.45f, Snd.HEAVE, 0.85f), Beat(1.35f, Snd.STEP), Beat(1.90f, Snd.STEP), Beat(2.45f, Snd.STEP), Beat(2.95f, word = Word.JOY, gain = 0.8f)),
+    Want(Beat(0.30f, Snd.OH, 1.25f, 0.5f)),
+    Rest(Beat(0.30f, Snd.PHEW, 0.85f, 0.8f));
 
     class Beat(val at: Float, val snd: Snd? = null, val rate: Float = 1f, val gain: Float = 1f, val word: Word? = null, val one: Boolean = false, val only: Int = -1)
 }

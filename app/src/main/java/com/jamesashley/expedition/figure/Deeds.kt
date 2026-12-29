@@ -105,7 +105,13 @@ enum class Deed(val who: Int, val long: Float) {
      * Two Left ([TwoLeft]): the right hand behind the back; a throw, as [Fling]; a look round somebody, to see what is there; the yarn in both mittens, small tugs, a look over there and one to the player; that one, please; not that one;
      * wool against a bare hand ([n] 0 who holds it, 1 whose hand it is); knits in yellow; a mitten pulled on; a look at the hand; the thumb up for the player ([n] 1: it is turned over by the other); who turns it.
      */
-    Hide(-1, 3600f), Lob(-1, 3600f), Peek(-1, 3600f), Tug(-1, 3600f), Hop(-1, 3600f), Sink(-1, 3600f), Fit(-1, 3600f), Stitch(-1, 3600f), Don(-1, 3600f), Look(-1, 3600f), Thumb(-1, 3600f), Turn(-1, 3600f);
+    Hide(-1, 3600f), Lob(-1, 3600f), Peek(-1, 3600f), Tug(-1, 3600f), Hop(-1, 3600f), Sink(-1, 3600f), Fit(-1, 3600f), Stitch(-1, 3600f), Don(-1, 3600f), Look(-1, 3600f), Thumb(-1, 3600f), Turn(-1, 3600f),
+    /**
+     * The Strap ([Strap]): the pack slips off one shoulder; the bedroll off the ground, over the head and into it, and three shoves; a needle through the strap in his lap; the pack up on the back, and
+     * the sway until it sits; something held out to the other, [n] 0 a tiny thing, 1 the bedroll, which he would rather keep; both arms out for it, 1 with the tiny thing in one; down on the seat with all of it on the back;
+     * on the bedroll, feet swinging; and two hands with nothing to do.
+     */
+    Snap(-1, 3600f), Stuff(-1, 3600f), Sew(-1, 3600f), Hoist(-1, 3600f), Give(-1, 3600f), Want(-1, 3600f), Rest(-1, 3600f), Perch(-1, 3600f), Idle(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

@@ -53,7 +53,7 @@ SETTINGS; Sound; Music; Hand; Off; Left; Right; Done; Move the mountain (while a
 | The climb's one line (`ui/Tally.kt`), only when all are up | You caught Dot {end}.; Two good catches {end}.; Evan fell {end}.; Two gusts, nobody slipped {end}.; Cora rode your hand {end}.; You hauled the basket all the way. (7th); You hauled the basket in a storm. (8th); Not one wasted rope {end}.; Not a centimeter to spare {end}.; Five ropes tied {end}.; Six at the flag {end}. {end}: at dawn, going down, at dusk, on the ridge, in the dark, on the ice, before nightfall, in the storm, on mountain 3 | Three gusts, nobody slipped going down. |
 | Not all up | Still below: ...; At the top: ...; Nobody reached the top. | At the top: Ada, Bram and Cora. |
 | The eighth | Thank you for the ropes. / Hob is coming home. | |
-| Whose way, on a mountain with a small story | You took Cora's way. / You took Evan's way. | You took Evan's way. |
+| Whose way, on a mountain with a small story | You took Cora's way. / You took Evan's way. / You took Bram's way. / You took Dot's way. | You took Evan's way. |
 | Free Climb height | 61 meters up. Your first. / Your highest yet. / That ties your highest. / Your highest is 68. | 100 meters up. That ties your highest. |
 | Buttons | Next expedition; Next mountain; Free Climb; Climb again; Try again; Ada's diary (after the first expedition) | Next expedition |
 
@@ -63,7 +63,7 @@ SETTINGS; Sound; Music; Hand; Off; Left; Right; Done; Move the mountain (while a
 |---|---|
 | Heading | ADA'S DIARY |
 | Before the first | Nothing in the diary yet. |
-| Buttons | Climb again; The climbers; Play Two Left again (once it has been told); Free Climb; Close |
+| Buttons | Climb again; The climbers; Play Two Left again or Play The Strap again (the latest one told); Free Climb; Close |
 | Under Free Climb | Highest 61 m. / Highest 61 m. 5 in a row. / Free Climb · Best 5 (a record kept from before heights) |
 
 | # | Name | Diary line (journal and result card) |
@@ -94,7 +94,7 @@ Names used in cards: Ada, Bram, Cora, Dot, Evan, Fitz, Hob.
 
 ## The climbers (`ui/CardData.kt`, `ui/Panels.kt`, `ui/NameTag.kt`)
 
-Buttons: The climbers; Play Two Left again (Cora and Evan, once it has been told); The mountains; Close. The name tag beside a figure shows the name alone. A climber not yet met
+Buttons: The climbers; Play Two Left again (Cora and Evan) or Play The Strap again (Bram and Dot), once it has been told; The mountains; Close. The name tag beside a figure shows the name alone. A climber not yet met
 has an outline and no words.
 
 | Name | Ada's line (`ADA_SAYS`) |

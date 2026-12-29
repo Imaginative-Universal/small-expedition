@@ -171,3 +171,7 @@ Lessons so far:
   story or that there was a choice. It now has a name, and so have the two ledges.
 - **One fix got in the way of another.** The rope's raised end had been made easier to take, and that rule did not know about the red ball of
   the haul close by. The bots never saw it, because they pinch at the exact spot. Now whichever is nearer to the fingers is taken.
+- **Three stitches out of four had no sound.** Bram's needle used a sound that may start only once a second, and he sews a little
+  faster than that. The test that counts every sound of a story found it before anybody listened.
+- **The card that named the story hid it.** "The Strap: Bram's snapped." stood right before Bram while his strap snapped. Every rule about cards
+  said that nothing may hide a card, and none said what this card must not hide. Now it stands under the ledge, and a test looks at it from 216 places.

@@ -55,7 +55,7 @@ class TheGame : Game() {
         Panel(TITLE, PanelSize.TITLE_W, PanelSize.TITLE_H) { TitlePanel({ go(PLACE) }, if (reads) ({ openJournal() }) else null, free = trip.id == 0) },
         Panel(JOURNAL, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H) {
             JournalPanel(pages.value, trip.best, choose = { climb(it) }, close = { closeJournal() }, photos = album.pictures.mapValues { it.value.asImageBitmap() }, freeMetres = trip.bestMetres, people = people.value,
-                retell = { climb(0, again = true) }, page = page.intValue, turn = { page.intValue = it })
+                retell = { climb(0, again = it) }, page = page.intValue, turn = { page.intValue = it })
         },
         Panel(RESULT, PanelSize.RESULT_W, PanelSize.RESULT_H) {
             ResultPanel(result.value, next = { leave { onward() } }, again = { leave { ctx.show(RESULT, null); passage.end(); change() } }, photo = { m -> Snapshot(photo.value, result.value?.level ?: 0, m) }, developed = photo.value != null, stamped = { sounds.stamped() }, diary = if (reads) ({ if (!left) openJournal() }) else null)
@@ -66,8 +66,8 @@ class TheGame : Game() {
         Panel(SAY_START, PanelSize.SAY_W, PanelSize.SAY_START_H) { said.value?.let { s -> s.start?.let { SayCard(s.line, it, s.button) } } },
         Panel(TAG, PanelSize.TAG_W, PanelSize.TAG_H) { val n = tagged.intValue; com.jamesashley.expedition.ui.NAMES.getOrNull(n)?.let { com.jamesashley.expedition.ui.NameTag(it, n) } },
         // Over the two ledges of a choice, in the colors of the two climbers.
-        Panel(com.jamesashley.expedition.play.Telling.ONE, PanelSize.WAY_W, PanelSize.TAG_H) { com.jamesashley.expedition.ui.NameTag(com.jamesashley.expedition.ui.Say.CORAS, com.jamesashley.expedition.figure.Figure.CORA) },
-        Panel(com.jamesashley.expedition.play.Telling.TWO, PanelSize.WAY_W, PanelSize.TAG_H) { com.jamesashley.expedition.ui.NameTag(com.jamesashley.expedition.ui.Say.EVANS, com.jamesashley.expedition.figure.Figure.EVAN) },
+        Panel(com.jamesashley.expedition.play.Telling.ONE, PanelSize.WAY_W, PanelSize.TAG_H) { com.jamesashley.expedition.ui.NameTag(com.jamesashley.expedition.ui.Say.way(lead.intValue), lead.intValue) },
+        Panel(com.jamesashley.expedition.play.Telling.TWO, PanelSize.WAY_W, PanelSize.TAG_H) { com.jamesashley.expedition.ui.NameTag(com.jamesashley.expedition.ui.Say.way(mate.intValue), mate.intValue) },
         Panel(CARDS, Gallery.W, Gallery.H) { if (card.intValue >= 0) GalleryPanel(card.intValue) },
     )
     override val chapters: List<() -> Chapter> = listOf({ if (ctx.flag("cards")) Cards(this) else if (ctx.flag("bench")) com.jamesashley.expedition.figure.sdk.Bench() else Title(this) }, { Place(this) }, { Climb(this) })
@@ -141,7 +141,7 @@ class TheGame : Game() {
 
     override suspend fun shared() {
         ctx.skeleton = true
-        trip = Trip(ctx.context).also { it.mix(); it.untold = { lives.way(com.jamesashley.expedition.figure.Figure.CORA) == 0 }; if (ctx.flag("lefty")) com.jamesashley.expedition.kit.Kit.leftHanded = true }
+        trip = Trip(ctx.context).also { it.mix(); it.untold = { lives.due >= 0 }; if (ctx.flag("lefty")) com.jamesashley.expedition.kit.Kit.leftHanded = true }
         album = com.jamesashley.expedition.play.Album(ctx.context); ctx.scope.launch { album.load() }
         surfaces = RoomSurfaces(ctx).also { it.start() }
         places = com.jamesashley.expedition.play.Places(ctx) { surfaces.data }
@@ -253,8 +253,12 @@ class TheGame : Game() {
         if (auto && ctx.flag("worn")) for (i in 0 until com.jamesashley.expedition.play.Lives.N) own["life.$i"] = com.jamesashley.expedition.play.Lives.Life(caught = 2 * (i % 2), falls = i % 3).text()
         // Flag file `diary`: they are known, and Two Left has been told.
         if (auto && ctx.flag("diary")) { for (i in 0 until com.jamesashley.expedition.play.Lives.N) own["life.$i"] = com.jamesashley.expedition.play.Lives.Life(named = i != 3, falls = i % 3).text(); own["ways"] = "0020000" }
+        // Flag file `strap`: Two Left has been told, so that The Strap is the next.
+        if (auto && ctx.flag("strap")) own["ways"] = "0010000"
         com.jamesashley.expedition.play.Lives({ (if (auto) own[it] else kept.getString(it, "")) ?: "" }, { k, v -> if (auto) own[k] = v else kept.edit().putString(k, v).apply() }) }
 
+    /** Whose ways the two ledges of a choice are ([com.jamesashley.expedition.play.Telling]), by climber id. */
+    internal val lead = mutableIntStateOf(com.jamesashley.expedition.figure.Figure.CORA); internal val mate = mutableIntStateOf(com.jamesashley.expedition.figure.Figure.EVAN)
     /** Whose name stands beside them, -1 nobody's. */
     private val tagged = mutableIntStateOf(-1)
     internal val tag by lazy { com.jamesashley.expedition.play.Tag(ctx, lives, TAG) { tagged.intValue = it } }
@@ -275,7 +279,7 @@ class TheGame : Game() {
      * below the view's middle; else just under [at], a little toward the eye. [start] puts the button Start under it.
      * The same words again leave the card where it is. [toward]: with [at] null, the side of the player it stands on. [button]: the words on the button.
      */
-    fun say(line: String?, at: P3? = null, start: (() -> Unit)? = null, toward: P3? = null, button: String = com.jamesashley.expedition.ui.Say.START) {
+    fun say(line: String?, at: P3? = null, start: (() -> Unit)? = null, toward: P3? = null, button: String = com.jamesashley.expedition.ui.Say.START, /** Not empty: the line is about what is played at [at], and covers neither that nor these rings. */ rings: List<P3> = emptyList()) {
         val was = said.value
         if (line == null) { if (was != null) { ctx.show(SAY, null); ctx.show(SAY_START, null); said.value = null }; return }
         if (was != null && was.line == line && (was.start == null) == (start == null)) return
@@ -283,17 +287,19 @@ class TheGame : Game() {
         ctx.show(if (start == null) SAY_START else SAY, null)
         val spot = if (at == null) sideOf(toward) else {
             val back = P3(ctx.eye.x - at.x, 0f, ctx.eye.z - at.z).unit() * 0.06f
-            com.pico.spatial.core.math.Vector3(at.x + back.x, at.y - 0.07f, at.z + back.z)
+            val k = ctx.mPerDp * 0.5f; val e = P3(ctx.eye.x, ctx.eye.y, ctx.eye.z)
+            val apart = if (rings.isEmpty()) null else com.jamesashley.expedition.play.Boards.sight(e, emptyList())?.let { com.jamesashley.expedition.play.CardSpot.caption(it(), at, PanelSize.SAY_W * k, PanelSize.SAY_H * k, rings) }
+            apart?.let { com.pico.spatial.core.math.Vector3(it.x, it.y, it.z) } ?: com.pico.spatial.core.math.Vector3(at.x + back.x, at.y - 0.07f, at.z + back.z)
         }
         ctx.show(if (start == null) SAY else SAY_START, spot, if (at == null) 1.2f else 0.5f)
-        saidAt = if (at == null) spot else null; strayed = 0f; keepClear(spot, at)
+        saidAt = if (at == null) spot else null; strayed = 0f; keepClear(spot, at, rings)
         Log.i(Kit.TAG, "say: $line")
     }
     /** The line that has just come up at [spot], beside the thing [at] or ahead of the player, is not to be behind the mountain. */
-    private fun keepClear(spot: com.pico.spatial.core.math.Vector3, at: P3?) {
+    private fun keepClear(spot: com.pico.spatial.core.math.Vector3, at: P3?, rings: List<P3> = emptyList()) {
         val s = said.value ?: return; val k = if (at == null) 1.2f else 0.5f; val w = PanelSize.SAY_W * ctx.mPerDp * k; val h = (if (s.start == null) PanelSize.SAY_H else PanelSize.SAY_START_H) * ctx.mPerDp * k; val p = P3(spot.x, spot.y, spot.z)
         clear.stands(com.jamesashley.expedition.play.Clear.Card(if (s.start == null) SAY else SAY_START, w, h, k, p, { said.value === s }, { if (at == null) saidAt = com.pico.spatial.core.math.Vector3(it.x, it.y, it.z) }, { e, c -> if (at == null) com.jamesashley.expedition.play.CardSpot.shrink(e, c) else 1f }) {
-            { sight -> if (at != null) com.jamesashley.expedition.play.CardSpot.line(sight, at, w, h) else com.jamesashley.expedition.play.CardSpot.nearer(sight, p, w, h) } })
+            { sight -> if (at != null && rings.isNotEmpty()) com.jamesashley.expedition.play.CardSpot.caption(sight, at, w, h, rings) else if (at != null) com.jamesashley.expedition.play.CardSpot.line(sight, at, w, h) else com.jamesashley.expedition.play.CardSpot.nearer(sight, p, w, h) } })
     }
     /** Where the line that stands ahead of the player is; null when it stands at a thing. And how long it has been out of the way. */
     private var saidAt: com.pico.spatial.core.math.Vector3? = null
@@ -346,10 +352,10 @@ class TheGame : Game() {
         shutDiary(); val run = ended
         if (index == CLIMB) { if (run != null && !left) placeResult(run) } else ctx.show(TITLE, Boards.title(ctx))
     }
-    /** From the diary: expedition [e], 0 for Free Climb, from the tent on. [again]: with the small story in it, as if it had never been told. */
-    private fun climb(e: Int, again: Boolean = false) = leave {
-        if (again) { lives.forget(com.jamesashley.expedition.figure.Figure.CORA); Log.i(Kit.TAG, "story: Two Left is played again") }
-        climbing.value = false; passage.end(); shutDiary(); if (again) trip.retell() else trip.choose(e); go(PLACE)
+    /** From the diary: expedition [e], 0 for Free Climb, from the tent on. [again]: with the small story of that climber in it, as if it had never been told; -1 none. */
+    private fun climb(e: Int, again: Int = -1) = leave {
+        if (again >= 0) { lives.forget(again); Log.i(Kit.TAG, "story: ${com.jamesashley.expedition.ui.Say.tale(again)} is played again") }
+        climbing.value = false; passage.end(); shutDiary(); if (again >= 0) trip.retell() else trip.choose(e); go(PLACE)
     }
     /** The name of climber [who] on the title, at [at]; null: nobody's. */
     internal fun nameOnTitle(who: Int, at: com.pico.spatial.core.math.Vector3?) { if (at != null) tagged.intValue = who; ctx.show(TAG, at, PanelSize.TAG_SCALE) }

@@ -2,7 +2,7 @@ package com.jamesashley.expedition.play
 
 import android.util.Log
 import com.jamesashley.expedition.audio.Vinyl
-import com.jamesashley.expedition.figure.TwoLeft
+import com.jamesashley.expedition.figure.Story
 import com.jamesashley.expedition.TheGame
 import com.jamesashley.expedition.kit.BAR_WAKES
 import com.jamesashley.expedition.kit.Kit
@@ -311,13 +311,13 @@ class Autoplay(game: TheGame) : Actor(game) {
     private val path get() = run.level!!.let { l -> listOf(l.camp.key) + l.legs.take(run.leg + 1).withIndex().flatMap { (i, g) -> if (g.fork != null && second(i)) g.ways[1] else g.way } }
     /** Whether the way of leg [i] goes, or went, over the second ledge of its choice. */
     private fun second(i: Int) = if (i < run.leg) run.chose == 2 else run.fork?.taken.let { if (it == null || it == 0) ctx.flag("fork2") else it == 2 }
-    /** What was looked at of a story: 1 Cora's try at the camp, 2 the throw, 3 what comes of it on the ledge, 4 the thumb at the flag. */
+    /** What was looked at of a story: 1 the scene in the camp, 2 the throw, 3 what comes of it on the ledge, 4 what they show at the flag. */
     private var watched = 0; private var watchedOf: Any? = null
     /** It waits like somebody who looks: at the camp and on the ledge until the scene is over, at the choice until the things are thrown. */
     private suspend fun story() {
-        if (watchedOf !== run) { watchedOf = run; watched = 0 }; val two = game.stands?.cast?.two ?: return; if (!two.tells) return; val f = run.fork
-        val now = if (two.part == TwoLeft.Part.Camp) 1 else if (f != null && f.taken == 0) 2 else if (f != null) 3 else if (run.chose > 0) 4 else 0; if (now <= watched) return; watched = now
-        look = { (if (now == 1) run.anchors.first() else if (now == 2) f!!.from else if (now == 3) (if (f!!.taken == 1) f.one else f.two) else run.anchors.minBy { it.at.to(run.climbers[4].at) }).at }
+        if (watchedOf !== run) { watchedOf = run; watched = 0 }; val two = game.stands?.cast?.story ?: return; val f = run.fork
+        val now = if (two.part == Story.Part.Camp) 1 else if (f != null && f.taken == 0) 2 else if (f != null) 3 else if (run.chose > 0) 4 else 0; if (now <= watched) return; watched = now
+        look = { (if (now == 1) run.anchors.first() else if (now == 2) f!!.from else if (now == 3) (if (f!!.taken == 1) f.one else f.two) else run.anchors.minBy { it.at.to(run.climbers[two.mate].at) }).at }
         await(14f) { two.plays || warned() || dangling() }; val t0 = clock; await(if (now == 2) 5f else 9f) { (now != 2 && !two.plays) || warned() || dangling() }; note("story: looked at part $now for %.1f s".format(clock - t0))
     }
     private val start get() = path.size - 1 - run.level!!.legs[run.leg].way.size

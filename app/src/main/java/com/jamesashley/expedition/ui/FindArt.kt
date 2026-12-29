@@ -10,7 +10,7 @@ import kotlin.math.sin
  * a field 100 x 60, flat shapes, no Compose.
  */
 object FindArt {
-    /** The find of expedition [id], 1..8, in the order of the diary; 9 and 10 the two ends of the story Two Left ([storyStamp]). */
+    /** The find of expedition [id], 1..8, in the order of the diary; 9 and 10 the two ends of the story Two Left, 11 and 12 of The Strap ([storyStamp]). */
     fun picture(id: Int): List<Cut> = Art.Sheet().also {
         when (id) {
             1 -> it.mitten(1f, Paint.CANVAS)
@@ -22,6 +22,8 @@ object FindArt {
             7 -> it.campfire(warm = true)
             9 -> it.mitten(1f, Paint.PINE, Paint.YELLOW)
             10 -> { it.ground(Paint.ICE); it.mitten(1f, null, Paint.PINE, 27f, 0.8f); it.mitten(1f, null, Paint.PINE, 71f, 0.8f) }
+            11 -> it.strap()
+            12 -> it.bedroll()
             else -> it.hob()
         }
     }.cuts
@@ -49,6 +51,32 @@ object FindArt {
         poly(Paint.SNOW, x(36f), y(44.5f), x(65f), y(44.5f), x(65f), y(54f), x(36f), y(54f))
         for (i in 0..5) line(wool, 1.4f * k, x(39.5f + i * 4.4f), y(45.5f), x(39.5f + i * 4.4f), y(53f))
         for (i in 0..2) line(Paint.SNOW, 1.1f * k, x(43f + i * 6f), y(22f), x(46f + i * 6f), y(26f), x(49f + i * 6f), y(22f))
+    }
+
+    /** The strap, sewn on again, slantwise across his blue coat; the needle still hangs from the last stitch. */
+    private fun Art.Sheet.strap() {
+        sky(argb(Paint.BLUE))
+        for (y in floatArrayOf(16f, 40f)) { disc(Paint.INK, 20f, y, 4.4f); disc(Paint.BRASS, 20f, y, 3f) }
+        line(Paint.INK, 25f, -8f, 62f, 108f, 2f); line(Paint.CANVAS, 21.4f, -8f, 62f, 108f, 2f)
+        // Where it broke: a jagged line, and seven stitches over it that are not all the same.
+        line(Paint.INK, 1.6f, 45f, 23.5f, 49f, 27.5f, 46.5f, 31.5f, 52f, 34.5f, 50f, 39.5f)
+        for ((i, x) in floatArrayOf(39f, 43.2f, 46f, 50.6f, 54f, 58f).withIndex()) { val y = 38f - (x - 39f) * 0.6f - 6f + i * 2.6f; line(Paint.INK, 3.6f, x - 6f, y + 3.4f, x + 6f, y - 3f + (i % 2)); line(Paint.RED, 2.2f, x - 6f, y + 3.4f, x + 6f, y - 3f + (i % 2)) }
+        line(Paint.RED, 1.5f, 64f, 31f, 71f, 38f, 74f, 33f, 80f, 41f)
+        line(Paint.INK, 4.4f, 78f, 38f, 91f, 55f); line(Paint.SNOW, 2.2f, 78.6f, 38.8f, 90f, 53.7f); line(Paint.INK, 1.1f, 79.4f, 39.8f, 81.4f, 42.4f)
+    }
+
+    /** Dot from behind: the bedroll, two boots, and the tip of a hood. */
+    private fun Art.Sheet.bedroll() {
+        ground(Paint.YELLOW)
+        for (side in floatArrayOf(-1f, 1f)) { poly(Paint.INK, 50f + side * 2f, 44f, 50f + side * 12f, 44f, 50f + side * 13.5f, 55f, 50f + side * 1.5f, 55f) }
+        smooth(argb(Paint.INK), 34f, 26f, 38f, 12f, 47f, 3f, 60f, 1.5f, 67f, 8f, 59f, 8.5f, 57f, 13f, 65f, 26f)
+        smooth(argb(Paint.PLUM), 36.5f, 26f, 40f, 13.5f, 48f, 5.4f, 59f, 3.8f, 63f, 6.4f, 57f, 7f, 54.6f, 13f, 62f, 26f)
+        poly(Paint.INK, 16f, 17.6f, 84f, 17.6f, 84f, 47.4f, 16f, 47.4f)
+        poly(argb(Paint.INK), *ellipse(16f, 32.5f, 8f, 14.9f)); poly(argb(Paint.INK), *ellipse(84f, 32.5f, 8f, 14.9f))
+        poly(argb(Paint.HOB), *ellipse(84f, 32.5f, 6.2f, 13f)); poly(Paint.HOB, 16f, 19.5f, 84f, 19.5f, 84f, 45.5f, 16f, 45.5f)
+        // Its end is a coil.
+        poly(argb(Paint.SNOW), *ellipse(16f, 32.5f, 6.2f, 13f)); poly(argb(Paint.HOB), *ellipse(16.2f, 32.5f, 4.4f, 9.4f)); poly(argb(Paint.SNOW), *ellipse(16.4f, 32.5f, 2.6f, 5.6f))
+        for (x in floatArrayOf(34f, 66f)) { line(Paint.INK, 7f, x, 18f, x + 1.2f, 32f, x, 47f); line(Paint.WOOD, 4.4f, x, 19.2f, x + 1.2f, 32f, x, 45.8f); poly(Paint.INK, x - 4f, 29f, x + 6f, 29f, x + 6f, 36.5f, x - 4f, 36.5f); poly(Paint.BRASS, x - 2.6f, 30.4f, x + 4.6f, 30.4f, x + 4.6f, 35.1f, x - 2.6f, 35.1f) }
     }
 
     /** The ring of stones; [warm] with embers, a flame and the kettle's steam, else ash and a mug gone cold. */

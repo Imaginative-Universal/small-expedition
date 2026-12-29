@@ -98,6 +98,8 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     internal lateinit var cast: Cast; private set
     /** What each of the seven wears for good, by climber id ([Cast.worn]); may be set before [build]. After a change: [dress]. Example: `view.worn = { lives.worn(it) }`. */
     var worn: (Int) -> Worn = { Worn.NONE }; set(v) { field = v; if (::cast.isInitialized) cast.worn = v }
+    /** Whose small story a mountain with a choice of two ways tells ([Cast.due]); set as [worn] is. */
+    var due: () -> Int = { -1 }; set(v) { field = v; if (::cast.isInitialized) cast.due = v }
     private fun story(what: String) { Log.i(Kit.TAG, "story: $what") }
     /** Reads [worn] again. Main thread. */
     fun dress() { if (::cast.isInitialized) cast.dress() }
@@ -214,7 +216,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
         if (skies.size > 1 || Sky.Night in skies) {
             cap = if (skies.size > 1) FRONT else POOL; val e = Slim(cap, centre, half, "peak pool"); meshes.keep(e.mesh); made++; root.addChild(ModelEntity(e.mesh, plain).place(Vector3(0f, 0f, 0f)).also { patchBody = it }); patch = e; gap("the pool")
         }
-        cast = Cast(works.wait(rigs)); cast.worn = worn; cast.two.said = ::story
+        cast = Cast(works.wait(rigs)); cast.worn = worn; cast.due = due; for (s in cast.stories) s.said = ::story
         if (meshes.gone) throw kotlinx.coroutines.CancellationException("the view has gone")
         party = Entity().place(Vector3(0f, 0f, 0f)).also { root.addChild(it) }; figures = OneMesh(party!!, FIGURES, centre, half); made++; gap("the figures")
         if (skies.any { Umbra.sunny(it) }) { sheet = Solids(Umbra.ROUND, centre, half, "peak long shadow").also { meshes.keep(it.mesh); made++; sheetBody = ModelEntity(it.mesh, sheer).place(PARKED); root.addChild(sheetBody!!) }; gap("the long shadow") }
@@ -318,7 +320,7 @@ class PeakView(private val ctx: SceneContext, private val root: Entity) {
     fun reset(run: Run) {
         if (meshes.gone) return
         level = run.level ?: level; crossed = false; homeward = false; quick = true; came = false; rise = 0f; clock = 0f; dawdle = 0f; dark0 = 0f; for (p in shadows) p?.hide(); for (p in thins) p?.hide(); shadowOn = 0; dawned = 0f; shed1 = 0f; cast1 = -1f
-        cast = Cast(cast.figures.map { it.rig }).also { it.ground = cast.ground }; cast.worn = worn; cast.two.said = ::story; live.reset(cast)
+        cast = Cast(cast.figures.map { it.rig }).also { it.ground = cast.ground }; cast.worn = worn; cast.due = due; for (s in cast.stories) s.said = ::story; live.reset(cast)
         // Until the empty mesh has reached the screen, four sends long, the old ropes are out of sight.
         stillBody?.move(PARKED); going = false; away = 1f; patchBody?.move(Vector3(0f, 0f, 0f))
         val home = skies.indexOf(level.sky).coerceAtLeast(0)

@@ -1,7 +1,7 @@
 package com.jamesashley.expedition.play
 
 import android.util.Log
-import com.jamesashley.expedition.figure.TwoLeft
+import com.jamesashley.expedition.figure.Story
 import com.jamesashley.expedition.kit.Kit
 import com.jamesashley.expedition.kit.SceneContext
 import com.jamesashley.expedition.sim.Anchor
@@ -21,29 +21,29 @@ internal class StoryWords {
     var names = false; private set
     private var opened = -1f; private var asked = -1f
 
-    /** [camp]: the scene in the camp plays now; [open]: the rope can be tied to either ledge and is tied to none; [pulled]: a rope is in the hand; [over]: the climb has ended, or somebody else has something to say. */
-    fun step(dt: Float, tells: Boolean, camp: Boolean, open: Boolean, pulled: Boolean, over: Boolean) {
-        if (!tells || over) { line = null; names = false; return }
+    /** [lead]: whose story this mountain tells, -1 none; [camp]: the scene in the camp plays now; [open]: the rope can be tied to either ledge and is tied to none; [pulled]: a rope is in the hand; [over]: the climb has ended, or somebody else has something to say. */
+    fun step(dt: Float, lead: Int, camp: Boolean, open: Boolean, pulled: Boolean, over: Boolean) {
+        if (lead < 0 || over) { line = null; names = false; return }
         if (camp && opened < 0f) opened = 0f else if (opened >= 0f) opened += dt
         names = open
         val title = opened in 0f..OPENS
         // The question goes as soon as somebody answers it, and does not come back.
         if (open && !title && asked < ASKS) asked = if (pulled) ASKS else if (asked < 0f) 0f else asked + dt
-        line = if (title) Say.TWO_LEFT else if (open && asked in 0f..<ASKS) Say.TWO_WAYS else null
+        line = if (title) Say.opens(lead) else if (open && asked in 0f..<ASKS) Say.asks(lead) else null
     }
 
     companion object { /** Seconds the story's name stands, and the question at the fork at most. */ const val OPENS = 7f; const val ASKS = 12f }
 }
 
 /** Puts [StoryWords] in the room: the line where the short lines stand, and a name over each of the two ledges, both kept out from behind the mountain. Main thread only. */
-internal class Telling(private val ctx: SceneContext, private val clear: Clear, private val say: (String?, P3?) -> Unit) {
+internal class Telling(private val ctx: SceneContext, private val clear: Clear, /** Whose names go over the two ledges, before they come up. */ private val ways: (Int, Int) -> Unit, private val say: (String?, P3?, /** The rings it must not cover. */ List<P3>) -> Unit) {
     private val words = StoryWords(); private var said: String? = null; private var named = false
 
-    fun step(dt: Float, run: Run, two: TwoLeft, /** Another line stands. */ other: Boolean) {
+    fun step(dt: Float, run: Run, story: Story?, /** Another line stands. */ other: Boolean) {
         val f = run.fork
-        words.step(dt, two.tells, two.plays && two.part == TwoLeft.Part.Camp, f != null && f.taken == 0, run.pull != null, run.result != null || other)
-        if (words.line != said) { if (other) said = null else { said = words.line; say(said, f?.from?.at ?: run.anchors.firstOrNull()?.at) } }
-        if (words.names && f != null) { if (!named) names(f, run.anchors.map { it.at }) } else unname()
+        words.step(dt, story?.lead ?: -1, story != null && story.plays && story.part == Story.Part.Camp, f != null && f.taken == 0, run.pull != null, run.result != null || other)
+        if (words.line != said) { if (other) said = null else { said = words.line; say(said, f?.from?.at ?: run.anchors.firstOrNull()?.at, run.anchors.map { it.at }) } }
+        if (words.names && f != null && story != null) { if (!named) ways(story.lead, story.mate); if (!named) names(f, run.anchors.map { it.at }) } else unname()
     }
     private fun names(f: Fork, rings: List<P3>) { named = true; name(ONE, f.one, rings); name(TWO, f.two, rings); Log.i(Kit.TAG, "story: the two ways have their names") }
     private fun name(id: String, a: Anchor, rings: List<P3>) {
@@ -55,7 +55,7 @@ internal class Telling(private val ctx: SceneContext, private val clear: Clear, 
     }
     private fun unname() { if (named) { named = false; ctx.show(ONE, null); ctx.show(TWO, null) } }
     /** The climb is left: nothing of it stays in the room. */
-    fun end() { unname(); if (said != null) { said = null; say(null, null) } }
+    fun end() { unname(); if (said != null) { said = null; say(null, null, emptyList()) } }
 
     companion object { const val ONE = "way-one"; const val TWO = "way-two"
         /** Metres: over the ledge, so that who hops there and what was thrown there are seen under it; and before it. */

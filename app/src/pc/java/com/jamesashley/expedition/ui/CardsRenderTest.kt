@@ -229,7 +229,7 @@ class CardsRenderTest {
         result("result-some", won(4, up = 4))
         result("result-few", won(3, up = 2))
         result("result-free", won(0).copy(free = FreeClimb(3, 61, 58, 2)))
-        for (way in 1..2) result("result-story-$way", won(0).copy(free = FreeClimb(2, 47, 41, 1), line = "Nobody fell in two gusts on mountain 2.", story = storyLine(2, way), stamp = storyStamp(2, way), took = storyWay(2, way)))
+        for ((id, name) in listOf(2 to "story", 1 to "strap")) for (way in 1..2) result("result-$name-$way", won(0).copy(free = FreeClimb(2, 47, 41, 1), line = "Nobody fell in two gusts on mountain 2.", story = storyLine(id, way), stamp = storyStamp(id, way), took = storyWay(id, way)))
         result("result-free-long", won(0).copy(free = FreeClimb(128, 100, 100, 5)))
         result("result-free-lower", won(0, up = 2).copy(free = FreeClimb(128, 100, 100, 5)))
         for (i in FREE_LINES.indices) result("free-line-$i", won(0).copy(free = FreeClimb(i + 1, 47, 68, i)))
@@ -246,7 +246,7 @@ class CardsRenderTest {
     /** The chosen diary text with Hob's line under Ada's, as Panels lays it. */
     private fun journalHob(id: Int) = Sheet("journal-hob-$id", PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).run {
         title("ADA'S DIARY", Type.HEADING, 3)
-        button(Places.climbers, "The climbers", Type.MOVE); button(Places.retell, RETELL, Type.MOVE)
+        button(Places.climbers, "The climbers", Type.MOVE); button(Places.retell, Say.again(1), Type.MOVE)
         for (i in 1..8) {
             val p = Places.stamps[i - 1]; val x = left(p); val y = top(p)
             box(x, y, p.w, p.h, raised, ink, if (i == id) 5f else 2f)
@@ -273,7 +273,7 @@ class CardsRenderTest {
         save()
     }
 
-    private fun drawn(p: Person) = if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches, p.hand)
+    private fun drawn(p: Person) = if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches, p.hand, p.strap, p.roll)
 
     private fun spread(name: String, people: List<Person>) = Sheet(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).run {
         title("ADA'S DIARY", Type.HEADING, 3)
@@ -290,7 +290,7 @@ class CardsRenderTest {
 
     private fun page(name: String, p: Person) = Sheet(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).run {
         title("ADA'S DIARY", Type.HEADING, 3)
-        button(if (p.tale) Places.climbers else Places.climbersAlone, "The climbers", Type.MOVE)
+        button(if (p.tale >= 0) Places.climbers else Places.climbersAlone, "The climbers", Type.MOVE)
         button(Places.mountains, "The mountains", Type.MOVE)
         val x = if (p.name == null) (w - PageFace.PORTRAIT_W) / 2 else PageFace.PORTRAIT_X
         g.color = raised; g.fillRect(x, PageFace.PORTRAIT_Y, PageFace.PORTRAIT_W, PageFace.PORTRAIT_H)
@@ -305,7 +305,7 @@ class CardsRenderTest {
                 text(p.deal, wx, PageFace.DEAL_Y, ww, PageFace.DEAL_H, Type.SIGN, maxLines = 3, left = true) }
             if (p.where.isNotEmpty()) text(p.where, wx, PageFace.WHERE_Y, ww, PageFace.WHERE_H, Type.LABEL, left = true)
         }
-        if (p.tale) button(Places.retell, RETELL, Type.MOVE)
+        if (p.tale >= 0) button(Places.retell, Say.again(p.tale), Type.MOVE)
         button(Places.close, "Close")
         save()
     }
@@ -320,7 +320,9 @@ class CardsRenderTest {
         spread("people-all-marks", List(7) { person(it, true, belt = it % 2 == 0 || it == 1, patches = listOf(2, 1, 1, 2, 0, 1, 2)[it]) })
         page("page-unmet", person(3, false))
         page("page-knitted", Person(4, NAMES[4], ADA_SAYS[4], dealLine(Deal.Fell, 4, 1), names[1], true, 1, com.jamesashley.expedition.figure.Hand.Knitted))
-        page("page-left", Person(4, NAMES[4], storyLine(2, 2), dealLine(Deal.Fell, 4, 1), names[1], true, 1, com.jamesashley.expedition.figure.Hand.Left, tale = true))
+        page("page-left", Person(4, NAMES[4], storyLine(2, 2), dealLine(Deal.Fell, 4, 1), names[1], true, 1, com.jamesashley.expedition.figure.Hand.Left, tale = 2))
+        page("page-strap", Person(1, NAMES[1], storyLine(1, 1), dealLine(Deal.Caught, 1, 1), names[1], true, 1, strap = true, tale = 1))
+        page("page-roll", Person(3, NAMES[3], storyLine(1, 2), dealLine(Deal.Fell, 3, 1), names[1], true, 1, roll = true, tale = 1))
         page("page-new", Person(2, NAMES[2], ADA_SAYS[2], "", "", false, 0))
         for (id in 0..6) page("page-$id", person(id, true, belt = true, patches = 1 + id % 2))
         // Every line there is, on the page's own measures.
@@ -395,11 +397,11 @@ class CardsRenderTest {
             save()
         }
         Sheet("title-free", PanelSize.TITLE_W, PanelSize.TITLE_H).run { button(Places.beginBesideJournal, "FREE CLIMB", main = true, spacing = 4); save() }
-        for ((id, words) in listOf(2 to Say.CORAS, 4 to Say.EVANS)) Sheet("way-$id", PanelSize.WAY_W, PanelSize.TAG_H).run {
+        for ((id, words) in listOf(2, 4, 1, 3).map { it to Say.way(it) }) Sheet("way-$id", PanelSize.WAY_W, PanelSize.TAG_H).run {
             box(0, 0, w, h, canvas, ink); g.color = Color(Paint.parkas[id].argb.toInt(), true); g.stroke = BasicStroke(6f); g.drawRoundRect(5, 5, w - 10, h - 10, 20, 20)
             text(words, 8, 0, w - 16, h, Type.SAY, title = true); save()
         }
-        for ((name, words) in listOf("two-left" to Say.TWO_LEFT, "two-ways" to Say.TWO_WAYS, "look" to Say.LOOK, "one" to Say.places(1), "start" to Say.places(3), "carry" to Say.CARRY, "palm" to Say.PALM)) {
+        for ((name, words) in listOf("two-left" to Say.TWO_LEFT, "two-ways" to Say.TWO_WAYS, "strap" to Say.STRAP, "strap-ways" to Say.STRAP_WAYS, "look" to Say.LOOK, "one" to Say.places(1), "start" to Say.places(3), "carry" to Say.CARRY, "palm" to Say.PALM)) {
             val start = name == "start"
             Sheet("say-$name", PanelSize.SAY_W, if (start) PanelSize.SAY_START_H else PanelSize.SAY_H).run {
                 text(words, 16, 16, w - 32, 56, Type.SAY)

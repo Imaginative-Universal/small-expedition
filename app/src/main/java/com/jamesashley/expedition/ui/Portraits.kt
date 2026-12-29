@@ -17,12 +17,13 @@ object Portraits {
     /** The paper the diary's boxes are printed on (kit Ink.Raised), for the inside of an outline. */
     private const val PAPER = 0xFFF8F1DC.toInt()
 
-    /** Climber [id] (0..6), with the belt of rope round the middle [patches] (0..2) on the hood or cap, and on the right [hand] what a story put there. */
-    fun of(id: Int, belt: Boolean = false, patches: Int = 0, hand: Hand = Hand.Own): List<Cut> {
-        val s = Art.Sheet()
+    /** Climber [id] (0..6), with the belt of rope round the middle [patches] (0..2) on the hood or cap, and on the right [hand] what a story put there; a [strap] sewn on across the chest; a bed[roll] behind the shoulders. */
+    fun of(id: Int, belt: Boolean = false, patches: Int = 0, hand: Hand = Hand.Own, strap: Boolean = false, roll: Boolean = false): List<Cut> {
+        val s = Art.Sheet(); if (roll) s.roll()
         when (id) { 0 -> s.ada(); 1 -> s.bram(); 2 -> s.cora(); 3 -> s.dot(); 4 -> s.evan(); 5 -> s.fitz(); else -> s.hob() }
         // Dot is smaller than the others, and Bram wider: the middle of the body and where the hood is differ with them.
         val dot = id == 3; val half = if (id == 1) 19f else if (dot) 12.5f else 15f
+        if (strap) s.strap(half)
         if (belt) {
             val y = if (dot) 59f else 57f
             s.line(Paint.INK, 6.2f, 30f - half, y, 30f, y + 2.2f, 30f + half, y)
@@ -55,6 +56,19 @@ object Portraits {
         fun square(r: Float) = floatArrayOf(x + (-c + s) * r, y + (-s - c) * r, x + (c + s) * r, y + (s - c) * r, x + (c - s) * r, y + (s + c) * r, x + (-c - s) * r, y + (-s + c) * r)
         poly(hex(Paint.INK), *square(4f)); poly(hex(Paint.CANVAS), *square(3f))
         line(Paint.INK, 0.7f, x - 1.4f, y - 1.4f, x + 1.4f, y + 1.4f); line(Paint.INK, 0.7f, x + 1.4f, y - 1.4f, x - 1.4f, y + 1.4f)
+    }
+
+    /** From one shoulder to the other hip, pale, with its red stitches. */
+    private fun Art.Sheet.strap(half: Float) {
+        val a = 30f + half * .62f; val b = 30f - half * .72f
+        line(Paint.INK, 8.6f, a, 47f, b, 66f); line(Paint.CANVAS, 6.4f, a, 47f, b, 66f)
+        for (i in 0..3) { val u = .2f + i * .2f; val x = a + (b - a) * u; val y = 47f + 19f * u; line(Paint.RED, 1.3f, x - 1.4f, y - 2.4f, x + 1.4f, y + 2.4f) }
+    }
+    /** Wider than she is, so that both its ends are seen from the front. */
+    private fun Art.Sheet.roll() {
+        poly(hex(Paint.INK), 5f, 44f, 55f, 44f, 55f, 63f, 5f, 63f); poly(hex(Paint.HOB), 6.4f, 45.4f, 53.6f, 45.4f, 53.6f, 61.6f, 6.4f, 61.6f)
+        for (x in floatArrayOf(13f, 47f)) { poly(hex(Paint.INK), x - 2.4f, 44f, x + 2.4f, 44f, x + 2.4f, 63f, x - 2.4f, 63f); poly(hex(Paint.WOOD), x - 1.4f, 45f, x + 1.4f, 45f, x + 1.4f, 62f, x - 1.4f, 62f) }
+        for (x in floatArrayOf(5f, 55f)) { poly(hex(Paint.INK), *ellipse(x, 53.5f, 3.4f, 9.6f)); poly(hex(Paint.SNOW), *ellipse(x, 53.5f, 2.2f, 8f)) }
     }
 
     /** The parka to the foot of the picture, with its band of ink at the hem and the mittens at its sides. */

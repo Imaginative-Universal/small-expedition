@@ -20,6 +20,19 @@ class ClearTest {
     private val mm = 0.0008f
     private class Count { var cards = 0; var hidden = 0; var lost = 0; override fun toString() = "$cards looked at, $hidden hidden after the move, $lost of them without a clear place" }
 
+    /** What a story says stands off the scene it is about: from every eye it covers nobody at the ledge and is itself seen whole. */
+    @Test fun test_a_story_line_does_not_stand_before_its_scene() {
+        var all = 0; var none = 0; val w = PanelSize.SAY_W * mm * 0.5f; val h = PanelSize.SAY_H * mm * 0.5f
+        for (row in com.jamesashley.expedition.levels.Free.STORY) { val v = com.jamesashley.expedition.levels.Free.think(row, 1, 1, fork = true) { true }.page.level
+            val pos = Massif(v).mesh(Base.Top).pos; val i = v.legs.indexOfFirst { it.fork != null }; val from = if (i <= 0) v.camp.at else v.ledge(v.legs[i - 1].goal).at
+            for (turned in intArrayOf(-25, 0, 25)) for (below in floatArrayOf(0.45f, 0.75f)) for (d in floatArrayOf(0.63f, 0.80f, 1.10f)) {
+                val yaw = Math.toRadians(turned.toDouble()).toFloat(); fun room(p: P3) = P3(cos(yaw) * p.x + sin(yaw) * p.z, p.y, -sin(yaw) * p.x + cos(yaw) * p.z)
+                val s = Sight(pos, P3.ZERO, yaw, P3(0f, below, d), v.ledges.map { room(it.at) }); val rings = v.ledges.map { room(it.at) }
+                for (at in listOf(v.camp.at, from)) { all++; val c = CardSpot.apart(s, room(at), w, h, rings); if (c == null) none++ else assertTrue(CardSpot.clear(s, c, w, h)) }
+            } }
+        println("CAPTION: $all looked at, $none without a place that covers nobody"); assertTrue("$none of $all", none * 20 <= all)
+    }
+
     @Test fun test_a_card_that_gets_behind_the_mountain_finds_a_clear_place() {
         val result = Count(); val hint = Count(); val line = Count(); val ahead = Count(); var old = 0; var was = 0
         for (v in Levels.all) {

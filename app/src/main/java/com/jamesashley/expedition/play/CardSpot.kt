@@ -368,6 +368,26 @@ internal object CardSpot {
     private val LINE_OUT = floatArrayOf(0.06f, 0.09f, 0.13f, 0.18f, 0.24f, 0.30f); private val LINE_UP = floatArrayOf(-0.07f, -0.10f, 0.10f, 0.14f, -0.14f, 0.19f)
 
     /**
+     * As [line], for a line about what is played on the ledge at [at]: seen from the eye it is under the ledge, else beside or over it, and covers neither the climbers there nor a ring in [rings].
+     * Where there is no such place, as [line].
+     */
+    fun caption(sight: Sight, at: P3, w: Float, h: Float, rings: List<P3>): P3? = apart(sight, at, w, h, rings) ?: line(sight, at, w, h)
+    /** The place of [caption] that covers nobody, or null. */
+    internal fun apart(sight: Sight, at: P3, w: Float, h: Float, rings: List<P3>): P3? {
+        val e = sight.eye; val mid = at + P3(0f, 0.02f, 0f); val a = atan2(e.x - mid.x, e.z - mid.z); val rx = cos(a); val rz = -sin(a); val scene = listOf(Ball(mid, SCENE))
+        // Up as the eye sees it: across the line of sight, not straight up, or a line under a ledge that is looked down on would stand before it.
+        val to = (e - mid).unit(); val flat = hypot(to.x, to.z).coerceAtLeast(0.2f); val ux = -to.x / flat * to.y; val uz = -to.z / flat * to.y
+        val down = SCENE + h / 2 + 0.012f; val aside = SCENE + w / 2 + 0.012f
+        for ((side, up) in listOf(0f to -down, 0.06f to -down, -0.06f to -down, 0.12f to -down, -0.12f to -down, 0f to -down - 0.05f, aside to 0f, -aside to 0f, aside to -0.06f, -aside to -0.06f, 0f to down, 0.08f to down, -0.08f to down, 0f to down + 0.05f)) {
+            val q = P3(mid.x + rx * side + ux * up, mid.y + flat * up, mid.z + rz * side + uz * up); val d = q.to(e)
+            for (out in NAME_OUT) { if (out > d - 0.25f) break; val c = q + (e - q) * (out / d); if (covers(e, c, w, h, scene) > 0 || rings.any { hides(e, c, w, h, it) }) break
+                if (over(sight, c, w, h, nearer = TIGHT_NEARER) >= 0f) return c } }
+        return null
+    }
+    /** How far from the middle of a ledge a scene is played, metres. */
+    private const val SCENE = 0.08f
+
+    /**
      * Where the name [w] x [h] of the ledge at [at] stands: seen from the eye it is just over the ledge, else beside that, else under it, and as far toward the eye on that same
      * line of sight as the rock makes it. It covers the ring of no ledge in [rings] (the ledge's own is one of them). Null: nowhere near it.
      */

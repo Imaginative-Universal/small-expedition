@@ -73,7 +73,9 @@ class Figure(val rig: Rig) {
     /** The rope she holds up to the player, drawn with her. */
     internal var offer: Offer? = null
     /** The wool and the mitten that were thrown, and their yarn, drawn with whoever it is. */
-    internal var two: TwoLeft? = null
+    internal var story: Story? = null
+    /** While the story The Strap is told, instead of what is [worn]; null: as worn. */
+    var strap: Boolean? = null; var roll: Boolean? = null
     /** The snow behind it on the long rope, drawn with it. */
     internal var wake: Wake? = null
     /** What her mittens throw on the tent, drawn with her. */
@@ -224,11 +226,12 @@ class Figure(val rig: Rig) {
         if (right != null) { val o = Bone.ForeR.ordinal; m.copyInto(handAt, 0, o * 12, o * 12 + 12); mat.shift(handAt, 0, rig.palm[3] - rig.pivot[o * 3], rig.palm[4] - rig.pivot[o * 3 + 1], rig.palm[5] - rig.pivot[o * 3 + 2])
             if (handRoll != 0f) mat.turnY(handAt, 0, handRoll); if (handBig != 1f) mat.scale(handAt, 0, handBig, handBig, handBig); b.add(right, handAt, 0, br, bg, bb) }
         val w = worn; if (w.belt) b.add(rig.marks.belt, m, Bone.Torso.ordinal * 12, br, bg, bb)
+        if (strap ?: w.strap) b.add(rig.marks.strap, m, Bone.Torso.ordinal * 12, br, bg, bb); if (roll ?: w.roll) b.add(rig.marks.roll, m, Bone.Torso.ordinal * 12, br, bg, bb)
         if (w.patches > 0) { b.add(rig.marks.patch, m, Bone.Head.ordinal * 12, hr, hg, hb); if (w.patches > 1) b.add(rig.marks.cross, m, Bone.Head.ordinal * 12, hr, hg, hb) }
         if (toys > 0 || box.signs > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)
         if (bandage > 0f) { val o = Bone.BootR.ordinal * 12; m.copyInto(wrap, 0, o, o + 12); val s = 1.3f * bandage * rig.size; mat.scale(wrap, 0, s, s, s); b.add(rig.toys.bandage, wrap, 0, tintR, tintG, tintB) }
-        guest?.write(b, tintR, tintG, tintB); cups?.write(b, tintR, tintG, tintB); offer?.write(b, tintR, tintG, tintB); two?.write(b, tintR, tintG, tintB); shadow?.write(b, tintR, tintG, tintB); wake?.write(b, tintR, tintG, tintB)
+        guest?.write(b, tintR, tintG, tintB); cups?.write(b, tintR, tintG, tintB); offer?.write(b, tintR, tintG, tintB); story?.write(b, tintR, tintG, tintB); shadow?.write(b, tintR, tintG, tintB); wake?.write(b, tintR, tintG, tintB)
         b.add(rig.faces[face.ordinal], m, Bone.Head.ordinal * 12, sr, sg, sb)
         if (own > 0.02f) { m.copyInto(beam, 0, Bone.Head.ordinal * 12, Bone.Head.ordinal * 12 + 12); mat.shift(beam, 0, 0f, rig.crown + 0.8f, 2.4f * rig.size); val r = LAMP_BIG * own; mat.scale(beam, 0, r, r, r); b.add(rig.toys.lamp, beam, 0, 1f, 1f, 1f) }
     }

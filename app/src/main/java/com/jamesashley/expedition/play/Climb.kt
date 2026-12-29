@@ -50,7 +50,7 @@ class Climb(private val the: TheGame) : Chapter() {
         // They are still on the long rope: nothing rises under their feet, and the old mountain goes first.
         the.passage.landed()
         run = m.run; view = m.view
-        the.lives.begin(); the.learned.begin(); view.teaches = { shows(Learned.of(it, run.farewell)) }; view.worn = the.lives::worn
+        the.lives.begin(); the.learned.begin(); view.teaches = { shows(Learned.of(it, run.farewell)) }; view.worn = the.lives::worn; view.due = { the.lives.due }
         Boards.stands(m.stand, m.drawn, run.level!!)
         grabber = Grabber(ctx); palms = Palms(ctx)
         the.trip.seen = which; if (the.tent == null) the.tent = Camps.mark(Camps.Asks(run.level!!), m.stand)
@@ -85,9 +85,9 @@ class Climb(private val the: TheGame) : Chapter() {
         val t2 = System.nanoTime()
         the.sounds.climb(run, events, dt, view.cast)
         if (ctx.autoplay) the.auto.saw(run, events)
-        if (view.risen) { hint(dt); words(dt); telling.step(dt, run, view.cast.two, asked); the.tag.step(dt, run, view.cast, run.cue?.let { it.strength > 0.1f && shows(Learned.of(it, run.farewell)) } == true); up += dt; if (!early && up > EARLY) { early = true; the.trip.ahead(ctx.scope, the.trip.stand!!.on) } }
+        if (view.risen) { hint(dt); words(dt); telling.step(dt, run, view.cast.story, asked); the.tag.step(dt, run, view.cast, run.cue?.let { it.strength > 0.1f && shows(Learned.of(it, run.farewell)) } == true); up += dt; if (!early && up > EARLY) { early = true; the.trip.ahead(ctx.scope, the.trip.stand!!.on) } }
         run.result?.let {
-            if (it !== shown) { shown = it; since = 0f; the.lives.end(mine).let { l -> if (l.isNotEmpty()) Log.i(Kit.TAG, "lives: something new to wear for $l") }; if (!it.dusk && the.lives.chose(com.jamesashley.expedition.figure.Figure.CORA, run.chose)) Log.i(Kit.TAG, "story: ${the.lives.told}"); if (!it.dusk) { the.crossed = view; if (run.homeward) { the.passage.end(); the.home.summit() } else run.level?.let { l -> run.anchors.firstOrNull { a -> a.key == l.legs.last().goal } }?.let { a -> the.passage.summit(a.at) } }; the.over(it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
+            if (it !== shown) { shown = it; since = 0f; the.lives.end(mine).let { l -> if (l.isNotEmpty()) Log.i(Kit.TAG, "lives: something new to wear for $l") }; if (!it.dusk && the.lives.chose(view.cast.story?.lead ?: -1, run.chose)) Log.i(Kit.TAG, "story: ${the.lives.told}"); if (!it.dusk) { the.crossed = view; if (run.homeward) { the.passage.end(); the.home.summit() } else run.level?.let { l -> run.anchors.firstOrNull { a -> a.key == l.legs.last().goal } }?.let { a -> the.passage.summit(a.at) } }; the.over(it); val e = the.trip.id; ctx.scope.launch { view.photograph(run, it)?.let { p -> the.photo.value = p; the.album.keep(e, p) } } }
             // The next mountain is made while they cheer.
             val was = since; since += dt
             // First what they do up there, alone; then the card, or sooner for whoever pinches.
@@ -120,7 +120,7 @@ class Climb(private val the: TheGame) : Chapter() {
     private fun bring() { if (walk.bring()) the.bringHere({ walk.on }) { walk.failed() } }
 
     /** The words of a small story, where this mountain tells one. */
-    private val telling by lazy { Telling(ctx, the.clear) { line, at -> the.say(line, at) } }
+    private val telling by lazy { Telling(ctx, the.clear, { a, b -> the.lead.intValue = a; the.mate.intValue = b }) { line, at, rings -> the.say(line, at, rings = rings) } }
 
     // ---- Words, where the guide hand alone has not worked.
 

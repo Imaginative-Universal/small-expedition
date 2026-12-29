@@ -97,6 +97,8 @@ object Gallery {
         GalleryCard("say-carry", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.CARRY) },
         GalleryCard("say-palm", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.PALM) },
         GalleryCard("say-two-left", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.TWO_LEFT) },
+        GalleryCard("say-strap", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.STRAP) },
+        GalleryCard("say-strap-ways", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.STRAP_WAYS) },
         GalleryCard("say-two-ways", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.TWO_WAYS) },
         journal("journal-new", 0, 0), journal("journal-three", 3, 0), journal("journal-all", 8, 4),
         journalWithPhotos("journal-photos-three", 3, 0), journalWithPhotos("journal-photos-all", 8, 12),

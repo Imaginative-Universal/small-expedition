@@ -165,13 +165,13 @@ fun TitlePanel(begin: () -> Unit, journal: (() -> Unit)?, free: Boolean = false)
 fun JournalPanel(
     entries: List<JournalEntry>, freeBest: Int, choose: (Int) -> Unit, close: () -> Unit,
     photos: Map<Int, ImageBitmap> = emptyMap(), freeMetres: Int = 0, people: List<Person> = emptyList(),
-    /** Plays the small story again: on the first page, and on that of somebody it is about. */ retell: (() -> Unit)? = null,
+    /** Plays a small story again, by the climber who leads it: on the first page the one told last, and on a page the one that is about them. */ retell: ((Int) -> Unit)? = null, /** The one told last, -1 none. */ last: Int = lastTale(people),
     /** What is open: [MOUNTAINS], [SEVEN] or a climber's id; and [turn] to another. */ page: Int = MOUNTAINS, turn: (Int) -> Unit = {},
 ) {
     val w = PanelSize.JOURNAL_W; val h = PanelSize.JOURNAL_H
     Card {
         Title("ADA'S DIARY")
-        val tale = retell != null && people.any { it.tale }
+        val tale = retell != null && last >= 0
         if (page != MOUNTAINS && people.isNotEmpty()) {
             val one = people.firstOrNull { it.id == page }
             if (one == null) {
@@ -181,8 +181,8 @@ fun JournalPanel(
                 }
             } else {
                 PersonPage(one)
-                val told = one.tale && retell != null
-                if (told) Push(Places.retell, w, h, RETELL, size = Type.MOVE, onClick = retell!!)
+                val told = one.tale >= 0 && retell != null
+                if (told) Push(Places.retell, w, h, Say.again(one.tale), size = Type.MOVE) { retell!!(one.tale) }
                 Push(if (told) Places.climbers else Places.climbersAlone, w, h, "The climbers", size = Type.MOVE) { turn(SEVEN) }
             }
             Push(Places.mountains, w, h, "The mountains", size = Type.MOVE) { turn(MOUNTAINS) }
@@ -190,7 +190,7 @@ fun JournalPanel(
             return@Card
         }
         if (people.isNotEmpty()) Push(if (tale) Places.climbers else Places.climbersAlone, w, h, "The climbers", size = Type.MOVE) { turn(SEVEN) }
-        if (tale) Push(Places.retell, w, h, RETELL, size = Type.MOVE, onClick = retell!!)
+        if (tale) Push(Places.retell, w, h, Say.again(last), size = Type.MOVE) { retell!!(last) }
         var picked by remember { mutableStateOf<Int?>(null) }
         val chosen = entries.firstOrNull { it.done && it.id == picked } ?: entries.lastOrNull { it.done }
         val next = nextToClimb(entries)
@@ -241,7 +241,6 @@ fun JournalPanel(
 /** The diary's pages that are no climber's: the first, with the expeditions, and the one with all seven. */
 const val MOUNTAINS = -1; const val SEVEN = -2
 
-internal const val RETELL = "Play Two Left again"
 
 /** One of the seven on the spread: the portrait, and the name once it is known. */
 @Composable
@@ -257,7 +256,7 @@ private fun Portrait(place: Place, p: Person, press: () -> Unit) {
 
 @Composable
 private fun Drawn(p: Person, modifier: Modifier) {
-    val cuts = remember(p.id, p.name == null, p.belt, p.patches, p.hand) { if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches, p.hand) }
+    val cuts = remember(p.id, p.name == null, p.belt, p.patches, p.hand, p.strap, p.roll) { if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches, p.hand, p.strap, p.roll) }
     Cuts(cuts, Portraits.W, Portraits.H, modifier)
 }
 

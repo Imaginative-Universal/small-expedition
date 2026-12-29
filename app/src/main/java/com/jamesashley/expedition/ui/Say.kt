@@ -14,10 +14,18 @@ object Say {
     const val CARRY = "Carry the rope to the far flag."
     const val PALM = "Hold out your open hand."
     /** The small story Two Left: its name as it begins, and what the two ledges are about (play/Telling.kt). */
+    /** By the climber who leads the story: its name when it begins, the question at the fork, and what the diary calls it. */
+    fun opens(lead: Int) = if (lead == 1) STRAP else TWO_LEFT
+    fun asks(lead: Int) = if (lead == 1) STRAP_WAYS else TWO_WAYS
+    fun tale(lead: Int) = if (lead == 1) "The Strap" else "Two Left"
+    /** On the button that plays climber [lead]'s story once more. */
+    fun again(lead: Int) = "Play ${tale(lead)} again"
+    /** Over the ledge of climber [id]. */
+    fun way(id: Int) = "${NAMES[id]}'s way"
+    const val STRAP = "The Strap: Bram's snapped."
+    const val STRAP_WAYS = "Mend it, or let Dot help?"
     const val TWO_LEFT = "Two Left: Evan lost a mitten."
     const val TWO_WAYS = "Knit one, or take the spare?"
-    const val CORAS = "Cora's way"
-    const val EVANS = "Evan's way"
     fun places(n: Int): String = if (n == 1) "1 place to climb." else "$n places to climb."
 }
 

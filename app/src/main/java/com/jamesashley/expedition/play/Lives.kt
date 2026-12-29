@@ -34,7 +34,7 @@ class Lives(private val read: (String) -> String, private val write: (String, St
     operator fun get(id: Int): Life = lives.getOrElse(id) { Life() }
     private fun put(id: Int, l: Life) { if (id in 0 until N && lives[id] != l) { lives[id] = l; write(KEY + id, l.text()) } }
 
-    fun worn(id: Int): Worn = this[id].let { Worn(it.caught >= BELT, it.falls.coerceAtMost(2), if (id != Figure.EVAN) Hand.Own else when (way(Figure.CORA)) { 1 -> Hand.Knitted; 2 -> Hand.Left; else -> Hand.Own }) }
+    fun worn(id: Int): Worn = this[id].let { Worn(it.caught >= BELT, it.falls.coerceAtMost(2), if (id != Figure.EVAN) Hand.Own else when (way(Figure.CORA)) { 1 -> Hand.Knitted; 2 -> Hand.Left; else -> Hand.Own }, strap = id == Figure.BRAM && way(Figure.BRAM) == 1, roll = id == Figure.DOT && way(Figure.BRAM) == 2) }
 
     // ---- the small stories (design/small-stories.md)
 
@@ -42,6 +42,12 @@ class Lives(private val read: (String) -> String, private val write: (String, St
     private val ways = read(WAYS).let { s -> IntArray(N) { i -> s.getOrNull(i)?.digitToIntOrNull()?.takeIf { it <= 2 } ?: 0 } }
     /** How climber [id]'s story went. */
     fun way(id: Int): Int = ways.getOrElse(id) { 0 }
+    /** The story the player wants once more ([forget]), until it has been told; -1 none. Kept, or one that is left half way would lose its turn to another. */
+    private var again = read(AGAIN).toIntOrNull()?.takeIf { it in TOLD && ways[it] == 0 } ?: -1
+    /** Whose story the next mountain with a choice tells, by the climber who leads it; -1: all of them are told. */
+    val due: Int get() { if (again >= 0) return again; for (i in TOLD) if (ways[i] == 0) return i; return -1 }
+    /** The story climber [id]'s page plays again, by who leads it: their own once it is told, else the one they are the other in; -1 none. */
+    fun tale(id: Int): Int { if (id in TOLD && way(id) != 0) return id; for (i in TOLD) if (MATES[i] == id && ways[i] != 0) return i; return -1 }
     /** What the climb just ended has told, for its card; empty when nothing. */
     var told = ""; private set
     /** Its stamp on that card, 0: none. */
@@ -49,9 +55,9 @@ class Lives(private val read: (String) -> String, private val write: (String, St
     /** Whose way was taken, for the same card. */
     var took = ""; private set
     /** The climb was won with [way] taken in climber [id]'s story, 0: there was none. Only the first time counts. True when that is new. */
-    fun chose(id: Int, way: Int): Boolean { if (way !in 1..2 || id !in 0 until N || ways[id] != 0) return false; ways[id] = way; write(WAYS, ways.joinToString("")); told = storyLine(id, way); stamp = storyStamp(id, way); took = storyWay(id, way); return true }
+    fun chose(id: Int, way: Int): Boolean { if (way !in 1..2 || id !in 0 until N || ways[id] != 0) return false; ways[id] = way; write(WAYS, ways.joinToString("")); if (again == id) { again = -1; write(AGAIN, "") }; told = storyLine(id, way); stamp = storyStamp(id, way); took = storyWay(id, way); return true }
     /** The player wants climber [id]'s story once more: it is as if it had never been told, and may end the other way. */
-    fun forget(id: Int) { if (id in 0 until N && ways[id] != 0) { ways[id] = 0; write(WAYS, ways.joinToString("")) } }
+    fun forget(id: Int) { if (id in TOLD && ways[id] != 0) { ways[id] = 0; write(WAYS, ways.joinToString("")); again = id; write(AGAIN, "$id") } }
 
     /** The player has learned who this is; [looked]: by a look, not by a hand. */
     fun named(id: Int, looked: Boolean) = put(id, this[id].let { it.copy(named = true, looks = it.looks + if (looked) 1 else 0) })
@@ -87,13 +93,15 @@ class Lives(private val read: (String) -> String, private val write: (String, St
         begin(); return out
     }
 
-    companion object { const val N = 7; private const val KEY = "life."; private const val WAYS = "ways"; /** So many catches by the player's hand, and a climber wears the belt. */ const val BELT = 2 }
+    companion object { const val N = 7; private const val KEY = "life."; private const val WAYS = "ways"; private const val AGAIN = "again"; /** So many catches by the player's hand, and a climber wears the belt. */ const val BELT = 2
+        /** The stories that are built, by the climber who leads each, in the order they come; and by that climber, who wants the other thing. */
+        val TOLD = intArrayOf(Figure.CORA, Figure.BRAM); private val MATES = intArrayOf(-1, Figure.DOT, Figure.EVAN, -1, -1, -1, -1) }
 }
 
 /** The seven as Ada's diary has them; [title]: what an expedition is called. Whoever's name the player has not seen yet is an outline there. */
 fun people(lives: Lives, title: (Int) -> String): List<Person> = List(Lives.N) { i ->
     val l = lives[i]; val w = lives.worn(i); val d = l.deal
-    Person(i, if (l.named) NAMES[i] else null, if (l.named) saysOf(i, lives::way) else "", if (l.named && d != null) dealLine(d, i, l.times) else "", if (l.named && d != null) title(l.where) else "", w.belt, w.patches, w.hand, tale = l.named && (i == Figure.CORA || i == Figure.EVAN) && lives.way(Figure.CORA) != 0)
+    Person(i, if (l.named) NAMES[i] else null, if (l.named) saysOf(i, lives::way) else "", if (l.named && d != null) dealLine(d, i, l.times) else "", if (l.named && d != null) title(l.where) else "", w.belt, w.patches, w.hand, w.strap, w.roll, tale = if (l.named) lives.tale(i) else -1)
 }
 
 /**

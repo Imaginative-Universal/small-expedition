@@ -33,9 +33,20 @@ class LivesTest {
     }
     @Test fun test_ways_that_cannot_be_read_are_stories_not_told_yet() { for (s in listOf("", "x", "009", "00")) { kept["ways"] = s; assertEquals(0, lives().way(2)); assertTrue(lives().chose(2, 1)) } }
     @Test fun test_a_story_can_be_played_again_and_end_the_other_way() {
-        val l = lives(); l.named(2, true); assertFalse(people(l) { "" }[2].tale); l.begin(); assertTrue(l.chose(2, 2)); assertEquals("You took Evan's way.", l.took); val p = people(l) { "" }
-        assertTrue(p[2].tale); assertFalse("he is not met yet", p[4].tale); assertFalse(p[1].tale); assertEquals(com.jamesashley.expedition.figure.Hand.Left, l.worn(4).hand)
+        val l = lives(); l.named(2, true); assertEquals(-1, people(l) { "" }[2].tale); l.begin(); assertTrue(l.chose(2, 2)); assertEquals("You took Evan's way.", l.took); val p = people(l) { "" }
+        assertEquals(2, p[2].tale); assertEquals("he is not met yet", -1, p[4].tale); assertEquals(-1, p[1].tale); assertEquals(com.jamesashley.expedition.figure.Hand.Left, l.worn(4).hand)
         l.forget(2); assertEquals(0, lives().way(2)); assertEquals(com.jamesashley.expedition.figure.Hand.Own, l.worn(4).hand); assertTrue(l.chose(2, 1)); assertEquals(1, lives().way(2)); l.begin(); assertEquals("", l.took)
+    }
+    /** The Strap (B 2) comes after Two Left, and what it leaves is on Bram or on Dot. */
+    @Test fun test_the_stories_come_one_after_the_other() {
+        for (way in 1..2) { kept.clear(); val l = lives(); assertEquals(2, l.due); l.chose(2, 1); assertEquals(1, l.due); assertFalse(l.worn(1).strap); assertTrue(l.chose(1, way)); assertEquals(-1, l.due)
+            assertEquals(way == 1, l.worn(1).strap); assertEquals(way == 2, l.worn(3).roll); assertFalse(l.worn(3).strap); assertFalse(l.worn(1).roll); assertEquals(way, lives().way(1))
+            for (i in 0..6) l.named(i, false); val p = people(l) { "" }; assertEquals(listOf(-1, 1, 2, 1, 2, -1, -1), p.map { it.tale }); assertEquals(1, com.jamesashley.expedition.ui.lastTale(p)); assertEquals(l.told, p[if (way == 1) 1 else 3].says) }
+    }
+    /** Which of two the player wants again is kept, also when that mountain is left and the game is closed. */
+    @Test fun test_the_story_that_is_wanted_again_comes_first() {
+        val l = lives(); l.chose(2, 1); l.chose(1, 1); l.forget(2); assertEquals(2, lives().due); l.forget(1); assertEquals(1, lives().due); val m = lives(); m.chose(1, 2); assertEquals("and then the other that was left", 2, m.due); assertEquals(2, lives().due); m.chose(2, 1); assertEquals(-1, lives().due)
+        kept["again"] = "1"; assertEquals("it has been told", -1, lives().due); kept["again"] = "x"; assertEquals(-1, lives().due); lives().forget(0); assertEquals(-1, lives().due)
     }
     @Test fun test_a_climb_that_is_broken_off_leaves_nothing() { val l = lives(); l.begin(); l.saw(Event.Fell(a, 2)); l.begin(); l.end(1); assertEquals(0, l[2].falls) }
     @Test fun test_a_fall_is_told_before_a_flag_and_a_ride_only_if_there_is_nothing_else() {

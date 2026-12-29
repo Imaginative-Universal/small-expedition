@@ -13,6 +13,7 @@ import kotlin.math.sin
 internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
     /** Whose cuff it is. */
     private val me = rig.id.coerceIn(0, 5)
+    private val pack = rig.part("pack")
     /** Rounds a sine off at its ends, so that it stays there for a moment. */
     private fun held(s: Float) = soft(s * 1.9f)
     fun pose(d: Deed, t: Float, n: Int, mx: Float, mz: Float) {
@@ -99,6 +100,31 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             Deed.Thumb -> { val k = ramp(t, 0f, 0.22f); val pop = hump(t - 0.26f, 0.08f, 0.2f); val h = n * hump(t - 1.75f, 0.2f, 0.5f); hip(0.3f * k + 0.8f * pop); trunk(-0.12f * k, 0.06f * k, -0.20f * k); feet(3.4f); p[Pose.LONG] = 0.45f * k; p.hand(true, -10.8f - 0.8f * h, 18.2f + 2f * pop, 11.5f, k); p.hand(false, 8.6f, 8.6f, 1.4f); head(0.14f * k, -0.10f - 0.35f * h, 0.12f * k) }
             // Both mittens at the other's wrist, and over with it.
             Deed.Turn -> { val s = if (mx < 0f) -1f else 1f; val on = ramp(t, 0f, 0.25f); val r = ramp(t, 0.35f, 0.95f); hip(-0.6f); trunk(0.14f * on, -s * 0.14f * on); feet(3.2f); p[Pose.LONG] = 0.35f * on; p.hand(s < 0f, s * 11.0f, 17.2f + 3.4f * r, 8.4f, on); p.hand(s > 0f, s * 7.6f, 20.6f - 3.4f * r, 9.4f, on); head(0.06f, s * 0.50f * on, -s * 0.10f) }
+            // One shoulder has nothing on it any more: down it goes on that side, an arm up for balance.
+            Deed.Snap -> { val k = ramp(t, 0.10f, 0.34f); val j = hump(t - 0.20f, 0.08f, 0.35f); hip(-1.0f * k - 1.6f * j, 0f, 1.0f * k); trunk(-0.12f * k, 0.24f * k + 0.10f * j); feet(4.0f); p[Pose.LONG] = 0.3f * j; p.hand(false, 6.5f, 18.5f, 4.5f, k); p.hand(true, -12.5f, 15f + 10f * j, 2.5f, k); head(-0.06f, 0.45f * k, 0.14f * k)
+                box.lend(pack, Toybox.NONE, 9.5f, 9.5f, -5.5f, 0f, -0.75f, k) }
+            Deed.Stuff -> { val low = span(t, 0f, 0.62f, 0.26f); val up = ramp(t, 0.55f, 1.10f); val s = if (t > 1.15f) hump((t - 1.15f) % 0.38f - 0.14f, 0.10f, 0.14f) * (1f - ramp(t, 2.25f, 2.4f)) else 0f; val y = 5.5f + 21.5f * up - 2.4f * s; val z = 11.5f - 13.5f * up + 11f * up * (1f - up)
+                hip(-1.0f - 3.2f * low - 1.4f * s, -1.8f * low); trunk(0.62f * low - 0.16f * up, 0.10f * s); feet(3.8f); p[Pose.LONG] = 0.45f * up; p.hands(5.2f, y, z, ramp(t, 0f, 0.25f)); head(-0.30f * low - 0.10f * up, 0.12f * s)
+                if (t > TAKES) box.put(toys.bedroll, Toybox.NONE, 0f, y + 0.6f, z + 0.8f, 0f, 0f, 0f, 1f - ramp(t, 1.5f, 2.2f)) }
+            // On the ground with it, the pack beside him on the side where nobody is; the thread goes up as far as an arm can.
+            Deed.Sew -> { val s = if (mx < 0f) -1f else 1f; val c = t % 0.95f; val out = ramp(c, 0.12f, 0.45f) * (1f - ramp(c, 0.62f, 0.90f)); sit(); trunk(0.20f - 0.10f * out); p[Pose.LONG] = 0.35f * out; p.hand(s > 0f, -s * 4.6f, 9.6f, 9.6f); p.hand(s < 0f, s * (1.6f + 7.4f * out), 10.6f + 12.5f * out, 11.2f - 3.2f * out); head(-0.36f + 0.34f * out, s * 0.20f * out)
+                box.lend(pack, Toybox.NONE, -s * 13.0f, 7.0f, -5.0f, 0f, 0f, 1f); box.put(toys.band, Toybox.NONE, 0f, 9.2f, 10.8f, -0.35f, 0f, 0.10f * out); box.put(toys.darn, if (s < 0f) Toybox.RIGHT else Toybox.LEFT, 0f, -0.5f, 2.6f, 0f, 0f, s * (0.5f + 0.7f * out), 0.62f) }
+            // Under it, up with it, and then it has him: left, right, left. It holds, and so does he.
+            Deed.Hoist -> { val s = if (mx < 0f) -1f else 1f; val low = 1f - ramp(t, 0.40f, 0.95f); val up = ramp(t, 0.45f, 1.05f); val w = sin((t - 1.05f) * 5.6f) * span(t, 1.05f, 2.75f, 0.25f) * (1f - 0.45f * ramp(t, 1.6f, 2.7f)); val firm = ramp(t, 2.75f, 3.0f); val l = max(0f, w); val r = max(0f, -w)
+                hip(-1.2f - 2.6f * low + 1.4f * firm, 0f, 2.6f * w); trunk(0.10f + 0.34f * low - 0.22f * firm, -0.34f * w); p.foot(false, 4.0f, 3.4f * r, 0f, 0f, 0.25f); p.foot(true, -4.0f, 3.4f * l, 0f, 0f, 0.25f)
+                p.hand(true, -5.5f, 18.0f - 6f * low, 6.0f, 1f - firm); p.hand(false, 5.5f, 18.0f - 6f * low, 6.0f, 1f - firm); p.hands(9.4f, 10.5f, 2.4f, firm); head(-0.10f - 0.10f * low + 0.24f * firm, -0.25f * w, 0.18f * w)
+                if (up < 1f) box.lend(pack, Toybox.NONE, -s * 13.0f * (1f - up), 7.0f + 9f * up, -5.0f - 2f * up, 0f, 0f, 1f - up) }
+            Deed.Give -> { val s = if (mx < 0f) -1f else 1f; val r = s < 0f
+                if (n == 0) { val k = ramp(t, 0.10f, 0.45f); val b = 0.6f * sin(t * 5f); hip(-0.6f); trunk(0.12f * k, -s * 0.12f * k); feet(3.4f); p[Pose.LONG] = 0.3f * k; p.hand(r, s * 10.6f, 13.0f + b, 8.6f, k); p.hand(!r, -s * 6.5f, 18.5f, 4.5f, k); head(-0.10f, s * 0.45f * k, s * 0.10f); box.put(toys.spoon, if (r) Toybox.RIGHT else Toybox.LEFT, 0f, 1.6f, 1.2f, 0f, 0f, -s * 0.25f, k * (1f - ramp(t, 1.0f, 1.1f))) }
+                // Held tight, then slowly over: the arms go, he stays.
+                else { val g = ramp(t, 0.65f, 1.15f); val hug = 1f - g; hip(-0.5f - 0.6f * g); trunk(-0.06f + 0.18f * g, -s * 0.16f * g, 0.14f * sin(t * 7f) * hug); feet(3.6f); p[Pose.LONG] = 0.35f * g; val x = s * 6.0f * g; p.hand(false, x + 5.6f, 13.2f, 9.4f + 1.6f * g); p.hand(true, x - 5.6f, 13.2f, 9.4f + 1.6f * g); head(-0.22f * hug - 0.06f, s * 0.42f * g, 0.16f * hug); box.put(toys.bedroll, Toybox.NONE, x, 13.8f, 11.4f + 1.6f * g, 0f, 0f, 0f, ramp(t, 0f, 0.2f)) } }
+            Deed.Want -> { val s = if (mx < 0f) -1f else 1f; val h = abs(sin(t * 5.4f)); val k = ramp(t, 0f, 0.2f); p[Pose.HOP] = 2.4f * h * k; p[Pose.LONG] = 0.55f * k; hip(-0.8f + 0.6f * h); trunk(0.10f * k, -s * 0.08f * k); feet(3f); p.hand(true, s * 4.5f - 5.0f, 17.5f + 1.6f * h, 11.0f, k); p.hand(false, s * 4.5f + 5.0f, 17.5f + 1.6f * h, 11.0f, k); head(0.16f * k, s * 0.35f * k, 0.08f * sin(t * 2.7f))
+                if (n == 1) box.put(toys.spoon, if (s < 0f) Toybox.LEFT else Toybox.RIGHT, 0f, 1.8f, 0.8f) }
+            Deed.Rest -> { val down = ramp(t, 0f, 0.35f); val b = sin(t * 2.1f); p[Pose.HIP] = -4.4f * down + 0.7f * hump(t - 0.42f, 0.06f, 0.2f); p[Pose.HIP_Z] = -1f * down; p.foot(false, 3.4f, 0f, 6.2f * down, -0.5f * down, 0.4f); p.foot(true, -3.4f, 0f, 6.2f * down, -0.5f * down, 0.4f); trunk(-0.10f - 0.05f * b, 0.03f * b); p.hands(5.2f, 8.4f + 0.5f * b, 7.4f, down); head(0.10f + 0.06f * b, 0.22f * sin(t * 0.9f)) }
+            Deed.Perch -> { val k = ramp(t, 0f, 0.3f); val s = sin(t * 5.2f); p[Pose.HOP] = 4.2f * k + 3f * arc(t / 0.3f); hip(-3.0f * k, -0.6f * k); trunk(-0.05f, 0.07f * sin(t * 2.6f)); p.foot(false, 3.0f, 3.0f * k + 1.2f * s * k, 5.8f * k, -0.45f * k, 0.25f); p.foot(true, -3.0f, 3.0f * k - 1.2f * s * k, 5.8f * k, -0.45f * k, 0.25f); p.hands(8.0f, 8.6f, 1.6f); head(0.10f, 0.25f * sin(t * 1.3f), 0.10f * sin(t * 2.6f)); box.put(toys.bedroll, Toybox.NONE, 0f, 4.3f, -0.8f, 0f, 0f, 0f, 1.1f * k) }
+            // He looks at them, puts them behind him, brings them back, claps them once, and looks at them.
+            Deed.Idle -> { val c = t % 4.4f; val see = span(c, 0f, 1.5f, 0.25f); val back = span(c, 1.55f, 2.6f, 0.22f); val clap = span(c, 2.7f, 3.9f, 0.2f); val o = abs(cos((c - 2.7f) * 5.2f)); hip(-0.4f); trunk(0.10f * see - 0.12f * back, 0.05f * sin(t * 1.4f)); feet(3.6f)
+                p.hands(8.6f, 8f, 2f); p.hands(6.0f, 14.0f + 0.8f * sin(c * 5f), 10.2f, see); p.hands(5.0f, 9.0f, -5.5f, back); p.hands(1.8f + 5.5f * o, 13.0f, 10.0f, clap); head(-0.34f * see + 0.16f * back - 0.10f * clap, 0.35f * sin(t * 1.4f) * (1f - see), 0.12f * see) }
             // Everything trembles but the grin.
             Deed.Base -> { val w = ramp(t, 0.5f, 1f); val s = sin(t * 33f + n * 2f) * w; hip(-1.6f + 0.25f * s, 0f, 0.4f * sin(t * 5.2f)); trunk(-0.03f, 0.03f * s); feet(4.2f, 0f, 0.35f); p[Pose.LONG] = 0.3f; p.hand(false, 9.2f, 24.6f + 0.3f * s, 0.8f); p.hand(true, -9.2f, 24.6f - 0.3f * s, 0.8f); head(-0.06f) }
             // As [Deed.Base], but for one mitten, from the moment it falls.
@@ -315,6 +341,14 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         Deed.Stitch -> if (t % 1.7f > 1.55f) Face.Blink else Face.Open
         Deed.Don -> Face.Effort
         Deed.Look -> if (t < 0.7f) Face.Open else Face.Joy
+        Deed.Snap -> if (t < 0.7f) Face.Fright else Face.Worry
+        Deed.Stuff -> if (t < 2.3f) Face.Effort else Face.Joy
+        Deed.Sew -> if (t % 0.95f < 0.12f) Face.Blink else Face.Effort
+        Deed.Hoist -> if (t < 1.05f) Face.Effort else if (t < 2.75f) Face.Fright else Face.Joy
+        Deed.Give -> if (n == 0) Face.Joy else Face.Worry
+        Deed.Want -> if (n == 1 && t < 0.7f) Face.Worry else Face.Open
+        Deed.Rest -> if (t % 3.4f > 2.9f) Face.Blink else Face.Joy
+        Deed.Idle -> if (t % 4.4f < 2.6f) Face.Worry else Face.Open
         Deed.Heap -> if (t < 0.7f) Face.Blink else Face.Joy
         Deed.Phew -> if (t < 1.1f) Face.Worry else Face.Joy
         Deed.Heft -> if (t < 2.1f) Face.Effort else Face.Worry
@@ -326,6 +360,7 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         const val FALLS = 2.40f; const val DROPS = 0.5f
         /** [Deed.Show] with one of Hob's things between the mittens, by number, and how far over them its middle is, mm. */
         const val COIL = 5; const val SKI = 6; const val KETTLE = 7; const val HELD_COIL = 16f; const val HELD_SKI = 11f; const val HELD_KETTLE = 7.5f; const val HELD_MUG = 9.5f
+        /** [Deed.Stuff]: the bedroll is off the ground, s. */ const val TAKES = 0.34f
         /** An open mitten lies nearly level, tipped to somebody who looks down on it, radians. */
         private const val FLAT = -1.0f
         /** One leap of [Deed.Stamps], seconds; three of them and the listening after. */

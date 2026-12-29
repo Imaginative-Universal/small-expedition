@@ -28,9 +28,10 @@ Somebody can play a whole story without noticing that it is one. So a story now 
 - At the fork each ledge has a name over it, rimmed in that climber's color, until a rope is tied: "Cora's way", "Evan's way".
 - One question under the ledge before the fork: "Knit one, or take the spare?" It goes when a rope is taken in the hand, or after 12 s.
 - The summit card says whose way it was: "You took Evan's way."
-- Once it has been told, the diary has the button "Play Two Left again": on its first page, and on Cora's and Evan's. It begins a new Free Climb on one of six mountains that are sure to have the two ways (`Free.STORY`), and the new ending replaces the old one.
+- The stories come one after the other: Two Left, then The Strap. The next mountain with two ways tells the first one that is still untold (`Lives.due`).
+- Once one has been told, the diary has a button such as "Play Two Left again": on the pages of the two it is about, and on the first page for the latest one told. It begins a new Free Climb on one of six mountains that are sure to have the two ways (`Free.STORY`), and the new ending replaces the old one.
 
-Code: `play/Telling.kt`. No line or name stands behind the mountain (`play/Clear.kt`).
+What all stories share is in `figure/Story.kt`; a new one adds its scenes, its two things to throw, and what stays. Code for the words: `play/Telling.kt`. No line or name stands behind the mountain (`play/Clear.kt`). The lines stand under or beside the ledge and cover neither the climbers there nor a ring (`CardSpot.caption`).
 
 ### Today's code
 
@@ -79,7 +80,9 @@ Camp: The strap breaks. A turquoise bedroll falls out. He stuffs it back. Dot sa
 | Scene | He sews, lifts the pack, sways, stands | He hands her something tiny. She holds out her arms until she gets the bedroll |
 | Top | He sits down in front of everybody | She sits on the bedroll. His hands have nothing to do |
 | Diary | Bram mended the strap. It holds. So does he. | Dot has the bedroll. From behind she is a bedroll. |
-| Stays | a wide strap across his chest | the turquoise roll on Dot's pack |
+| Stays | a wide strap across his chest | the turquoise roll on Dot's back |
+
+Built 2026-12-29 (`figure/Strap.kt`). The tiny thing he hands her is a spoon. In words: "The Strap: Bram's snapped." and "Mend it, or let Dot help?"
 
 **3. Cora: Two Left.** With Evan, who has lost his right mitten. She wants to knit one; he wants to take the spare.
 Camp: Evan hides his hand. Cora walks round him to see it. It goes on while a rope is in the hand; a player who is too quick for it sees it on the ledge before the fork, until a rope is pulled there. Throw: yellow wool, a spare left mitten.

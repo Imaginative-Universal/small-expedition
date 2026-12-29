@@ -81,6 +81,11 @@ class Toys(private val paints: Paints) {
             for (i in 2 until pts.size step 3) pts[i] *= k
             for (i in 0 until plane.size step 4) { val z = plane[i + 2] / k; val l = sqrt(plane[i] * plane[i] + plane[i + 1] * plane[i + 1] + z * z); plane[i] /= l; plane[i + 1] /= l; plane[i + 2] = z / l; plane[i + 3] /= l }; return this
         }
+        /** All of it so far, laid down: what was up is to the climber's left now. */
+        fun laid(): Shape {
+            for (i in 0 until pts.size step 3) { val y = pts[i + 1]; pts[i + 1] = pts[i + 2]; pts[i + 2] = pts[i]; pts[i] = y }
+            for (i in 0 until plane.size step 4) { val y = plane[i + 1]; plane[i + 1] = plane[i + 2]; plane[i + 2] = plane[i]; plane[i] = y }; return this
+        }
         /** All of it so far, further to the front. */
         fun moved(dz: Float): Shape { for (i in 2 until pts.size step 3) pts[i] += dz; for (i in 0 until plane.size step 4) plane[i + 3] += plane[i + 2] * dz; return this }
         /** [bright]: takes no shade, as a lamp's glass, or only its [first] faces; [least]: the light it gets at least. */
@@ -184,6 +189,27 @@ class Toys(private val paints: Paints) {
     val book = Shape("book").box(CANVAS, -7.4f, -0.9f, -5.0f, 7.4f, 0f, 5.0f).box(INK, -1.2f, -1.4f, -5.2f, 1.2f, -0.2f, 5.2f).box(SNOW, -6.6f, 0f, -4.2f, -0.5f, 1.2f, 4.2f).box(SNOW, 0.5f, 0f, -4.2f, 6.6f, 1.2f, 4.2f).done()
     /** A pencil, a needle: upright, its lower end at the origin. */
     val needle = Shape("needle").box(WOOD, -0.6f, 0f, -0.6f, 0.6f, 11f, 0.6f).box(RED, -1.1f, 11f, -1.1f, 1.1f, 13.2f, 1.1f).done()
+    /** The Strap ([Strap]). Dot's bedroll, lying across, round its middle: turquoise as nothing else of the six is, two straps round it, its end a pale coil. */
+    val bedroll = roll("bedroll", 9.5f, 4.2f)
+    private fun roll(name: String, half: Float, r: Float) = Shape(name).drum(SNOW, -half - 0.5f, r * 0.55f, -half, r * 0.6f).drum(hob, -half, r, half, r).drum(SNOW, half, r * 0.6f, half + 0.5f, r * 0.55f).drum(WOOD, -half * 0.58f, r + 0.35f, -half * 0.40f, r + 0.35f).drum(WOOD, half * 0.40f, r + 0.35f, half * 0.58f, r + 0.35f).laid().done()
+    /** A darning needle, upright round its middle, with a big eye; its thread; and what it goes through. */
+    val darn = Shape("darn").box(INK, -0.9f, -7f, -0.8f, 0.9f, 3.4f, 0.8f).box(INK, -2.2f, 3.4f, -0.8f, -1.0f, 7f, 0.8f).box(INK, 1.0f, 3.4f, -0.8f, 2.2f, 7f, 0.8f).box(INK, -2.2f, 7f, -0.8f, 2.2f, 8.4f, 0.8f).done()
+    val thread = Shape("thread").box(BLUE, -1f, 0f, -1f, 1f, 1f, 1f).done()
+    val band = Shape("band").box(CANVAS, -8f, -1.7f, -0.5f, 8f, 1.7f, 0.5f).box(BRASS, -8.8f, -2.2f, -0.8f, -7f, 2.2f, 0.8f).done()
+    /** A sack with nothing in it, round its middle; and a teaspoon. */
+    val sack = Shape("sack").drum(CANVAS, -5.5f, 4.2f, 1.5f, 4.6f).drum(CANVAS, 1.5f, 4.6f, 4.5f, 2.6f).drum(RED, 4.5f, 2.8f, 5.6f, 2.8f).drum(CANVAS, 5.6f, 2.6f, 7.8f, 4.0f, INK).thin(0.5f).done()
+    val spoon = Shape("spoon").box(BRASS, -0.45f, -0.6f, -0.35f, 0.45f, 2.6f, 0.35f).box(BRASS, -1.1f, 2.6f, -0.45f, 1.1f, 4.8f, 0.45f).done()
+    /** A piece of cloth sewn on the coat across the chest, for [Marks]: the middles [at] from one end to the other and the way across it, three floats each; [w] half its width. Pale, a dark rim, red stitches. */
+    fun strap(at: FloatArray, side: FloatArray, w: Float): Flesh {
+        val b = Shape("strap"); val n = at.size / 3
+        for (lay in 0..1) for (i in 0 until n - 1) { val r = if (lay == 0) w + 0.7f * w / 2.4f else w; val o = lay * 0.35f; fun c(k: Int, s: Float, q: Int) = at[k * 3 + q] + side[k * 3 + q] * s * r + (if (q == 2) o else 0f)
+            b.quad(if (lay == 0) INK else CANVAS, FloatArray(12) { val k = if (it / 3 == 0 || it / 3 == 3) i else i + 1; c(k, if (it / 3 < 2) -1f else 1f, it % 3) }) }
+        for (i in 1 until n - 1) { fun c(u: Float, s: Float, q: Int) = at[i * 3 + q] + (at[i * 3 + 3 + q] - at[i * 3 + q]) * u * 0.10f + side[i * 3 + q] * s * w * 0.62f + (if (q == 2) 0.7f else 0f)
+            b.quad(RED, FloatArray(12) { val v = it / 3; c(if (v == 0 || v == 3) -1f else 1f, if (v < 2) -1f else 1f, it % 3) }) }
+        return b.done(least = 0.6f)
+    }
+    /** [bedroll] on the back of a coat for a climber of [size], its middle at ([y], [z]) from the coat's own. */
+    fun carried(size: Float, y: Float, z: Float): Flesh { val f = roll("roll", 11f * size, 4.4f * size); for (i in 0 until f.pts.size step 3) { f.pts[i + 1] += y; f.pts[i + 2] += z }; for (i in 0 until f.plane.size step 4) f.plane[i + 3] += f.plane[i + 1] * y + f.plane[i + 2] * z; return Flesh(Bone.Torso.ordinal, f.name, f.pts, f.idx, f.plane, f.rgb, f.shines, f.least) }
     /** Eight millimetres of a scarf hanging down, striped. */
     val scarf = Shape("scarf").let { for (i in 0..3) it.box(if (i % 2 == 0) RED else SNOW, -3.4f, -2f * i - 2f, -0.6f, 3.4f, -2f * i, 0.6f); it }.done()
     /** Twelve millimetres of a yellow mitten on the needles ([Deed.Stitch]). */

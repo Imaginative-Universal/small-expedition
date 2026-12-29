@@ -35,8 +35,12 @@ class Cast(rigs: List<Rig>) {
     /** Seconds since Hob jumped up on his ledge, for the player's rope has reached it, else -1; he is [figures]' last. For a light on him, and for sound. */
     val hailT: Float get() = meeting.hail
     private val tales = Tales(); private val offer = Offer(tales, rigs[0].toys).also { tales.offer = it }
-    /** The story of the mountain whose way forks. For logs, pictures and tests. */
-    internal val two = TwoLeft(tales, rigs[0].toys).also { tales.two = it }
+    /** The stories of mountains whose way forks, and the one that this mountain tells, else null. For words, logs, pictures and tests. */
+    internal val two = TwoLeft(tales, rigs[0].toys); internal val strap = Strap(tales, rigs[0].toys)
+    internal val stories = arrayOf<Story>(two, strap).also { tales.stories = it }
+    internal val story: Story? get() = tales.story
+    /** Whose story is to be told on a mountain with a choice, by its lead, -1 none: asked when a climb begins. Example: `cast.due = { lives.due }`. */
+    var due: () -> Int by tales::due
     private val shadows = Shadows(tales, rigs[0].toys).also { tales.shadows = it }
     /** The shadow show of 5 is about to begin or on: the mark at the coil waits so long. */
     val showing: Boolean get() = shadows.playing
@@ -130,7 +134,7 @@ class Cast(rigs: List<Rig>) {
             comesDown(run, f, c); showFace(f, c.id == helper || c.id == helped); f.step(dt, eyeX, eyeY, eyeZ)
         }
         finale?.carry(figures)
-        cups.step(run, dt, fade); two.strand(figures.getOrNull(Figure.CORA), figures.getOrNull(Figure.EVAN), fade); var one = true; for (f in figures) { f.cups = if (one && f.visible) cups else null; f.two = if (one && f.visible) two else null; if (f.visible) one = false }
+        cups.step(run, dt, fade); val tale = story; tale?.strand(figures.getOrNull(tale.lead), figures.getOrNull(tale.mate), fade); var one = true; for (f in figures) { f.cups = if (one && f.visible) cups else null; f.story = if (one && f.visible) tale else null; if (f.visible) one = false }
         val ada = figures.getOrNull(Figure.ADA); if (ada != null) { ada.offer = offer; offer.strand(ada) }
         figures.getOrNull(Figure.DOT)?.shadow = shadows
         for (f in figures) { var there = false; for (i in all.indices) if (all[i].id == f.id) there = true; if (!there) {
@@ -160,7 +164,7 @@ class Cast(rigs: List<Rig>) {
     private fun middle(run: Run) { val l = run.level ?: return; rowOf = l; rowX = 0f; rowZ = 0f; for (i in l.ledges.indices) { rowX += l.ledges[i].at.x / l.ledges.size; rowZ += l.ledges[i].at.z / l.ledges.size } }
     /** Hands [f] its part in a story of [Tales], and what stays on it whatever it does: the cap, the fear, the thumb. */
     private fun tell(f: Figure, c: Climber, won: Boolean) {
-        val n = c.id; f.bandage = if (n == Figure.FITZ) tales.patient.bandage else 0f; f.hand = null; f.handBig = 1f; f.handRoll = 0f; if (n == Figure.EVAN && two.hand != null) { f.hand = two.hand; f.handBig = two.big; f.handRoll = two.roll }; f.thumb = false; f.dread = false; f.wild = false; f.slips = tales.slips; f.softly = false; f.flees = false; f.cap = 0; if (n >= Tales.N) return; val t = tales
+        val n = c.id; f.bandage = if (n == Figure.FITZ) tales.patient.bandage else 0f; f.hand = null; f.handBig = 1f; f.handRoll = 0f; if (n == Figure.EVAN && two.hand != null) { f.hand = two.hand; f.handBig = two.big; f.handRoll = two.roll }; f.strap = if (n == Figure.BRAM) strap.strapped else null; f.roll = if (n == Figure.DOT) strap.rolled else null; f.thumb = false; f.dread = false; f.wild = false; f.slips = tales.slips; f.softly = false; f.flees = false; f.cap = 0; if (n >= Tales.N) return; val t = tales
         if (t.wearer == n) if (t.air < 0f) f.cap = 1 else { f.cap = 2; f.capX = t.cap[0]; f.capY = t.cap[1]; f.capZ = t.cap[2]; f.capSpin = t.spin }
         if (t.offX[n] != 0f || t.offZ[n] != 0f || t.offY[n] != 0f) { f.shift(t.offX[n], t.offY[n], t.offZ[n]); f.walked += t.walked[n] }
         if (won) return

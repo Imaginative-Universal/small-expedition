@@ -39,10 +39,11 @@ class BallTest {
 
 /** What a small story says in words, and when it is quiet. */
 class TellingTest {
-    private fun StoryWords.go(s: Float, camp: Boolean = false, open: Boolean = false, pulled: Boolean = false, over: Boolean = false, tells: Boolean = true) { var t = 0f; while (t < s) { step(0.1f, tells, camp, open, pulled, over); t += 0.1f } }
+    private fun StoryWords.go(s: Float, camp: Boolean = false, open: Boolean = false, pulled: Boolean = false, over: Boolean = false, tells: Boolean = true, lead: Int = 2) { var t = 0f; while (t < s) { step(0.1f, if (tells) lead else -1, camp, open, pulled, over); t += 0.1f } }
     private val two = com.jamesashley.expedition.ui.Say.TWO_LEFT; private val ways = com.jamesashley.expedition.ui.Say.TWO_WAYS
 
     @Test fun itsName_comesWithTheScene_andGoes() { val w = StoryWords(); w.go(1f); assertNull(w.line); w.go(0.2f, camp = true); assertEquals(two, w.line); assertFalse(w.names); w.go(5f); assertEquals("the scene is broken off, the name stays", two, w.line); w.go(3f); assertNull(w.line); w.go(3f, camp = true); assertNull("once", w.line) }
+    @Test fun eachStory_hasItsOwnWords() { val w = StoryWords(); w.go(1f, camp = true, lead = 1); assertEquals(com.jamesashley.expedition.ui.Say.STRAP, w.line); w.go(8f, open = true, lead = 1); assertEquals(com.jamesashley.expedition.ui.Say.STRAP_WAYS, w.line) }
     @Test fun atTheFork_bothLedgesHaveNames_untilOneIsTied_andTheQuestionGoesWithThePull() {
         val w = StoryWords(); w.go(0.2f, camp = true); w.go(9f); w.go(1f, open = true); assertTrue(w.names); assertEquals(ways, w.line)
         w.go(0.3f, open = true, pulled = true); assertTrue("they are needed most while the rope is in the hand", w.names); assertNull(w.line); w.go(2f, open = true); assertNull("not twice", w.line)

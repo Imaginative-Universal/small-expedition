@@ -34,7 +34,7 @@ class TwoLeftTest {
         override val coilOn: Anchor get() = if (leg == 0) camp else low
     }
     /** Camp, a first flag, a fork to the left and right of it, its flag, the summit. [flip]: the leading way goes to the left. */
-    class Hill(own: Hand = Hand.Own, flip: Boolean = false) {
+    class Hill(own: Hand = Hand.Own, flip: Boolean = false, tale: Int = if (own == Hand.Own) Figure.CORA else -1) {
         val s = if (flip) -1f else 1f
         val camp = Shelf(0, "camp", P3.ZERO); val low = Shelf(1, "low", P3(0f, 0.10f, -0.05f), 1); val one = Shelf(2, "one", P3(0.17f * s, 0.18f, -0.08f)); val two = Shelf(3, "two", P3(-0.17f * s, 0.19f, -0.08f)); val high = Shelf(4, "high", P3(0f, 0.28f, -0.12f), 2); val summit = Shelf(5, "summit", P3(0.02f, 0.38f, -0.16f), 3)
         val men = List(6) { Man(it, at = home(it)) }
@@ -42,7 +42,7 @@ class TwoLeftTest {
         val c = Cast(Kit.rigs); val seen = Array(6) { LinkedHashSet<Deed>() }; var worst = 0f; private val was = arrayOfNulls<P3>(6); var time = 0f
         init { val all = listOf(camp, low, one, two, high, summit); run.anchors = all
             run.level = Level(0, "", emptySet(), Sky.Dawn, 3, all.map { LedgeSpec(it.key, it.at) }, emptyList(), listOf(Leg("low", 1f, listOf("low")), Leg("high", 1f, listOf("one", "high"), fork = "two"), Leg("summit", 1f, listOf("summit"))))
-            c.worn = { if (it == Figure.EVAN) Worn(hand = own) else Worn.NONE } }
+            c.worn = { if (it == Figure.EVAN) Worn(hand = own) else Worn.NONE }; c.due = { tale } }
         fun tick() { time += DT; c.step(run, DT, EYE.x, EYE.y, EYE.z); for (f in c.figures) if (f.id < 6) { c.tale(f.id)?.let { seen[f.id] += it }; val p = P3(f.x, f.y, f.z); was[f.id]?.let { worst = max(worst, it.to(p) / DT) }; was[f.id] = p } }
         fun run(s: Float, look: () -> Unit = {}) { for (i in 0 until (s / DT).toInt()) { tick(); look() } }
         fun until(limit: Float, what: () -> Boolean): Boolean { var s = 0f; while (s < limit) { if (what()) return true; tick(); s += DT }; return what() }
@@ -58,21 +58,21 @@ class TwoLeftTest {
     }
 
     @Test fun step_camp_sheGoesRoundHimAndTheHandIsBare() {
-        val h = Hill(); assertTrue(h.until(12f) { h.c.two.part == TwoLeft.Part.None && h.time > 1f }); assertEquals(Hand.Bare, h.hand)
+        val h = Hill(); assertTrue(h.until(12f) { h.c.two.part == Story.Part.None && h.time > 1f }); assertEquals(Hand.Bare, h.hand)
         assertTrue("${h.seen[Figure.EVAN]}", h.seen[Figure.EVAN].containsAll(listOf(Deed.Hide, Deed.Look, Deed.Shrug))); assertTrue("${h.seen[Figure.CORA]}", h.seen[Figure.CORA].containsAll(listOf(Deed.Peek, Deed.Gape))); assertTrue("${h.worst} m/s", h.worst < 0.6f); assertNull(h.c.lark)
     }
     /** A rope in the hand does not keep them from it, and one that is tied not before they are wanted. */
     @Test fun step_camp_goesOnWithTheRopeInHandAndTied() {
         val h = Hill(); h.run.pull = Reach(h.camp, P3(0.05f, 0.05f, 0f), null); assertTrue(h.until(4f) { h.deed(Figure.CORA) == Deed.Peek && h.c.two.plays }); h.run.pull = null; h.run.ropes = listOf(Cord(h.camp, h.low)); h.run(1f); assertTrue(h.c.two.plays)
-        assertTrue(h.until(8f) { h.c.two.part == TwoLeft.Part.None }); assertTrue(Deed.Gape in h.seen[Figure.CORA]); assertTrue(Deed.Shrug in h.seen[Figure.EVAN])
+        assertTrue(h.until(8f) { h.c.two.part == Story.Part.None }); assertTrue(Deed.Gape in h.seen[Figure.CORA]); assertTrue(Deed.Shrug in h.seen[Figure.EVAN])
         h.before(camp = false); h.run(3.6f); assertEquals("told once", Deed.Tug, h.deed(Figure.CORA))
     }
     /** Who sets out before it is told sees it on the ledge before the fork; a hand at the rope there makes room for the choice. */
     @Test fun step_quickPlayer_theCampsSceneComesBeforeTheFork() {
         for (pulls in listOf(false, true)) { val h = Hill(); h.run.ropes = listOf(Cord(h.camp, h.low)); h.run(1f); assertFalse(Deed.Peek in h.seen[Figure.CORA]); h.before(camp = false); h.run.ropes = emptyList()
-            var out = 0f; assertTrue(h.until(6f) { h.deed(Figure.CORA) == Deed.Peek && h.c.two.plays }); assertEquals(TwoLeft.Part.Camp, h.c.two.part)
-            if (pulls) { h.run.pull = Reach(h.low, h.one.at, h.one); h.run(DT * 1.5f); assertEquals(TwoLeft.Part.Open, h.c.two.part); h.run.pull = null; h.run(0.2f); assertEquals(TwoLeft.Part.Open, h.c.two.part) }
-            else { assertTrue(h.until(9f) { for (id in listOf(Figure.CORA, Figure.EVAN)) { val f = h.c.figures[id]; if (h.time > 1.5f) out = max(out, max(kotlin.math.abs(f.x - h.low.at.x) - 0.072f, kotlin.math.abs(f.z - h.low.at.z) - 0.045f)) }; h.c.two.part == TwoLeft.Part.Open }); assertTrue(Deed.Gape in h.seen[Figure.CORA]); assertTrue("$out m off the ledge", out <= 0f) }
+            var out = 0f; assertTrue(h.until(6f) { h.deed(Figure.CORA) == Deed.Peek && h.c.two.plays }); assertEquals(Story.Part.Camp, h.c.two.part)
+            if (pulls) { h.run.pull = Reach(h.low, h.one.at, h.one); h.run(DT * 1.5f); assertEquals(Story.Part.Open, h.c.two.part); h.run.pull = null; h.run(0.2f); assertEquals(Story.Part.Open, h.c.two.part) }
+            else { assertTrue(h.until(9f) { for (id in listOf(Figure.CORA, Figure.EVAN)) { val f = h.c.figures[id]; if (h.time > 1.5f) out = max(out, max(kotlin.math.abs(f.x - h.low.at.x) - 0.072f, kotlin.math.abs(f.z - h.low.at.z) - 0.045f)) }; h.c.two.part == Story.Part.Open }); assertTrue(Deed.Gape in h.seen[Figure.CORA]); assertTrue("$out m off the ledge", out <= 0f) }
             assertTrue(h.until(5f) { h.deed(Figure.CORA) == Deed.Tug }) }
     }
     /** In every scene but the camp's walk round him, nobody stands in anybody. */

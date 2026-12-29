@@ -71,11 +71,12 @@ class CardsTest {
     }
 
     @Test fun aStoryIsAdasLine_withItsStampAndWhoseWayItWas() {
-        for (way in 1..2) {
-            val c = card(0, 6).copy(free = FreeClimb(2, 47, 41, 1), story = storyLine(2, way), stamp = storyStamp(2, way), took = storyWay(2, way))
-            assertEquals(storyLine(2, way), cardWords(c).story)
-            assertEquals(if (way == 1) "You took Cora's way." else "You took Evan's way.", cardWords(c).figures)
-            assertTrue("a stamp of its own", c.stamp > 8 && FindArt.picture(c.stamp).isNotEmpty())
+        val whose = mapOf(1 to listOf("Bram", "Dot"), 2 to listOf("Cora", "Evan")); val stamps = HashSet<Int>()
+        for ((id, names) in whose) for (way in 1..2) {
+            val c = card(0, 6).copy(free = FreeClimb(2, 47, 41, 1), story = storyLine(id, way), stamp = storyStamp(id, way), took = storyWay(id, way))
+            assertEquals(storyLine(id, way), cardWords(c).story)
+            assertEquals("You took ${names[way - 1]}'s way.", cardWords(c).figures); assertTrue(storyLine(id, way).startsWith(names[way - 1]) || id == 2)
+            assertTrue("a stamp of its own", c.stamp > 8 && stamps.add(c.stamp) && FindArt.picture(c.stamp).isNotEmpty())
         }
         assertEquals("no story, no stamp", 0, storyStamp(0, 1))
         assertEquals(0, storyStamp(2, 0))

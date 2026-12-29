@@ -14,6 +14,8 @@ import kotlin.math.sqrt
 class Marks internal constructor(flesh: List<Flesh>, headMid: Float, size: Float, toys: Toys, id: Int, /** The right mitten alone, round its own middle. */ mitten: Flesh, /** The right forearm without it. */ internal val sleeve: Flesh) {
     /** Hangs on [Bone.Torso]; and both on [Bone.Head]: the first patch, and the one that crosses it. */
     val belt: Flesh; val patch: Flesh; val cross: Flesh
+    /** Both on [Bone.Torso]: a strap from his left shoulder to his right hip, sewn by himself; and a bedroll across the back, wider than who carries it. */
+    val strap: Flesh; val roll: Flesh
     /** By [Hand]: what is on the right wrist instead of the model's mitten, round the mitten's middle; null: the model's own. */
     private val hands = arrayOf(null, toys.hand(mitten, toys.skin, 0.80f, 1f, 1.6f), toys.hand(mitten, toys.wool, 1.22f, 1f, 4.2f), toys.hand(mitten, toys.own(id), 1.16f, -1f, 4.2f))
     internal fun of(h: Hand): Flesh? = hands[h.ordinal]
@@ -22,6 +24,11 @@ class Marks internal constructor(flesh: List<Flesh>, headMid: Float, size: Float
         // The coat just over its hem: how wide and how deep.
         var rx = 0f; var rz = 0f; for (f in flesh) if (f.name == "torso") for (k in f.pts.indices step 3) if (f.pts[k + 1] in 0f..0.5f) { rx = max(rx, abs(f.pts[k])); rz = max(rz, abs(f.pts[k + 2])) }
         belt = toys.belt(rx, rz, size, orange)
+        var tall = 0f; for (f in flesh) if (f.name == "torso") for (k in f.pts.indices step 3) tall = max(tall, f.pts[k + 1])
+        val at0 = FloatArray(ENDS * 3); val side = FloatArray(ENDS * 3); val w = 2.4f * size; val y1 = tall * 0.86f; val y0 = 1.6f * size; val x0 = rx * 0.62f; val l0 = sqrt(4f * x0 * x0 + (y1 - y0) * (y1 - y0)); val sx = (y1 - y0) / l0; val sy = 2f * x0 / l0
+        for (i in 0 until ENDS) { val u = i / (ENDS - 1f); val x = -x0 + 2f * x0 * u; val y = y0 + (y1 - y0) * u; at0[i * 3] = x; at0[i * 3 + 1] = y; at0[i * 3 + 2] = max(front(flesh, x, y, 1f), max(front(flesh, x - sx * w, y + sy * w, 1f), front(flesh, x + sx * w, y - sy * w, 1f))) + 0.35f * size; side[i * 3] = -sx; side[i * 3 + 1] = sy }
+        strap = toys.strap(at0, side, w).let { Flesh(Bone.Torso.ordinal, it.name, it.pts, it.idx, it.plane, it.rgb, it.shines, it.least) }
+        roll = toys.carried(size, tall * 0.62f, -(max(front(flesh, 0f, tall * 0.62f, -1f), 0f) + 4.0f * size))
         // Evan has his goggles over the brow: with him it is the temple, below their strap.
         val at = if (goggles(flesh)) TEMPLE else BROW; val l = sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]); val n = FloatArray(3) { at[it] / l }; val far = hit(flesh, headMid, n) - 0.3f * size
         val k = max(1f, size) // its rim is as thin as may be: on Dot it is as big as on the others
@@ -29,6 +36,14 @@ class Marks internal constructor(flesh: List<Flesh>, headMid: Float, size: Float
     }
     private fun goggles(flesh: List<Flesh>) = flesh.any { it.name == "head.goggles" }
 
+    /** How far to the front ([way] 1) or to the back (-1) the coat reaches at ([x], [y]), mm; 0 where there is none. */
+    private fun front(flesh: List<Flesh>, x: Float, y: Float, way: Float): Float {
+        var far = 0f
+        for (f in flesh) if (f.name == "torso") for (q in 0 until f.faces) for (h in 1..2) {
+            val a = f.idx[q * 4] * 3; val b = f.idx[q * 4 + h] * 3; val c = f.idx[q * 4 + h + 1] * 3; val p = f.pts; val ux = p[b] - p[a]; val uy = p[b + 1] - p[a + 1]; val vx = p[c] - p[a]; val vy = p[c + 1] - p[a + 1]; val det = ux * vy - uy * vx; if (abs(det) < 1e-5f) continue
+            val s = ((x - p[a]) * vy - (y - p[a + 1]) * vx) / det; val t = (ux * (y - p[a + 1]) - uy * (x - p[a])) / det; if (s < -0.01f || t < -0.01f || s + t > 1.01f) continue; far = max(far, way * (p[a + 2] + s * (p[b + 2] - p[a + 2]) + t * (p[c + 2] - p[a + 2]))) }
+        return far
+    }
     /** How far from the middle of the head the hood ends toward [n], mm. */
     private fun hit(flesh: List<Flesh>, y: Float, n: FloatArray): Float {
         var far = 0f
@@ -52,6 +67,7 @@ class Marks internal constructor(flesh: List<Flesh>, headMid: Float, size: Float
     }
 
     companion object {
+        /** Corners along the strap. */ private const val ENDS = 5
         /** The belt: gray with an orange knot (false) or all of it as orange as the ropes. Gray until the owner has seen both: orange is for ropes that can be used (art bible, section 3). Read when a [Rig] is made. */
         @Volatile var orange = false
         /** Where on the hood, from the middle of the head: to the climber's right, up, to the front; and how it is turned, radians. */
