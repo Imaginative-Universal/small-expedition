@@ -111,7 +111,13 @@ enum class Deed(val who: Int, val long: Float) {
      * the sway until it sits; something held out to the other, [n] 0 a tiny thing, 1 the bedroll, which he would rather keep; both arms out for it, 1 with the tiny thing in one; down on the seat with all of it on the back;
      * on the bedroll, feet swinging; and two hands with nothing to do.
      */
-    Snap(-1, 3600f), Stuff(-1, 3600f), Sew(-1, 3600f), Hoist(-1, 3600f), Give(-1, 3600f), Want(-1, 3600f), Rest(-1, 3600f), Perch(-1, 3600f), Idle(-1, 3600f);
+    Snap(-1, 3600f), Stuff(-1, 3600f), Sew(-1, 3600f), Hoist(-1, 3600f), Give(-1, 3600f), Want(-1, 3600f), Rest(-1, 3600f), Perch(-1, 3600f), Idle(-1, 3600f),
+    /**
+     * The Page ([ThePage]): writes in the diary, [n] 1 with a mitten up in between: not now; a tin of tea held out, 1 and then under her nose; six heads counted, her own last; the pencil into the hood;
+     * drinks it himself; the tin upside down, and nothing comes out; the tin set down on what she writes; the pencil in the air and a tin on the book; on the ground with a tin each, [n] 0 with the book beside her;
+     * a page held up, 0 full, 1 with nothing on it but a ring; and a tin held up to that.
+     */
+    Write(-1, 3600f), Proffer(-1, 3600f), Tally(-1, 3600f), Tuck(-1, 3600f), Sip(-1, 3600f), Drained(-1, 3600f), Settle(-1, 3600f), Halt(-1, 3600f), Sup(-1, 3600f), Leaf(-1, 3600f), Cheers(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

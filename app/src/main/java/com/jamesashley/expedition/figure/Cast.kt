@@ -36,8 +36,8 @@ class Cast(rigs: List<Rig>) {
     val hailT: Float get() = meeting.hail
     private val tales = Tales(); private val offer = Offer(tales, rigs[0].toys).also { tales.offer = it }
     /** The stories of mountains whose way forks, and the one that this mountain tells, else null. For words, logs, pictures and tests. */
-    internal val two = TwoLeft(tales, rigs[0].toys); internal val strap = Strap(tales, rigs[0].toys)
-    internal val stories = arrayOf<Story>(two, strap).also { tales.stories = it }
+    internal val two = TwoLeft(tales, rigs[0].toys); internal val strap = Strap(tales, rigs[0].toys); internal val page = ThePage(tales, rigs[0].toys)
+    internal val stories = arrayOf<Story>(two, strap, page).also { tales.stories = it }
     internal val story: Story? get() = tales.story
     /** Whose story is to be told on a mountain with a choice, by its lead, -1 none: asked when a climb begins. Example: `cast.due = { lives.due }`. */
     var due: () -> Int by tales::due
@@ -164,7 +164,7 @@ class Cast(rigs: List<Rig>) {
     private fun middle(run: Run) { val l = run.level ?: return; rowOf = l; rowX = 0f; rowZ = 0f; for (i in l.ledges.indices) { rowX += l.ledges[i].at.x / l.ledges.size; rowZ += l.ledges[i].at.z / l.ledges.size } }
     /** Hands [f] its part in a story of [Tales], and what stays on it whatever it does: the cap, the fear, the thumb. */
     private fun tell(f: Figure, c: Climber, won: Boolean) {
-        val n = c.id; f.bandage = if (n == Figure.FITZ) tales.patient.bandage else 0f; f.hand = null; f.handBig = 1f; f.handRoll = 0f; if (n == Figure.EVAN && two.hand != null) { f.hand = two.hand; f.handBig = two.big; f.handRoll = two.roll }; f.strap = if (n == Figure.BRAM) strap.strapped else null; f.roll = if (n == Figure.DOT) strap.rolled else null; f.thumb = false; f.dread = false; f.wild = false; f.slips = tales.slips; f.softly = false; f.flees = false; f.cap = 0; if (n >= Tales.N) return; val t = tales
+        val n = c.id; f.bandage = if (n == Figure.FITZ) tales.patient.bandage else 0f; f.hand = null; f.handBig = 1f; f.handRoll = 0f; if (n == Figure.EVAN && two.hand != null) { f.hand = two.hand; f.handBig = two.big; f.handRoll = two.roll }; f.strap = if (n == Figure.BRAM) strap.strapped else null; f.roll = if (n == Figure.DOT) strap.rolled else null; f.pencil = if (n == Figure.ADA) page.pencil else null; f.ring = if (n == Figure.ADA) page.ring else null; f.thumb = false; f.dread = false; f.wild = false; f.slips = tales.slips; f.softly = false; f.flees = false; f.cap = 0; if (n >= Tales.N) return; val t = tales
         if (t.wearer == n) if (t.air < 0f) f.cap = 1 else { f.cap = 2; f.capX = t.cap[0]; f.capY = t.cap[1]; f.capZ = t.cap[2]; f.capSpin = t.spin }
         if (t.offX[n] != 0f || t.offZ[n] != 0f || t.offY[n] != 0f) { f.shift(t.offX[n], t.offY[n], t.offZ[n]); f.walked += t.walked[n] }
         if (won) return

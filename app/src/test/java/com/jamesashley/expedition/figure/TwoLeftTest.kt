@@ -30,11 +30,11 @@ class TwoLeftTest {
     }
     class Play(men: List<Man>, private val camp: Anchor, private val low: Anchor) : Run by Fake(men) {
         override var leg = 0; override var level: Level? = null; override var anchors: List<Anchor> = emptyList(); override var fork: Fork? = null; override var chose = 0
-        override var pull: Pull? = null; override var ropes: List<Rope> = emptyList(); override var gust = Gust(GustStage.None, 0f, 1, 0f); override var result: Result? = null
+        override var pull: Pull? = null; override var ropes: List<Rope> = emptyList(); override var gust = Gust(GustStage.None, 0f, 1, 0f); override var result: Result? = null; override var basket: Basket? = null
         override val coilOn: Anchor get() = if (leg == 0) camp else low
     }
     /** Camp, a first flag, a fork to the left and right of it, its flag, the summit. [flip]: the leading way goes to the left. */
-    class Hill(own: Hand = Hand.Own, flip: Boolean = false, tale: Int = if (own == Hand.Own) Figure.CORA else -1) {
+    class Hill(own: Hand = Hand.Own, flip: Boolean = false, tale: Int = if (own == Hand.Own) Figure.CORA else -1, val eye: P3 = EYE) {
         val s = if (flip) -1f else 1f
         val camp = Shelf(0, "camp", P3.ZERO); val low = Shelf(1, "low", P3(0f, 0.10f, -0.05f), 1); val one = Shelf(2, "one", P3(0.17f * s, 0.18f, -0.08f)); val two = Shelf(3, "two", P3(-0.17f * s, 0.19f, -0.08f)); val high = Shelf(4, "high", P3(0f, 0.28f, -0.12f), 2); val summit = Shelf(5, "summit", P3(0.02f, 0.38f, -0.16f), 3)
         val men = List(6) { Man(it, at = home(it)) }
@@ -43,7 +43,7 @@ class TwoLeftTest {
         init { val all = listOf(camp, low, one, two, high, summit); run.anchors = all
             run.level = Level(0, "", emptySet(), Sky.Dawn, 3, all.map { LedgeSpec(it.key, it.at) }, emptyList(), listOf(Leg("low", 1f, listOf("low")), Leg("high", 1f, listOf("one", "high"), fork = "two"), Leg("summit", 1f, listOf("summit"))))
             c.worn = { if (it == Figure.EVAN) Worn(hand = own) else Worn.NONE }; c.due = { tale } }
-        fun tick() { time += DT; c.step(run, DT, EYE.x, EYE.y, EYE.z); for (f in c.figures) if (f.id < 6) { c.tale(f.id)?.let { seen[f.id] += it }; val p = P3(f.x, f.y, f.z); was[f.id]?.let { worst = max(worst, it.to(p) / DT) }; was[f.id] = p } }
+        fun tick() { time += DT; c.step(run, DT, eye.x, eye.y, eye.z); for (f in c.figures) if (f.id < 6) { c.tale(f.id)?.let { seen[f.id] += it }; val p = P3(f.x, f.y, f.z); was[f.id]?.let { worst = max(worst, it.to(p) / DT) }; was[f.id] = p } }
         fun run(s: Float, look: () -> Unit = {}) { for (i in 0 until (s / DT).toInt()) { tick(); look() } }
         fun until(limit: Float, what: () -> Boolean): Boolean { var s = 0f; while (s < limit) { if (what()) return true; tick(); s += DT }; return what() }
         /** All of them are on [a], where the rules have them. */

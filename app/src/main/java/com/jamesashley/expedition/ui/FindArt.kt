@@ -10,7 +10,7 @@ import kotlin.math.sin
  * a field 100 x 60, flat shapes, no Compose.
  */
 object FindArt {
-    /** The find of expedition [id], 1..8, in the order of the diary; 9 and 10 the two ends of the story Two Left, 11 and 12 of The Strap ([storyStamp]). */
+    /** The find of expedition [id], 1..8, in the order of the diary; 9 and 10 the two ends of the story Two Left, 11 and 12 of The Strap, 13 and 14 of The Page ([storyStamp]). */
     fun picture(id: Int): List<Cut> = Art.Sheet().also {
         when (id) {
             1 -> it.mitten(1f, Paint.CANVAS)
@@ -24,6 +24,8 @@ object FindArt {
             10 -> { it.ground(Paint.ICE); it.mitten(1f, null, Paint.PINE, 27f, 0.8f); it.mitten(1f, null, Paint.PINE, 71f, 0.8f) }
             11 -> it.strap()
             12 -> it.bedroll()
+            13 -> it.page(full = true)
+            14 -> it.page(full = false)
             else -> it.hob()
         }
     }.cuts
@@ -77,6 +79,20 @@ object FindArt {
         // Its end is a coil.
         poly(argb(Paint.SNOW), *ellipse(16f, 32.5f, 6.2f, 13f)); poly(argb(Paint.HOB), *ellipse(16.2f, 32.5f, 4.4f, 9.4f)); poly(argb(Paint.SNOW), *ellipse(16.4f, 32.5f, 2.6f, 5.6f))
         for (x in floatArrayOf(34f, 66f)) { line(Paint.INK, 7f, x, 18f, x + 1.2f, 32f, x, 47f); line(Paint.WOOD, 4.4f, x, 19.2f, x + 1.2f, 32f, x, 45.8f); poly(Paint.INK, x - 4f, 29f, x + 6f, 29f, x + 6f, 36.5f, x - 4f, 36.5f); poly(Paint.BRASS, x - 2.6f, 30.4f, x + 4.6f, 30.4f, x + 4.6f, 35.1f, x - 2.6f, 35.1f) }
+    }
+
+    /** A page out of the diary: written [full], and the pencil; or empty but for the ring, and the tin that made it. */
+    private fun Art.Sheet.page(full: Boolean) {
+        ground(if (full) Paint.RED else Paint.ROSE)
+        poly(Paint.INK, 24f, 4f, 65f, 2f, 68f, 54f, 27f, 56f); poly(Paint.SNOW, 26f, 6f, 63.2f, 4.2f, 65.9f, 52f, 28.8f, 53.8f)
+        if (full) {
+            for (i in 0..6) { val y = 12f + i * 6f; val x = 31f + i * 0.3f; val end = if (i == 6) 43f else 58.5f - 4f * (i % 2) + i * 0.3f; line(Paint.INK, 1.9f, x, y, (x + end) / 2, y - 1.4f, end, y - 1.1f) }
+            line(Paint.INK, 8f, 88f, 12f, 71.5f, 40f); poly(Paint.INK, 67.6f, 38.5f, 75.8f, 42.6f, 65.4f, 51.5f); line(Paint.YELLOW, 5.4f, 86.4f, 14.6f, 72.6f, 38.2f); line(Paint.RED, 5.4f, 88f, 12f, 85.6f, 16f); poly(Paint.CANVAS, 69.8f, 39.6f, 74f, 41.8f, 67.7f, 47.4f)
+        } else {
+            val ring = ellipse(44f, 27f, 12f, 12f); line(Paint.WOOD, 3.4f, *FloatArray(ring.size + 2) { ring[it % ring.size] })
+            disc(Paint.WOOD, 58f, 41f, 1.6f); disc(Paint.WOOD, 54.5f, 45f, 1f)
+            mug(80f, 40f, 23f); line(Paint.SNOW, 2.2f, 78f, 23f, 74.5f, 18f, 78.5f, 13f, 75f, 7f)
+        }
     }
 
     /** The ring of stones; [warm] with embers, a flame and the kettle's steam, else ash and a mug gone cold. */

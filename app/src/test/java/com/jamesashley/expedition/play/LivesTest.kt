@@ -39,14 +39,20 @@ class LivesTest {
     }
     /** The Strap (B 2) comes after Two Left, and what it leaves is on Bram or on Dot. */
     @Test fun test_the_stories_come_one_after_the_other() {
-        for (way in 1..2) { kept.clear(); val l = lives(); assertEquals(2, l.due); l.chose(2, 1); assertEquals(1, l.due); assertFalse(l.worn(1).strap); assertTrue(l.chose(1, way)); assertEquals(-1, l.due)
+        for (way in 1..2) { kept.clear(); val l = lives(); assertEquals(2, l.due); l.chose(2, 1); assertEquals(1, l.due); assertFalse(l.worn(1).strap); assertTrue(l.chose(1, way)); assertEquals(0, l.due)
             assertEquals(way == 1, l.worn(1).strap); assertEquals(way == 2, l.worn(3).roll); assertFalse(l.worn(3).strap); assertFalse(l.worn(1).roll); assertEquals(way, lives().way(1))
             for (i in 0..6) l.named(i, false); val p = people(l) { "" }; assertEquals(listOf(-1, 1, 2, 1, 2, -1, -1), p.map { it.tale }); assertEquals(1, com.jamesashley.expedition.ui.lastTale(p)); assertEquals(l.told, p[if (way == 1) 1 else 3].says) }
     }
+    /** The Page (B 1) is the third: a pencil in Ada's hood, or a ring on her diary, and that one is on the page about Fitz as well. */
+    @Test fun test_the_third_story_leaves_a_pencil_or_a_ring() {
+        for (way in 1..2) { kept.clear(); val l = lives(); l.chose(2, 1); l.chose(1, 1); assertEquals(0, l.due); assertEquals(Worn.NONE, l.worn(0)); assertTrue(l.chose(0, way)); assertEquals(-1, l.due); assertEquals(Worn(pencil = way == 1, ring = way == 2), l.worn(0)); assertEquals(Worn.NONE, l.worn(5))
+            for (i in 0..6) l.named(i, false); val p = people(l) { "" }; assertEquals(listOf(0, 1, 2, 1, 2, 0, -1), p.map { it.tale }); assertEquals(0, com.jamesashley.expedition.ui.lastTale(p)); assertEquals(l.told, p[if (way == 1) 0 else 5].says); assertEquals(1, p.count { it.says == l.told })
+            assertEquals(way == 1, p[0].pencil); assertEquals(if (way == 2) listOf(0, 5) else emptyList<Int>(), p.filter { it.ring }.map { it.id }) }
+    }
     /** Which of two the player wants again is kept, also when that mountain is left and the game is closed. */
     @Test fun test_the_story_that_is_wanted_again_comes_first() {
-        val l = lives(); l.chose(2, 1); l.chose(1, 1); l.forget(2); assertEquals(2, lives().due); l.forget(1); assertEquals(1, lives().due); val m = lives(); m.chose(1, 2); assertEquals("and then the other that was left", 2, m.due); assertEquals(2, lives().due); m.chose(2, 1); assertEquals(-1, lives().due)
-        kept["again"] = "1"; assertEquals("it has been told", -1, lives().due); kept["again"] = "x"; assertEquals(-1, lives().due); lives().forget(0); assertEquals(-1, lives().due)
+        val l = lives(); l.chose(0, 1); l.chose(2, 1); l.chose(1, 1); l.forget(2); assertEquals(2, lives().due); l.forget(1); assertEquals(1, lives().due); val m = lives(); m.chose(1, 2); assertEquals("and then the other that was left", 2, m.due); assertEquals(2, lives().due); m.chose(2, 1); assertEquals(-1, lives().due)
+        kept["again"] = "1"; assertEquals("it has been told", -1, lives().due); kept["again"] = "x"; assertEquals(-1, lives().due); lives().forget(6); assertEquals(-1, lives().due)
     }
     @Test fun test_a_climb_that_is_broken_off_leaves_nothing() { val l = lives(); l.begin(); l.saw(Event.Fell(a, 2)); l.begin(); l.end(1); assertEquals(0, l[2].falls) }
     @Test fun test_a_fall_is_told_before_a_flag_and_a_ride_only_if_there_is_nothing_else() {

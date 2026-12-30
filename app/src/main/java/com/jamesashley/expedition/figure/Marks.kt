@@ -16,6 +16,8 @@ class Marks internal constructor(flesh: List<Flesh>, headMid: Float, size: Float
     val belt: Flesh; val patch: Flesh; val cross: Flesh
     /** Both on [Bone.Torso]: a strap from his left shoulder to his right hip, sewn by himself; and a bedroll across the back, wider than who carries it. */
     val strap: Flesh; val roll: Flesh
+    /** Ada's: a pencil stuck in the side of the hood, on [Bone.Head]; and the diary with its ring, on [Bone.Torso], at her left side. */
+    val pencil: Flesh; val diary: Flesh
     /** By [Hand]: what is on the right wrist instead of the model's mitten, round the mitten's middle; null: the model's own. */
     private val hands = arrayOf(null, toys.hand(mitten, toys.skin, 0.80f, 1f, 1.6f), toys.hand(mitten, toys.wool, 1.22f, 1f, 4.2f), toys.hand(mitten, toys.own(id), 1.16f, -1f, 4.2f))
     internal fun of(h: Hand): Flesh? = hands[h.ordinal]
@@ -33,6 +35,8 @@ class Marks internal constructor(flesh: List<Flesh>, headMid: Float, size: Float
         val at = if (goggles(flesh)) TEMPLE else BROW; val l = sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]); val n = FloatArray(3) { at[it] / l }; val far = hit(flesh, headMid, n) - 0.3f * size
         val k = max(1f, size) // its rim is as thin as may be: on Dot it is as big as on the others
         patch = sewn(toys.patch, n, far, headMid, k, at[3]); cross = sewn(toys.patch, n, far + 0.8f * k, headMid, k, at[3] + 1.5708f)
+        val e = EAR; val el = sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]); val q = FloatArray(3) { e[it] / el }; pencil = sewn(toys.pencil, q, hit(flesh, headMid, q) + 0.6f * size, headMid, size, e[3])
+        val dx = rx * 0.58f; val dy = 5.0f * size; diary = toys.diary(size, dx, dy, front(flesh, dx, dy, 1f) + 1.0f * size)
     }
     private fun goggles(flesh: List<Flesh>) = flesh.any { it.name == "head.goggles" }
 
@@ -71,6 +75,7 @@ class Marks internal constructor(flesh: List<Flesh>, headMid: Float, size: Float
         /** The belt: gray with an orange knot (false) or all of it as orange as the ropes. Gray until the owner has seen both: orange is for ropes that can be used (art bible, section 3). Read when a [Rig] is made. */
         @Volatile var orange = false
         /** Where on the hood, from the middle of the head: to the climber's right, up, to the front; and how it is turned, radians. */
+        private val EAR = floatArrayOf(0.80f, 0.62f, 0.22f, -0.55f)
         private val BROW = floatArrayOf(-0.42f, 0.73f, 0.54f, 0.6f); private val TEMPLE = floatArrayOf(-0.70f, 0.28f, 0.66f, 0.9f)
     }
 }

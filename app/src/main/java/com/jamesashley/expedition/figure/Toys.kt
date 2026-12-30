@@ -76,6 +76,11 @@ class Toys(private val paints: Paints) {
                 quad(p, floatArrayOf(c * r1, y + s * r1, u, c * r1, y + s * r1, d, e * r1, y + f * r1, d, e * r1, y + f * r1, u)); quad(p, floatArrayOf(c * r0, y + s * r0, d, c * r0, y + s * r0, u, e * r0, y + f * r0, u, e * r0, y + f * r0, d)) }
             return this
         }
+        /** A flat ring about ([x], [y]) that looks to +z at [z], from [r0] to [r1]; [under]: ([x], [y]) are to the left and to the front, and it looks down at height [z]. */
+        fun hoop(paint: Int, x: Float, y: Float, z: Float, r0: Float, r1: Float, under: Boolean = false): Shape {
+            for (i in 0..9) { val a = i * PI.toFloat() / 5; val b = a + PI.toFloat() / 5; val v = FloatArray(12); for (k in 0..3) { val g = if (k < 2) a else b; val r = if (k == 0 || k == 3) r0 else r1; v[k * 3] = x + cos(g) * r; v[k * 3 + (if (under) 2 else 1)] = y + sin(g) * r; v[k * 3 + (if (under) 1 else 2)] = z }; quad(paint, v) }
+            return this
+        }
         /** All of it so far, [k] times as thick. */
         fun thin(k: Float): Shape {
             for (i in 2 until pts.size step 3) pts[i] *= k
@@ -186,7 +191,21 @@ class Toys(private val paints: Paints) {
     /** One millimetre long, downward. */
     val tea = Shape("tea").box(WOOD, -0.6f, -1f, -0.6f, 0.6f, 0f, 0.6f).done()
     /** Open, its back to -y, the lines to be read from -z. */
-    val book = Shape("book").box(CANVAS, -7.4f, -0.9f, -5.0f, 7.4f, 0f, 5.0f).box(INK, -1.2f, -1.4f, -5.2f, 1.2f, -0.2f, 5.2f).box(SNOW, -6.6f, 0f, -4.2f, -0.5f, 1.2f, 4.2f).box(SNOW, 0.5f, 0f, -4.2f, 6.6f, 1.2f, 4.2f).done()
+    val book = open("book").done()
+    private fun open(name: String) = Shape(name).box(CANVAS, -7.4f, -0.9f, -5.0f, 7.4f, 0f, 5.0f).box(INK, -1.2f, -1.4f, -5.2f, 1.2f, -0.2f, 5.2f).box(SNOW, -6.6f, 0f, -4.2f, -0.5f, 1.2f, 4.2f).box(SNOW, 0.5f, 0f, -4.2f, 6.6f, 1.2f, 4.2f)
+    /** The Page ([ThePage]): the same book with a ring of tea on its cover; a pencil, upright round its middle, its point down; and a page out of it, looking to +z: written full, or with nothing on it but the ring. */
+    val ringed = open("ringed book").hoop(WOOD, 4.2f, 0f, -1.0f, 1.7f, 2.8f, under = true).done()
+    val pencil = Shape("pencil").box(YELLOW, -1.2f, -4.6f, -1.2f, 1.2f, 4.8f, 1.2f).box(CANVAS, -0.9f, -6.2f, -0.9f, 0.9f, -4.6f, 0.9f).box(INK, -0.5f, -7.6f, -0.5f, 0.5f, -6.2f, 0.5f).box(RED, -1.4f, 4.8f, -1.4f, 1.4f, 7.2f, 1.4f).done()
+    private fun leaf(name: String) = Shape(name).box(INK, -5.9f, -7.4f, -0.5f, 5.9f, 7.4f, 0.1f).box(SNOW, -5.2f, -6.7f, 0.1f, 5.2f, 6.7f, 0.5f)
+    val full = leaf("full page").let { for (i in 0..5) { val y = 4.9f - 1.9f * i; val x = if (i == 5) 0.6f else 4.0f - 0.7f * (i % 2); it.sheet(INK, 0.8f, -4.0f, y - 0.45f, x, y - 0.45f, x, y + 0.45f, -4.0f, y + 0.45f) }; it }.done(least = 0.8f)
+    val stain = leaf("stained page").hoop(WOOD, 0.5f, 0.3f, 0.8f, 2.5f, 3.7f).done(least = 0.8f)
+    /** The diary, shut, its cover with the ring to +z, on the coat of a climber of [size], its middle at ([x], [y], [z]) from the coat's own. */
+    fun diary(size: Float, x: Float, y: Float, z: Float): Flesh {
+        val f = Shape("diary").box(SNOW, -2.9f, -3.6f, -0.9f, 3.1f, 3.6f, 0.5f).box(CANVAS, -3.3f, -4.0f, 0.5f, 3.3f, 4.0f, 1.0f).box(INK, -3.7f, -4.0f, -1.0f, -2.9f, 4.0f, 1.1f).hoop(WOOD, 0.3f, 0f, 1.25f, 1.35f, 2.35f).done(least = 0.6f)
+        for (i in f.pts.indices step 3) { f.pts[i] = f.pts[i] * size + x; f.pts[i + 1] = f.pts[i + 1] * size + y; f.pts[i + 2] = f.pts[i + 2] * size + z }
+        for (i in f.plane.indices step 4) f.plane[i + 3] = f.plane[i + 3] * size + f.plane[i] * x + f.plane[i + 1] * y + f.plane[i + 2] * z
+        return Flesh(Bone.Torso.ordinal, f.name, f.pts, f.idx, f.plane, f.rgb, f.shines, f.least)
+    }
     /** A pencil, a needle: upright, its lower end at the origin. */
     val needle = Shape("needle").box(WOOD, -0.6f, 0f, -0.6f, 0.6f, 11f, 0.6f).box(RED, -1.1f, 11f, -1.1f, 1.1f, 13.2f, 1.1f).done()
     /** The Strap ([Strap]). Dot's bedroll, lying across, round its middle: turquoise as nothing else of the six is, two straps round it, its end a pale coil. */
@@ -247,6 +266,9 @@ internal class Toybox(private val rig: Rig) {
     private var lent: Flesh? = null; private var away = false; private var kind = 0; private var k = 0f; private val at = FloatArray(6)
     val lentName: String? get() = lent?.name
     val count get() = n
+    /** Her diary has a ring of tea on its cover ([Worn.ring]); and she has it in her hands. */
+    var ringed = false
+    val reads: Boolean get() { for (i in 0 until n) if (what[i] === rig.toys.book) return true; return false }
     /** The signs beside the figure: no things, and never in a hand. */
     val strokes = Strokes(rig, this)
     var signs = 0; private set
@@ -284,7 +306,7 @@ internal class Toybox(private val rig: Rig) {
     }
 
     fun write(b: Batch, r: Float, g: Float, bl: Float) {
-        for (i in 0 until n) b.add(what[i]!!, m, i * 12, r, g, bl)
+        for (i in 0 until n) b.add(what[i]!!.let { if (ringed && it === rig.toys.book) rig.toys.ringed else it }, m, i * 12, r, g, bl)
         for (i in 0 until signs) b.add(sWhat[i]!!, sM, i * 12, 1f, 1f, 1f)
         val f = lent; if (f != null && !away) b.add(f, to, 0, r, g, bl)
     }

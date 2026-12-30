@@ -17,9 +17,9 @@ object Portraits {
     /** The paper the diary's boxes are printed on (kit Ink.Raised), for the inside of an outline. */
     private const val PAPER = 0xFFF8F1DC.toInt()
 
-    /** Climber [id] (0..6), with the belt of rope round the middle [patches] (0..2) on the hood or cap, and on the right [hand] what a story put there; a [strap] sewn on across the chest; a bed[roll] behind the shoulders. */
-    fun of(id: Int, belt: Boolean = false, patches: Int = 0, hand: Hand = Hand.Own, strap: Boolean = false, roll: Boolean = false): List<Cut> {
-        val s = Art.Sheet(); if (roll) s.roll()
+    /** Climber [id] (0..6), with the belt of rope round the middle [patches] (0..2) on the hood or cap, and on the right [hand] what a story put there; a [strap] sewn on across the chest; a bed[roll] behind the shoulders; a [pencil] in the hood; the [ring] of tea, on Ada's diary or on the paper beside anybody else. */
+    fun of(id: Int, belt: Boolean = false, patches: Int = 0, hand: Hand = Hand.Own, strap: Boolean = false, roll: Boolean = false, pencil: Boolean = false, ring: Boolean = false): List<Cut> {
+        val s = Art.Sheet(); if (roll) s.roll(); if (ring && id != 0) s.stain()
         when (id) { 0 -> s.ada(); 1 -> s.bram(); 2 -> s.cora(); 3 -> s.dot(); 4 -> s.evan(); 5 -> s.fitz(); else -> s.hob() }
         // Dot is smaller than the others, and Bram wider: the middle of the body and where the hood is differ with them.
         val dot = id == 3; val half = if (id == 1) 19f else if (dot) 12.5f else 15f
@@ -31,6 +31,7 @@ object Portraits {
             s.disc(Paint.INK, 33f, y + 2f, 3.4f); s.disc(Paint.ROPE, 33f, y + 2f, 2.4f)
             s.line(Paint.ROPE, 2f, 33f, y + 3f, 36f, y + 9f)
         }
+        if (ring && id == 0) s.diary()
         if (hand != Hand.Own) {
             // Over the mitten that holds the strap; as on the climber the thumb is up, or down where it should not be.
             val x = 22f; val y = 58f; val paint = when (hand) { Hand.Knitted -> hex(Paint.YELLOW); Hand.Left -> hex(Paint.parkas[id.coerceAtMost(5)]); else -> SKIN }; val t = if (hand == Hand.Left) 1f else -1f
@@ -39,6 +40,7 @@ object Portraits {
         }
         val top = if (dot) 21f else if (id == 0) 13.5f else 17f
         for (i in 0 until patches.coerceIn(0, 2)) s.patch(if (i == 0) 21.5f else 37.5f, top + if (i == 0) 1.5f else 0f, if (i == 0) -0.25f else 0.3f)
+        if (pencil) s.pencil()
         return s.cuts
     }
 
@@ -64,6 +66,15 @@ object Portraits {
         line(Paint.INK, 8.6f, a, 47f, b, 66f); line(Paint.CANVAS, 6.4f, a, 47f, b, 66f)
         for (i in 0..3) { val u = .2f + i * .2f; val x = a + (b - a) * u; val y = 47f + 19f * u; line(Paint.RED, 1.3f, x - 1.4f, y - 2.4f, x + 1.4f, y + 2.4f) }
     }
+    /** Stuck in the hood on the side away from the axe, its red end up. */
+    private fun Art.Sheet.pencil() { line(Paint.INK, 5f, 9.5f, 7f, 17f, 27.5f); line(Paint.YELLOW, 3f, 10f, 8.4f, 16.6f, 26.2f); line(Paint.RED, 3f, 10f, 8.4f, 11.3f, 11.6f) }
+    /** Shut, at her side, with the ring on its cover. */
+    private fun Art.Sheet.diary() {
+        poly(hex(Paint.INK), 37.6f, 49f, 53f, 50.4f, 51.6f, 68.4f, 36.2f, 67f); poly(hex(Paint.CANVAS), 40f, 50.6f, 51.4f, 51.7f, 50.2f, 66.8f, 38.8f, 65.7f)
+        val e = ellipse(45.2f, 58.7f, 3.6f, 3.6f); line(Paint.WOOD, 1.7f, *FloatArray(e.size + 2) { e[it % e.size] })
+    }
+    /** Somebody has set a tin down here. */
+    private fun Art.Sheet.stain() { val e = ellipse(12.5f, 13.5f, 8.6f, 8.6f); line(Paint.WOOD, 2f, *FloatArray(e.size + 2) { e[it % e.size] }); disc(Paint.WOOD, 24f, 9f, 0.9f) }
     /** Wider than she is, so that both its ends are seen from the front. */
     private fun Art.Sheet.roll() {
         poly(hex(Paint.INK), 5f, 44f, 55f, 44f, 55f, 63f, 5f, 63f); poly(hex(Paint.HOB), 6.4f, 45.4f, 53.6f, 45.4f, 53.6f, 61.6f, 6.4f, 61.6f)

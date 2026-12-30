@@ -34,7 +34,7 @@ class Lives(private val read: (String) -> String, private val write: (String, St
     operator fun get(id: Int): Life = lives.getOrElse(id) { Life() }
     private fun put(id: Int, l: Life) { if (id in 0 until N && lives[id] != l) { lives[id] = l; write(KEY + id, l.text()) } }
 
-    fun worn(id: Int): Worn = this[id].let { Worn(it.caught >= BELT, it.falls.coerceAtMost(2), if (id != Figure.EVAN) Hand.Own else when (way(Figure.CORA)) { 1 -> Hand.Knitted; 2 -> Hand.Left; else -> Hand.Own }, strap = id == Figure.BRAM && way(Figure.BRAM) == 1, roll = id == Figure.DOT && way(Figure.BRAM) == 2) }
+    fun worn(id: Int): Worn = this[id].let { Worn(it.caught >= BELT, it.falls.coerceAtMost(2), if (id != Figure.EVAN) Hand.Own else when (way(Figure.CORA)) { 1 -> Hand.Knitted; 2 -> Hand.Left; else -> Hand.Own }, strap = id == Figure.BRAM && way(Figure.BRAM) == 1, roll = id == Figure.DOT && way(Figure.BRAM) == 2, pencil = id == Figure.ADA && way(Figure.ADA) == 1, ring = id == Figure.ADA && way(Figure.ADA) == 2) }
 
     // ---- the small stories (design/small-stories.md)
 
@@ -95,13 +95,13 @@ class Lives(private val read: (String) -> String, private val write: (String, St
 
     companion object { const val N = 7; private const val KEY = "life."; private const val WAYS = "ways"; private const val AGAIN = "again"; /** So many catches by the player's hand, and a climber wears the belt. */ const val BELT = 2
         /** The stories that are built, by the climber who leads each, in the order they come; and by that climber, who wants the other thing. */
-        val TOLD = intArrayOf(Figure.CORA, Figure.BRAM); private val MATES = intArrayOf(-1, Figure.DOT, Figure.EVAN, -1, -1, -1, -1) }
+        val TOLD = intArrayOf(Figure.CORA, Figure.BRAM, Figure.ADA); val MATES = intArrayOf(Figure.FITZ, Figure.DOT, Figure.EVAN, -1, -1, -1, -1) }
 }
 
 /** The seven as Ada's diary has them; [title]: what an expedition is called. Whoever's name the player has not seen yet is an outline there. */
 fun people(lives: Lives, title: (Int) -> String): List<Person> = List(Lives.N) { i ->
     val l = lives[i]; val w = lives.worn(i); val d = l.deal
-    Person(i, if (l.named) NAMES[i] else null, if (l.named) saysOf(i, lives::way) else "", if (l.named && d != null) dealLine(d, i, l.times) else "", if (l.named && d != null) title(l.where) else "", w.belt, w.patches, w.hand, w.strap, w.roll, tale = if (l.named) lives.tale(i) else -1)
+    Person(i, if (l.named) NAMES[i] else null, if (l.named) saysOf(i, lives::way) else "", if (l.named && d != null) dealLine(d, i, l.times) else "", if (l.named && d != null) title(l.where) else "", w.belt, w.patches, w.hand, w.strap, w.roll, w.pencil, w.ring || i == Figure.FITZ && lives.way(Figure.ADA) == 2, tale = if (l.named) lives.tale(i) else -1)
 }
 
 /**

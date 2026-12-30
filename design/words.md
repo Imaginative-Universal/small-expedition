@@ -63,7 +63,7 @@ SETTINGS; Sound; Music; Hand; Off; Left; Right; Done; Move the mountain (while a
 |---|---|
 | Heading | ADA'S DIARY |
 | Before the first | Nothing in the diary yet. |
-| Buttons | Climb again; The climbers; Play Two Left again or Play The Strap again (the latest one told); Free Climb; Close |
+| Buttons | Climb again; The climbers; Play Two Left again, Play The Strap again or Play The Page again (the latest one told); Free Climb; Close |
 | Under Free Climb | Highest 61 m. / Highest 61 m. 5 in a row. / Free Climb · Best 5 (a record kept from before heights) |
 
 | # | Name | Diary line (journal and result card) |
@@ -94,7 +94,7 @@ Names used in cards: Ada, Bram, Cora, Dot, Evan, Fitz, Hob.
 
 ## The climbers (`ui/CardData.kt`, `ui/Panels.kt`, `ui/NameTag.kt`)
 
-Buttons: The climbers; Play Two Left again (Cora and Evan) or Play The Strap again (Bram and Dot), once it has been told; The mountains; Close. The name tag beside a figure shows the name alone. A climber not yet met
+Buttons: The climbers; Play Two Left again (Cora and Evan), Play The Strap again (Bram and Dot) or Play The Page again (Ada and Fitz), once it has been told; The mountains; Close. The name tag beside a figure shows the name alone. A climber not yet met
 has an outline and no words.
 
 | Name | Ada's line (`ADA_SAYS`) |

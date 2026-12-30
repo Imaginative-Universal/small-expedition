@@ -255,6 +255,8 @@ class TheGame : Game() {
         if (auto && ctx.flag("diary")) { for (i in 0 until com.jamesashley.expedition.play.Lives.N) own["life.$i"] = com.jamesashley.expedition.play.Lives.Life(named = i != 3, falls = i % 3).text(); own["ways"] = "0020000" }
         // Flag file `strap`: Two Left has been told, so that The Strap is the next.
         if (auto && ctx.flag("strap")) own["ways"] = "0010000"
+        // Flag file `page`: that one too, and The Page is the next.
+        if (auto && ctx.flag("page")) own["ways"] = "0110000"
         com.jamesashley.expedition.play.Lives({ (if (auto) own[it] else kept.getString(it, "")) ?: "" }, { k, v -> if (auto) own[k] = v else kept.edit().putString(k, v).apply() }) }
 
     /** Whose ways the two ledges of a choice are ([com.jamesashley.expedition.play.Telling]), by climber id. */

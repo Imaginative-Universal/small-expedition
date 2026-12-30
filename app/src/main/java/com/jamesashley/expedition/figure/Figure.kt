@@ -76,6 +76,8 @@ class Figure(val rig: Rig) {
     internal var story: Story? = null
     /** While the story The Strap is told, instead of what is [worn]; null: as worn. */
     var strap: Boolean? = null; var roll: Boolean? = null
+    /** And while The Page is. */
+    var pencil: Boolean? = null; var ring: Boolean? = null
     /** The snow behind it on the long rope, drawn with it. */
     internal var wake: Wake? = null
     /** What her mittens throw on the tent, drawn with her. */
@@ -227,6 +229,8 @@ class Figure(val rig: Rig) {
             if (handRoll != 0f) mat.turnY(handAt, 0, handRoll); if (handBig != 1f) mat.scale(handAt, 0, handBig, handBig, handBig); b.add(right, handAt, 0, br, bg, bb) }
         val w = worn; if (w.belt) b.add(rig.marks.belt, m, Bone.Torso.ordinal * 12, br, bg, bb)
         if (strap ?: w.strap) b.add(rig.marks.strap, m, Bone.Torso.ordinal * 12, br, bg, bb); if (roll ?: w.roll) b.add(rig.marks.roll, m, Bone.Torso.ordinal * 12, br, bg, bb)
+        // What she has in her hands is not on her as well.
+        val inked = ring ?: w.ring; box.ringed = inked; val reads = box.reads; if (inked && !reads) b.add(rig.marks.diary, m, Bone.Torso.ordinal * 12, br, bg, bb); if ((pencil ?: w.pencil) && !reads) b.add(rig.marks.pencil, m, Bone.Head.ordinal * 12, hr, hg, hb)
         if (w.patches > 0) { b.add(rig.marks.patch, m, Bone.Head.ordinal * 12, hr, hg, hb); if (w.patches > 1) b.add(rig.marks.cross, m, Bone.Head.ordinal * 12, hr, hg, hb) }
         if (toys > 0 || box.signs > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)

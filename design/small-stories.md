@@ -28,7 +28,7 @@ Somebody can play a whole story without noticing that it is one. So a story now 
 - At the fork each ledge has a name over it, rimmed in that climber's color, until a rope is tied: "Cora's way", "Evan's way".
 - One question under the ledge before the fork: "Knit one, or take the spare?" It goes when a rope is taken in the hand, or after 12 s.
 - The summit card says whose way it was: "You took Evan's way."
-- The stories come one after the other: Two Left, then The Strap. The next mountain with two ways tells the first one that is still untold (`Lives.due`).
+- The stories come one after the other: Two Left, The Strap, The Page. The next mountain with two ways tells the first one that is still untold (`Lives.due`).
 - Once one has been told, the diary has a button such as "Play Two Left again": on the pages of the two it is about, and on the first page for the latest one told. It begins a new Free Climb on one of six mountains that are sure to have the two ways (`Free.STORY`), and the new ending replaces the old one.
 
 What all stories share is in `figure/Story.kt`; a new one adds its scenes, its two things to throw, and what stays. Code for the words: `play/Telling.kt`. No line or name stands behind the mountain (`play/Clear.kt`). The lines stand under or beside the ledge and cover neither the climbers there nor a ring (`CardSpot.caption`).
@@ -70,7 +70,10 @@ Camp: Ada writes. Fitz holds out a tin. She does not look up. Throw: pencil, tin
 | Diary | Wrote it all down. The tea was cold, I hear. | Nothing written. There is a ring on the page. |
 | Stays | a pencil in her hood | a tea ring on the diary's cover |
 
-In the Alps all six also sign the summit book in its tin, on both ways.
+In the Alps all six also sign the summit book in its tin, on both ways. (Not built.)
+
+Built 2026-12-30 (`figure/ThePage.kt`). In words: "The Page: Ada isn't done." and "Finish it, or have tea?" The diary with the ring hangs at her side, and its cover shows it when she writes. On her portrait it is under her arm; on Fitz's page the ring is on the paper.
+Where a load is hauled up, its basket stands in the camp and hid Ada while she wrote. The two now take the nearest places where the player sees both, and the others stay out of the way (`Story.spots`). The Strap and Two Left do not use it yet.
 
 **2. Bram: The Strap.** With Dot. He wants to mend it and carry on; she wants to carry some.
 Camp: The strap breaks. A turquoise bedroll falls out. He stuffs it back. Dot saw it. Throw: needle, empty sack.

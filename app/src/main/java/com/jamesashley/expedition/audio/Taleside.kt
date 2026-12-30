@@ -74,7 +74,17 @@ internal enum class Tale(vararg val beats: Beat) {
     Sew(Beat(0.20f, Snd.CREAK, 1.7f, 0.35f), Beat(1.15f, Snd.CREAK, 1.8f, 0.35f), Beat(2.10f, Snd.CREAK, 1.7f, 0.35f), Beat(3.05f, Snd.CREAK, 1.9f, 0.35f)),
     Hoist(Beat(0.45f, Snd.HEAVE, 0.85f), Beat(1.35f, Snd.STEP), Beat(1.90f, Snd.STEP), Beat(2.45f, Snd.STEP), Beat(2.95f, word = Word.JOY, gain = 0.8f)),
     Want(Beat(0.30f, Snd.OH, 1.25f, 0.5f)),
-    Rest(Beat(0.30f, Snd.PHEW, 0.85f, 0.8f));
+    Rest(Beat(0.30f, Snd.PHEW, 0.85f, 0.8f)),
+    /** The Page (figure/ThePage.kt): the pencil on the paper; one tap for each head; into the hood with it; somebody drinks it; a tin with nothing in it; and one set down where she writes: oh; both drink; and what is on the page. */
+    Write(Beat(0.20f, Snd.CREAK, 1.9f, 0.28f), Beat(0.75f, Snd.CREAK, 1.75f, 0.28f), Beat(1.25f, Snd.CREAK, 1.9f, 0.28f)),
+    Tally(Beat(0.12f, Snd.STEP, 1.5f), Beat(0.38f, Snd.STEP, 1.55f), Beat(0.64f, Snd.STEP, 1.6f), Beat(0.90f, Snd.STEP, 1.65f), Beat(1.40f, Snd.STEP, 1.9f)),
+    Tuck(Beat(0.45f, Snd.PAT, 1.3f, 0.7f)),
+    Sip(Beat(0.65f, Snd.SLURP), Beat(3.05f, Snd.SLURP, 0.95f)),
+    Drained(Beat(1.00f, Snd.SNAP, 0.8f), Beat(2.70f, Snd.SNAP, 0.8f)),
+    Settle(Beat(0.60f, Snd.SNAP, 0.65f)),
+    Halt(Beat(0.15f, Snd.OH, 1.1f, 0.6f)),
+    Sup(Beat(1.00f, Snd.SLURP, 1.05f, one = true), Beat(2.05f, Snd.PHEW, 1.1f, 0.6f, one = true)),
+    Leaf(Beat(0.35f, word = Word.JOY, gain = 0.7f));
 
     class Beat(val at: Float, val snd: Snd? = null, val rate: Float = 1f, val gain: Float = 1f, val word: Word? = null, val one: Boolean = false, val only: Int = -1)
 }
