@@ -28,7 +28,7 @@ Somebody can play a whole story without noticing that it is one. So a story now 
 - At the fork each ledge has a name over it, rimmed in that climber's color, until a rope is tied: "Cora's way", "Evan's way".
 - One question under the ledge before the fork: "Knit one, or take the spare?" It goes when a rope is taken in the hand, or after 12 s.
 - The summit card says whose way it was: "You took Evan's way."
-- The stories come one after the other: Two Left, The Strap, The Page. The next mountain with two ways tells the first one that is still untold (`Lives.due`).
+- The stories come one after the other: Two Left, The Strap, The Page, In Front. The next mountain with two ways tells the first one that is still untold (`Lives.due`).
 - Once one has been told, the diary has a button such as "Play Two Left again": on the pages of the two it is about, and on the first page for the latest one told. It begins a new Free Climb on one of six mountains that are sure to have the two ways (`Free.STORY`), and the new ending replaces the old one.
 
 What all stories share is in `figure/Story.kt`; a new one adds its scenes, its two things to throw, and what stays. Code for the words: `play/Telling.kt`. No line or name stands behind the mountain (`play/Clear.kt`). The lines stand under or beside the ledge and cover neither the climbers there nor a ring (`CardSpot.caption`).
@@ -105,7 +105,9 @@ Camp: Dot stands in front of the row. The row walks round her. Throw: snowball, 
 | Scene | She stands alone at the rim, looks back once, then does not | She holds the lamp up. The others line up behind it |
 | Top | Arms out, her back to everybody | She lights each face in turn |
 | Diary | Dot went to the edge alone. She liked it there. | Dot has the lamp. We go where she points it. |
-| Stays | she waits at the front rim of ledges | a small lamp on her pack |
+| Stays | she waits at the front rim of ledges | a small lamp on her coat |
+
+Built 2026-12-31 (`figure/InFront.kt`). In the camp the row does not walk round her: Evan alone stands behind her, holds the lamp out on one side and then on the other, and she bars his way each time. She has no pack, so the lamp is on her coat. In words: "In Front: Dot goes first." and "Alone, or with a light?" On her portrait she is nearer than two others, or has the lamp. Dot and Evan are each in two stories now; a page tells and plays the latest one, and Two Left is still played again from Cora's page.
 
 **5. Evan: The Knot.** With Ada. He wants everybody to know his knot; she wants to go on while there is light.
 Camp: Evan pulls at one rope twice. Ada points at the sky. Throw: a short rope, the map.

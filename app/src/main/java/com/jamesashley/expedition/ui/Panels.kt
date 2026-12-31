@@ -256,7 +256,7 @@ private fun Portrait(place: Place, p: Person, press: () -> Unit) {
 
 @Composable
 private fun Drawn(p: Person, modifier: Modifier) {
-    val cuts = remember(p.id, p.name == null, p.belt, p.patches, p.hand, p.strap, p.roll, p.pencil, p.ring) { if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches, p.hand, p.strap, p.roll, p.pencil, p.ring) }
+    val cuts = remember(p.id, p.name == null, p.belt, p.patches, p.hand, p.strap, p.roll, p.pencil, p.ring, p.front, p.lamp) { if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches, p.hand, p.strap, p.roll, p.pencil, p.ring, p.front, p.lamp) }
     Cuts(cuts, Portraits.W, Portraits.H, modifier)
 }
 

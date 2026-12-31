@@ -17,8 +17,8 @@ object Portraits {
     /** The paper the diary's boxes are printed on (kit Ink.Raised), for the inside of an outline. */
     private const val PAPER = 0xFFF8F1DC.toInt()
 
-    /** Climber [id] (0..6), with the belt of rope round the middle [patches] (0..2) on the hood or cap, and on the right [hand] what a story put there; a [strap] sewn on across the chest; a bed[roll] behind the shoulders; a [pencil] in the hood; the [ring] of tea, on Ada's diary or on the paper beside anybody else. */
-    fun of(id: Int, belt: Boolean = false, patches: Int = 0, hand: Hand = Hand.Own, strap: Boolean = false, roll: Boolean = false, pencil: Boolean = false, ring: Boolean = false): List<Cut> {
+    /** Climber [id] (0..6), with the belt of rope round the middle [patches] (0..2) on the hood or cap, and on the right [hand] what a story put there; a [strap] sewn on across the chest; a bed[roll] behind the shoulders; a [pencil] in the hood; the [ring] of tea, on Ada's diary or on the paper beside anybody else; in [front] of two others, nearer; a small [lamp] on the coat. */
+    fun of(id: Int, belt: Boolean = false, patches: Int = 0, hand: Hand = Hand.Own, strap: Boolean = false, roll: Boolean = false, pencil: Boolean = false, ring: Boolean = false, front: Boolean = false, lamp: Boolean = false): List<Cut> {
         val s = Art.Sheet(); if (roll) s.roll(); if (ring && id != 0) s.stain()
         when (id) { 0 -> s.ada(); 1 -> s.bram(); 2 -> s.cora(); 3 -> s.dot(); 4 -> s.evan(); 5 -> s.fitz(); else -> s.hob() }
         // Dot is smaller than the others, and Bram wider: the middle of the body and where the hood is differ with them.
@@ -40,7 +40,9 @@ object Portraits {
         }
         val top = if (dot) 21f else if (id == 0) 13.5f else 17f
         for (i in 0 until patches.coerceIn(0, 2)) s.patch(if (i == 0) 21.5f else 37.5f, top + if (i == 0) 1.5f else 0f, if (i == 0) -0.25f else 0.3f)
-        if (pencil) s.pencil()
+        if (pencil) s.pencil(); if (lamp) s.lamp()
+        // Nearer than the others, whose hoods are behind her shoulders.
+        if (front) return Art.Sheet().also { it.behind() }.cuts + s.cuts.map { c -> Cut(FloatArray(c.pts.size) { if (it % 2 == 0) 30f + (c.pts[it] - 30f) * 1.12f else 72f + (c.pts[it] - 72f) * 1.12f }, c.argb, c.line * 1.12f) }
         return s.cuts
     }
 
@@ -68,6 +70,12 @@ object Portraits {
     }
     /** Stuck in the hood on the side away from the axe, its red end up. */
     private fun Art.Sheet.pencil() { line(Paint.INK, 5f, 9.5f, 7f, 17f, 27.5f); line(Paint.YELLOW, 3f, 10f, 8.4f, 16.6f, 26.2f); line(Paint.RED, 3f, 10f, 8.4f, 11.3f, 11.6f) }
+    private fun Art.Sheet.behind() { hood(Paint.PINE, 9f, 42f, 8f, 8.5f); face(9.5f, 43.5f, 5.2f); hood(Paint.BLUE, 52f, 41f, 8f, 8.5f); face(51.5f, 42.5f, 5.2f); poly(hex(Paint.INK), 0f, 72f, 1.5f, 51f, 16f, 51f, 18f, 72f); poly(hex(Paint.PINE), 1.3f, 72f, 2.7f, 52f, 15f, 52f, 17f, 72f); poly(hex(Paint.INK), 43f, 72f, 45f, 50f, 59f, 50f, 60f, 72f); poly(hex(Paint.BLUE), 44f, 72f, 46f, 51f, 58f, 51f, 58.8f, 72f) }
+    /** Lit, on the coat, on the side away from the satchel. */
+    private fun Art.Sheet.lamp() {
+        for (i in 0..7) { val a = i * 0.7854f; val c = kotlin.math.cos(a); val d = kotlin.math.sin(a); line(Paint.YELLOW, 1.8f, 17f + c * 9.5f, 57f + d * 9.5f, 17f + c * 13f, 57f + d * 13f) }
+        line(Paint.INK, 1.6f, 13.5f, 51f, 17f, 46f, 20.5f, 51f); poly(hex(Paint.INK), 11.5f, 50f, 22.5f, 50f, 23.5f, 65f, 10.5f, 65f); poly(hex(Paint.YELLOW), 13.4f, 53f, 20.6f, 53f, 21f, 61.5f, 13f, 61.5f); line(Paint.INK, 1.2f, 17f, 53f, 17f, 61.5f)
+    }
     /** Shut, at her side, with the ring on its cover. */
     private fun Art.Sheet.diary() {
         poly(hex(Paint.INK), 37.6f, 49f, 53f, 50.4f, 51.6f, 68.4f, 36.2f, 67f); poly(hex(Paint.CANVAS), 40f, 50.6f, 51.4f, 51.7f, 50.2f, 66.8f, 38.8f, 65.7f)

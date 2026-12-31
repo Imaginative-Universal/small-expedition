@@ -34,7 +34,7 @@ class Lives(private val read: (String) -> String, private val write: (String, St
     operator fun get(id: Int): Life = lives.getOrElse(id) { Life() }
     private fun put(id: Int, l: Life) { if (id in 0 until N && lives[id] != l) { lives[id] = l; write(KEY + id, l.text()) } }
 
-    fun worn(id: Int): Worn = this[id].let { Worn(it.caught >= BELT, it.falls.coerceAtMost(2), if (id != Figure.EVAN) Hand.Own else when (way(Figure.CORA)) { 1 -> Hand.Knitted; 2 -> Hand.Left; else -> Hand.Own }, strap = id == Figure.BRAM && way(Figure.BRAM) == 1, roll = id == Figure.DOT && way(Figure.BRAM) == 2, pencil = id == Figure.ADA && way(Figure.ADA) == 1, ring = id == Figure.ADA && way(Figure.ADA) == 2) }
+    fun worn(id: Int): Worn = this[id].let { Worn(it.caught >= BELT, it.falls.coerceAtMost(2), if (id != Figure.EVAN) Hand.Own else when (way(Figure.CORA)) { 1 -> Hand.Knitted; 2 -> Hand.Left; else -> Hand.Own }, strap = id == Figure.BRAM && way(Figure.BRAM) == 1, roll = id == Figure.DOT && way(Figure.BRAM) == 2, pencil = id == Figure.ADA && way(Figure.ADA) == 1, ring = id == Figure.ADA && way(Figure.ADA) == 2, front = id == Figure.DOT && way(Figure.DOT) == 1, lamp = id == Figure.DOT && way(Figure.DOT) == 2) }
 
     // ---- the small stories (design/small-stories.md)
 
@@ -46,8 +46,8 @@ class Lives(private val read: (String) -> String, private val write: (String, St
     private var again = read(AGAIN).toIntOrNull()?.takeIf { it in TOLD && ways[it] == 0 } ?: -1
     /** Whose story the next mountain with a choice tells, by the climber who leads it; -1: all of them are told. */
     val due: Int get() { if (again >= 0) return again; for (i in TOLD) if (ways[i] == 0) return i; return -1 }
-    /** The story climber [id]'s page plays again, by who leads it: their own once it is told, else the one they are the other in; -1 none. */
-    fun tale(id: Int): Int { if (id in TOLD && way(id) != 0) return id; for (i in TOLD) if (MATES[i] == id && ways[i] != 0) return i; return -1 }
+    /** The story climber [id]'s page plays again, by who leads it: their own once it is told, else the latest of those they are the other in; -1 none. */
+    fun tale(id: Int): Int { if (id in TOLD && way(id) != 0) return id; return TOLD.lastOrNull { MATES[it] == id && ways[it] != 0 } ?: -1 }
     /** What the climb just ended has told, for its card; empty when nothing. */
     var told = ""; private set
     /** Its stamp on that card, 0: none. */
@@ -95,13 +95,13 @@ class Lives(private val read: (String) -> String, private val write: (String, St
 
     companion object { const val N = 7; private const val KEY = "life."; private const val WAYS = "ways"; private const val AGAIN = "again"; /** So many catches by the player's hand, and a climber wears the belt. */ const val BELT = 2
         /** The stories that are built, by the climber who leads each, in the order they come; and by that climber, who wants the other thing. */
-        val TOLD = intArrayOf(Figure.CORA, Figure.BRAM, Figure.ADA); val MATES = intArrayOf(Figure.FITZ, Figure.DOT, Figure.EVAN, -1, -1, -1, -1) }
+        val TOLD = intArrayOf(Figure.CORA, Figure.BRAM, Figure.ADA, Figure.DOT); val MATES = intArrayOf(Figure.FITZ, Figure.DOT, Figure.EVAN, Figure.EVAN, -1, -1, -1) }
 }
 
 /** The seven as Ada's diary has them; [title]: what an expedition is called. Whoever's name the player has not seen yet is an outline there. */
 fun people(lives: Lives, title: (Int) -> String): List<Person> = List(Lives.N) { i ->
     val l = lives[i]; val w = lives.worn(i); val d = l.deal
-    Person(i, if (l.named) NAMES[i] else null, if (l.named) saysOf(i, lives::way) else "", if (l.named && d != null) dealLine(d, i, l.times) else "", if (l.named && d != null) title(l.where) else "", w.belt, w.patches, w.hand, w.strap, w.roll, w.pencil, w.ring || i == Figure.FITZ && lives.way(Figure.ADA) == 2, tale = if (l.named) lives.tale(i) else -1)
+    Person(i, if (l.named) NAMES[i] else null, if (l.named) saysOf(i, lives::way) else "", if (l.named && d != null) dealLine(d, i, l.times) else "", if (l.named && d != null) title(l.where) else "", w.belt, w.patches, w.hand, w.strap, w.roll, w.pencil, w.ring || i == Figure.FITZ && lives.way(Figure.ADA) == 2, w.front, w.lamp, tale = if (l.named) lives.tale(i) else -1)
 }
 
 /**

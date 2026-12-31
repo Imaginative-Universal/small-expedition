@@ -78,6 +78,8 @@ class Figure(val rig: Rig) {
     var strap: Boolean? = null; var roll: Boolean? = null
     /** And while The Page is. */
     var pencil: Boolean? = null; var ring: Boolean? = null
+    /** And while In Front is; and how much of that lamp's light is on them, 0..1. */
+    var front: Boolean? = null; var light: Boolean? = null; var lit = 0f
     /** The snow behind it on the long rope, drawn with it. */
     internal var wake: Wake? = null
     /** What her mittens throw on the tent, drawn with her. */
@@ -220,7 +222,7 @@ class Figure(val rig: Rig) {
         val m = bones; val all = if (far) rig.far else rig.flesh
         val lent = box.lentName
         // At night, out of the player's light, the lamp on the hood lights the head: small, but nobody is lost on dark rock.
-        val own = ((NIGHT - tintR) / 0.2f).coerceIn(0f, 1f); val hr = tintR + (LAMP_R - tintR) * own; val hg = tintG + (LAMP_G - tintG) * own; val hb = tintB + (LAMP_B - tintB) * own; val k = 1f + 0.7f * own; val br = max(tintR * k, LEAST_R * own); val bg = max(tintG * k, LEAST_G * own); val bb = max(tintB * k, LEAST_B * own)
+        val own = ((NIGHT - tintR) / 0.2f).coerceIn(0f, 1f); val l1 = 1f + 0.42f * lit; val l2 = 1f + 0.28f * lit; val hr = (tintR + (LAMP_R - tintR) * own) * l1; val hg = (tintG + (LAMP_G - tintG) * own) * l2; val hb = tintB + (LAMP_B - tintB) * own; val k = 1f + 0.7f * own; val br = max(tintR * k, LEAST_R * own) * l1; val bg = max(tintG * k, LEAST_G * own) * l2; val bb = max(tintB * k, LEAST_B * own)
         // A grey sky takes the life out of a face before anything else.
         val sr = hr + (1f - hr) * PALE; val sg = hg + (0.97f - hg) * PALE; val sb = hb + (0.90f - hb) * PALE
         val right = rig.marks.of(hand ?: worn.hand)
@@ -231,6 +233,7 @@ class Figure(val rig: Rig) {
         if (strap ?: w.strap) b.add(rig.marks.strap, m, Bone.Torso.ordinal * 12, br, bg, bb); if (roll ?: w.roll) b.add(rig.marks.roll, m, Bone.Torso.ordinal * 12, br, bg, bb)
         // What she has in her hands is not on her as well.
         val inked = ring ?: w.ring; box.ringed = inked; val reads = box.reads; if (inked && !reads) b.add(rig.marks.diary, m, Bone.Torso.ordinal * 12, br, bg, bb); if ((pencil ?: w.pencil) && !reads) b.add(rig.marks.pencil, m, Bone.Head.ordinal * 12, hr, hg, hb)
+        if ((light ?: w.lamp) && !box.lights) b.add(rig.marks.light, m, Bone.Torso.ordinal * 12, br, bg, bb)
         if (w.patches > 0) { b.add(rig.marks.patch, m, Bone.Head.ordinal * 12, hr, hg, hb); if (w.patches > 1) b.add(rig.marks.cross, m, Bone.Head.ordinal * 12, hr, hg, hb) }
         if (toys > 0 || box.signs > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)

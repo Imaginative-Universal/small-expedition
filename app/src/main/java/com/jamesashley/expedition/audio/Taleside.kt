@@ -84,7 +84,13 @@ internal enum class Tale(vararg val beats: Beat) {
     Settle(Beat(0.60f, Snd.SNAP, 0.65f)),
     Halt(Beat(0.15f, Snd.OH, 1.1f, 0.6f)),
     Sup(Beat(1.00f, Snd.SLURP, 1.05f, one = true), Beat(2.05f, Snd.PHEW, 1.1f, 0.6f, one = true)),
-    Leaf(Beat(0.35f, word = Word.JOY, gain = 0.7f));
+    Leaf(Beat(0.35f, word = Word.JOY, gain = 0.7f)),
+    /** In Front (figure/InFront.kt): not past her, to neither side; a look back, and a deep breath; all of it below; a row that marches; and light in the eyes. */
+    Bar(Beat(1.05f, Snd.SCUFF, 1.35f, 0.7f), Beat(2.25f, Snd.SCUFF, 1.45f, 0.7f)),
+    Brave(Beat(2.45f, Snd.PHEW, 1.35f, 0.6f)),
+    Wide(Beat(0.30f, word = Word.WHOOP, gain = 0.7f)),
+    Bear(Beat(0.10f, word = Word.JOY, gain = 0.8f), Beat(0.60f, Snd.STEP, 1.2f), Beat(1.00f, Snd.STEP, 1.1f), Beat(1.40f, Snd.STEP, 1.2f), Beat(1.80f, Snd.STEP, 1.1f), Beat(2.20f, Snd.STEP, 1.2f), Beat(2.60f, Snd.STEP, 1.1f), Beat(3.00f, Snd.STEP, 1.2f)),
+    Dazzle(Beat(0.10f, Snd.OH, 1.2f, 0.4f));
 
     class Beat(val at: Float, val snd: Snd? = null, val rate: Float = 1f, val gain: Float = 1f, val word: Word? = null, val one: Boolean = false, val only: Int = -1)
 }

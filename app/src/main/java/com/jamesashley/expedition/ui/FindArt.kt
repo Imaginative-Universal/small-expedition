@@ -10,7 +10,7 @@ import kotlin.math.sin
  * a field 100 x 60, flat shapes, no Compose.
  */
 object FindArt {
-    /** The find of expedition [id], 1..8, in the order of the diary; 9 and 10 the two ends of the story Two Left, 11 and 12 of The Strap, 13 and 14 of The Page ([storyStamp]). */
+    /** The find of expedition [id], 1..8, in the order of the diary; 9 and 10 the two ends of the story Two Left, 11 and 12 of The Strap, 13 and 14 of The Page, 15 and 16 of In Front ([storyStamp]). */
     fun picture(id: Int): List<Cut> = Art.Sheet().also {
         when (id) {
             1 -> it.mitten(1f, Paint.CANVAS)
@@ -26,6 +26,8 @@ object FindArt {
             12 -> it.bedroll()
             13 -> it.page(full = true)
             14 -> it.page(full = false)
+            15 -> it.rim()
+            16 -> it.light()
             else -> it.hob()
         }
     }.cuts
@@ -93,6 +95,27 @@ object FindArt {
             disc(Paint.WOOD, 58f, 41f, 1.6f); disc(Paint.WOOD, 54.5f, 45f, 1f)
             mug(80f, 40f, 23f); line(Paint.SNOW, 2.2f, 78f, 23f, 74.5f, 18f, 78.5f, 13f, 75f, 7f)
         }
+    }
+
+    /** Dot at the edge, from behind, small, with arms out; far hills, and one line of prints that leads there. */
+    private fun Art.Sheet.rim() {
+        sky(argb(Paint.ICE)); disc(Paint.YELLOW, 79f, 14f, 7f)
+        poly(Paint.STONE, -4f, 44f, 12f, 28f, 24f, 37f, 38f, 24f, 56f, 40f, 74f, 27f, 104f, 46f, 104f, 60f, -4f, 60f)
+        poly(Paint.INK, -4f, 43.5f, 62f, 43.5f, 68f, 49f, 64f, 64f, -4f, 64f); poly(Paint.SNOW, -4f, 46f, 61f, 46f, 65f, 49.6f, 61.6f, 64f, -4f, 64f)
+        for (i in 0..4) disc(Paint.STONE, 6f + i * 9.4f, 54f - (i % 2) * 3.4f, 1.5f)
+        line(Paint.INK, 6.4f, 36f, 25f, 54f, 30f, 72f, 25f); line(Paint.PLUM, 3.8f, 37f, 25.2f, 54f, 30f, 71f, 25.2f); disc(Paint.INK, 35.5f, 24.8f, 3.4f); disc(Paint.INK, 72.5f, 24.8f, 3.4f)
+        poly(Paint.INK, 48f, 45f, 53f, 45f, 53f, 50f, 47f, 50f); poly(Paint.INK, 55f, 45f, 60f, 45f, 61f, 50f, 55f, 50f)
+        poly(Paint.INK, 47f, 26f, 61f, 26f, 63.5f, 46.5f, 44.5f, 46.5f); poly(Paint.PLUM, 48.6f, 27f, 59.4f, 27f, 61.5f, 44f, 46.5f, 44f)
+        smooth(argb(Paint.INK), 44f, 27f, 46f, 15f, 53f, 5f, 63f, 3f, 68f, 9f, 61.5f, 9.6f, 60.5f, 15f, 64f, 27f, 54f, 30f); smooth(argb(Paint.PLUM), 46.2f, 26f, 48f, 16f, 54f, 7f, 62.4f, 5.2f, 64.6f, 7.6f, 59.6f, 8.2f, 58.4f, 15f, 61.8f, 26f, 54f, 27.6f)
+    }
+
+    /** The lamp, and all it lights. */
+    private fun Art.Sheet.light() {
+        sky(argb(Paint.PLUM)); poly(Paint.YELLOW, 50f, 30f, 108f, 4f, 108f, 60f); poly(Paint.YELLOW, 50f, 30f, -8f, 4f, -8f, 60f)
+        smooth(argb(Paint.SNOW), -8f, 51f, 24f, 48.5f, 52f, 51f, 80f, 47.5f, 108f, 50f, 108f, 66f, -8f, 66f)
+        line(Paint.INK, 2.8f, 42f, 12f, 44f, 4f, 56f, 4f, 58f, 12f); poly(Paint.INK, 38f, 11f, 62f, 11f, 65f, 18f, 35f, 18f); poly(Paint.INK, 37f, 18f, 63f, 18f, 63f, 46f, 37f, 46f); poly(Paint.INK, 34f, 45f, 66f, 45f, 66f, 54f, 34f, 54f)
+        poly(Paint.CANVAS, 40f, 20f, 60f, 20f, 60f, 44f, 40f, 44f); smooth(argb(Paint.ROPE), 50f, 23f, 55.5f, 33f, 54f, 41f, 46f, 41f, 44.5f, 33f); smooth(argb(Paint.YELLOW), 50f, 30f, 53f, 36f, 52f, 41f, 48f, 41f, 47f, 36f)
+        line(Paint.INK, 1.8f, 45f, 19f, 45f, 45f); line(Paint.INK, 1.8f, 55f, 19f, 55f, 45f); line(Paint.BRASS, 2.4f, 38f, 49.5f, 62f, 49.5f)
     }
 
     /** The ring of stones; [warm] with embers, a flame and the kettle's steam, else ash and a mug gone cold. */

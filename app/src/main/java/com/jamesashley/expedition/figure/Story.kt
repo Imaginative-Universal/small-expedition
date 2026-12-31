@@ -20,7 +20,7 @@ import kotlin.math.sqrt
  * A small story with a choice (design/small-stories.md): [lead] and [mate] want two different things on a mountain with a fork ([Fork]). In the camp it is shown what is wrong (with a quick player on
  * the ledge before the fork, while no rope is pulled there); before the fork each throws something of their own, [lead] to the ledge [Fork.one] and [mate] to [Fork.two], each on its yarn; whoever's
  * ledge a rope is pulled to hops, the other's arms sink; on the ledge that is tied to the thing is done; and at that leg's flag it is shown to the player. Which way it went is kept by play/Lives.kt.
- * One class a story has the three scenes and the two things: [TwoLeft], [Strap], [ThePage]. Decides through [Tales], whose rules hold here too: whoever is wanted is let go in that frame.
+ * One class a story has the three scenes and the two things: [TwoLeft], [Strap], [ThePage], [InFront]. Decides through [Tales], whose rules hold here too: whoever is wanted is let go in that frame.
  * [step] first, [strand] once they are posed, then [write]. No allocation. Main thread only.
  */
 internal abstract class Story(protected val t: Tales, protected val toys: Toys, /** Whose story it is, and who wants the other thing: climber ids. */ val lead: Int, val mate: Int) {
@@ -158,26 +158,28 @@ internal abstract class Story(protected val t: Tales, protected val toys: Toys, 
     private val seats = FloatArray(Tales.N * 2); private val seated = BooleanArray(Tales.N)
     /**
      * Fills [spots] with ([u], [v]) and ([u2], [v]); where the basket stands on that ledge, with the nearest places from which it hides neither of them, nor the tent, and they are beside each other
-     * as the player sees them, [gap] metres apart. Once a scene: who has a place keeps it, whatever the player's head does.
+     * as the player sees them, [gap] metres apart; [line]: the mate behind the lead instead, from ([u2], [v2]). Once a scene: who has a place keeps it, whatever the player's head does.
      */
-    protected fun spots(all: List<Climber>, at: Anchor, u: Float, u2: Float, v: Float, gap: Float) {
-        spots[0] = u; spots[1] = v; spots[2] = u2; spots[3] = v; seated.fill(false); val b = load?.at ?: return; if (kotlin.math.abs(b.y - at.at.y) > 0.03f || far(b, at.at.x, at.at.z) > 0.09f) return
+    protected fun spots(all: List<Climber>, at: Anchor, u: Float, u2: Float, v: Float, gap: Float, v2: Float = v, line: Boolean = false) {
+        spots[0] = u; spots[1] = v; spots[2] = u2; spots[3] = v2; seated.fill(false); val b = load?.at ?: return; if (kotlin.math.abs(b.y - at.at.y) > 0.03f || far(b, at.at.x, at.at.z) > 0.09f) return
         // The basket, and the way to the eye, along the ledge and out.
         val x0 = t.atX(0f, 0f); val z0 = t.atZ(0f, 0f); val ax = t.atX(1f, 0f) - x0; val az = t.atZ(1f, 0f) - z0; val ox = t.atX(0f, 1f) - x0; val oz = t.atZ(0f, 1f) - z0
         val bu = (b.x - x0) * ax + (b.z - z0) * az; val bv = (b.x - x0) * ox + (b.z - z0) * oz; var nu = (t.eyeX - b.x) * ax + (t.eyeZ - b.z) * az; var nv = (t.eyeX - b.x) * ox + (t.eyeZ - b.z) * oz; val l = sqrt(nu * nu + nv * nv).coerceAtLeast(0.01f); nu /= l; nv /= l
         /** ([x], [y]) is on the ledge, not in what stands at ([cu], [cv]) nor behind it: [wide] beside its middle, or [deep] before it. */
         fun clear(x: Float, y: Float, cu: Float, cv: Float, wide: Float, deep: Float): Boolean { val du = x - cu; val dv = y - cv; return du * du + dv * dv >= deep * deep && (kotlin.math.abs(du * nv - dv * nu) >= wide || du * nu + dv * nv >= deep * 0.8f) }
         fun good(x: Float, y: Float) = (x / HALF_U) * (x / HALF_U) + (y / HALF_V) * (y / HALF_V) <= 1f && clear(x, y, bu, bv, LOAD, LOAD) && clear(x, y, TENT_U, TENT_V, 0.030f, 0.034f)
+        // The haul rope runs up from the basket to one side: who stands behind somebody there has it across the face, unless both are before the basket.
+        val q = load!!.pulley; val pu = (q.x - b.x) * ax + (q.z - b.z) * az; val pv = (q.x - b.x) * ox + (q.z - b.z) * oz; val aside = pu * nv - pv * nu; val ropes = if (!line || kotlin.math.abs(aside) < 0.05f) 0f else if (aside > 0f) 1f else -1f
         var least = 9f
         for (i in -18..18) for (j in -9..12) { val x = i * 0.004f; val y = j * 0.004f; if (!good(x, y)) continue
-            for (k in 0..15) { val w = k * PI / 8f; val x2 = x + gap * cos(w); val y2 = y + gap * sin(w); val beside = kotlin.math.abs((x2 - x) * nv - (y2 - y) * nu); if (beside < gap * 0.75f || !good(x2, y2)) continue
-                val cost = sqrt((x - u) * (x - u) + (y - v) * (y - v)) + sqrt((x2 - u2) * (x2 - u2) + (y2 - v) * (y2 - v)) + 1.5f * max(0f, (x2 - x) * nu + (y2 - y) * nv); if (cost < least) { least = cost; spots[0] = x; spots[1] = y; spots[2] = x2; spots[3] = y2 } } }
+            for (k in 0..15) { val w = k * PI / 8f; val x2 = x + gap * cos(w); val y2 = y + gap * sin(w); val beside = kotlin.math.abs((x2 - x) * nv - (y2 - y) * nu); if ((if (line) (x2 - x) * nu + (y2 - y) * nv > -gap * 0.9f else beside < gap * 0.75f) || !good(x2, y2)) continue
+                val cost = sqrt((x - u) * (x - u) + (y - v) * (y - v)) + sqrt((x2 - u2) * (x2 - u2) + (y2 - v2) * (y2 - v2)) + 1.5f * max(0f, (x2 - x) * nu + (y2 - y) * nv) + (if (((x2 - bu) * nv - (y2 - bv) * nu) * ropes > 0f && (x2 - bu) * nu + (y2 - bv) * nv < BEFORE) 0.2f else 0f); if (cost < least) { least = cost; spots[0] = x; spots[1] = y; spots[2] = x2; spots[3] = y2 } } }
         if (least == 9f) return
         for (o in all.indices) { val c = all[o]; val n = c.id; if (n >= Tales.N || n == lead || n == mate || far(c.at, at.at.x, at.at.z) > 0.09f) continue
             val cu = (c.at.x - x0) * ax + (c.at.z - z0) * az; val cv = (c.at.x - x0) * ox + (c.at.z - z0) * oz; least = 9f; var su = 0f; var sv = 0f
             for (i in -18..18) for (j in -9..12) { val x = i * 0.004f; val y = j * 0.004f; val cost = (x - cu) * (x - cu) + (y - cv) * (y - cv); if (cost >= least || (x / HALF_U) * (x / HALF_U) + (y / HALF_V) * (y / HALF_V) > 1f) continue
                 if ((x - bu) * (x - bu) + (y - bv) * (y - bv) < LOAD * LOAD || (x - TENT_U) * (x - TENT_U) + (y - TENT_V) * (y - TENT_V) < 0.034f * 0.034f) continue
-                var free = true; for (k in 0..1) { val du = x - spots[k * 2]; val dv = y - spots[k * 2 + 1]; if (du * du + dv * dv < NEAR * NEAR * 0.7f || du * nu + dv * nv > -0.004f && kotlin.math.abs(du * nv - dv * nu) < 0.024f) free = false }
+                var free = true; for (k in 0..1) { val du = x - spots[k * 2]; val dv = y - spots[k * 2 + 1]; if (du * du + dv * dv < NEAR * NEAR * 0.7f || du * nu + dv * nv > -0.004f && kotlin.math.abs(du * nv - dv * nu) < (if (line) 0.040f else 0.024f)) free = false }
                 for (k in 0 until Tales.N) if (seated[k]) { val du = x - seats[k * 2]; val dv = y - seats[k * 2 + 1]; if (du * du + dv * dv < 0.022f * 0.022f) free = false }
                 if (free) { least = cost; su = x; sv = y } }
             if (least < 9f) { seated[n] = true; seats[n * 2] = su; seats[n * 2 + 1] = sv } }
@@ -220,7 +222,7 @@ internal abstract class Story(protected val t: Tales, protected val toys: Toys, 
         /** Metres: half a millimetre of yarn; where the things lie before a ledge's middle, toward the player; on a ledge, at the rim, each to one side. */
         private const val YARN = 0.0009f; private const val LIES = 0.022f; private const val RIM_U = 0.043f; private const val RIM_V = 0.024f
         /** So far beside the basket's middle nobody is hidden; the middle of the tent (PeakView.TENT_U, TENT_V); and half of the room on a ledge, along it and out: metres. */
-        private const val LOAD = 0.029f; private const val TENT_U = -0.040f; private const val TENT_V = -0.032f; private const val HALF_U = 0.074f; private const val HALF_V = 0.050f
+        private const val LOAD = 0.029f; private const val BEFORE = 0.010f; private const val TENT_U = -0.040f; private const val TENT_V = -0.032f; private const val HALF_U = 0.074f; private const val HALF_V = 0.050f
         /** Nobody else stands so near to one who plays, metres. */ private const val NEAR = 0.028f
     }
 }

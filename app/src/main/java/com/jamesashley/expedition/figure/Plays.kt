@@ -152,6 +152,20 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             Deed.Leaf -> { val up = ramp(t, 0.05f, 0.4f); val w = sin(t * (if (n == 0) 5.2f else 2.2f)); val h = n * span(t % 2.4f, 1.3f, 2.2f, 0.2f); hip(0.3f * up, 0f, 0.5f * w); trunk(-0.08f * up, 0.05f * w); feet(3.4f, 0f, 0.3f); p[Pose.LONG] = 1.0f * up; p.hands(7f, 9f, 5f); p.hand(false, 6.2f + 1.2f * w, 29.0f, 3.4f, up); p.hand(true, -6.2f + 1.2f * w, 29.0f, 3.4f, up); head(0.12f * up + 0.16f * h, 0f, 0.10f * w + 0.16f * h)
                 box.put(if (n == 0) toys.full else toys.stain, Toybox.RIGHT, 6.2f, 9.5f, 0.6f, 0f, 0f, 0.06f * w, 1.55f * ramp(t, 0.05f, 0.35f)) }
             Deed.Cheers -> { val up = ramp(t, 0.1f, 0.4f); val h = abs(sin(t * 4.4f)); hip(-0.4f + 0.5f * h); trunk(-0.08f, -0.08f * up); feet(3.4f); p[Pose.LONG] = 0.7f * up; p.hand(false, 8.8f, 9f, 1.6f); p.hand(true, -9.4f, 25.5f + 1.6f * h, 5.0f, up); head(0.20f, -0.25f, 0.08f * sin(t * 2.2f)); box.put(toys.cup, Toybox.RIGHT, 0f, 2.8f, 0.8f, 0f, 0f, 0.10f * sin(t * 4.4f), 1.7f) }
+            // In Front. As wide as she can make herself, and up on her toes to be taller.
+            Deed.Bar -> { val k = ramp(t, 0f, 0.2f); val s = sin(t * 6.2f); val h = abs(s); p[Pose.LONG] = 0.9f * k; p[Pose.HOP] = 1.8f * h * k; hip(-0.4f + 0.6f * h); trunk(-0.10f, 0.08f * s); feet(5.2f, 0f, 0.5f); p.hand(false, 17.5f, 15.5f + 1.8f * s, 1.5f, k); p.hand(true, -17.5f, 15.5f - 1.8f * s, 1.5f, k); head(0.16f, 0.30f * sin(t * 2.4f), 0.06f * s) }
+            Deed.Lend -> { val s = if (n == 2) -1f else if (n == 3) 1f else if (mx < 0f) -1f else 1f; val low = if (n == 1) 1 else 0; val r = s < 0f; val k = ramp(t, 0f, 0.3f); val b = 0.6f * sin(t * 4.2f); hip(-0.4f - 1.0f * low); trunk((0.10f + 0.16f * low) * k, -s * 0.12f * k); feet(3.6f); p[Pose.LONG] = 0.7f * k
+                p.hand(r, s * (15.5f - 4.0f * low), 26.0f - 9.5f * low + b, 9.5f, k); p.hand(!r, -s * 8.4f, 9f, 2f); head(0.08f - 0.22f * low, s * 0.30f * k, 0.06f * b); light(if (r) Toybox.RIGHT else Toybox.LEFT, -4.6f, k, t) }
+            // One look over the shoulder for whether they are still there. Then not any more.
+            Deed.Brave -> { val s = if (mx < 0f) -1f else 1f; val back = span(t, 0.9f, 2.1f, 0.22f); val air = ramp(t, 2.3f, 2.8f); val b = 0.5f * sin(t * 2.2f); hip(-0.3f + 0.5f * air); trunk(-0.05f - 0.12f * air, 0f, s * 0.75f * back); p.foot(false, 3.4f, 0f, 1.8f, 0f, 0.3f); p.foot(true, -3.4f, 0f, -1.0f, 0f, 0.4f)
+                p[Pose.LONG] = 0.25f * air; p.hand(false, 9.2f, 9.6f + b, 1.0f); p.hand(true, -9.2f, 9.6f + b, 1.0f); head(0.05f + 0.22f * air, s * 1.25f * back, 0f) }
+            Deed.Wide -> { val k = ramp(t, 0f, 0.4f); val s = sin(t * 2.3f); p[Pose.LONG] = 1.1f * k; hip(0.4f * k, 0f, 0.6f * s); trunk(-0.12f * k, 0.13f * s * k); feet(3.2f, 0f, 0.3f); p.hand(false, 18.5f, 21f + 3.0f * s, 0.5f, k); p.hand(true, -18.5f, 21f - 3.0f * s, 0.5f, k); head(0.26f * k, 0f, 0.10f * s); box.strokes.joy(span(t % 2.6f, 0.5f, 2.0f, 0.2f)) }
+            Deed.Bear -> { val k = ramp(t, 0f, 0.25f); march(t); p[Pose.LONG] = 0.9f * k; trunk(-0.06f, 0.05f * sin(t * MARCH)); p.hand(true, -13.0f, 28.5f, 4.0f, k); p.hand(false, 9.6f, 13f - 4f * sin(t * MARCH), 5f * sin(t * MARCH)); head(0.16f); light(Toybox.RIGHT, 6.2f, k, t) }
+            Deed.File -> { march(t + 0.5f * n); trunk(0.06f, 0.05f * sin((t + 0.5f * n) * MARCH)); p[Pose.LONG] = 0.3f; p.hand(false, 4.6f, 16.0f, 10.5f); p.hand(true, -9.4f, 10f, 2f + 4f * sin((t + 0.5f * n) * MARCH)); head(0.05f, 0.25f * sin(t * 1.7f + n)) }
+            // On her toes, for they are all taller.
+            Deed.Shine -> { val c = t % 0.75f; val to = if (n == 1) 1f else span(c, 0f, 0.75f, 0.12f); hip(0.5f); trunk(0.10f * to); feet(3f); p[Pose.LONG] = 0.8f; p.hand(true, -3.6f - 9.5f * n, 25.5f + 1.2f * to, 8.0f + 3.6f * to); p.hand(false, 8.8f, 13f, 1.5f); head(0.22f, 0f, 0.08f * sin(t * 2.6f)); light(Toybox.RIGHT, 6.0f, 1f, t) }
+            Deed.Dazzle -> { val k = span(t, 0.02f, 0.62f, 0.12f); hip(-0.8f * k, -1.0f * k); trunk(-0.22f * k, 0.06f * k); feet(3.4f, 0f, 0.3f); p.hand(true, -4.0f, 21.5f, 9.4f, k); p.hand(false, 9f, 10f, 2f); head(0.08f * k, 0.25f * k, 0.10f * k) }
+            Deed.Clear -> { val up = span(t, 0.05f, 1.5f, 0.2f); val w = sin(t * 11f); hip(-0.4f); trunk(-0.04f); feet(3.2f); p[Pose.LONG] = 0.3f * up; p.hand(true, -10.5f + 2.2f * w, 25.5f, 3.0f, up); p.hand(false, 8.6f, 9f, 2f); head(0.08f) }
             // Everything trembles but the grin.
             Deed.Base -> { val w = ramp(t, 0.5f, 1f); val s = sin(t * 33f + n * 2f) * w; hip(-1.6f + 0.25f * s, 0f, 0.4f * sin(t * 5.2f)); trunk(-0.03f, 0.03f * s); feet(4.2f, 0f, 0.35f); p[Pose.LONG] = 0.3f; p.hand(false, 9.2f, 24.6f + 0.3f * s, 0.8f); p.hand(true, -9.2f, 24.6f - 0.3f * s, 0.8f); head(-0.06f) }
             // As [Deed.Base], but for one mitten, from the moment it falls.
@@ -383,13 +397,24 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         Deed.Drained -> if (t % 1.7f > 0.9f) Face.Open else Face.Worry
         Deed.Halt -> if (t < 0.7f) Face.Fright else Face.Worry
         Deed.Sup -> if ((t + 0.5f * n) % 2.7f in 0.8f..1.7f) Face.Blink else Face.Joy
+        Deed.Bar -> if (t < 2.0f) Face.Effort else Face.Joy
+        Deed.Lend -> if (n == 1) Face.Joy else Face.Worry
+        Deed.Brave -> if (t in 0.9f..2.1f) Face.Worry else if (t in 2.4f..2.9f) Face.Blink else Face.Joy
+        Deed.Wide, Deed.Bear, Deed.File, Deed.Shine, Deed.Clear -> if (t % 3.1f > 2.95f) Face.Blink else Face.Joy
+        Deed.Dazzle -> if (t < 0.55f) Face.Blink else Face.Joy
         Deed.Heap -> if (t < 0.7f) Face.Blink else Face.Joy
         Deed.Phew -> if (t < 1.1f) Face.Worry else Face.Joy
         Deed.Heft -> if (t < 2.1f) Face.Effort else Face.Worry
         else -> Face.Joy
     }
 
+    /** On the spot, a boot up at every beat. */
+    private fun march(t: Float) { val s = sin(t * MARCH); hip(-0.5f + 0.7f * abs(s)); p.foot(false, 3.0f, 4.2f * max(0f, s), 1.6f * max(0f, s), 0f, 0.1f); p.foot(true, -3.0f, 4.2f * max(0f, -s), 1.6f * max(0f, -s), 0f, 0.1f) }
+    /** The lamp in [hand], its middle [up] over the mitten, and its rays, which come and go. */
+    private fun light(hand: Int, up: Float, k: Float, t: Float) { box.put(toys.light, hand, 0f, up, 1.0f, 0f, 0f, 0f, 1.15f * k); box.put(toys.gleam, hand, 0f, up, 1.2f, 0f, 0f, 0.35f * sin(t * 2f), (0.80f + 0.08f * sin(t * 7f)) * k) }
+
     companion object {
+        /** [Deed.Bear], [Deed.File]: half a circle a step, radians a second. */ private const val MARCH = 8f
         /** [Deed.Tally]: for each of them, s. */ private const val TICKS = 0.26f
         /** [Deed.Half]: when the pancake leaves the mitten, and how long it falls, s. */
         const val FALLS = 2.40f; const val DROPS = 0.5f

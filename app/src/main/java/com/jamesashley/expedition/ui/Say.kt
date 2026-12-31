@@ -14,15 +14,17 @@ object Say {
     const val CARRY = "Carry the rope to the far flag."
     const val PALM = "Hold out your open hand."
     /** By the climber who leads the story: its name when it begins, the question at the fork, and what the diary calls it. */
-    fun opens(lead: Int) = when (lead) { 0 -> PAGE; 1 -> STRAP; else -> TWO_LEFT }
-    fun asks(lead: Int) = when (lead) { 0 -> PAGE_WAYS; 1 -> STRAP_WAYS; else -> TWO_WAYS }
-    fun tale(lead: Int) = when (lead) { 0 -> "The Page"; 1 -> "The Strap"; else -> "Two Left" }
+    fun opens(lead: Int) = when (lead) { 0 -> PAGE; 3 -> FRONT; 1 -> STRAP; else -> TWO_LEFT }
+    fun asks(lead: Int) = when (lead) { 0 -> PAGE_WAYS; 3 -> FRONT_WAYS; 1 -> STRAP_WAYS; else -> TWO_WAYS }
+    fun tale(lead: Int) = when (lead) { 0 -> "The Page"; 3 -> "In Front"; 1 -> "The Strap"; else -> "Two Left" }
     /** On the button that plays climber [lead]'s story once more. */
     fun again(lead: Int) = "Play ${tale(lead)} again"
     /** Over the ledge of climber [id]. */
     fun way(id: Int) = "${NAMES[id]}'s way"
     const val PAGE = "The Page: Ada isn't done."
     const val PAGE_WAYS = "Finish it, or have tea?"
+    const val FRONT = "In Front: Dot goes first."
+    const val FRONT_WAYS = "Alone, or with a light?"
     const val STRAP = "The Strap: Bram's snapped."
     const val STRAP_WAYS = "Mend it, or let Dot help?"
     const val TWO_LEFT = "Two Left: Evan lost a mitten."

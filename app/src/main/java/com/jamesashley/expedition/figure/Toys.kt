@@ -206,6 +206,15 @@ class Toys(private val paints: Paints) {
         for (i in f.plane.indices step 4) f.plane[i + 3] = f.plane[i + 3] * size + f.plane[i] * x + f.plane[i + 1] * y + f.plane[i + 2] * z
         return Flesh(Bone.Torso.ordinal, f.name, f.pts, f.idx, f.plane, f.rgb, f.shines, f.least)
     }
+    /** In Front ([InFront]): a snowball of radius 1 with a dark rim, or it would be lost on the snow; Dot's yarn; a small lamp round its middle, whose glass takes no shade; and the light round it, which looks to +z. */
+    val snowball = Shape("snowball").ball(SNOW).ring(INK, INK, 0.90f, 1.12f, 0.10f).done(least = 0.8f)
+    val plum = Shape("plum").box(paints.parkas[Figure.DOT], -1f, 0f, -1f, 1f, 1f, 1f).done()
+    val light = Shape("light").box(YELLOW, -2.3f, -2.6f, -2.3f, 2.3f, 2.4f, 2.3f).box(INK, -3.1f, -4.6f, -3.1f, 3.1f, -2.6f, 3.1f).box(INK, -3.1f, 2.4f, -3.1f, 3.1f, 3.8f, 3.1f).box(INK, -1.6f, 3.8f, -1.6f, 1.6f, 5.0f, 1.6f).box(INK, -0.6f, -2.6f, 2.2f, 0.6f, 2.4f, 2.8f).done(first = 6)
+    val gleam = Shape("gleam").let { for (i in 0..7) { val a = i * PI.toFloat() / 4; val c = cos(a); val s = sin(a); val r0 = 6.6f; val r1 = if (i % 2 == 0) 10.4f else 9.0f; val w = 0.75f; it.sheet(YELLOW, 0f, c * r0 + s * w, s * r0 - c * w, c * r1 + s * w, s * r1 - c * w, c * r1 - s * w, s * r1 + c * w, c * r0 - s * w, s * r0 + c * w) }; it }.done(true)
+    /** [light] on the coat of a climber of [size], its middle at ([x], [y], [z]) from the coat's own. */
+    fun lit(size: Float, x: Float, y: Float, z: Float): Flesh { val f = light; val k = 0.85f * size
+        val pts = FloatArray(f.pts.size) { f.pts[it] * k + (if (it % 3 == 0) x else if (it % 3 == 1) y else z) }; val plane = f.plane.copyOf(); for (i in plane.indices step 4) plane[i + 3] = plane[i + 3] * k + plane[i] * x + plane[i + 1] * y + plane[i + 2] * z
+        return Flesh(Bone.Torso.ordinal, "lit", pts, f.idx, plane, f.rgb, f.shines, f.least) }
     /** A pencil, a needle: upright, its lower end at the origin. */
     val needle = Shape("needle").box(WOOD, -0.6f, 0f, -0.6f, 0.6f, 11f, 0.6f).box(RED, -1.1f, 11f, -1.1f, 1.1f, 13.2f, 1.1f).done()
     /** The Strap ([Strap]). Dot's bedroll, lying across, round its middle: turquoise as nothing else of the six is, two straps round it, its end a pale coil. */
@@ -269,6 +278,8 @@ internal class Toybox(private val rig: Rig) {
     /** Her diary has a ring of tea on its cover ([Worn.ring]); and she has it in her hands. */
     var ringed = false
     val reads: Boolean get() { for (i in 0 until n) if (what[i] === rig.toys.book) return true; return false }
+    /** The small lamp is in somebody's mitten. */
+    val lights: Boolean get() { for (i in 0 until n) if (what[i] === rig.toys.light) return true; return false }
     /** The signs beside the figure: no things, and never in a hand. */
     val strokes = Strokes(rig, this)
     var signs = 0; private set

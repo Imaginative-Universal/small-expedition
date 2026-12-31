@@ -117,7 +117,12 @@ enum class Deed(val who: Int, val long: Float) {
      * drinks it himself; the tin upside down, and nothing comes out; the tin set down on what she writes; the pencil in the air and a tin on the book; on the ground with a tin each, [n] 0 with the book beside her;
      * a page held up, 0 full, 1 with nothing on it but a ring; and a tin held up to that.
      */
-    Write(-1, 3600f), Proffer(-1, 3600f), Tally(-1, 3600f), Tuck(-1, 3600f), Sip(-1, 3600f), Drained(-1, 3600f), Settle(-1, 3600f), Halt(-1, 3600f), Sup(-1, 3600f), Leaf(-1, 3600f), Cheers(-1, 3600f);
+    Write(-1, 3600f), Proffer(-1, 3600f), Tally(-1, 3600f), Tuck(-1, 3600f), Sip(-1, 3600f), Drained(-1, 3600f), Settle(-1, 3600f), Halt(-1, 3600f), Sup(-1, 3600f), Leaf(-1, 3600f), Cheers(-1, 3600f),
+    /**
+     * In Front ([InFront]): arms out, nobody gets past; a lamp held out over somebody, [n] 1 down to her, 2 in the right mitten, 3 in the left; alone at the rim: fists on the hips, one look back, and a deep breath; arms out over all that is below;
+     * the lamp up high at the head of a row, and marches; marches behind somebody, a mitten on their shoulder, [n] the how manieth; the lamp to a face, 1 to the player's; dazzled; and has seen who it is.
+     */
+    Bar(-1, 3600f), Lend(-1, 3600f), Brave(-1, 3600f), Wide(-1, 3600f), Bear(-1, 3600f), File(-1, 3600f), Shine(-1, 3600f), Dazzle(-1, 3600f), Clear(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

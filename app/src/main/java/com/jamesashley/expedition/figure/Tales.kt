@@ -83,8 +83,15 @@ internal class Tales {
         if (quiet) squall.step(run, dt, all)
         offer?.step(run, dt, all, still && !begs && !plays && !tries, ex, ez)
         for (i in all.indices) { val c = all[i]; val n = c.id; if (n >= N) continue
-            if (!on[n]) { deed[n] = null; clock[n] = -1f; home(c, n, dt, run.result == null) }
+            if (!on[n]) { deed[n] = null; clock[n] = -1f; if (n != Figure.DOT || !calm || figures.getOrNull(n)?.let { it.front ?: it.worn.front } != true || !ahead(run, c, dt)) home(c, n, dt, run.result == null) }
             if (relief[n] > 0f) relief[n] -= dt; lastWalked[n] = c.walked }
+    }
+
+    /** Dot after her own end of [InFront]: while no rope is tied from there she waits at a ledge's front rim, beside its middle, where the ring is. False: not now. */
+    private fun ahead(run: Run, c: Climber, dt: Float): Boolean {
+        if (!free(c) || arrives(c.id)) return false; val l = run.anchors; var a: Anchor? = null; for (i in l.indices) { val p = l[i].at; if (abs(p.y - c.at.y) < 0.02f && (p.x - c.at.x) * (p.x - c.at.x) + (p.z - c.at.z) * (p.z - c.at.z) < 0.09f * 0.09f) a = l[i] }
+        if (a == null || a === l.firstOrNull()) return false; val r = run.ropes; for (i in r.indices) if (!r[i].fixed && (r[i].a === a || r[i].b === a)) return false
+        stage(run, a); val x = atX(-0.030f, 0.040f); val z = atZ(-0.030f, 0.040f); if (go(c, x, c.at.y, z, WALK, dt)) toward(c, ex, ez, 1f); return true
     }
 
     /** Only the open palm helps, and they say so. */

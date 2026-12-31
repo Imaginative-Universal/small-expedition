@@ -71,7 +71,7 @@ class CardsTest {
     }
 
     @Test fun aStoryIsAdasLine_withItsStampAndWhoseWayItWas() {
-        val whose = mapOf(0 to listOf("Ada", "Fitz"), 1 to listOf("Bram", "Dot"), 2 to listOf("Cora", "Evan")); val stamps = HashSet<Int>()
+        val whose = mapOf(0 to listOf("Ada", "Fitz"), 1 to listOf("Bram", "Dot"), 2 to listOf("Cora", "Evan"), 3 to listOf("Dot", "Evan")); val stamps = HashSet<Int>()
         for ((id, names) in whose) for (way in 1..2) {
             val c = card(0, 6).copy(free = FreeClimb(2, 47, 41, 1), story = storyLine(id, way), stamp = storyStamp(id, way), took = storyWay(id, way))
             assertEquals(storyLine(id, way), cardWords(c).story)

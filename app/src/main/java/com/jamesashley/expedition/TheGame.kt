@@ -257,6 +257,8 @@ class TheGame : Game() {
         if (auto && ctx.flag("strap")) own["ways"] = "0010000"
         // Flag file `page`: that one too, and The Page is the next.
         if (auto && ctx.flag("page")) own["ways"] = "0110000"
+        // Flag file `front`: and that one, and In Front is the next.
+        if (auto && ctx.flag("front")) own["ways"] = "1110000"
         com.jamesashley.expedition.play.Lives({ (if (auto) own[it] else kept.getString(it, "")) ?: "" }, { k, v -> if (auto) own[k] = v else kept.edit().putString(k, v).apply() }) }
 
     /** Whose ways the two ledges of a choice are ([com.jamesashley.expedition.play.Telling]), by climber id. */

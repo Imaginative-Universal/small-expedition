@@ -12,9 +12,9 @@ data class JournalEntry(val id: Int, val name: String, val done: Boolean, val op
 /**
  * One of the seven in Ada's diary, by climber [id]. [name] null: not met yet, and the diary shows an outline and nothing else.
  * [says]: what Ada thinks; [deal] and [where]: the newest thing that happened and the mountain's name; all three may be empty.
- * [belt], [patches] (0..2), what Evan has on his right [hand], Bram's [strap], Dot's bed[roll] and Ada's [pencil] are drawn on the portrait; so is the [ring] of tea: on Ada's diary, and on the page about Fitz.
+ * [belt], [patches] (0..2), what Evan has on his right [hand], Bram's [strap], Dot's bed[roll] and Ada's [pencil] are drawn on the portrait; so is the [ring] of tea: on Ada's diary, and on the page about Fitz; Dot in [front] of the others, or with her [lamp].
  */
-data class Person(val id: Int, val name: String?, val says: String, val deal: String, val where: String, val belt: Boolean, val patches: Int, val hand: Hand = Hand.Own, val strap: Boolean = false, val roll: Boolean = false, val pencil: Boolean = false, val ring: Boolean = false, /** The small story that has been told about them and can be played again, by the climber who leads it; -1 none. */ val tale: Int = -1)
+data class Person(val id: Int, val name: String?, val says: String, val deal: String, val where: String, val belt: Boolean, val patches: Int, val hand: Hand = Hand.Own, val strap: Boolean = false, val roll: Boolean = false, val pencil: Boolean = false, val ring: Boolean = false, val front: Boolean = false, val lamp: Boolean = false, /** The small story that has been told about them and can be played again, by the climber who leads it; -1 none. */ val tale: Int = -1)
 
 /** The story the diary's first page plays again: of those that [people] tell of the one that comes last in the row ([com.jamesashley.expedition.play.Lives.TOLD]), -1 none. */
 fun lastTale(people: List<Person>): Int = com.jamesashley.expedition.play.Lives.TOLD.lastOrNull { l -> people.any { it.tale == l } } ?: -1
@@ -31,17 +31,17 @@ val ADA_SAYS = listOf(
 )
 
 /** What Ada writes when a small story has been told (design/small-stories.md, B), by the climber whose story it is; the first of two for the way that leads. */
-private val STORIES = mapOf(0 to listOf("Wrote it all down. The tea was cold, I hear.", "Nothing written. There is a ring on the page."), 1 to listOf("Bram mended the strap. It holds. So does he.", "Dot has the bedroll. From behind she is a bedroll."), 2 to listOf("Cora asked first, then knitted. It fits.", "Two left mittens. Evan says it is warmer."))
+private val STORIES = mapOf(0 to listOf("Wrote it all down. The tea was cold, I hear.", "Nothing written. There is a ring on the page."), 1 to listOf("Bram mended the strap. It holds. So does he.", "Dot has the bedroll. From behind she is a bedroll."), 2 to listOf("Cora asked first, then knitted. It fits.", "Two left mittens. Evan says it is warmer."), 3 to listOf("Dot went to the edge alone. She liked it there.", "Dot has the lamp. We go where she points it."))
 fun storyLine(id: Int, way: Int): String = STORIES[id]?.getOrNull(way - 1) ?: ""
 /** Under it, whose way the player took: by the same two. */
-private val TAKEN = mapOf(0 to listOf("You took Ada's way.", "You took Fitz's way."), 1 to listOf("You took Bram's way.", "You took Dot's way."), 2 to listOf("You took Cora's way.", "You took Evan's way."))
+private val TAKEN = mapOf(0 to listOf("You took Ada's way.", "You took Fitz's way."), 1 to listOf("You took Bram's way.", "You took Dot's way."), 2 to listOf("You took Cora's way.", "You took Evan's way."), 3 to listOf("You took Dot's way.", "You took Evan's way."))
 fun storyWay(id: Int, way: Int): String = TAKEN[id]?.getOrNull(way - 1) ?: ""
 /** The picture in [FindArt] that is stamped on the card of that mountain; 1 to 8 are what Hob left. */
-fun storyStamp(id: Int, way: Int): Int = if (storyLine(id, way).isEmpty()) 0 else (when (id) { 0 -> 12; 1 -> 10; else -> 8 }) + way
-/** Ada's line for climber [id] once some stories are told; [way]: how a climber's story went. It is about whoever's way was taken: the one who leads the story, or the other. */
+fun storyStamp(id: Int, way: Int): Int = if (storyLine(id, way).isEmpty()) 0 else (when (id) { 0 -> 12; 1 -> 10; 3 -> 14; else -> 8 }) + way
+/** Ada's line for climber [id] once some stories are told; [way]: how a climber's story went. It is about whoever's way was taken: the one who leads the story, or the other; of two stories the latest. */
 fun saysOf(id: Int, way: (Int) -> Int): String {
     if (way(id) == 1) return storyLine(id, 1).ifEmpty { ADA_SAYS[id] }
-    for (lead in com.jamesashley.expedition.play.Lives.TOLD) if (com.jamesashley.expedition.play.Lives.MATES[lead] == id && way(lead) == 2) return storyLine(lead, 2)
+    for (lead in com.jamesashley.expedition.play.Lives.TOLD.reversed()) if (com.jamesashley.expedition.play.Lives.MATES[lead] == id && way(lead) == 2) return storyLine(lead, 2)
     return ADA_SAYS[id]
 }
 
