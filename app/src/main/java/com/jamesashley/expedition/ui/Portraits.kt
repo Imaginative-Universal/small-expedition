@@ -17,10 +17,10 @@ object Portraits {
     /** The paper the diary's boxes are printed on (kit Ink.Raised), for the inside of an outline. */
     private const val PAPER = 0xFFF8F1DC.toInt()
 
-    /** Climber [id] (0..6), with the belt of rope round the middle [patches] (0..2) on the hood or cap, and on the right [hand] what a story put there; a [strap] sewn on across the chest; a bed[roll] behind the shoulders; a [pencil] in the hood; the [ring] of tea, on Ada's diary or on the paper beside anybody else; in [front] of two others, nearer; a small [lamp] on the coat. */
-    fun of(id: Int, belt: Boolean = false, patches: Int = 0, hand: Hand = Hand.Own, strap: Boolean = false, roll: Boolean = false, pencil: Boolean = false, ring: Boolean = false, front: Boolean = false, lamp: Boolean = false): List<Cut> {
+    /** Climber [id] (0..6), with the belt of rope round the middle [patches] (0..2) on the hood or cap, and on the right [hand] what a story put there; a [strap] sewn on across the chest; a bed[roll] behind the shoulders; a [pencil] in the hood; the [ring] of tea, on Ada's diary or on the paper beside anybody else; in [front] of two others, nearer; a small [lamp] on the coat; Evan's [knot] on it; Evan himself with his goggles [high], arms out, eyes open. */
+    fun of(id: Int, belt: Boolean = false, patches: Int = 0, hand: Hand = Hand.Own, strap: Boolean = false, roll: Boolean = false, pencil: Boolean = false, ring: Boolean = false, front: Boolean = false, lamp: Boolean = false, knot: Boolean = false, high: Boolean = false): List<Cut> {
         val s = Art.Sheet(); if (roll) s.roll(); if (ring && id != 0) s.stain()
-        when (id) { 0 -> s.ada(); 1 -> s.bram(); 2 -> s.cora(); 3 -> s.dot(); 4 -> s.evan(); 5 -> s.fitz(); else -> s.hob() }
+        when (id) { 0 -> s.ada(); 1 -> s.bram(); 2 -> s.cora(); 3 -> s.dot(); 4 -> s.evan(high); 5 -> s.fitz(); else -> s.hob() }
         // Dot is smaller than the others, and Bram wider: the middle of the body and where the hood is differ with them.
         val dot = id == 3; val half = if (id == 1) 19f else if (dot) 12.5f else 15f
         if (strap) s.strap(half)
@@ -34,13 +34,13 @@ object Portraits {
         if (ring && id == 0) s.diary()
         if (hand != Hand.Own) {
             // Over the mitten that holds the strap; as on the climber the thumb is up, or down where it should not be.
-            val x = 22f; val y = 58f; val paint = when (hand) { Hand.Knitted -> hex(Paint.YELLOW); Hand.Left -> hex(Paint.parkas[id.coerceAtMost(5)]); else -> SKIN }; val t = if (hand == Hand.Left) 1f else -1f
+            val x = if (high) 9.5f else 22f; val y = if (high) 52f else 58f; val paint = when (hand) { Hand.Knitted -> hex(Paint.YELLOW); Hand.Left -> hex(Paint.parkas[id.coerceAtMost(5)]); else -> SKIN }; val t = if (hand == Hand.Left) 1f else -1f
             val thumb = floatArrayOf(x - 2f, y + t * 2f, x - 6.2f, y + t * 7.2f)
             s.line(hex(Paint.INK), 5.6f, *thumb); s.disc(Paint.INK, x, y, 6.6f); s.line(paint, 3.4f, *thumb); s.disc(paint, x, y, 5.5f)
         }
         val top = if (dot) 21f else if (id == 0) 13.5f else 17f
         for (i in 0 until patches.coerceIn(0, 2)) s.patch(if (i == 0) 21.5f else 37.5f, top + if (i == 0) 1.5f else 0f, if (i == 0) -0.25f else 0.3f)
-        if (pencil) s.pencil(); if (lamp) s.lamp()
+        if (pencil) s.pencil(); if (lamp) s.lamp(); if (knot) s.knot(if (id == 4) 38.5f else 30f - half * 0.42f, if (dot) 53f else 50.5f)
         // Nearer than the others, whose hoods are behind her shoulders.
         if (front) return Art.Sheet().also { it.behind() }.cuts + s.cuts.map { c -> Cut(FloatArray(c.pts.size) { if (it % 2 == 0) 30f + (c.pts[it] - 30f) * 1.12f else 72f + (c.pts[it] - 72f) * 1.12f }, c.argb, c.line * 1.12f) }
         return s.cuts
@@ -75,6 +75,12 @@ object Portraits {
     private fun Art.Sheet.lamp() {
         for (i in 0..7) { val a = i * 0.7854f; val c = kotlin.math.cos(a); val d = kotlin.math.sin(a); line(Paint.YELLOW, 1.8f, 17f + c * 9.5f, 57f + d * 9.5f, 17f + c * 13f, 57f + d * 13f) }
         line(Paint.INK, 1.6f, 13.5f, 51f, 17f, 46f, 20.5f, 51f); poly(hex(Paint.INK), 11.5f, 50f, 22.5f, 50f, 23.5f, 65f, 10.5f, 65f); poly(hex(Paint.YELLOW), 13.4f, 53f, 20.6f, 53f, 21f, 61.5f, 13f, 61.5f); line(Paint.INK, 1.2f, 17f, 53f, 17f, 61.5f)
+    }
+    /** An eight with its two ends, its middle at ([x], [y]). */
+    private fun Art.Sheet.knot(x: Float, y: Float) {
+        for (lay in 0..1) { line(if (lay == 0) Paint.INK else Paint.STONE, if (lay == 0) 3.4f else 1.8f, x - 0.6f, y + 3f, x - 2.6f, y + 8.4f); line(if (lay == 0) Paint.INK else Paint.SNOW, if (lay == 0) 3.4f else 1.8f, x + 0.6f, y + 3f, x + 2.8f, y + 7.4f) }
+        for (s in floatArrayOf(-1f, 1f)) { disc(Paint.INK, x, y + s * 2.3f, 3.7f); disc(if (s < 0f) Paint.SNOW else Paint.STONE, x, y + s * 2.3f, 2.7f); disc(Paint.INK, x, y + s * 2.3f, 1f) }
+        line(Paint.INK, 2.6f, x - 2f, y + 1f, x + 2f, y - 1f); line(Paint.STONE, 1.4f, x - 1.9f, y + 0.9f, x + 1.9f, y - 0.9f)
     }
     /** Shut, at her side, with the ring on its cover. */
     private fun Art.Sheet.diary() {
@@ -164,17 +170,20 @@ object Portraits {
     }
 
     // Goggles on the hood as two bumps, shoulders up to his ears, hands on his straps.
-    private fun Art.Sheet.evan() {
+    private fun Art.Sheet.evan(high: Boolean) {
+        // Out to both sides, as on a rope.
+        if (high) for (side in floatArrayOf(-1f, 1f)) { line(Paint.INK, 9.6f, 30f + side * 10f, 49f, 30f + side * 24f, 53f); line(Paint.PINE, 7f, 30f + side * 10f, 49f, 30f + side * 24f, 53f); disc(Paint.INK, 30f + side * 25f, 53.4f, 4.6f) }
         body(Paint.PINE, 40f, 15f, hands = false)
         smooth(hex(Paint.INK), 11f, 48f, 16f, 37f, 30f, 40f, 44f, 37f, 49f, 48f, 30f, 52f)
         smooth(hex(Paint.PINE), 12.6f, 48f, 17f, 38.6f, 30f, 41.6f, 43f, 38.6f, 47.4f, 48f, 30f, 50.6f)
         hood(Paint.PINE, 30f, 28f, 14f, 14f)
         face(30f, 31f, 9f)
+        if (high) for (side in floatArrayOf(-1f, 1f)) { val x = 30f + side * 3.7f; disc(Paint.INK, x, 30f, 3.1f); disc(Paint.SNOW, x, 30f, 2.3f); disc(Paint.INK, x, 31f, 1.2f) }
         line(Paint.INK, 3f, 17f, 20f, 43f, 20f)
         for (x in floatArrayOf(23f, 37f)) { disc(Paint.INK, x, 17f, 6.4f); disc(Paint.ICE, x, 17f, 3.8f) }
         for (side in floatArrayOf(-1f, 1f)) {
             line(Paint.CANVAS, 3f, 30f + side * 10f, 44f, 30f + side * 7f, 62f)
-            disc(Paint.INK, 30f + side * 8f, 58f, 4.4f)
+            if (!high) disc(Paint.INK, 30f + side * 8f, 58f, 4.4f)
         }
     }
 

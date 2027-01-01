@@ -51,12 +51,18 @@ class LivesTest {
     }
     /** In Front (B 4) is the fourth, and both of its two are in a story already: their pages tell the latest one, and play it again. */
     @Test fun test_the_fourth_story_leaves_her_in_front_or_with_a_lamp() {
-        for (way in 1..2) { kept.clear(); val l = lives(); l.chose(2, 2); l.chose(1, 2); l.chose(0, 1); assertEquals(3, l.due); assertEquals(Worn(roll = true), l.worn(3)); assertTrue(l.chose(3, way)); assertEquals(-1, l.due); assertEquals(Worn(roll = true, front = way == 1, lamp = way == 2), l.worn(3)); assertEquals("Evan keeps his mitten", Worn(hand = Hand.Left), l.worn(4))
+        for (way in 1..2) { kept.clear(); val l = lives(); l.chose(2, 2); l.chose(1, 2); l.chose(0, 1); assertEquals(3, l.due); assertEquals(Worn(roll = true), l.worn(3)); assertTrue(l.chose(3, way)); assertEquals(4, l.due); assertEquals(Worn(roll = true, front = way == 1, lamp = way == 2), l.worn(3)); assertEquals("Evan keeps his mitten", Worn(hand = Hand.Left), l.worn(4))
             for (i in 0..6) l.named(i, false); val p = people(l) { "" }; assertEquals(listOf(0, 1, 2, 3, 3, 0, -1), p.map { it.tale }); assertEquals(3, com.jamesashley.expedition.ui.lastTale(p)); assertEquals(l.told, p[if (way == 1) 3 else 4].says); assertEquals(1, p.count { it.says == l.told }); assertEquals(way == 1, p[3].front); assertEquals(way == 2, p[3].lamp) }
+    }
+    /** The Knot (B 5) is the fifth: a knot on each of the six, or Evan with his goggles up. Evan has a story of his own now, and his page tells it, whoever's way it was. */
+    @Test fun test_the_fifth_story_leaves_a_knot_on_everybody_or_evans_eyes_open() {
+        for (way in 1..2) { kept.clear(); val l = lives(); l.chose(2, 2); l.chose(1, 1); l.chose(0, 2); l.chose(3, 2); assertEquals(4, l.due); for (i in 0..6) assertFalse(l.worn(i).knot || l.worn(i).high); assertTrue(l.chose(4, way)); assertEquals(-1, l.due)
+            for (i in 0..6) { assertEquals("$i", way == 1 && i < 6, l.worn(i).knot); assertEquals("$i", way == 2 && i == 4, l.worn(i).high) }; assertEquals("he keeps his mitten", Hand.Left, l.worn(4).hand)
+            for (i in 0..6) l.named(i, false); val p = people(l) { "" }; assertEquals(listOf(0, 1, 2, 3, 4, 0, -1), p.map { it.tale }); assertEquals(4, com.jamesashley.expedition.ui.lastTale(p)); assertEquals(l.told, p[4].says); assertEquals(1, p.count { it.says == l.told }); assertEquals(way == 1, p[1].knot); assertEquals(way == 2, p[4].high) }
     }
     /** Which of two the player wants again is kept, also when that mountain is left and the game is closed. */
     @Test fun test_the_story_that_is_wanted_again_comes_first() {
-        val l = lives(); l.chose(3, 1); l.chose(0, 1); l.chose(2, 1); l.chose(1, 1); l.forget(2); assertEquals(2, lives().due); l.forget(1); assertEquals(1, lives().due); val m = lives(); m.chose(1, 2); assertEquals("and then the other that was left", 2, m.due); assertEquals(2, lives().due); m.chose(2, 1); assertEquals(-1, lives().due)
+        val l = lives(); l.chose(4, 1); l.chose(3, 1); l.chose(0, 1); l.chose(2, 1); l.chose(1, 1); l.forget(2); assertEquals(2, lives().due); l.forget(1); assertEquals(1, lives().due); val m = lives(); m.chose(1, 2); assertEquals("and then the other that was left", 2, m.due); assertEquals(2, lives().due); m.chose(2, 1); assertEquals(-1, lives().due)
         kept["again"] = "1"; assertEquals("it has been told", -1, lives().due); kept["again"] = "x"; assertEquals(-1, lives().due); lives().forget(6); assertEquals(-1, lives().due)
     }
     @Test fun test_a_climb_that_is_broken_off_leaves_nothing() { val l = lives(); l.begin(); l.saw(Event.Fell(a, 2)); l.begin(); l.end(1); assertEquals(0, l[2].falls) }

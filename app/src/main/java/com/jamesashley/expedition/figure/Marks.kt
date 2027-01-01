@@ -20,6 +20,8 @@ class Marks internal constructor(flesh: List<Flesh>, headMid: Float, size: Float
     val pencil: Flesh; val diary: Flesh
     /** Dot's small lamp, on [Bone.Torso], on the front of the coat at her left side. */
     val light: Flesh
+    /** Evan's knot, on [Bone.Torso], on the front of the coat at the climber's right, where no scarf hangs. */
+    val knot: Flesh
     /** By [Hand]: what is on the right wrist instead of the model's mitten, round the mitten's middle; null: the model's own. */
     private val hands = arrayOf(null, toys.hand(mitten, toys.skin, 0.80f, 1f, 1.6f), toys.hand(mitten, toys.wool, 1.22f, 1f, 4.2f), toys.hand(mitten, toys.own(id), 1.16f, -1f, 4.2f))
     internal fun of(h: Hand): Flesh? = hands[h.ordinal]
@@ -40,6 +42,7 @@ class Marks internal constructor(flesh: List<Flesh>, headMid: Float, size: Float
         val e = EAR; val el = sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]); val q = FloatArray(3) { e[it] / el }; pencil = sewn(toys.pencil, q, hit(flesh, headMid, q) + 0.6f * size, headMid, size, e[3])
         val dx = rx * 0.58f; val dy = 5.0f * size; diary = toys.diary(size, dx, dy, front(flesh, dx, dy, 1f) + 1.0f * size)
         light = toys.lit(size, rx * 0.60f, 6.2f * size, front(flesh, rx * 0.60f, 6.2f * size, 1f) + 2.4f * size)
+        val kx = -rx * 0.50f; val ky = tall * 0.60f; knot = toys.knotted(size, kx, ky, max(front(flesh, kx, ky, 1f), max(front(flesh, kx, ky + 2.5f * size, 1f), front(flesh, kx, ky - 3.5f * size, 1f))) + 0.9f * size)
     }
     private fun goggles(flesh: List<Flesh>) = flesh.any { it.name == "head.goggles" }
 

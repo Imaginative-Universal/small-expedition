@@ -64,7 +64,7 @@ internal class HomewardCrew(rigs: List<Rig>) {
             h.at(q, out)
             when (on) {
                 Homeward.On.Summit -> { f.place(sx[i], sy[i], sz[i]); f.faceX = wx; f.faceZ = wz; if (q % 2 == 1) f.pointing = land else { f.deed = Deed.Shade; f.deedT = t; f.deedN = i } }
-                Homeward.On.Rope -> { f.faceX = wx; f.faceZ = wz; f.dread = i == Figure.EVAN; val k = (c / Slide.LEAP).coerceAtMost(1f); val m = k * k * (3 - 2 * k)
+                Homeward.On.Rope -> { f.faceX = wx; f.faceZ = wz; f.dread = i == Figure.EVAN && !f.worn.high; val k = (c / Slide.LEAP).coerceAtMost(1f); val m = k * k * (3 - 2 * k)
                     if (k < 1f) { f.cheer = 1f; f.place(sx[i] + (out[0] - sx[i]) * m, sy[i] + (out[1] - sy[i]) * m + 0.010f * big[i] * 4f * k * (1f - k), sz[i] + (out[2] - sz[i]) * m) }
                     else { val low = out[1] + Homing.HANGS * h.size[q]; f.state = ClimberState.Zip; f.onRope = true; f.ropeT = h.t(q); f.place(out[0], low, out[2]) } }
                 Homeward.On.Pole -> { f.place(out[0], out[1], out[2]); val ex = e.x - out[0]; val ez = e.z - out[2]; val g = sqrt(ex * ex + ez * ez).coerceAtLeast(0.01f)

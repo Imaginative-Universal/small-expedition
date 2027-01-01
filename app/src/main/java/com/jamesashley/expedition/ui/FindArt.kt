@@ -10,7 +10,7 @@ import kotlin.math.sin
  * a field 100 x 60, flat shapes, no Compose.
  */
 object FindArt {
-    /** The find of expedition [id], 1..8, in the order of the diary; 9 and 10 the two ends of the story Two Left, 11 and 12 of The Strap, 13 and 14 of The Page, 15 and 16 of In Front ([storyStamp]). */
+    /** The find of expedition [id], 1..8, in the order of the diary; 9 and 10 the two ends of the story Two Left, 11 and 12 of The Strap, 13 and 14 of The Page, 15 and 16 of In Front, 17 and 18 of The Knot ([storyStamp]). */
     fun picture(id: Int): List<Cut> = Art.Sheet().also {
         when (id) {
             1 -> it.mitten(1f, Paint.CANVAS)
@@ -28,6 +28,8 @@ object FindArt {
             14 -> it.page(full = false)
             15 -> it.rim()
             16 -> it.light()
+            17 -> it.knot()
+            18 -> it.eyes()
             else -> it.hob()
         }
     }.cuts
@@ -116,6 +118,30 @@ object FindArt {
         line(Paint.INK, 2.8f, 42f, 12f, 44f, 4f, 56f, 4f, 58f, 12f); poly(Paint.INK, 38f, 11f, 62f, 11f, 65f, 18f, 35f, 18f); poly(Paint.INK, 37f, 18f, 63f, 18f, 63f, 46f, 37f, 46f); poly(Paint.INK, 34f, 45f, 66f, 45f, 66f, 54f, 34f, 54f)
         poly(Paint.CANVAS, 40f, 20f, 60f, 20f, 60f, 44f, 40f, 44f); smooth(argb(Paint.ROPE), 50f, 23f, 55.5f, 33f, 54f, 41f, 46f, 41f, 44.5f, 33f); smooth(argb(Paint.YELLOW), 50f, 30f, 53f, 36f, 52f, 41f, 48f, 41f, 47f, 36f)
         line(Paint.INK, 1.8f, 45f, 19f, 45f, 45f); line(Paint.INK, 1.8f, 55f, 19f, 55f, 45f); line(Paint.BRASS, 2.4f, 38f, 49.5f, 62f, 49.5f)
+    }
+
+    /** Evan's knot, large: a rope from side to side, and an eight in the middle of it. */
+    private fun Art.Sheet.knot() {
+        sky(argb(Paint.PINE))
+        fun ring(x: Float): FloatArray { val e = ellipse(x, 30f, 13f, 14f); return FloatArray(e.size + 2) { e[it % e.size] } }
+        fun rope(paint: Paint, w: Float) { line(paint, w, -6f, 34f, 20f, 33f, 30f, 37f); line(paint, w, 106f, 26f, 80f, 27f, 70f, 23f) }
+        rope(Paint.INK, 13f); rope(Paint.SNOW, 9f)
+        for (x in floatArrayOf(36.5f, 63.5f)) { line(Paint.INK, 13f, *ring(x)); line(if (x < 50f) Paint.SNOW else Paint.STONE, 9f, *ring(x)) }
+        // Over and under: the one that lies on top runs from below on the left to above on the right.
+        line(Paint.INK, 13.6f, 42f, 42f, 50f, 30f, 58f, 18f); line(Paint.SNOW, 9f, 40.5f, 43.4f, 50f, 30f, 59.5f, 16.6f)
+        for (x in floatArrayOf(3f, 13f)) line(Paint.STONE, 2.4f, x, 29.6f, x + 4f, 37.6f); for (x in floatArrayOf(85f, 95f)) line(Paint.STONE, 2.4f, x, 22.4f, x + 4f, 30.4f)
+        for (i in -1..1) line(Paint.STONE, 2.2f, 47.2f - i * 5.2f, 27.6f + i * 7.8f, 52.8f - i * 5.2f, 32.4f + i * 7.8f)
+    }
+
+    /** Evan from the front, very near: the goggles up on his hood, and two eyes that see how far down it goes. */
+    private fun Art.Sheet.eyes() {
+        sky(argb(Paint.ICE)); poly(argb(Paint.INK), *ellipse(50f, 44f, 42f, 43f)); poly(argb(Paint.PINE), *ellipse(50f, 44f, 39.6f, 40.6f))
+        poly(argb(Paint.SNOW), *ellipse(50f, 50f, 31f, 26f)); poly(argb(Paint.CANVAS), *ellipse(50f, 51f, 27f, 22.5f))
+        for (s in floatArrayOf(-1f, 1f)) { val x = 50f + s * 11f; poly(argb(Paint.INK), *ellipse(x, 44f, 8.6f, 9.6f)); poly(argb(Paint.SNOW), *ellipse(x, 44f, 6.8f, 7.8f)); poly(argb(Paint.INK), *ellipse(x, 47.6f, 3.6f, 4f)); disc(Paint.SNOW, x + 1.2f, 46f, 1.1f); disc(Paint.ROSE, 50f + s * 21f, 55f, 2.8f) }
+        // Pushed up as far as they go, a mountain in each glass.
+        line(Paint.INK, 6f, 12f, 24f, 30f, 15f, 50f, 13f, 70f, 15f, 88f, 24f)
+        for (s in floatArrayOf(-1f, 1f)) { val x = 50f + s * 13f; poly(argb(Paint.INK), *ellipse(x, 14f, 12.4f, 10f)); poly(argb(Paint.ICE), *ellipse(x, 14f, 9.4f, 7.2f)); poly(Paint.SNOW, x - 6f, 18.6f, x, 9.6f, x + 6f, 18.6f) }
+        poly(argb(Paint.INK), *ellipse(50f, 57.4f, 3f, 2.4f))
     }
 
     /** The ring of stones; [warm] with embers, a flame and the kettle's steam, else ash and a mug gone cold. */

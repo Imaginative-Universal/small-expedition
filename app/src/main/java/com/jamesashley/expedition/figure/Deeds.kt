@@ -122,7 +122,12 @@ enum class Deed(val who: Int, val long: Float) {
      * In Front ([InFront]): arms out, nobody gets past; a lamp held out over somebody, [n] 1 down to her, 2 in the right mitten, 3 in the left; alone at the rim: fists on the hips, one look back, and a deep breath; arms out over all that is below;
      * the lamp up high at the head of a row, and marches; marches behind somebody, a mitten on their shoulder, [n] the how manieth; the lamp to a face, 1 to the player's; dazzled; and has seen who it is.
      */
-    Bar(-1, 3600f), Lend(-1, 3600f), Brave(-1, 3600f), Wide(-1, 3600f), Bear(-1, 3600f), File(-1, 3600f), Shine(-1, 3600f), Dazzle(-1, 3600f), Clear(-1, 3600f);
+    Bar(-1, 3600f), Lend(-1, 3600f), Brave(-1, 3600f), Wide(-1, 3600f), Bear(-1, 3600f), File(-1, 3600f), Shine(-1, 3600f), Dazzle(-1, 3600f), Clear(-1, 3600f),
+    /**
+     * The Knot ([TheKnot]): a short rope with a knot in both mittens, two hard pulls and a nod; up there, the sun; ties one, [n] the how manieth; ties one that comes apart, and once more with help; ties his and then the other's with him;
+     * it is held up, tight; would test it, no time, pushes the goggles up, and looks down; the map, and on; over the edge, and he stays on his feet.
+     */
+    Test(-1, 3600f), Hurry(-1, 3600f), Tie(-1, 3600f), Undone(-1, 3600f), Teach(-1, 3600f), Knots(-1, 3600f), Raise(-1, 3600f), Onward(-1, 3600f), Stand(-1, 3600f);
 
     /** Belongs to the summit, not to the waiting. */
     val rite get() = this >= Fetch

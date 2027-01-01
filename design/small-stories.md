@@ -28,7 +28,7 @@ Somebody can play a whole story without noticing that it is one. So a story now 
 - At the fork each ledge has a name over it, rimmed in that climber's color, until a rope is tied: "Cora's way", "Evan's way".
 - One question under the ledge before the fork: "Knit one, or take the spare?" It goes when a rope is taken in the hand, or after 12 s.
 - The summit card says whose way it was: "You took Evan's way."
-- The stories come one after the other: Two Left, The Strap, The Page, In Front. The next mountain with two ways tells the first one that is still untold (`Lives.due`).
+- The stories come one after the other: Two Left, The Strap, The Page, In Front, The Knot. The next mountain with two ways tells the first one that is still untold (`Lives.due`).
 - Once one has been told, the diary has a button such as "Play Two Left again": on the pages of the two it is about, and on the first page for the latest one told. It begins a new Free Climb on one of six mountains that are sure to have the two ways (`Free.STORY`), and the new ending replaces the old one.
 
 What all stories share is in `figure/Story.kt`; a new one adds its scenes, its two things to throw, and what stays. Code for the words: `play/Telling.kt`. No line or name stands behind the mountain (`play/Clear.kt`). The lines stand under or beside the ledge and cover neither the climbers there nor a ring (`CardSpot.caption`).
@@ -118,6 +118,8 @@ Camp: Evan pulls at one rope twice. Ada points at the sky. Throw: a short rope, 
 | Top | Six short ropes, six knots | He looks over the edge and stays standing |
 | Diary | We can all tie Evan's knot now. Even Bram. | Evan crossed with his eyes open. He says it is high. |
 | Stays | a small gray knot on every pack | he crosses with his goggles up |
+
+Built 2027-01-01 (`figure/TheKnot.kt`). The ropes they practice with are gray and white, because orange ropes are the ones the player uses. The knot that stays is on the front of the coat and not on the pack: whoever waits faces the player, and Dot has no pack. Evan pulls his goggles down over his eyes on every rope now, so that it shows when he no longer does; after Ada's way he walks with his arms out and is not afraid on a zip line. In words: "The Knot: Evan pulls it twice." and "Learn his knot, or go on?" Evan's page tells this story whichever way was taken, and plays it; In Front is played again from Dot's page.
 
 **6. Fitz: The Watch.** With Cora. He wants to keep watch as always; she wants him to sleep.
 Camp: Fitz pours tea beside the tin. Cora moves the tin. Throw: lantern, rolled blanket.

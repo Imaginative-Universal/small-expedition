@@ -20,7 +20,7 @@ import kotlin.math.sqrt
  * A small story with a choice (design/small-stories.md): [lead] and [mate] want two different things on a mountain with a fork ([Fork]). In the camp it is shown what is wrong (with a quick player on
  * the ledge before the fork, while no rope is pulled there); before the fork each throws something of their own, [lead] to the ledge [Fork.one] and [mate] to [Fork.two], each on its yarn; whoever's
  * ledge a rope is pulled to hops, the other's arms sink; on the ledge that is tied to the thing is done; and at that leg's flag it is shown to the player. Which way it went is kept by play/Lives.kt.
- * One class a story has the three scenes and the two things: [TwoLeft], [Strap], [ThePage], [InFront]. Decides through [Tales], whose rules hold here too: whoever is wanted is let go in that frame.
+ * One class a story has the three scenes and the two things: [TwoLeft], [Strap], [ThePage], [InFront], [TheKnot]. Decides through [Tales], whose rules hold here too: whoever is wanted is let go in that frame.
  * [step] first, [strand] once they are posed, then [write]. No allocation. Main thread only.
  */
 internal abstract class Story(protected val t: Tales, protected val toys: Toys, /** Whose story it is, and who wants the other thing: climber ids. */ val lead: Int, val mate: Int) {

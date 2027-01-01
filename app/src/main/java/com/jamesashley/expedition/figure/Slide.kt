@@ -60,7 +60,7 @@ class Slide(rigs: List<Rig>) {
                 else if (own > -0.45f) { f.deed = Deed.Toe; f.deedT = own + 0.45f } else if (q % 2 == 1) f.pointing = land else { f.deed = Deed.Shade; f.deedT = t; f.deedN = i }
                 continue }
             if (own < ride) {
-                val l = min(1f, own / LEAP); val m = soft(l); val gx = land.x - at[0]; val gz = land.z - at[2]; f.faceX = dir[0]; f.faceZ = dir[2]; f.dread = i == Figure.EVAN; if (rider < 0) rider = i
+                val l = min(1f, own / LEAP); val m = soft(l); val gx = land.x - at[0]; val gz = land.z - at[2]; f.faceX = dir[0]; f.faceZ = dir[2]; f.dread = i == Figure.EVAN && !f.worn.high; if (rider < 0) rider = i
                 // Over the landing a low rope would drag their boots through the top: there they pull them up.
                 val low = if (gx * gx + gz * gz < REACH * REACH) max(at[1], land.y + HANGS * s) else at[1]; off[o] = at[0]; off[o + 1] = low - HANGS * s; off[o + 2] = at[2]
                 if (l < 1f) { f.cheer = 1f; f.place(sx[i] + (at[0] - sx[i]) * m, sy[i] + (off[o + 1] - sy[i]) * m + 0.010f * big[i] * 4f * l * (1f - l), sz[i] + (at[2] - sz[i]) * m) }

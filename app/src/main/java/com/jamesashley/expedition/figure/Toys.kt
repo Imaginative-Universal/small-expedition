@@ -215,6 +215,25 @@ class Toys(private val paints: Paints) {
     fun lit(size: Float, x: Float, y: Float, z: Float): Flesh { val f = light; val k = 0.85f * size
         val pts = FloatArray(f.pts.size) { f.pts[it] * k + (if (it % 3 == 0) x else if (it % 3 == 1) y else z) }; val plane = f.plane.copyOf(); for (i in plane.indices step 4) plane[i + 3] = plane[i + 3] * k + plane[i] * x + plane[i + 1] * y + plane[i + 2] * z
         return Flesh(Bone.Torso.ordinal, "lit", pts, f.idx, plane, f.rgb, f.shines, f.least) }
+    /**
+     * The Knot ([TheKnot]): a millimetre of pale rope, up, gray and white in turn; Evan's knot, an eight that stands round its middle and looks to +z, its two ends out of it up and down; such a rope with its knot for a throw, the
+     * ends down; and the yarn he and Ada throw with.
+     */
+    val lace = Shape("lace").let { for (i in 0..2) it.box(if (i == 1) SNOW else STONE, -0.8f, i / 3f, -0.8f, 0.8f, (i + 1) / 3f, 0.8f); it }.done(least = 0.6f)
+    private fun Shape.eight(y: Float, z: Float): Shape {
+        for (s in intArrayOf(-1, 1)) { fun loop(r: Float) = FloatArray(16) { val a = (it / 2) * PI.toFloat() / 4 + PI.toFloat() / 8; if (it % 2 == 0) cos(a) * r * 1.12f else y + s * 1.95f + sin(a) * r }
+            sheet(INK, z + 0.1f, *loop(2.9f)).sheet(if (s > 0) SNOW else STONE, z + 0.5f, *loop(2.3f)).sheet(INK, z + 0.8f, *loop(0.85f)) }
+        return sheet(INK, z + 0.9f, -2.3f, y - 1.0f, -1.3f, y - 1.6f, 2.3f, y + 1.0f, 1.3f, y + 1.6f).sheet(STONE, z + 1.1f, -2.0f, y - 0.75f, -1.4f, y - 1.2f, 2.0f, y + 0.75f, 1.4f, y + 1.2f)
+    }
+    val eight = Shape("eight").eight(0f, 0f).done(least = 0.8f)
+    val short = Shape("short rope").let { for (s in intArrayOf(-1, 1)) { fun leg(w: Float, y0: Float, y1: Float, z: Float, p: Int) { val x0 = s * (0.6f + 0.55f * (1f - y0)); val x1 = s * (0.6f + 0.55f * (1f - y1)); it.sheet(p, z, x1 - w, y1, x1 + w, y1, x0 + w, y0, x0 - w, y0) }
+        leg(1.9f, 1f, -7.6f, -0.3f, INK); leg(1.2f, 1f, -2f, 0f, STONE); leg(1.2f, -2f, -4.6f, 0f, SNOW); leg(1.2f, -4.6f, -7f, 0f, RED) }; it }.eight(3.4f, 0.1f).done(least = 0.8f)
+    val pine = Shape("pine").box(PINE, -1f, 0f, -1f, 1f, 1f, 1f).done(); val red = Shape("red").box(RED, -1f, 0f, -1f, 1f, 1f, 1f).done()
+    /** [eight] on the coat of a climber of [size], with its two ends, its middle at ([x], [y], [z]) from the coat's own. */
+    fun knotted(size: Float, x: Float, y: Float, z: Float): Flesh { val k = 0.72f * size
+        val f = Shape("knotted").sheet(INK, -0.3f, -3.4f, -8.6f, -0.6f, -9.0f, 1.3f, -2f, -1.3f, -2f).sheet(INK, -0.3f, 0.8f, -7.6f, 3.4f, -7.0f, 1.3f, -2f, -1.0f, -2f).sheet(STONE, 0f, -2.7f, -8.0f, -1.2f, -8.2f, 0.7f, -2f, -0.7f, -2f).sheet(SNOW, 0f, 1.3f, -7.0f, 2.7f, -6.6f, 0.7f, -2f, -0.4f, -2f).eight(0f, 0f).done(least = 0.8f)
+        for (i in f.pts.indices step 3) { f.pts[i] = f.pts[i] * k + x; f.pts[i + 1] = f.pts[i + 1] * k + y; f.pts[i + 2] = f.pts[i + 2] * k + z }; for (i in f.plane.indices step 4) f.plane[i + 3] = f.plane[i + 3] * k + f.plane[i] * x + f.plane[i + 1] * y + f.plane[i + 2] * z
+        return Flesh(Bone.Torso.ordinal, f.name, f.pts, f.idx, f.plane, f.rgb, f.shines, f.least) }
     /** A pencil, a needle: upright, its lower end at the origin. */
     val needle = Shape("needle").box(WOOD, -0.6f, 0f, -0.6f, 0.6f, 11f, 0.6f).box(RED, -1.1f, 11f, -1.1f, 1.1f, 13.2f, 1.1f).done()
     /** The Strap ([Strap]). Dot's bedroll, lying across, round its middle: turquoise as nothing else of the six is, two straps round it, its end a pale coil. */

@@ -90,7 +90,15 @@ internal enum class Tale(vararg val beats: Beat) {
     Brave(Beat(2.45f, Snd.PHEW, 1.35f, 0.6f)),
     Wide(Beat(0.30f, word = Word.WHOOP, gain = 0.7f)),
     Bear(Beat(0.10f, word = Word.JOY, gain = 0.8f), Beat(0.60f, Snd.STEP, 1.2f), Beat(1.00f, Snd.STEP, 1.1f), Beat(1.40f, Snd.STEP, 1.2f), Beat(1.80f, Snd.STEP, 1.1f), Beat(2.20f, Snd.STEP, 1.2f), Beat(2.60f, Snd.STEP, 1.1f), Beat(3.00f, Snd.STEP, 1.2f)),
-    Dazzle(Beat(0.10f, Snd.OH, 1.2f, 0.4f));
+    Dazzle(Beat(0.10f, Snd.OH, 1.2f, 0.4f)),
+    /** The Knot (figure/TheKnot.kt): two pulls at a rope; up there, look; round, through, and tight; that one was no knot, and this one is; over the head with it; up with the goggles, oh, and that is high; and still on his feet. */
+    Test(Beat(0.66f, Snd.CREAK, 1.3f, 0.6f), Beat(1.49f, Snd.CREAK, 1.45f, 0.6f)),
+    Hurry(Beat(0.15f, Snd.OH, 1.1f, 0.5f)),
+    Tie(Beat(0.50f, Snd.CREAK, 1.8f, 0.3f, one = true), Beat(1.55f, Snd.CREAK, 1.5f, 0.5f, one = true)),
+    Undone(Beat(1.90f, Snd.SNAP, 0.9f, 0.7f), Beat(2.05f, Snd.OH, 0.8f, 0.7f), Beat(5.25f, Snd.CREAK, 1.1f, 0.7f), Beat(5.60f, word = Word.JOY)),
+    Knots(Beat(0.20f, word = Word.JOY, gain = 0.7f)),
+    Raise(Beat(1.45f, Snd.PHEW, 1.1f, 0.5f), Beat(2.05f, Snd.SNAP, 1.2f, 0.4f), Beat(2.75f, Snd.OH, 1.15f, 0.7f), Beat(4.55f, word = Word.JOY)),
+    Stand(Beat(0.35f, Snd.OH, 1.1f, 0.5f), Beat(2.45f, Snd.PHEW, 0.95f, 0.7f), Beat(2.95f, word = Word.WHOOP, gain = 0.7f));
 
     class Beat(val at: Float, val snd: Snd? = null, val rate: Float = 1f, val gain: Float = 1f, val word: Word? = null, val one: Boolean = false, val only: Int = -1)
 }

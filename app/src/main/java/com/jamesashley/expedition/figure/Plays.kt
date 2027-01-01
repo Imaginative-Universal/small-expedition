@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -305,9 +306,47 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
             Deed.Hearth -> { val y = ramp(t, 0f, 0.35f); val s = sin(t * 1.6f + n); val sip = span((t + 0.7f * n) % 2.6f, 1.2f, 2.0f, 0.2f); hip(-5.2f * y, -2.4f * y); trunk(-0.10f * y + 0.05f * sip, 0.12f * s); p.foot(false, 4.4f, 1.6f, 9.6f * y, -1.1f * y, 0.35f); p.foot(true, -4.4f, 1.6f, 9.6f * y, -1.1f * y, 0.35f)
                 p[Pose.LONG] = 0.5f; p.hand(false, 6.4f, 7.6f, 12.0f, y); p.hand(true, -5.4f, 10.0f, 9.6f, y); p.hand(true, -1.4f, 14.6f, 9.6f, sip); box.put(toys.cup, Toybox.RIGHT, 0f, 1.8f, 1.0f, 0f, 0f, 0f, 1.2f * y); head(0.06f + 0.1f * sip, 0f, 0.14f * s) }
             Deed.Boo -> { val h = hump(t - 0.17f, 0f, 0.17f); val k = ramp(t, 0f, 0.08f); p[Pose.HOP] = 11f * h; p[Pose.LONG] = 0.35f * k; hip(-1.4f + 1.4f * h); trunk(-0.20f * k); feet(3f + 2f * h); p.hands(12.6f, 23.5f + 1.5f * sin(t * 30f), 2f, k); head(0.35f * k) }
+            // The Knot. Two pulls that go through all of him; he looks at it, and nods. And then again, to be sure.
+            Deed.Test -> { val c = t % 2.9f; val g = hump(c - 0.72f, 0.10f, 0.20f) + hump(c - 1.55f, 0.10f, 0.20f); val nod = sin((c - 2.0f) * 12.5f) * span(c, 2.0f, 2.75f, 0.12f); hip(-0.9f - 1.0f * g); trunk(0.10f - 0.18f * g + 0.04f * nod); feet(3.6f + 0.8f * g); p[Pose.LONG] = 0.5f * g
+                val w = 6.0f + 6.5f * g; val y = 13.0f + 1.8f * g; p.hands(w, y, 10.4f); cord(0f, w, y, 11.2f, 2.6f * (1f - g), 1f); head(-0.30f + 0.12f * g - 0.28f * nod, 0f, 0.06f * sin(t * 2f)) }
+            // The whole arm at the sun, a look at him, a boot that taps.
+            Deed.Hurry -> { val s = if (mx < 0f) -1f else 1f; val k = ramp(t, 0f, 0.22f); val jab = abs(sin(t * 5.2f)); val tap = max(0f, sin(t * 10.4f)); hip(-0.2f); trunk(-0.12f * k, s * 0.12f * k); p.foot(false, 3.4f, 0f, 0f, 0f, 0.3f); p.foot(true, -3.4f, 0.5f * tap, 1.2f, -0.35f * tap, 0.3f); p[Pose.LONG] = 0.9f * k
+                val r = s > 0f; p.hand(r, -s * 11.0f, 31.0f + 2.2f * jab, 3.0f, k); p.hand(!r, s * 8.4f, 8.6f, 1.4f); head(0.20f * k * (1f - 0.6f * ramp(t, 1.2f, 1.5f)), s * (-0.25f + 0.75f * span(t % 2.6f, 1.2f, 2.2f, 0.2f)), 0f) }
+            Deed.Tie -> ties(t, TheKnot.TIGHT - 0.5f + 0.12f * n, 0f)
+            // It was a knot. Now it is two ropes: this one, and this one.
+            Deed.Undone -> if (t < TheKnot.TIGHT) ties(t, 99f, 0f) else if (t < TheKnot.HELPS) { val u = t - TheKnot.TIGHT; val k = ramp(u, 0f, 0.12f); val j = hump(u - 0.10f, 0.04f, 0.22f); val see = sin((u - 0.35f) * 5.4f) * ramp(u, 0.3f, 0.5f); val w = sin(u * 9f) * (1f - ramp(u, 0.3f, 1.2f))
+                hip(-0.9f - 1.0f * j, -1.2f * j); trunk(-0.16f * j + 0.06f, 0.06f * see); feet(4.2f); p[Pose.LONG] = 0.5f * k; p.hands(6f + 7.5f * k, 15.5f + 2.5f * j, 8.0f); head(-0.10f, 0.75f * see, 0.12f * see)
+                for (o in -1..1 step 2) piece(o * (6f + 7.5f * k), 15.0f + 2.5f * j, o * (6f + 7.5f * k) + 1.6f * w - o * 0.8f, 5.0f + 2.5f * j, 9.0f) }
+                else { val s = if (mx < 0f) -1f else 1f; ties(t - TheKnot.HELPS, TheKnot.HOLDS - TheKnot.HELPS, s * 0.30f) }
+            // His own is done long ago. Then over to him: a mitten at each end, slowly, and a nod when it holds.
+            Deed.Teach -> { val s = if (mx < 0f) -1f else 1f; if (t < TheKnot.TIGHT + 0.25f) ties(t, TheKnot.TIGHT - 0.7f, 0f) else { val u = t - TheKnot.TIGHT - 0.25f; val k = ramp(u, 0.35f, 0.85f) * (1f - ramp(t, TheKnot.HOLDS, TheKnot.HOLDS + 0.3f)); val q = (t - TheKnot.HELPS) * 5.2f; val on = ramp(t, TheKnot.HELPS - 0.1f, TheKnot.HELPS + 0.3f); val done = t - TheKnot.HOLDS; val nod = sin(done * 11f) * span(done, 0.25f, 1.15f, 0.14f); val joy = ramp(done, 1.1f, 1.3f)
+                val first = ramp(u, 0f, 0.38f); hip(-0.3f - 0.2f * first - 0.5f * k, 0f, s * 2.2f * k); trunk(-0.04f + 0.10f * first + 0.10f * k + 0.05f * nod, -s * 0.18f * k); feet(3.4f + 0.4f * first); p[Pose.LONG] = 0.9f * k + 0.5f * joy; p.hands(8.4f, 8.6f, 2.0f); val own = 1f - ramp(u, 0f, 0.38f); p.hands(9.2f, 16.0f, 10.2f, own); if (own > 0.1f) cord(0f, 9.2f * own + 8.4f * (1f - own), 8.6f + 7.4f * own, 2.8f + 8.2f * own, 0f, 1.25f * own, own)
+                p.hand(s < 0f, s * (17.0f + 1.5f * sin(q) * on), 13.4f + 1.4f * cos(q) * on, 9.6f, k); p.hand(s > 0f, s * (9.5f - 1.5f * sin(q) * on), 13.4f - 1.4f * cos(q) * on, 11.0f, k); p.hands(11.5f, 25.5f, 2f, joy); head(-0.16f * k - 0.30f * nod + 0.16f * joy, s * (0.10f + 0.10f * joy)) } }
+            // Stretched over the head, one after the other, and from side to side all together.
+            Deed.Knots -> { val at = 0.13f * n; val up = ramp(t, at, at + 0.35f); val w = sin(t * 4.2f); val pull = hump(t - at - 0.55f, 0.06f, 0.2f); hip(0.3f * up, 0f, 0.7f * w * up); trunk(-0.08f * up, 0.08f * w * up); feet(3.6f, 0f, 0.3f); p[Pose.LONG] = 1.0f * up; val x = 1.6f * w * up; val y = 12.5f + 17.5f * up; val z = 10.4f - 7.0f * up; val wide = 6.5f + 2.5f * pull + 1.0f * up
+                p.hand(false, x + wide, y, z); p.hand(true, x - wide, y, z); cord(x, wide, y, z + 0.8f, 2.0f * (1f - up), 1.25f); head(0.16f * up, 0f, 0.10f * w * up); if (n >= 4) box.strokes.joy(span(t % 2.4f, 0.9f, 2.0f, 0.2f)) }
+            // He has hardly begun. Away with it; a breath; up with the goggles; and there it all is.
+            Deed.Raise -> { val rope = 1f - ramp(t, TheKnot.LATE, TheKnot.LATE + 0.2f); val g = hump(t - 0.75f, 0.06f, 0.2f); val at = ramp(t, TheKnot.LATE + 0.25f, TheKnot.LIFTS - 0.1f) * (1f - ramp(t, TheKnot.LIFTS + 0.35f, TheKnot.LIFTS + 0.6f)); val push = ramp(t, TheKnot.LIFTS, TheKnot.LIFTS + 0.3f); val down = span(t, TheKnot.LOOKS, TheKnot.ENOUGH, 0.35f); val joy = ramp(t, TheKnot.ENOUGH, TheKnot.ENOUGH + 0.35f); val s = sin(t * 26f) * down
+                hip(-0.9f - 1.2f * down + 1.2f * joy, -2.6f * down); trunk(0.08f + 0.52f * down - 0.18f * joy, 0.02f * s); feet(3.6f + 0.6f * down); p.hands(8.4f, 8.6f, 2f); val w = 6.0f + 5.0f * g; p.hands(w, 13.0f + 1.5f * g, 10.4f, rope); if (rope > 0.1f) cord(0f, w, 13.0f + 1.5f * g, 11.2f, 2.6f * (1f - g), 1f, rope)
+                p.hands(rig.headHalf / rig.size + 0.6f, 20.5f + 5.0f * push, 6.4f, at); p[Pose.LONG] = 0.5f * down + 0.9f * joy; p.hands(13.5f, 13.0f + 0.5f * s, -2.5f, down); p.hands(13.5f, 20.0f + 1.5f * sin(t * 3f), 2.0f, joy); head(-0.10f - 0.38f * down + 0.30f * joy, 0.35f * sin((t - TheKnot.LOOKS) * 3.2f) * down) }
+            // The map in one mitten, the other goes round like a mill: on, on.
+            Deed.Onward -> { val s = if (mx < 0f) -1f else 1f; val r = s > 0f; val q = t * 8.5f; val on = 1f - ramp(t, TheKnot.LATE + 0.4f, TheKnot.LATE + 0.7f); val joy = ramp(t, TheKnot.ENOUGH + 0.1f, TheKnot.ENOUGH + 0.35f); hip(-0.3f); trunk(0.04f, -s * 0.08f); feet(3.5f); p[Pose.LONG] = 0.6f * on + 0.6f * joy
+                p.hand(r, -s * 8.2f, 13.0f + 0.6f * sin(t * 3f), 8.6f); p.hand(!r, s * 7.4f, 9.0f, 2.4f); p.hand(!r, s * 11.5f, 19.0f + 3.2f * sin(q), 6.0f + 3.2f * cos(q), on); p.hand(!r, s * 11.5f, 27.0f, 2f, joy); head(0.06f, s * 0.55f * (1f - 0.5f * joy)); box.put(toys.map, if (r) Toybox.RIGHT else Toybox.LEFT, 0f, 3.6f, 1.6f, -0.2f, 0f, s * 0.10f, 0.78f) }
+            // Toes over the edge. Everything in him wants back; he stays; and then he is as tall as he is.
+            Deed.Stand -> { val low = span(t, 0.1f, 2.5f, 0.35f); val s = sin(t * 15f) * low * (1f - 0.6f * ramp(t, 1.2f, 2.2f)); val k = ramp(t, 2.5f, 2.9f); val b = sin(t * 2.1f); hip(-1.6f * low + 0.6f * k, -2.8f * low); trunk(0.62f * low - 0.14f * k, 0.07f * s); feet(3.8f, 0.8f * low, 0.3f); p[Pose.LONG] = 0.7f * low + 0.25f * k
+                p.hand(false, 15.0f, 15.5f + 3.5f * s, -1.5f, low); p.hand(true, -15.0f, 15.5f - 3.5f * s, -1.5f, low); p.hands(9.6f, 9.4f + 0.4f * b, 1.0f, k); head(-0.42f * low + 0.20f * k, 0.30f * sin(t * 2.4f) * low); box.strokes.joy(span(t % 2.6f, 0.7f, 2.0f, 0.2f) * k) }
             else -> {}
         }
     }
+
+    /** A piece of the pale rope from ([x], [y]) to ([x2], [y2]), all of it [z] before the feet. */
+    private fun piece(x: Float, y: Float, x2: Float, y2: Float, z: Float, k: Float = 1f) { val dx = x2 - x; val dy = y2 - y; box.put(toys.lace, Toybox.NONE, x, y, z, 0f, 0f, atan2(-dx, dy), 0.95f * k, kotlin.math.sqrt(dx * dx + dy * dy) * k) }
+    /** The short rope between two mittens [w] to either side of [x], its middle [sag] lower, an end out of each mitten, and the knot, [knot] times as big as on a coat. */
+    private fun cord(x: Float, w: Float, y: Float, z: Float, sag: Float, knot: Float, k: Float = 1f) { for (s in -1..1 step 2) { piece(x + s * w, y, x, y - sag, z, k); piece(x + s * (w + 0.4f), y, x + s * (w + 1.8f), y - 5.5f, z - 0.4f, k) }; box.put(toys.eight, Toybox.NONE, x, y - sag, z + 0.9f, 0f, 0f, 1.5708f, knot * k) }
+    /** Round and through, the nose in it; at [tight] one pull, and there it is, held out for all. [turn]: the head to somebody who shows how. */
+    private fun ties(t: Float, tight: Float, turn: Float) { val q = t * 7.5f; val g = ramp(t, tight, tight + 0.10f); val pull = hump(t - tight - 0.12f, 0.05f, 0.22f); val grows = ramp(t, 0.35f, min(tight, 1.7f)); val a = 1f - g
+        hip(-0.8f - 0.9f * pull + 0.5f * g); trunk(0.14f - 0.18f * g, 0.03f * sin(q) * a); feet(3.4f); p[Pose.LONG] = 0.35f * g; val w = 4.6f + 4.6f * g + 2.0f * pull; val y = 12.6f + 3.4f * g
+        p.hand(false, w + 1.3f * sin(q) * a, y + 1.5f * cos(q) * a, 10.2f); p.hand(true, -w - 1.3f * sin(q + 1.4f) * a, y - 1.5f * cos(q) * a, 10.2f); cord(0f, w, y, 11.0f, 3.0f * a, 0.35f * grows + 0.90f * g); head(-0.36f * a + 0.14f * g, turn, 0.07f * sin(q * 0.5f) * a) }
 
     /** One end of the map each, back and forth; then the second of them ([n] 1) sits down, and the first has it. */
     private fun mine(t: Float, n: Int) {
@@ -402,6 +441,14 @@ internal class Plays(rig: Rig, p: Pose, box: Toybox) : Poser(rig, p, box) {
         Deed.Brave -> if (t in 0.9f..2.1f) Face.Worry else if (t in 2.4f..2.9f) Face.Blink else Face.Joy
         Deed.Wide, Deed.Bear, Deed.File, Deed.Shine, Deed.Clear -> if (t % 3.1f > 2.95f) Face.Blink else Face.Joy
         Deed.Dazzle -> if (t < 0.55f) Face.Blink else Face.Joy
+        Deed.Test -> if (t % 2.9f < 1.9f) Face.Effort else Face.Open
+        Deed.Hurry -> if (t % 2.6f > 2.45f) Face.Blink else Face.Open
+        Deed.Tie -> if (t < TheKnot.TIGHT - 0.3f + 0.12f * n) Face.Open else Face.Joy
+        Deed.Undone -> if (t < TheKnot.TIGHT) Face.Effort else if (t < TheKnot.TIGHT + 0.45f) Face.Fright else if (t < TheKnot.HELPS) Face.Worry else if (t < TheKnot.HOLDS + 0.1f) Face.Effort else Face.Joy
+        Deed.Teach -> if (t in TheKnot.TIGHT..TheKnot.TIGHT + 0.5f) Face.Worry else if (t < TheKnot.HOLDS) Face.Open else Face.Joy
+        Deed.Raise -> if (t < TheKnot.LATE) Face.Effort else if (t < TheKnot.LIFTS) Face.Worry else if (t < TheKnot.LOOKS + 0.9f) Face.Fright else if (t < TheKnot.ENOUGH) Face.Open else Face.Joy
+        Deed.Onward -> if (t < TheKnot.LIFTS) Face.Open else Face.Joy
+        Deed.Stand -> if (t < 1.1f) Face.Fright else if (t < 2.5f) Face.Open else Face.Joy
         Deed.Heap -> if (t < 0.7f) Face.Blink else Face.Joy
         Deed.Phew -> if (t < 1.1f) Face.Worry else Face.Joy
         Deed.Heft -> if (t < 2.1f) Face.Effort else Face.Worry

@@ -80,6 +80,10 @@ class Figure(val rig: Rig) {
     var pencil: Boolean? = null; var ring: Boolean? = null
     /** And while In Front is; and how much of that lamp's light is on them, 0..1. */
     var front: Boolean? = null; var light: Boolean? = null; var lit = 0f
+    /** And while The Knot is; and Evan's goggles are before his eyes, rope or not. */
+    var knot: Boolean? = null; var high: Boolean? = null; var shut = false
+    /** 0 the goggles are over the brow .. 1 before the eyes. */
+    private var specs = 0f; private val goggles = rig.part("head.goggles")
     /** The snow behind it on the long rope, drawn with it. */
     internal var wake: Wake? = null
     /** What her mittens throw on the tent, drawn with her. */
@@ -194,7 +198,7 @@ class Figure(val rig: Rig) {
         if (here) {
             move(dt)
             choose()
-            base.rest(); box.clear(); local(ex, ey, ez); box.strokes.you = atan2(v[0], v[2]); deeds.begin(); act(dt)
+            base.rest(); box.clear(); local(ex, ey, ez); box.strokes.you = atan2(v[0], v[2]); deeds.begin(); act(dt); specs(dt)
             if (blend < 1f) { blend = (blend + dt / blendTime).coerceAtMost(1f); base.mix(from, soft(blend)) }
             shown.set(base)
             onTop(dt)
@@ -234,6 +238,7 @@ class Figure(val rig: Rig) {
         // What she has in her hands is not on her as well.
         val inked = ring ?: w.ring; box.ringed = inked; val reads = box.reads; if (inked && !reads) b.add(rig.marks.diary, m, Bone.Torso.ordinal * 12, br, bg, bb); if ((pencil ?: w.pencil) && !reads) b.add(rig.marks.pencil, m, Bone.Head.ordinal * 12, hr, hg, hb)
         if ((light ?: w.lamp) && !box.lights) b.add(rig.marks.light, m, Bone.Torso.ordinal * 12, br, bg, bb)
+        if (knot ?: w.knot) b.add(rig.marks.knot, m, Bone.Torso.ordinal * 12, br, bg, bb)
         if (w.patches > 0) { b.add(rig.marks.patch, m, Bone.Head.ordinal * 12, hr, hg, hb); if (w.patches > 1) b.add(rig.marks.cross, m, Bone.Head.ordinal * 12, hr, hg, hb) }
         if (toys > 0 || box.signs > 0) box.write(b, tintR, tintG, tintB)
         if (cap > 0) b.add(rig.toys.cap, hatAt, 0, hr, hg, hb)
@@ -346,6 +351,14 @@ class Figure(val rig: Rig) {
         if (state == ClimberState.Zip) { local(ex, ey, ez); side = if (v[0] < 0f) -1f else 1f }
         act = now; fresh = false
     }
+
+    /** Evan would rather not see it: on every rope his goggles are down, unless he has learned to look. */
+    private fun specs(dt: Float) {
+        val g = goggles ?: return; val down = shut || (onRope || state == ClimberState.Zip) && !open
+        specs = if (down) (specs + dt / SLIDES).coerceAtMost(1f) else (specs - dt / SLIDES).coerceAtLeast(0f); val k = soft(specs); if (k > 0.01f && box.lentName == null) box.slip(g, -5.6f * k, 1.7f * k, 0.10f * k)
+    }
+    /** Evan after The Knot, by Ada's way: he looks where he goes. */
+    private val open get() = high ?: worn.high
 
     private fun act(dt: Float) {
         val kind = act % ACTS
@@ -494,7 +507,7 @@ class Figure(val rig: Rig) {
         if (thin) {
             // Arms out like a tightrope walker; hand over hand where it is steep.
             val see = sin(a * 0.5f + id)
-            if (id == EVAN) base.hands(8.8f, 9.5f + 1.2f * see, 3.4f) else { base.hand(false, 12.2f, 12.6f + 3.4f * see, 1f); base.hand(true, -12.2f, 12.6f - 3.4f * see, 1f) }
+            if (id == EVAN && !open) base.hands(8.8f, 9.5f + 1.2f * see, 3.4f) else { base.hand(false, 12.2f, 12.6f + 3.4f * see, 1f); base.hand(true, -12.2f, 12.6f - 3.4f * see, 1f) }
             base[Pose.ROLL] += 0.07f * see
             // The chest a little toward the player: a face and a coat, not a pack.
             local(ex, ey, ez); val to = atan2(v[0], v[2]); val k = (1f - soft((abs(to) - 2.1f) / 0.7f)) * to.coerceIn(-1f, 1f); base[Pose.TWIST] += 0.42f * k; base[Pose.TURN] += 0.30f * k
@@ -814,12 +827,12 @@ class Figure(val rig: Rig) {
             ClimberState.Fall -> Face.Fright
             ClimberState.Tug -> if (moving > 0.5f || own % 3f > 2.2f) Face.Worry else Face.Effort
             ClimberState.Crouch -> if (grip < 0.5f || onRope) Face.Fright else Face.Worry
-            ClimberState.Zip -> if (dread) Face.Effort else if (id == EVAN) Face.Fright else if (id == BRAM) Face.Effort else Face.Joy
+            ClimberState.Zip -> if (dread) Face.Effort else if (id == EVAN) (if (open) Face.Open else Face.Fright) else if (id == BRAM) Face.Effort else Face.Joy
             ClimberState.Fly -> if (brave) Face.Joy else Face.Fright
             ClimberState.Ride -> if (boxed && slips) Face.Fright else if (act % ACTS == 1) Face.Worry else if (brave || boxed || clock > 2f) Face.Joy else Face.Open
             ClimberState.Freeze -> if (own % 3.2f < 1.1f) Face.Fright else Face.Worry
             ClimberState.Cheer -> Face.Joy
-            ClimberState.Walk -> if (dread) Face.Effort else if (cheer > 0f || wave > 0f || thumb) Face.Joy else if (windy || softly) Face.Worry else if (help != null || slope > 0.6f) Face.Effort else if (id == EVAN && ropeT < 0.18f) Face.Worry else Face.Open
+            ClimberState.Walk -> if (dread) Face.Effort else if (cheer > 0f || wave > 0f || thumb) Face.Joy else if (windy || softly) Face.Worry else if (help != null || slope > 0.6f) Face.Effort else if (id == EVAN && ropeT < 0.18f && !open) Face.Worry else Face.Open
             else -> if (deed != null && (deed!!.greet || deed!!.tale) && act % ACTS >= DEEDS) deeds.face(deed!!, deedT, deedN) else if (crack > 0f && cheer <= 0f) (if (crack > 0.55f) Face.Fright else Face.Worry) else if (cheer > 0f || wave > 0f || gazing != null) Face.Joy else if (deed != null && act % ACTS >= DEEDS) deeds.face(deed!!, deedT, deedN) else if (crack > 0f) if (crack > 0.55f) Face.Fright else Face.Worry else if (hauling && !windy) Face.Effort else if (glad && !windy) Face.Joy else if (windy) Face.Worry else if (help != null) Face.Effort else Face.Open
         }
         faceFor += dt
@@ -866,7 +879,7 @@ class Figure(val rig: Rig) {
         /** How far over the rope's own line they fly in a gust, radians. */ private const val FLIES = 0.72f; /** Level; and from which way up on they fly level under the rope, not over it. */ private const val LEVEL = 1.6f; private const val STEEP = 0.5f; private const val HIPS = 6.2f; private const val HANG = -21f
         /** The act of all who have come down, from a fall or a flight. */ private val SITS = ClimberState.Fall.ordinal * ACTS + 1
         /** Acts a state may have; how much longer than usual an arm gets in a cheer; how far from the player's eye a face turns to a friend, radians; pulls a haul. */
-        internal const val ACTS = 256; internal const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
+        /** So long the goggles take, s. */ private const val SLIDES = 0.3f; internal const val ACTS = 256; internal const val DEEDS = 6; private const val REACH = 0.3f; private const val ASIDE = 0.8f; private const val HEAVES = 14f
         /** How far a mitten that points is from the shoulder, mm. */
         private const val ARM = 15f; private const val POINT = 21f
         /** The same for an arm that is to be seen across the room. */

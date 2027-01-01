@@ -101,6 +101,8 @@ object Gallery {
         GalleryCard("say-page-ways", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.PAGE_WAYS) },
         GalleryCard("say-front", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.FRONT) },
         GalleryCard("say-front-ways", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.FRONT_WAYS) },
+        GalleryCard("say-knot", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.KNOT) },
+        GalleryCard("say-knot-ways", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.KNOT_WAYS) },
         GalleryCard("say-strap", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.STRAP) },
         GalleryCard("say-strap-ways", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.STRAP_WAYS) },
         GalleryCard("say-two-ways", PanelSize.SAY_W, PanelSize.SAY_H) { SayCard(Say.TWO_WAYS) },

@@ -229,7 +229,7 @@ class CardsRenderTest {
         result("result-some", won(4, up = 4))
         result("result-few", won(3, up = 2))
         result("result-free", won(0).copy(free = FreeClimb(3, 61, 58, 2)))
-        for ((id, name) in listOf(2 to "story", 1 to "strap", 0 to "page", 3 to "front")) for (way in 1..2) result("result-$name-$way", won(0).copy(free = FreeClimb(2, 47, 41, 1), line = "Nobody fell in two gusts on mountain 2.", story = storyLine(id, way), stamp = storyStamp(id, way), took = storyWay(id, way)))
+        for ((id, name) in listOf(2 to "story", 1 to "strap", 0 to "page", 3 to "front", 4 to "knot")) for (way in 1..2) result("result-$name-$way", won(0).copy(free = FreeClimb(2, 47, 41, 1), line = "Nobody fell in two gusts on mountain 2.", story = storyLine(id, way), stamp = storyStamp(id, way), took = storyWay(id, way)))
         result("result-free-long", won(0).copy(free = FreeClimb(128, 100, 100, 5)))
         result("result-free-lower", won(0, up = 2).copy(free = FreeClimb(128, 100, 100, 5)))
         for (i in FREE_LINES.indices) result("free-line-$i", won(0).copy(free = FreeClimb(i + 1, 47, 68, i)))
@@ -273,7 +273,7 @@ class CardsRenderTest {
         save()
     }
 
-    private fun drawn(p: Person) = if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches, p.hand, p.strap, p.roll, p.pencil, p.ring, p.front, p.lamp)
+    private fun drawn(p: Person) = if (p.name == null) Portraits.unmet(p.id) else Portraits.of(p.id, p.belt, p.patches, p.hand, p.strap, p.roll, p.pencil, p.ring, p.front, p.lamp, p.knot, p.high)
 
     private fun spread(name: String, people: List<Person>) = Sheet(name, PanelSize.JOURNAL_W, PanelSize.JOURNAL_H).run {
         title("ADA'S DIARY", Type.HEADING, 3)
@@ -328,6 +328,10 @@ class CardsRenderTest {
         page("page-front", Person(3, NAMES[3], storyLine(3, 1), dealLine(Deal.Flag, 3, 1), names[1], true, 1, front = true, tale = 3))
         page("page-front-roll", Person(3, NAMES[3], storyLine(3, 1), dealLine(Deal.Flag, 3, 1), names[1], true, 2, roll = true, front = true, tale = 3))
         page("page-lamp", Person(3, NAMES[3], ADA_SAYS[3], dealLine(Deal.Flag, 3, 1), names[1], true, 1, roll = true, lamp = true, tale = 3))
+        page("page-knot", Person(4, NAMES[4], storyLine(4, 1), dealLine(Deal.Fell, 4, 1), names[1], true, 1, com.jamesashley.expedition.figure.Hand.Left, knot = true, tale = 4))
+        page("page-knot-bram", Person(1, NAMES[1], storyLine(1, 1), dealLine(Deal.Fell, 1, 1), names[1], true, 1, strap = true, knot = true, tale = 1))
+        page("page-knot-dot", Person(3, NAMES[3], storyLine(3, 1), dealLine(Deal.Flag, 3, 1), names[1], true, 1, roll = true, lamp = true, knot = true, tale = 3))
+        page("page-goggles", Person(4, NAMES[4], storyLine(4, 2), dealLine(Deal.Fell, 4, 1), names[1], true, 1, com.jamesashley.expedition.figure.Hand.Knitted, high = true, tale = 4))
         page("page-lamp-evan", Person(4, NAMES[4], storyLine(3, 2), dealLine(Deal.Fell, 4, 1), names[1], true, 1, com.jamesashley.expedition.figure.Hand.Left, tale = 3))
         page("page-roll", Person(3, NAMES[3], storyLine(1, 2), dealLine(Deal.Fell, 3, 1), names[1], true, 1, roll = true, tale = 1))
         page("page-new", Person(2, NAMES[2], ADA_SAYS[2], "", "", false, 0))
@@ -408,7 +412,7 @@ class CardsRenderTest {
             box(0, 0, w, h, canvas, ink); g.color = Color(Paint.parkas[id].argb.toInt(), true); g.stroke = BasicStroke(6f); g.drawRoundRect(5, 5, w - 10, h - 10, 20, 20)
             text(words, 8, 0, w - 16, h, Type.SAY, title = true); save()
         }
-        for ((name, words) in listOf("two-left" to Say.TWO_LEFT, "two-ways" to Say.TWO_WAYS, "page" to Say.PAGE, "page-ways" to Say.PAGE_WAYS, "front" to Say.FRONT, "front-ways" to Say.FRONT_WAYS, "strap" to Say.STRAP, "strap-ways" to Say.STRAP_WAYS, "look" to Say.LOOK, "one" to Say.places(1), "start" to Say.places(3), "carry" to Say.CARRY, "palm" to Say.PALM)) {
+        for ((name, words) in listOf("two-left" to Say.TWO_LEFT, "two-ways" to Say.TWO_WAYS, "page" to Say.PAGE, "page-ways" to Say.PAGE_WAYS, "front" to Say.FRONT, "front-ways" to Say.FRONT_WAYS, "knot" to Say.KNOT, "knot-ways" to Say.KNOT_WAYS, "strap" to Say.STRAP, "strap-ways" to Say.STRAP_WAYS, "look" to Say.LOOK, "one" to Say.places(1), "start" to Say.places(3), "carry" to Say.CARRY, "palm" to Say.PALM)) {
             val start = name == "start"
             Sheet("say-$name", PanelSize.SAY_W, if (start) PanelSize.SAY_START_H else PanelSize.SAY_H).run {
                 text(words, 16, 16, w - 32, 56, Type.SAY)

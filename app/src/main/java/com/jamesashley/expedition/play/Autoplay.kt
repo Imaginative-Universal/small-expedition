@@ -29,7 +29,7 @@ import com.jamesashley.expedition.ui.Place as Button
  * step came true and "autoplay: STUCK at step N (what, state)" when it did not come in time, and one line for each leg.
  *
  * More flag files: `gaze`: no hand comes near anything, only looks and pinches; `worn`: everybody has marks, the player knows all that the guide hand teaches, and three are looked at for their names; `only1`..`only8`: that expedition alone, `only0`: [ROW] mountains of Free Climb;
- * `fork2`: at a choice of two ways it takes the second one; `strap`, `page`, `front`: the stories before that one have been told; `leg1`..`leg3`: begin at that leg; `linger`: stands at the camp for [LINGERS] seconds, for the music to go round, and has every recording played through at speed; `suggest`: the camp goes where the game itself suggests; `soak`, `leave`: tools/studio/extra.sh.
+ * `fork2`: at a choice of two ways it takes the second one; `strap`, `page`, `front`, `knot`: the stories before that one have been told; `leg1`..`leg3`: begin at that leg; `linger`: stands at the camp for [LINGERS] seconds, for the music to go round, and has every recording played through at speed; `suggest`: the camp goes where the game itself suggests; `soak`, `leave`: tools/studio/extra.sh.
  */
 class Autoplay(game: TheGame) : Actor(game) {
     private val gaze get() = ctx.flag("gaze")

@@ -36,8 +36,8 @@ class Cast(rigs: List<Rig>) {
     val hailT: Float get() = meeting.hail
     private val tales = Tales(); private val offer = Offer(tales, rigs[0].toys).also { tales.offer = it }
     /** The stories of mountains whose way forks, and the one that this mountain tells, else null. For words, logs, pictures and tests. */
-    internal val two = TwoLeft(tales, rigs[0].toys); internal val strap = Strap(tales, rigs[0].toys); internal val page = ThePage(tales, rigs[0].toys); internal val first = InFront(tales, rigs[0].toys)
-    internal val stories = arrayOf<Story>(two, strap, page, first).also { tales.stories = it }
+    internal val two = TwoLeft(tales, rigs[0].toys); internal val strap = Strap(tales, rigs[0].toys); internal val page = ThePage(tales, rigs[0].toys); internal val first = InFront(tales, rigs[0].toys); internal val knot = TheKnot(tales, rigs[0].toys)
+    internal val stories = arrayOf<Story>(two, strap, page, first, knot).also { tales.stories = it }
     internal val story: Story? get() = tales.story
     /** Whose story is to be told on a mountain with a choice, by its lead, -1 none: asked when a climb begins. Example: `cast.due = { lives.due }`. */
     var due: () -> Int by tales::due
@@ -164,11 +164,11 @@ class Cast(rigs: List<Rig>) {
     private fun middle(run: Run) { val l = run.level ?: return; rowOf = l; rowX = 0f; rowZ = 0f; for (i in l.ledges.indices) { rowX += l.ledges[i].at.x / l.ledges.size; rowZ += l.ledges[i].at.z / l.ledges.size } }
     /** Hands [f] its part in a story of [Tales], and what stays on it whatever it does: the cap, the fear, the thumb. */
     private fun tell(f: Figure, c: Climber, won: Boolean) {
-        val n = c.id; f.bandage = if (n == Figure.FITZ) tales.patient.bandage else 0f; f.hand = null; f.handBig = 1f; f.handRoll = 0f; if (n == Figure.EVAN && two.hand != null) { f.hand = two.hand; f.handBig = two.big; f.handRoll = two.roll }; f.strap = if (n == Figure.BRAM) strap.strapped else null; f.roll = if (n == Figure.DOT) strap.rolled else null; f.pencil = if (n == Figure.ADA) page.pencil else null; f.ring = if (n == Figure.ADA) page.ring else null; f.front = if (n == Figure.DOT) first.front else null; f.light = if (n == Figure.DOT) first.lamp else null; f.lit = if (n < Tales.N) first.lit[n] else 0f; f.thumb = false; f.dread = false; f.wild = false; f.slips = tales.slips; f.softly = false; f.flees = false; f.cap = 0; if (n >= Tales.N) return; val t = tales
+        val n = c.id; f.bandage = if (n == Figure.FITZ) tales.patient.bandage else 0f; f.hand = null; f.handBig = 1f; f.handRoll = 0f; if (n == Figure.EVAN && two.hand != null) { f.hand = two.hand; f.handBig = two.big; f.handRoll = two.roll }; f.strap = if (n == Figure.BRAM) strap.strapped else null; f.roll = if (n == Figure.DOT) strap.rolled else null; f.pencil = if (n == Figure.ADA) page.pencil else null; f.ring = if (n == Figure.ADA) page.ring else null; f.front = if (n == Figure.DOT) first.front else null; f.light = if (n == Figure.DOT) first.lamp else null; f.lit = if (n < Tales.N) first.lit[n] else 0f; f.knot = if (n < Tales.N) knot.knot else null; f.high = if (n == Figure.EVAN) knot.high else null; f.shut = n == Figure.EVAN && knot.shut; f.thumb = false; f.dread = false; f.wild = false; f.slips = tales.slips; f.softly = false; f.flees = false; f.cap = 0; if (n >= Tales.N) return; val t = tales
         if (t.wearer == n) if (t.air < 0f) f.cap = 1 else { f.cap = 2; f.capX = t.cap[0]; f.capY = t.cap[1]; f.capZ = t.cap[2]; f.capSpin = t.spin }
         if (t.offX[n] != 0f || t.offZ[n] != 0f || t.offY[n] != 0f) { f.shift(t.offX[n], t.offY[n], t.offZ[n]); f.walked += t.walked[n] }
         if (won) return
-        f.dread = t.dread[n]; f.thumb = t.thumb[n]; val ice = under(c); f.softly = c.state == ClimberState.Walk && ice in 0.01f..0.30f; f.flees = c.state == ClimberState.Walk && ice > 0.30f && ice <= 1f; if (c.state == ClimberState.Freeze) { f.faceX = eyeX - c.at.x; f.faceZ = eyeZ - c.at.z }
+        f.dread = t.dread[n] && !(f.high ?: f.worn.high); f.thumb = t.thumb[n]; val ice = under(c); f.softly = c.state == ClimberState.Walk && ice in 0.01f..0.30f; f.flees = c.state == ClimberState.Walk && ice > 0.30f && ice <= 1f; if (c.state == ClimberState.Freeze) { f.faceX = eyeX - c.at.x; f.faceZ = eyeZ - c.at.z }
         if (t.relief[n] > 0f && !f.windy && f.crack <= 0f && (c.state == ClimberState.Wait || c.state == ClimberState.Walk || c.state == ClimberState.Cheer)) { f.cheer = 1f; f.wave = 0f; f.wild = true; f.faceX = eyeX - c.at.x; f.faceZ = eyeZ - c.at.z } // to the player, and no small thank-you wave before his face now
         if (t.turned[n]) { f.faceX = t.faceX[n]; f.faceZ = t.faceZ[n] }
         if (t.wearer == n && t.caught < 0.9f && (c.state == ClimberState.Wait || c.state == ClimberState.Walk)) f.cheer = 1f
